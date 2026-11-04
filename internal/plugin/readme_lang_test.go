@@ -36,6 +36,7 @@ func TestPickReadmeByLanguage(t *testing.T) {
 // A plugin that ships a README in the UI's language shows it, installed or
 // not; one without shows README.md.
 func TestReadmeInUILanguage(t *testing.T) {
+	t.Setenv("MAGPIE_PLUGIN_CATALOG", "off")
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
