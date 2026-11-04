@@ -702,7 +702,16 @@ func Readme(ctx context.Context, name string) (Page, error) { return ReadmeIn(ct
 // and the like) in place of its README.md, from its folder where it is
 // installed and from npm's or GitHub's copy where it isn't. Without one,
 // or with lang "" or English, the README.md.
-func ReadmeIn(ctx context.Context, name, lang string) (Page, error) {
+func ReadmeIn(ctx context.Context, name, lang string) (page Page, err error) {
+	// Release metadata is optional: a failed lookup must not hide a README
+	// or replace a date the existing source supplied
+	defer func() {
+		if err == nil && IsGit(name) {
+			if at := githubDate(ctx, name); !at.IsZero() {
+				page.Updated = at
+			}
+		}
+	}()
 	if IsGit(name) {
 		// one not installed yet (a repository tagged magpie-plugin): its
 		// README as GitHub has it

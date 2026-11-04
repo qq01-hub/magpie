@@ -453,6 +453,7 @@ func TestTaggedReposSlowRead(t *testing.T) {
 // A tagged repository's page, before it is installed, is its README on
 // GitHub; installed, the folder's.
 func TestReadmeOfTaggedRepo(t *testing.T) {
+	t.Setenv("MAGPIE_PLUGIN_CATALOG", "off")
 	var up atomic.Bool
 	var asked atomic.Int32
 	up.Store(true)
