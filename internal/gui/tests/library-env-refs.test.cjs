@@ -9,6 +9,10 @@
 // variable isn't set where magpie runs says which one, not "couldn't check",
 // and isn't painted red as a broken server is (#2308).
 // In en, zh, ja and de at 440px: no sideways scroll.
+// With the MCP router on, a server the router carries is magpie's to dial,
+// and it expands the reference there: such an agent can be given it, and
+// its chip stays lit unless the server is kept direct (as each agent's own
+// entry, the router off's way).
 // No backend: the API is faked here.
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
@@ -20,10 +24,11 @@ const { strings } = require("./strings.cjs");
 const assets = path.resolve(__dirname, "../assets");
 const HOME = "/Users/emo";
 const agent = (id, name, more = {}) => ({ id, name, icon: "", skills: `${HOME}/.${id}/skills`, mcp: `${HOME}/.${id}/mcp.json`, ...more });
-const lib = (servers) => ({
+const lib = (servers, more = {}) => ({
   dir: `${HOME}/.magpie/library`, backups: `${HOME}/.magpie/backups`, home: HOME,
   agents: [agent("claude", "Claude Code"), agent("codex", "Codex", { noSSE: true }), agent("agy", "Antigravity", { noEnvRefs: true })],
   instructions: { agents: [] }, servers, skills: [], foundServers: [], projects: [], foundSkills: [], problems: [],
+  ...more,
 });
 
 let I18N;
@@ -39,14 +44,14 @@ function tr(lang, key, vars = {}) {
   return s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m));
 }
 
-function server(lang, servers) {
+function server(lang, servers, more = {}) {
   return async (route) => {
     const req = route.request(), url = new URL(req.url());
     const json = (data) => route.fulfill({ json: data });
     if (url.pathname === "/boot.js") return route.fulfill({ contentType: "text/javascript", body: `window.bootPrefs = {lang:"${lang}",theme:"light",web:true};` });
     if (url.pathname === "/wails/runtime.js") return route.fulfill({ contentType: "text/javascript", body: "export const Window = {};" });
     if (url.pathname === "/api/state") return json({ agents: [], profiles: [], settings: { lang, theme: "light" } });
-    if (url.pathname === "/api/library") return json(lib(servers));
+    if (url.pathname === "/api/library") return json(lib(servers, more));
     // gh's token isn't set where magpie runs; fs has none to need
     if (url.pathname === "/api/library/mcp/check") return json({ servers: Object.fromEntries(req.postDataJSON().names.map((n) => [n, n === "gh" ? { state: "error", why: "novar", detail: "GH_TOKEN" } : { state: "ok", tools: 2 }])) });
     if (url.pathname === "/api/plugins") return json({ plugins: [] });
@@ -152,5 +157,55 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await ctx.close();
       });
     }
+  });
+
+  test(engine + ": the MCP router carries such a server for an agent that reads no reference", async (t) => {
+    assert(["chromium", "webkit"].includes(engine), "BROWSER must be chromium or webkit");
+    await loadI18N();
+    const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || "chromium" }));
+    t.after(() => browser.close());
+    const lang = "en";
+    const w = (key, vars) => tr(lang, key, vars);
+    // the router carries "hub"; "own" is kept as each agent's own entry
+    const servers = [
+      { name: "hub", transport: "http", url: "https://api.example.com/mcp", headers: { Authorization: "Bearer ${GH_TOKEN}" }, agents: [] },
+      { name: "own", transport: "http", url: "https://api.example.com/mcp", headers: { Authorization: "Bearer ${GH_TOKEN}" }, hub: "direct", agents: [] },
+    ];
+    const errors = [];
+    const ctx = await browser.newContext({ viewport: { width: 900, height: 1000 }, reducedMotion: "reduce" });
+    await ctx.addInitScript(() => { try { localStorage.setItem("magpie.libTab", "mcp"); } catch {} });
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(5000);
+    page.setDefaultNavigationTimeout(60000);
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.route("**/*", server(lang, servers, { mcpHub: true, hubPath: "/mcp/magpie/hub/" }));
+    await page.goto("http://magpie.test/");
+    await page.locator('button[data-view="library"]').click();
+    const v = page.locator("#view-library");
+    await v.locator(".lib-server").first().waitFor();
+    const row = (name) => v.locator(".lib-server").filter({ has: page.locator(".name", { hasText: new RegExp("^" + name) }) });
+    const why = w("{agent} can't read {ref} from its settings — given this server, the token would be written there as plain text", { agent: "Antigravity", ref: "${NAME}" });
+
+    // the router's: Antigravity can be given it; kept direct, it can't
+    assert.equal(await row("hub").locator('.lib-ag[data-agent="agy"]').getAttribute("aria-disabled"), null, "the router carries it, so Antigravity can be given it");
+    const own = row("own").locator('.lib-ag[data-agent="agy"]');
+    assert.equal(await own.getAttribute("aria-disabled"), "true", "a server kept direct is Antigravity's own entry");
+    assert.equal(await own.getAttribute("title"), why);
+
+    // the editor says the same
+    await row("hub").locator(".sub").click();
+    const sheet = page.locator("#modal .lib-editor");
+    await sheet.waitFor();
+    assert.equal(await sheet.locator('.lib-ag[data-agent="agy"]').getAttribute("aria-disabled"), null);
+    await page.keyboard.press("Escape");
+    await sheet.waitFor({ state: "detached" });
+    await row("own").locator(".sub").click();
+    await sheet.waitFor();
+    assert.equal(await sheet.locator('.lib-ag[data-agent="agy"]').getAttribute("aria-disabled"), "true");
+    await page.keyboard.press("Escape");
+    await sheet.waitFor({ state: "detached" });
+
+    assert.deepEqual(errors, []);
+    await ctx.close();
   });
 }

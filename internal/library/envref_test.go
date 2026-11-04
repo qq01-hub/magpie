@@ -388,3 +388,32 @@ func TestDshRefRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+// With the MCP router on, a server it carries is dialed by magpie, which
+// expands its ${NAME} there: an agent that reads no reference in its own
+// file is given it all the same (#1250). One kept direct is each agent's
+// own entry, and is refused as before.
+func TestEnvRefsThroughHub(t *testing.T) {
+	antigravity(t)
+	ok(t)(SetMCPHub(true))
+	defer func() { ok(t)(SetMCPHub(false)) }()
+	s := Server{Name: "docs", Transport: "http", URL: "https://example.com/mcp",
+		Headers: map[string]string{"Authorization": "Bearer ${DOCS_TOKEN}"}}
+	ok(t)(SaveServer("", s))
+	// agy reads no ${NAME}: its own entry for the server can't be written
+	if err := targetByID("agy").MCP.supports(&s); !errors.Is(err, errNoEnvRef) {
+		t.Fatalf("agy took the server itself: %v", err)
+	}
+	// the router carries it, so Turn all on gives it rather than leaving it out
+	ok(t)(EveryServerAgents([]string{"agy"}, true))
+	if l, err := load(); err != nil || !slices.Contains(l.server("docs").Agents, "agy") {
+		t.Fatalf("Turn all on left agy out: %v", err)
+	}
+	// kept direct it is agy's own entry again, so Turn all on leaves it out
+	ok(t)(ServerAgents("docs", nil))
+	ok(t)(ServerHub("docs", true))
+	ok(t)(EveryServerAgents([]string{"agy"}, true))
+	if l, _ := load(); slices.Contains(l.server("docs").Agents, "agy") {
+		t.Errorf("a direct server was given to agy: %v", l.server("docs").Agents)
+	}
+}
