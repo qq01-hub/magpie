@@ -103,22 +103,27 @@ func Repoint(from, to string) error { return repoint(from, to) }
 // repointed is the Windows Run value v opening to in place of from, with
 // its arguments kept; ok is false when v doesn't open from.
 func repointed(v, from, to string) (string, bool) {
-	v = strings.TrimSpace(v)
-	var exe, rest string
-	if strings.HasPrefix(v, `"`) {
-		i := strings.Index(v[1:], `"`)
-		if i < 0 {
-			return "", false
-		}
-		exe, rest = v[1:1+i], v[2+i:]
-	} else {
-		exe, rest, _ = strings.Cut(v, " ")
-		if rest != "" {
-			rest = " " + rest
-		}
-	}
+	exe, rest := runExe(v)
 	if exe == "" || !strings.EqualFold(filepath.Clean(exe), filepath.Clean(from)) {
 		return "", false
 	}
 	return `"` + to + `"` + rest, true
+}
+
+// runExe splits a Windows Run value into the program it opens and the rest,
+// which keeps its leading space; exe is "" when v names none.
+func runExe(v string) (exe, rest string) {
+	v = strings.TrimSpace(v)
+	if strings.HasPrefix(v, `"`) {
+		i := strings.Index(v[1:], `"`)
+		if i < 0 {
+			return "", ""
+		}
+		return v[1 : 1+i], v[2+i:]
+	}
+	exe, rest, _ = strings.Cut(v, " ")
+	if rest != "" {
+		rest = " " + rest
+	}
+	return exe, rest
 }

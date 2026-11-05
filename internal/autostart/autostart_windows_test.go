@@ -125,3 +125,31 @@ func TestEnabledWithNoMarkerIsOn(t *testing.T) {
 		t.Fatal("a Run value with no Startup apps marker reads as off")
 	}
 }
+
+// `magpie autostart on` run from the terminal build beside the app wrote a
+// Run value opening magpie-cli.exe with `tray`, which prints "this build has
+// no GUI" and exits at every sign-in. The app opening finds that value and
+// opens itself in its place; a value opening the app already, or a program
+// in another folder the user chose, is left.
+func TestBesideSelf(t *testing.T) {
+	self := `C:\Users\u\AppData\Local\Programs\magpie\magpie.exe`
+	cli := `C:\Users\u\AppData\Local\Programs\magpie\magpie-cli.exe`
+	for _, c := range []struct {
+		v, want string
+		ok      bool
+	}{
+		{`"` + cli + `" tray`, cli, true},
+		{`"C:\USERS\U\APPDATA\LOCAL\PROGRAMS\MAGPIE\MAGPIE-CLI.EXE" tray`, `C:\USERS\U\APPDATA\LOCAL\PROGRAMS\MAGPIE\MAGPIE-CLI.EXE`, true},
+		{`"` + self + `" tray`, "", false},
+		{`"C:\USERS\U\APPDATA\LOCAL\PROGRAMS\MAGPIE\magpie.exe" tray`, "", false},
+		{`"C:\Tools\magpie-cli.exe" tray`, "", false},
+		{`magpie-cli.exe tray`, "", false},
+		{`"` + cli, "", false},
+		{``, "", false},
+	} {
+		got, ok := besideSelf(c.v, self)
+		if got != c.want || ok != c.ok {
+			t.Errorf("besideSelf(%q) = %q, %v; want %q, %v", c.v, got, ok, c.want, c.ok)
+		}
+	}
+}

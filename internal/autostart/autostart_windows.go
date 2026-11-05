@@ -115,8 +115,36 @@ func disable() error {
 	return nil
 }
 
-// refresh: nothing an older magpie wrote here needs writing again
-func refresh() error { return nil }
+// refresh: a Run value that opens another program in the app's own folder
+// (magpie-cli.exe, whose `tray` has no GUI and exits) opens the app instead,
+// arguments kept. The value's name stays, so Task Manager's switch for it
+// does too, and no value is written when there was none.
+func refresh() error {
+	exe, err := self()
+	if err != nil {
+		return err
+	}
+	k, err := openRunKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE)
+	if err != nil {
+		if errors.Is(err, registry.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	v, err := readRunValue(k)
+	k.Close()
+	if err != nil {
+		if errors.Is(err, registry.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	from, ok := besideSelf(v, exe)
+	if !ok {
+		return nil
+	}
+	return repoint(from, exe)
+}
 
 // heldBack: nothing here is switched off apart from the record itself
 func heldBack() bool { return false }
