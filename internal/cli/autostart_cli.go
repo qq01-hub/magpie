@@ -15,6 +15,11 @@ func autostartCmd(args []string) error {
 	if len(args) == 1 {
 		switch args[0] {
 		case "on", "off":
+			if args[0] == "on" {
+				if err := autostartNeedsGUI(runtime.GOOS, hasGUI); err != nil {
+					return err
+				}
+			}
 			if err := autostart.Set(args[0] == "on"); err != nil {
 				return err
 			}
@@ -36,4 +41,16 @@ func autostartCmd(args []string) error {
 		fmt.Println("magpie doesn't open at login")
 	}
 	return nil
+}
+
+// autostartNeedsGUI refuses `magpie autostart on` from a build with no GUI
+// (magpie-cli, Docker): the record it writes opens this binary with `tray`,
+// which such a build can't open, so magpie would fail at every login while
+// the command said it opens. Android's record starts `serve` instead, which
+// needs none.
+func autostartNeedsGUI(goos string, gui bool) error {
+	if gui || goos == "android" {
+		return nil
+	}
+	return fmt.Errorf("this build of magpie has no GUI, so it can't open in the tray at login: run `magpie autostart on` with the magpie app instead, or turn on Open at login in its Settings")
 }
