@@ -135,7 +135,7 @@ func Collect() (*Bundle, error) {
 		b.Instructions.Sets[i].File = ""
 	}
 	for _, s := range l.sets() {
-		if text := setText(l.textPath(s.ID)); text != "" {
+		if text := l.setText(l.textPath(s.ID)); text != "" {
 			b.Texts[s.ID] = text
 		}
 	}
@@ -353,6 +353,16 @@ func readSkillsMax(dirs []string, perFile, all int64) []*CarriedSkill {
 // check refuses a bundle that would write outside the library: a name
 // that isn't one, a file's path that climbs out of its skill.
 func (b *Bundle) check() error {
+	if err := b.Instructions.Markers.check(); err != nil {
+		return err
+	}
+	for _, texts := range []map[string]string{b.Texts, b.Extra} {
+		for _, text := range texts {
+			if err := b.Instructions.Markers.effective().checkText(text); err != nil {
+				return err
+			}
+		}
+	}
 	for _, s := range b.Instructions.Sets {
 		if err := checkName("set", s.ID); err != nil {
 			return err
@@ -640,6 +650,9 @@ func Put(b *Bundle) (*Result, error) {
 	var plProblems, skProblems []Problem
 	res, err := change(func(l *Library) error {
 		fetch, gone, fetchS, plProblems, skProblems = nil, nil, nil, nil, nil
+		if err := l.checkMarkerFiles(b.Instructions.Markers.effective(), b.Instructions.Agents); err != nil {
+			return err
+		}
 		if err := os.MkdirAll(skillsDir(), 0o755); err != nil {
 			return err
 		}
@@ -814,7 +827,7 @@ func Put(b *Bundle) (*Result, error) {
 			}
 		}
 		l.Instructions = Instructions{Agents: slices.Sorted(slices.Values(orNone(b.Instructions.Agents))),
-			Sets: slices.Clone(b.Instructions.Sets), Active: b.Instructions.Active}
+			Sets: slices.Clone(b.Instructions.Sets), Active: b.Instructions.Active, Markers: b.Instructions.Markers}
 		for i := range l.Instructions.Sets {
 			s := &l.Instructions.Sets[i]
 			s.File = files[s.ID]

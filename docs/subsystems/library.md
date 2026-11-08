@@ -15,6 +15,27 @@ Pi's extensions and packages.
 
 ## Responsibilities and sources of truth
 
+Instruction text and block markers are edited together on the Instructions
+page. The active set supplies the shared Markdown; an agent's extra text is
+appended inside the same block. `Instructions.Markers` optionally replaces
+both HTML comment lines for every agent switched on. Each must be a distinct,
+nonempty single comment line of at most 512 bytes; an omitted field keeps the
+current setting and an empty pair restores the original markers.
+`InstructionsView.Markers` returns the effective pair.
+
+`Applied.InstrMarkers` keeps each agent's last written pair until its next
+successful sync, including agents in stopped WSL distros. Sync recognizes
+the original, current and still-applied pairs, replaces the existing block
+in place and backs up the file first. A marker-only change preserves manual
+edits inside the block; a later library text change replaces them as before.
+Marker lines must not occur in instruction text or collide with an agent's
+personal text. Invalid changes are refused before instruction files are
+written. Backup and setup sync carry the marker setting in `Instructions`,
+while each machine retains its own `Applied` record.
+See [`instruction_markers.go`](../../internal/library/instruction_markers.go),
+`syncInstructions` in [`instructions.go`](../../internal/library/instructions.go)
+and [`instruction_markers_test.go`](../../internal/library/instruction_markers_test.go).
+
 | Part | Responsibility | Source |
 | --- | --- | --- |
 | library.json | `Library` holds the instruction sets, the MCP servers, the skills, the projects, skill groups and copy settings. `Applied` records what magpie last wrote into each agent, so it only ever takes away its own. The instruction texts and skill folders live under `Dir` (`library/` in magpie's config folder). A project's `claudePlugins` and `pi` are read in another build's shapes too (`Project.UnmarshalJSON`; jinpwng, #7282): a map of plugin id to on (true in the list, false left out, as magpie turns on only) and a map of Pi source to its agents (some: "on", none: "off") or to a boolean. A read changes nothing; the first write keeps the bytes it had as `library.json.before-reshape` (`reshapedCopy`; one that can't be made stops the write), then writes magpie's shape. Any other shape still fails the read, and nothing is written over it (`TestProjectReadsOtherShapes`). An older build's `pi` keyed by category (`{"package": [...], "extension": [...]}` with `piOff`, `readPiCategories`) is read as its sources: each package source on, or off when `piOff` names it, and an entry already in the project's `.pi/settings.json` is adopted as written (`piFromOld`, a `PiRec` with `Orig`), so its own line stays and only an on/off change rewrites it. A category magpie has no place for (an `extension`'s file) is kept as `PiNotCarried`, shown in the project's Pi packages as Not carried and in `magpie library project pi`, and written nowhere. v0.1.4702 read that shape as Pi sources named "package" and "extension" and wrote those literals into the project's and its worktrees' `.pi/settings.json`; a load with such literals takes them back out (`dropPiStrays`, `piStrays` forces the resync) and reads the real sources again from `library.json.before-reshape` when it has them (`strayPiBack`; `TestProjectReadsPiByCategory`, `TestProjectPiStraysTakenOut`). Not carried: r11's own claudeWritten and explicit-false ownership records. | [`library.go`](../../internal/library/library.go), [`project_shapes.go`](../../internal/library/project_shapes.go) |
