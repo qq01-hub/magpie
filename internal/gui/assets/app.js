@@ -14752,7 +14752,7 @@ function capMark(track, w, cap) {
 }
 // a number typed in a pill: Enter or blur saves, Escape keeps
 const capOf = (v) => { v = parseInt(v.replace("%", ""), 10); return v >= 1 && v <= 99 ? v : null; };
-function pillNumber(at, val, ph, cls, label, parse, bad, own, set) {
+function pillNumber(at, val, ph, cls, label, parse, bad, own, set, unchanged = null) {
   const i = input(val, ph, "text");
   i.className = "rename-in " + cls;
   i.inputMode = "numeric";
@@ -14763,7 +14763,7 @@ function pillNumber(at, val, ph, cls, label, parse, bad, own, set) {
     done = true;
     const s = i.value.trim(), v = parse(s);
     if (save && s && v == null) { status(bad, "err"); renderProviders(); return; }
-    if (save && s && v !== own) set(v);
+    if (save && s && (unchanged ? !unchanged(v) : v !== own)) set(v);
     else renderProviders();
   };
   i.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") finish(true); else if (e.key === "Escape") finish(false); };
