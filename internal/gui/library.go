@@ -995,6 +995,14 @@ func libraryRoutes(mux *http.ServeMux, w Windows) {
 				// removed from its source: the page shows it so, not a failure
 				res, err = &library.Result{Changed: []string{}, Problems: []library.Problem{}, Gone: []string{gone.Name}}, nil
 			}
+		case "skills/update-from-lock":
+			// the skills CLI's lock names it, its folder's stamps no longer
+			// prove it: the page asks first, this takes the lock's word
+			if src, ok := library.SkillLockCandidate(in.Name); ok {
+				res, err = library.UpdateSkillFrom(in.Name, in.Replace, &src)
+			} else {
+				res, err = nil, fmt.Errorf("the skills CLI's lock doesn't name %s as one of its own", in.Name)
+			}
 		case "skills/remove-gone":
 			res, err = library.RemoveGoneSkillsHow(in.Names, !in.NoBackup)
 		case "skills/update-all":
