@@ -1924,6 +1924,15 @@ func createSkill(name, description string, agents []string, body string, files m
 // an *EditedError unless replace is set, and then the changed version is
 // kept with the backups (#1449).
 func UpdateSkill(name string, replace bool) (*Result, error) {
+	return UpdateSkillFrom(name, replace, nil)
+}
+
+// UpdateSkillFrom is UpdateSkill for one the skills CLI's lock names:
+// from is the lock's say-so (SkillLockCandidate's), taken in when the
+// caller has put it to the user (the CLI's --from-lock). The skill's
+// source becomes the lock's, github, and it updates from there as the
+// library's own from then on (#4645).
+func UpdateSkillFrom(name string, replace bool, from *Source) (*Result, error) {
 	mu.Lock()
 	l, err := load()
 	mu.Unlock()
@@ -1934,7 +1943,21 @@ func UpdateSkill(name string, replace bool) (*Result, error) {
 	if s == nil {
 		return nil, fmt.Errorf("no skill called %s", name)
 	}
-	f := &fetcher{}
+	var confirmedLock lockEntry
+	var confirmedDir, confirmedHome string
+	if from != nil {
+		candidate, ok := lockCandidate(s)
+		if !ok || candidate != *from {
+			return nil, fmt.Errorf("the skills CLI's lock no longer confirms %s from that repository", name)
+		}
+		from = &candidate
+		confirmedLock = (&tracer{}).lock()[name]
+		confirmedDir = realDir(skillDir(name))
+		if s.Home != nil {
+			confirmedHome = s.Home.Dir
+		}
+	}
+	f := &fetcher{adopt: from}
 	defer f.clean()
 	if edited, _ := l.editState(s, Targets()); edited && !replace {
 		return nil, editedError(s)
@@ -1953,6 +1976,20 @@ func UpdateSkill(name string, replace bool) (*Result, error) {
 	same := false
 	res, err := change(func(l *Library) error {
 		targets := Targets()
+		if from != nil {
+			current := l.skill(name)
+			candidate, ok := lockCandidate(current)
+			home := ""
+			if current != nil && current.Home != nil {
+				home = current.Home.Dir
+			}
+			if !ok || candidate != *from || (&tracer{}).lock()[name] != confirmedLock ||
+				home != confirmedHome || realDir(skillDir(name)) != confirmedDir ||
+				(current.Source == nil) != (s.Source == nil) ||
+				current.Source != nil && *current.Source != *s.Source {
+				return fmt.Errorf("%s changed its lock or folder source while it was fetched; confirm it again", name)
+			}
+		}
 		if s := l.skill(name); s != nil && !replace {
 			// changed while it was fetched
 			if edited, _ := l.editState(s, targets); edited {
@@ -2093,9 +2130,10 @@ func updatable(s *Skill) bool {
 // elsewhere in it is fetched on its own: read from the first folder, it
 // would look removed there (goneFrom).
 type fetcher struct {
-	mu   sync.Mutex
-	got  map[string]*fetched
-	dirs []string
+	mu    sync.Mutex
+	got   map[string]*fetched
+	dirs  []string
+	adopt *Source // the skills CLI's lock's say-so, taken in when asked (--from-lock)
 }
 
 type fetched struct {
@@ -2160,7 +2198,13 @@ func (f *fetcher) prepare(s *Skill) (*skillUpdate, error) {
 	if !src.remote() {
 		// one CC Switch installed from GitHub becomes the library's own,
 		// fetched from there, leaving CC Switch's folder as it is
-		o, ok := ccSwitchOrigin(s)
+		var o Source
+		ok := f.adopt != nil
+		if ok {
+			o = *f.adopt
+		} else {
+			o, ok = ccSwitchOrigin(s)
+		}
 		if !ok {
 			// one the skills CLI installed does too, fetched from where
 			// its lock says it came (#4645)
