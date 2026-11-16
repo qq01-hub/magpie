@@ -113,12 +113,59 @@ type BiliView struct {
 
 var biliMu sync.Mutex
 
-// biliPath is bili's, "" when it isn't installed: on PATH, or in a folder
-// a user's tools are installed in (proc.FindTool: npm -g's, with ~/.local
-// as its prefix where the documented install puts it, bun's including a
-// BUN_INSTALL), which may not be on magpie's PATH yet. On Windows npm's
-// shim is bili.cmd and bun's is bili.exe.
-var biliPath = func() string { return proc.FindTool("bili") }
+// biliPath is bili's, "" when it isn't installed: on PATH, or in a folder a
+// user's tools are installed in (proc.FindTools: npm -g's, with ~/.local as
+// its prefix where the documented install puts it, bun's including a
+// BUN_INSTALL), which may not be on magpie's PATH yet. On Windows npm's shim
+// is bili.cmd and bun's is bili.exe.
+//
+// A program named bili isn't bili: bilibili-cli installs one too, and that
+// one answered `bili plugin list` "No such command 'plugin'", so the card
+// read "magpie couldn't read which agents have it" (0.1.3960). Only the one
+// whose --version is bili's is taken (biliOwn).
+var biliPath = func() string {
+	if p := proc.FindTool("bili"); p != "" && biliOwn(p) {
+		return p
+	}
+	for _, p := range proc.FindTools("bili") {
+		if biliOwn(p) {
+			return p
+		}
+	}
+	return ""
+}
+
+// biliOwn is whether the program at p is billion-context's bili: its
+// --version says a version where bili's does ("0.1.215 (4d2382bd5)"), and
+// another tool's says its own ("bili, version 0.6.2" is bilibili-cli's).
+// Kept by the program's size and time, as proc keeps a version.
+func biliOwn(p string) bool {
+	st, err := os.Stat(p)
+	if err != nil {
+		return false
+	}
+	key := fmt.Sprintf("%s\x00%d\x00%d", p, st.Size(), st.ModTime().UnixNano())
+	biliOwned.Lock()
+	own, ok := biliOwned.m[key]
+	biliOwned.Unlock()
+	if ok {
+		return own
+	}
+	out, err := biliRun(p, nil, 10*time.Second, "--version")
+	own = err == nil && biliVersion(out) != ""
+	biliOwned.Lock()
+	if biliOwned.m == nil {
+		biliOwned.m = map[string]bool{}
+	}
+	biliOwned.m[key] = own
+	biliOwned.Unlock()
+	return own
+}
+
+var biliOwned = struct {
+	sync.Mutex
+	m map[string]bool
+}{}
 
 // biliInstaller is billion-context's documented install: npm's global
 // install with ~/.local as the prefix, so it needs no administrator; on
