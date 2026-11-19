@@ -20437,15 +20437,7 @@ function renderSettings() {
     $("#gpuSegs").replaceChildren(gpu.env?.length ? "" : segs([["off", t("Off")], ["on", t("On")]], (s.gpuRendering ?? gpu.auto) ? "on" : "off",
       (v) => savePrefs({ ...keep, gpuRendering: (v === "on") === gpu.auto ? null : v === "on" })));
   }
-  // the display kept on too (#975)
-  // its line says what it does, index.html's data-on or data-display;
-  // data-en keeps it on a language change
-  const awakeSub = $("#keepAwakeRow .sub"), aw = awakeSub.dataset;
-  aw.en = aw[s.keepAwake && s.keepAwakeDisplay ? "display" : "on"];
-  awakeSub.textContent = t(aw.en);
-  $("#keepAwakeSegs").replaceChildren(segsSay(segs([["off", t("Off")], ["on", t("On")], ["display", t("Screen on too")]],
-    !s.keepAwake ? "off" : s.keepAwakeDisplay ? "display" : "on",
-    (v) => savePrefs({ ...keep, keepAwake: v !== "off", keepAwakeDisplay: v === "display" })), [t(aw.on), t(aw.on), t(aw.display)]));
+  window.renderAwakePrefs ? renderAwakePrefs(s) : import("./awakeprefs.js").then(() => renderAwakePrefs(prefs), () => {});
   // the gateway paused (me2seeks on X): agents disconnected and nothing
   // listening, without quitting magpie (gatewaypause.go)
   $("#gatewayPauseSegs").replaceChildren(segs([["on", t("On")], ["paused", t("Paused")]], s.gatewayPaused ? "paused" : "on",

@@ -37,6 +37,15 @@ type Busy struct {
 // Any is whether there is anything in flight.
 func (b Busy) Any() bool { return b.Requests > 0 || b.Tools > 0 }
 
+// AwakeState is the state the desktop or web host checks when it owns the
+// awake watcher. It is idle when s is nil.
+func (s *Server) AwakeState() awake.State {
+	if s == nil {
+		return awake.State{}
+	}
+	return s.awakeState()
+}
+
 // Busy says what is in flight at the gateway now.
 func (s *Server) Busy() Busy {
 	b := Busy{Requests: int(s.inFlight.Load()), Tools: s.subscription.parked(), Bridge: int(s.bridgeInFlight.Load())}
