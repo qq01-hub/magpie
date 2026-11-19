@@ -567,6 +567,10 @@ type Call struct {
 
 // Server is the gateway.
 type Server struct {
+	// AwakeManagedByHost lets the desktop or web process keep its awake
+	// settings applied across gateway pauses and restarts. Set before serving.
+	AwakeManagedByHost bool
+
 	client *http.Client
 	// videoHolds are the videos whose vendor asked to wait before their
 	// status is asked again (video_busy.go)
@@ -1059,18 +1063,12 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 	defer releaseServing()
 	// and keeps macOS from App Napping the process the agents wait on (#6261)
 	defer awake.NoNap()()
-	// and, when settings say to, keeps the computer awake while agents work
-	bg.Go("awake.Keep", func() {
-		awake.Keep(ctx, func() awake.Level {
-			switch set := settings.Load(); {
-			case !set.KeepAwake:
-				return awake.Off
-			case set.KeepAwakeDisplay:
-				return awake.Display
-			}
-			return awake.System
-		}, s.awakeState)
-	})
+	// and, when settings say to, keeps the computer awake while agents work.
+	// The desktop or web host owns the watcher when it is present, so a
+	// gateway pause or restart does not interrupt a continuous hold.
+	if !s.AwakeManagedByHost {
+		bg.Go("awake.Run", func() { awake.Run(freshCtx, s.AwakeState) })
+	}
 	// and, on Windows, serves WSL distros under NAT at Windows' address on
 	// their network (wsl.go)
 	bg.Go("serveWSL", func() { s.serveWSL(ctx, srv) })
