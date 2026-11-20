@@ -3610,6 +3610,11 @@ the row of the entry that id reaches, with its label, under the bare id.
   agent's hidden models), since `GroupFor` takes `glm-5.2` to the group
   before `Resolve` either way. Before, such a group stayed `group/glm-5.2`
   under Only (小八 on Discord, v0.1.4377).
+- To make an existing user group the route for a client's bare model id,
+  set the group id to that model id, for example
+  `magpie group set atg-argon-pool id=gemini-4-argon`. A request for
+  `gemini-4-argon` then reaches `group/gemini-4-argon`; a request that names
+  a provider or an explicit `group/…` reference keeps that explicit route.
 - The target must be in the list shown: a gateway key held to some models
   sees only the bare ids that reach one of its models, so a key held to
   `b/*` doesn't see `glm-5.3` that would go to `a`.
