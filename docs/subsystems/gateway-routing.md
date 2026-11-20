@@ -707,6 +707,37 @@ the key's leaves the call as asked, with a log line (`compactRefused`).
   `TestUnroutedMaskingNotCutOff`, `TestUnroutedSlotWaitNotCutOff`,
   `TestUnroutedMostLeavesOutMasking`, `TestMaskingModelWaitNotCutOffAtMost`.
 
+## IdeaLab Gemini tool compatibility
+
+On the Chat endpoint at `idealab.alibaba-inc.com`, Gemini models keep tool-schema
+`anyOf` and `oneOf` nodes without an inferred `type` beside them. The nested
+branches are still typed as usual. Adding `type: array` beside a nullable array
+union leaves `items` inside its array branch; IdeaLab then rejects it as
+`parameters.properties[read_paths].items: missing field`. This uses the same
+union-preservation path as Copilot Gemini and does not flatten nullable schemas.
+Other hosts and non-Gemini models retain their existing behavior.
+
+That endpoint also requires a thought signature on historical tool calls. Chat
+passthrough and translated Responses/Anthropic requests return signatures the
+same provider gave them, and use the existing
+`skip_thought_signature_validator` for unsigned history, including calls made by
+another model. IdeaLab reads a call's direct `thoughtSignature` or
+`thought_signature`, not Google's nested `extra_content.google.thought_signature`.
+Its replies use the direct camel-case field, which is retained in the call ID
+for clients that keep no signature field. Requests to that endpoint copy the
+canonical signature onto the call's direct `thoughtSignature` field. This does
+not enable `thinking_config`: the endpoint's support
+for that separate option has not been established. Signatures remain scoped to
+the provider that supplied them.
+
+`TestIdeaLabGeminiToolUnions` holds nullable array and nested integer unions to
+their original shape on all three client routes, with unrelated-host and model
+controls. `TestIdeaLabGeminiUnsignedHistory` holds the same routes to the
+signature requirement without changing the call/result IDs or adding
+`thinking_config`.
+`TestIdeaLabGeminiSignatureRoundTrip` checks signed tool turns on all three
+routes, streamed and whole, against IdeaLab's observed direct signature format.
+
 ## A route group held to chosen accounts
 
 A routing group may be held to some accounts of a provider (`Group.Accounts`,

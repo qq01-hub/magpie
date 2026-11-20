@@ -184,6 +184,23 @@ func googleExtra(sig string) map[string]any {
 	return map[string]any{"google": map[string]any{"thought_signature": sig}}
 }
 
+func chatSignature(extra, snake, camel json.RawMessage) string {
+	if signature := googleSignature(extra); signature != "" {
+		return signature
+	}
+	for _, raw := range []json.RawMessage{snake, camel} {
+		var signature string
+		if json.Unmarshal(raw, &signature) == nil && signature != "" {
+			return signature
+		}
+	}
+	return ""
+}
+
+func geminiSignedHistory(host, model string) bool {
+	return geminiCompat(host, model) || host == ideaLabHost && geminiNamed(model)
+}
+
 // chatCallSignatures is a Chat request relayed as it is to provider by
 // with the signatures off its call ids: for Gemini (gemini) each call has
 // its own in extra_content, or skip_thought_signature_validator in a turn
@@ -193,7 +210,7 @@ func googleExtra(sig string) map[string]any {
 // does any when keep is false (signatureRefused: asked again without).
 func chatCallSignatures(body []byte, gemini bool, by string, keep bool) []byte {
 	signed := bodyHas(body, sigMark)
-	if !signed && !(gemini && bodyHas(body, `"tool_calls"`)) {
+	if !signed && !(gemini && bodyHas(body, `"tool_calls"`)) && !bodyHasBytes(body, thoughtSignatureField) && !bodyHasBytes(body, geminiSignatureField) {
 		return body
 	}
 	return editMessages(body, []string{"tool_calls", "tool_call_id"}, func(m map[string]json.RawMessage) bool {
@@ -221,15 +238,17 @@ func chatCallSignatures(body []byte, gemini bool, by string, keep bool) []byte {
 				c["id"], _ = marshalPlain(own)
 				changed = true
 			}
-			if s := googleSignature(c["extra_content"]); s != "" {
+			if s := chatSignature(c["extra_content"], c["thought_signature"], c["thoughtSignature"]); s != "" {
 				sig = s
 			}
 			if sig != "" && (!keep || foreignSignature(sig, by)) {
 				// another provider's, or one turned away: the call goes
 				// as one this provider didn't sign
 				sig = ""
-				if googleSignature(c["extra_content"]) != "" {
+				if chatSignature(c["extra_content"], c["thought_signature"], c["thoughtSignature"]) != "" {
 					delete(c, "extra_content")
+					delete(c, "thought_signature")
+					delete(c, "thoughtSignature")
 					changed = true
 				}
 			}
@@ -341,7 +360,7 @@ func (t *sigTidy) flush() []byte {
 }
 
 func (t *sigTidy) lines(b []byte) []byte {
-	if !bodyHasBytes(b, thoughtSignatureField) {
+	if !bodyHasBytes(b, thoughtSignatureField) && !bodyHasBytes(b, geminiSignatureField) {
 		return append([]byte(nil), b...)
 	}
 	var out []byte
@@ -354,7 +373,7 @@ func (t *sigTidy) lines(b []byte) []byte {
 		}
 		body := bytes.TrimRight(line, "\r\n")
 		data, ok := bytes.CutPrefix(body, []byte("data:"))
-		if !ok || !bodyHasBytes(data, thoughtSignatureField) {
+		if !ok || !bodyHasBytes(data, thoughtSignatureField) && !bodyHasBytes(data, geminiSignatureField) {
 			out = append(out, line...)
 			continue
 		}
@@ -372,7 +391,7 @@ func (t *sigTidy) lines(b []byte) []byte {
 // carrying their signatures, noted as provider by's, and whether there
 // was one.
 func signReply(data []byte, by string) ([]byte, bool) {
-	if !bodyHasBytes(data, thoughtSignatureField) {
+	if !bodyHasBytes(data, thoughtSignatureField) && !bodyHasBytes(data, geminiSignatureField) {
 		return nil, false
 	}
 	var reply map[string]json.RawMessage
@@ -396,7 +415,7 @@ func signReply(data []byte, by string) ([]byte, bool) {
 			}
 			signed := false
 			for _, call := range calls {
-				sig := googleSignature(call["extra_content"])
+				sig := chatSignature(call["extra_content"], call["thought_signature"], call["thoughtSignature"])
 				if sig == "" {
 					continue
 				}
@@ -504,7 +523,7 @@ var signatureRefused = lazyre.New(`(?i)\b(invalid|corrupted) thought signature`)
 // Gemini's signatures there: Gemini's own API (Vertex AI, AI Studio, Code
 // Assist) or its OpenAI-compatible one.
 func signaturesReach(p provider.Provider, to provider.Protocol, model string) bool {
-	return to == provider.Gemini || to == provider.CodeAssist || p.IsVertex() || to == provider.Chat && geminiCompat(p.VendorHost(), model)
+	return to == provider.Gemini || to == provider.CodeAssist || p.IsVertex() || to == provider.Chat && geminiSignedHistory(p.VendorHost(), model)
 }
 
 // signsOwn says req, built for chat completions to provider by, carries
