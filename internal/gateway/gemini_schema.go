@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/tidwall/gjson"
+	"github.com/yetone/magpie/internal/provider"
 )
 
 // geminiToolTypes is body with a type written into each schema of its
@@ -39,6 +40,12 @@ import (
 // which takes JSON Schema whole, and Antigravity its own cut-down schema
 // (plainSchema), so a Gemini-shaped body isn't walked.
 func geminiToolTypes(body []byte) []byte { return geminiTypes(body, false) }
+
+const ideaLabHost = "idealab.alibaba-inc.com"
+
+func ideaLabGemini(p provider.Provider, to provider.Protocol, body []byte) bool {
+	return to == provider.Chat && provider.HostOf(p.Base(to)) == ideaLabHost && geminiNamed(gjson.GetBytes(body, "model").String())
+}
 
 // geminiTypes is geminiToolTypes, with keepUnions leaving a union node
 // (anyOf or oneOf) without the type written beside it: Copilot's Gemini

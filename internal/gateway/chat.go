@@ -34,7 +34,9 @@ type cToolCall struct {
 	} `json:"function"`
 	// Gemini's OpenAI-compatible API gives a call's thought signature
 	// here, and wants it back (gemini_signature.go)
-	ExtraContent json.RawMessage `json:"extra_content,omitempty"`
+	ExtraContent     json.RawMessage `json:"extra_content,omitempty"`
+	ThoughtSignature json.RawMessage `json:"thought_signature,omitempty"`
+	CamelSignature   json.RawMessage `json:"thoughtSignature,omitempty"`
 }
 
 type cRequest struct {
@@ -188,7 +190,7 @@ func readChat(body []byte, facts bool) (*Request, error) {
 			msg.Parts = append(msg.Parts, chatParts(m.Content)...)
 			for _, tc := range m.ToolCalls {
 				msg.Parts = append(msg.Parts, Part{Kind: ToolCall, ID: tc.ID, Name: tc.Function.Name, Args: parseArgs(tc.Function.Arguments),
-					Signature: googleSignature(tc.ExtraContent)})
+					Signature: chatSignature(tc.ExtraContent, tc.ThoughtSignature, tc.CamelSignature)})
 			}
 			r.Messages = append(r.Messages, msg)
 		case "tool":
@@ -490,7 +492,7 @@ func buildChat(r *Request, model, host string, rejectTemp bool) []byte {
 	inlineThink := strings.HasSuffix(host, "minimax.io") || strings.HasSuffix(host, "minimaxi.com") || strings.HasSuffix(host, "minimax.cn")
 	// Gemini wants each step's thought signature back on its first call
 	// (#687), and one it can't check for a step it didn't sign
-	gemini := geminiCompat(host, model)
+	gemini := geminiSignedHistory(host, model)
 	// A tool message holds text only, so the images tools returned go to
 	// the model in a user message after the tool messages, as the start of
 	// the user's own message when one comes next: some models' chat
@@ -1723,7 +1725,7 @@ func (d *chatDecoder) toolCall(idx int, tc cToolCall, emit func(Event)) {
 	}
 	// a call Gemini signed goes to the client with an id carrying the
 	// signature, which comes back with it
-	sent := signedID(tc.ID, googleSignature(tc.ExtraContent))
+	sent := signedID(tc.ID, chatSignature(tc.ExtraContent, tc.ThoughtSignature, tc.CamelSignature))
 	if d.tool >= 0 && (!d.toolDone || len(d.held) > 0) {
 		h := &heldCall{index: idx, id: tc.ID, sent: sent, name: tc.Function.Name}
 		h.args.WriteString(args)
