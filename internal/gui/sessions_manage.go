@@ -164,7 +164,9 @@ func sessionManageRoutes(mux *http.ServeMux, w Windows) {
 			Recorded bool `json:"recorded"`
 			// Reads: which agents' own sessions magpie may read; the page
 			// asks first when nothing is decided (asked false)
-			Reads readsJSON `json:"reads"`
+			Reads           readsJSON            `json:"reads"`
+			Carryovers      []sessions.Carryover `json:"carryovers,omitempty"`
+			CarryoversError bool                 `json:"carryoversError,omitempty"`
 		}{Reads: readsNow(), Agents: []manageAgentJSON{}, Sessions: []managedJSON{}, Terminal: runtime.GOOS == "darwin" && !isWeb(w),
 			Trash: trashJSON(looks), TrashDir: tilde(sessions.TrashDir()), Recording: settings.Shared().GatewayConversations,
 			Recorded: sessions.HasGatewayConversations()}
@@ -288,6 +290,11 @@ func sessionManageRoutes(mux *http.ServeMux, w Windows) {
 					out.Agents[i].Count = len(out.Sessions)
 				}
 			}
+		}
+		if !out.Reads.Gateway {
+			tasks, err := sessions.CrossDayCarryovers(time.Now())
+			out.Carryovers = tasks
+			out.CarryoversError = err != nil
 		}
 		writeJSON(rw, out)
 	})

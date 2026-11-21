@@ -713,6 +713,25 @@ See `usage-quota-table.test.cjs`, `usage-table-groups.test.cjs`,
 `usage-table-lengths.test.cjs`, `usage-table-checkin.test.cjs` and
 `TestWithWindowPeriods`.
 
+### Unfinished tasks in Sessions
+
+Agents can explicitly record a task at a checkpoint with
+`magpie sessions task set <agent:id> <task-key> <title> <next-step>`.
+Use the same key to edit the title or next step, and
+`magpie sessions task done <agent:id> <task-key>` to close it. Use the
+exact session ID shown by Sessions. The local task file is separate from
+transcripts. A completed task is removed, and writing its key again opens
+it with a new starting date. Silence or inactivity in a transcript does
+not create or close a task.
+
+When Sessions loads, [the manage response](../../internal/gui/sessions_manage.go)
+includes tasks reported before today's local midnight, for agents whose
+session reads are allowed. The page groups them by agent and opens the
+original conversation with its existing transcript reader. Gateway-only
+mode omits this section. Reopen Sessions to pick up changes written by the
+CLI. See [the task store](../../internal/sessions/carryover.go) and the
+`sessions-carryovers.test.cjs` browser test.
+
 ### The Sessions page's folders
 
 The Sessions page lists an agent's project folders as one list, newest
