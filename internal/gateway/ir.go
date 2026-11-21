@@ -187,8 +187,10 @@ type Tool struct {
 
 // Request is a call to a model, whichever API it arrived in.
 type Request struct {
-	threadRule     bool
-	nativeRuleTurn string
+	threadRuleKey     string
+	nativeRuleTurn    string
+	priorSessionRules map[string]sessionRule
+	sessionRules      map[string]sessionRule
 	// clientCache is non-nil only for a request read with its client's
 	// marks: the Claude bridge's explicit opt-in, and a Messages ask
 	// translated to an Anthropic upstream (parseTranslated, #4571).

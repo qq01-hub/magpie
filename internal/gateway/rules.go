@@ -10,6 +10,7 @@ import (
 	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -171,12 +172,12 @@ type turnRule struct {
 	ruleIntent string
 	// by is the model that answered the conversation last, whose vendor
 	// holds its cache (ruleAnswered)
-	by     answeredBy
-	effort string // the reasoning it picked for the turn
-	wanted string // what it would have picked, kept from (RuleHit.Wanted)
+	by         answeredBy
+	effort     string // the reasoning it picked for the turn
+	wanted     string // what it would have picked, kept from (RuleHit.Wanted)
 	nativeTurn string
 	asked      string
-	useEffort  string
+	config     string
 	// answered is when the vendor last answered the conversation: its
 	// cache of it is read from then (ruleAnswered)
 	answered time.Time
@@ -187,6 +188,18 @@ type turnRule struct {
 	// cold is how long the vendor that answered last keeps the
 	// conversation cached unread (coldAfter); 0 is cacheCold
 	cold time.Duration
+}
+
+// sessionRule is the decision on the last successful reply for one group's
+// rules. Config and Turn are hashes, so a changed rule or turn can't reuse it.
+type sessionRule struct {
+	Config string `json:"config"`
+	Turn   string `json:"turn,omitempty"`
+	Asked  string `json:"asked,omitempty"`
+	N      int    `json:"n,omitempty"`
+	Intent string `json:"intent,omitempty"`
+	Pick   string `json:"pick,omitempty"`
+	Wanted string `json:"wanted,omitempty"`
 }
 
 var turnRules = struct {
@@ -279,13 +292,47 @@ func ruleFor(key string, g provider.Group, ms []provider.Member, req *Request, a
 	if had && now.Sub(tr.at) > stickKeep {
 		had = false
 	}
+	asked := q.Effort
+	if asked == "" && q.Thinking {
+		asked = "on"
+	}
+	var rulePath, config string
+	var prior sessionRule
+	if req.threadRuleKey != "" {
+		rulePath = strings.TrimPrefix(key, req.threadRuleKey)
+		prior = req.priorSessionRules[rulePath]
+		b, err := json.Marshal(struct {
+			Rules              []provider.Rule
+			Effort, Classifier string
+			IntentSure         *float64
+		}{g.Rules, g.Effort, g.Classifier, g.IntentSure})
+		if err == nil {
+			config = fmt.Sprintf("%x", sha256.Sum256(b))
+		}
+		if had && tr.config != config {
+			tr, had, within = turnRule{}, false, false
+		}
+		if !had && prior.Config != "" {
+			switch {
+			case prior.Config != config || prior.Asked != asked:
+				within = false
+			case req.nativeRuleTurn != "" && prior.Turn == req.nativeRuleTurn && prior.N >= 0 && prior.N <= len(g.Rules):
+				tr = turnRule{turn: turn, n: prior.N, at: now, intent: prior.Intent, effort: prior.Pick,
+					wanted: prior.Wanted, nativeTurn: prior.Turn, asked: prior.Asked, config: config}
+				if prior.N > 0 {
+					tr.use = g.Rules[prior.N-1].Use
+				}
+				had = true
+			}
+		}
+	}
 	if had && tr.input > q.Tokens {
 		q.Tokens = tr.input // what the vendor counted last, a floor: the conversation only grew since
 	}
 	if slices.ContainsFunc(g.Rules, provider.Rule.ByFolder) {
 		q.Folder = workDir(req)
 	}
-	hit := &RuleHit{Turn: turn, Tokens: q.Tokens, Images: q.Images, Effort: q.Effort, Folder: q.Folder, Bare: len(g.Rules) == 0}
+	hit := &RuleHit{Turn: turn, Tokens: q.Tokens, Images: q.Images, Effort: asked, Folder: q.Folder, Bare: len(g.Rules) == 0}
 	defer func() {
 		// whatever put a member first, the rules after it that match too
 		// say who comes next
@@ -294,15 +341,15 @@ func ruleFor(key string, g provider.Group, ms []provider.Member, req *Request, a
 			if hit.N <= len(g.Rules) {
 				hit.UseEffort = g.Rules[hit.N-1].UseEffort // and how hard it asks it to think
 			}
-			hit.keepSession = req.threadRule && had && !hit.Compact && !hit.Grown &&
-				tr.asked == hit.Effort && tr.n == hit.N && tr.use == hit.Use && tr.useEffort == hit.UseEffort
+		}
+		if hit != nil && config != "" && !hit.Compact && !hit.Waits {
+			hit.keepSession = !hit.Grown && prior.Config == config && prior.Asked == asked && prior.N == hit.N
+			req.sessionRules[rulePath] = sessionRule{Config: config, Turn: req.nativeRuleTurn, Asked: asked,
+				N: hit.N, Intent: q.Intent, Pick: hit.Pick, Wanted: hit.Wanted}
 		}
 	}()
-	if hit.Effort == "" && q.Thinking {
-		hit.Effort = "on"
-	}
 	sameNativeTurn := req.nativeRuleTurn != "" && req.nativeRuleTurn == tr.nativeTurn
-	if req.threadRule && had {
+	if req.threadRuleKey != "" && had {
 		if tr.asked != hit.Effort {
 			within = false
 		} else if sameNativeTurn {
@@ -365,7 +412,7 @@ func ruleFor(key string, g provider.Group, ms []provider.Member, req *Request, a
 		if grown, ok := outgrown(g, ctx, hit, q); ok {
 			hit = grown
 			turnRules.m[key] = turnRule{turn: turn, use: hit.Use, n: hit.N, at: now, input: tr.input, intent: q.Intent, by: tr.by, effort: tr.effort, wanted: tr.wanted, answered: tr.answered, size: size, hour: tr.hour, cold: tr.cold,
-				nativeTurn: req.nativeRuleTurn, asked: hit.Effort, useEffort: g.Rules[hit.N-1].UseEffort}
+				nativeTurn: req.nativeRuleTurn, asked: asked, config: config}
 			return hit
 		}
 		if had {
@@ -485,14 +532,8 @@ func ruleFor(key string, g provider.Group, ms []provider.Member, req *Request, a
 		// answered while the classifier was asked
 		input, answered, hour, cold, by = cur.input, cur.answered, cur.hour, cur.cold, cur.by
 	}
-	next := turnRule{turn: turn, use: hit.Use, n: hit.N, at: now, input: input, intent: q.Intent, ruleIntent: ruleIntent, by: by, effort: hit.Pick, wanted: hit.Wanted, answered: answered, size: size, hour: hour, cold: cold}
-	if req.threadRule {
-		next.nativeTurn, next.asked = req.nativeRuleTurn, hit.Effort
-		if hit.N > 0 {
-			next.useEffort = g.Rules[hit.N-1].UseEffort
-		}
-	}
-	turnRules.m[key] = next
+	turnRules.m[key] = turnRule{turn: turn, use: hit.Use, n: hit.N, at: now, input: input, intent: q.Intent, ruleIntent: ruleIntent, by: by, effort: hit.Pick,
+		wanted: hit.Wanted, answered: answered, size: size, hour: hour, cold: cold, nativeTurn: req.nativeRuleTurn, asked: asked, config: config}
 	if len(turnRules.m) > 4096 {
 		for k, tr := range turnRules.m {
 			if now.Sub(tr.at) > stickKeep {

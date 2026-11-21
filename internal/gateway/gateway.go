@@ -3476,9 +3476,14 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 		if req, err := parse(from, body); err == nil {
 			ruleReq, ruleAt = req, ruleKey(g, r.Header, req, affinityThread)
 			if affinityThread != "" {
-				req.threadRule = true
-				if len(metadata.Turn) <= 128 {
-					req.nativeRuleTurn = strings.TrimSpace(metadata.Turn)
+				req.threadRuleKey = ruleAt
+				req.nativeRuleTurn = codexAffinityThread("", metadata.Turn)
+				req.sessionRules = make(map[string]sessionRule)
+				sticks.Lock()
+				st, had := stickOf(ruleAt)
+				sticks.Unlock()
+				if had && time.Since(st.at) <= stickKeep {
+					req.priorSessionRules = st.rules
 				}
 			} else {
 				words = firstWords(req)
@@ -6350,7 +6355,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 			// a compaction a rule sent to a model of its own leaves the
 			// conversation, and the turn's size, where they were
 			if hit == nil || !hit.Compact {
-				answeredStanding(stuck, c, aff.Turn, call.Usage, standsInFor(c, plannedCs, plannedOrder))
+				var rules map[string]sessionRule
+				if ruleReq != nil {
+					rules = ruleReq.sessionRules
+				}
+				answeredStanding(stuck, c, aff.Turn, call.Usage, standsInFor(c, plannedCs, plannedOrder), rules)
 				// what it answered, it holds: whatever it refused as too
 				// long on the way is forgotten (#3453)
 				forgetOverflow(stuck, c)

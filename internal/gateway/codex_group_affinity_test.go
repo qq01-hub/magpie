@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/yetone/magpie/internal/provider"
 )
@@ -24,6 +25,79 @@ func codexGroupRequest(session, metadata, threadHeader, effort, input string) *h
 	req.Header.Set("session_id", session)
 	req.Header.Set("thread-id", threadHeader)
 	return req
+}
+
+func TestCodexGroupSessionAffinityRuleSurvivesRestart(t *testing.T) {
+	rules := []provider.Rule{
+		{Use: "b/big", Effort: "high", UseEffort: "high", Where: []provider.Cond{{Field: "message", Op: "contains", Value: "original task"}}},
+		{Use: "b/big", Effort: "medium", UseEffort: "medium"},
+	}
+	s, a, b := ruled(t, rules...)
+	group := provider.Group{Name: "R", Members: []string{"a/small", "b/big"}, Routing: provider.Ordered,
+		Affinity: provider.AffinitySession, Rules: rules}
+	if err := provider.SaveGroup(group); err != nil {
+		t.Fatal(err)
+	}
+	for _, model := range group.Members {
+		if err := provider.SetModelEfforts(model, []string{"medium", "high"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setFailure := func(up *ruleUp, status int) {
+		up.mu.Lock()
+		up.fail = status
+		up.mu.Unlock()
+	}
+	restart := func() {
+		saveSticks()
+		sticks.Lock()
+		sticks.m, sticks.opening, sticks.from, sticks.mod = map[string]stick{}, map[string]stick{}, "", time.Time{}
+		sticks.Unlock()
+		turnRules.Lock()
+		turnRules.m = map[string]turnRule{}
+		turnRules.Unlock()
+		noRests()
+		s = New()
+	}
+	ask := func(step, turn, effort, message, key, model string, rule int, held bool) {
+		t.Helper()
+		meta := fmt.Sprintf(`{"thread_id":"root","turn_id":%q}`, turn)
+		input := fmt.Sprintf(`{"role":"user","content":%q}`, message)
+		rec := httptest.NewRecorder()
+		s.Handler().ServeHTTP(rec, codexGroupRequest("single-session", meta, "", effort, input))
+		r := lastRoute(s)
+		if rec.Code != 200 || !strings.Contains(rec.Body.String(), "from "+key) {
+			t.Errorf("%s: status %d, want response from %s", step, rec.Code, key)
+		}
+		if r.Rule == nil || r.Rule.N != rule || r.Rule.Held != held {
+			t.Errorf("%s: want rule %d (held %v)", step, rule, held)
+		}
+		if len(r.Tries) == 0 || r.Tries[len(r.Tries)-1].Model != model || r.Tries[len(r.Tries)-1].Effort != effort {
+			t.Errorf("%s: want final attempt on %s at %s", step, model, effort)
+		}
+	}
+	setFailure(b, http.StatusServiceUnavailable)
+	ask("seed fallback", "t1", "high", "original task", "ka", "small", 1, false)
+	setFailure(b, 0)
+	restart()
+	ask("same turn with compacted transcript", "t1", "high", "summary", "ka", "small", 1, true)
+	restart()
+	ask("new turn matches same rule", "t2", "high", "original task continued", "ka", "small", 1, false)
+	restart()
+	ask("effort change", "t2", "medium", "summary", "kb", "big", 2, false)
+	setFailure(b, http.StatusServiceUnavailable)
+	ask("fresh fallback", "t3", "high", "original task", "ka", "small", 1, false)
+	setFailure(b, 0)
+	restart()
+	setFailure(a, http.StatusServiceUnavailable)
+	ask("restored fallback now fails", "t3", "high", "summary", "kb", "big", 1, true)
+	setFailure(a, 0)
+	restart()
+	rules[0].Use = "a/small"
+	if err := provider.SaveGroup(group); err != nil {
+		t.Fatal(err)
+	}
+	ask("edited rule", "t3", "high", "original task", "ka", "small", 1, false)
 }
 
 func TestCodexGroupSessionAffinityKeepsMatchedRuleFallback(t *testing.T) {
