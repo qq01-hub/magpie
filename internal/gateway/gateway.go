@@ -3357,6 +3357,16 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 			return
 		}
 	}
+	var affinityThread string
+	if isGroup && g.Affinity == provider.AffinitySession && from == provider.Responses && (agent == "codex" || fromCodex(r.Header)) {
+		affinityThread = strings.TrimSpace(metadata.Thread)
+		if affinityThread == "" {
+			affinityThread = strings.TrimSpace(r.Header.Get("thread-id"))
+		}
+		if len(affinityThread) > 128 || strings.ContainsAny(affinityThread, "|\r\n\t") {
+			affinityThread = ""
+		}
+	}
 	// a Codex subagent's task its lead sealed — the lead answered by a
 	// ChatGPT account, the group's own or Codex's — goes only to a ChatGPT
 	// account, the lead's first (#619), or back to the Responses provider
@@ -3378,7 +3388,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 		}
 		conv := conversationID(r.Header, body)
 		sealedLead = leadProvider(scope, parent)
-		sealers = []string{sealedLead, leadProvider(scope, affinityID(r.Header, body))}
+		sealer := leadProvider(scope, affinityThread)
+		if sealer == "" {
+			sealer = leadProvider(scope, affinityID(r.Header, body))
+		}
+		sealers = []string{sealedLead, sealer}
 		readable := func() bool {
 			return isGroup && slices.ContainsFunc(ms, func(m provider.Member) bool { return s.sealedReader(m.Provider, m.Model, sealers) }) || !isGroup && s.sealedReader(p, model, sealers)
 		}
@@ -3565,7 +3579,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 		scope, mode, rotate = provider.GroupPrefix+g.ID, g.Affinity, routingOf(g.Routing) == provider.Rotate
 		spread = spreadsSessions(mode, g.Routing)
 		leadScope = scope
-		if words != "" {
+		if words != "" && affinityThread == "" {
 			// a subagent a rule sends elsewhere mustn't take its agent's
 			// conversation with it: each keeps where it is on its own
 			scope += "|" + words
@@ -3803,7 +3817,14 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 	if isGroup {
 		inOrder = routingOf(g.Routing) == provider.Ordered
 	}
-	cands, pl, aff, stuck := affine(scope, mode, rotate, spread, inOrder, hit != nil && hit.Ended > 0, r.Header, from, body, plain, cands, pl)
+	var key string
+	if affinityThread != "" {
+		// A Codex subagent shares its root's session ID, and compaction rewrites the opening text.
+		key = scope + "|" + affinityThread
+	} else {
+		key = stickKey(scope, r.Header, body)
+	}
+	cands, pl, aff, stuck := affine(scope, key, mode, rotate, spread, inOrder, hit != nil && hit.Ended > 0, r.Header, from, plain, cands, pl)
 	// a strict conversation left with its own account of several: its
 	// failure rests the account as it would with the others still there,
 	// for new conversations to go elsewhere meanwhile (#1797)
