@@ -93,7 +93,8 @@ type RuleHit struct {
 	UseEffort string `json:"useEffort,omitempty"`
 	// members are the models of the member the rule names, as the group
 	// whose rule it is has them (ruleOver): who UseEffort is for
-	members []provider.Member
+	members     []provider.Member
+	keepSession bool
 }
 
 // RuleStay is the rule a turn's intent matched that the conversation
@@ -173,6 +174,9 @@ type turnRule struct {
 	by     answeredBy
 	effort string // the reasoning it picked for the turn
 	wanted string // what it would have picked, kept from (RuleHit.Wanted)
+	nativeTurn string
+	asked      string
+	useEffort  string
 	// answered is when the vendor last answered the conversation: its
 	// cache of it is read from then (ruleAnswered)
 	answered time.Time
@@ -191,9 +195,13 @@ var turnRules = struct {
 }{m: map[string]turnRule{}}
 
 // ruleKey is the conversation a group's rules keep a turn's decision for:
-// the agent's session and the conversation's first words (firstWords).
-func ruleKey(g provider.Group, in http.Header, req *Request) string {
-	return provider.GroupPrefix + g.ID + "|" + affinityID(in, nil) + "|" + firstWords(req)
+// the Codex Session affinity identity, or the agent's session and opening.
+func ruleKey(g provider.Group, in http.Header, req *Request, thread string) string {
+	scope := provider.GroupPrefix + g.ID + "|"
+	if thread != "" {
+		return scope + thread
+	}
+	return scope + affinityID(in, nil) + "|" + firstWords(req)
 }
 
 // firstWords tells an agent's subagents from it: they share its session
@@ -286,10 +294,20 @@ func ruleFor(key string, g provider.Group, ms []provider.Member, req *Request, a
 			if hit.N <= len(g.Rules) {
 				hit.UseEffort = g.Rules[hit.N-1].UseEffort // and how hard it asks it to think
 			}
+			hit.keepSession = req.threadRule && had && !hit.Compact && !hit.Grown &&
+				tr.asked == hit.Effort && tr.n == hit.N && tr.use == hit.Use && tr.useEffort == hit.UseEffort
 		}
 	}()
 	if hit.Effort == "" && q.Thinking {
 		hit.Effort = "on"
+	}
+	sameNativeTurn := req.nativeRuleTurn != "" && req.nativeRuleTurn == tr.nativeTurn
+	if req.threadRule && had {
+		if tr.asked != hit.Effort {
+			within = false
+		} else if sameNativeTurn {
+			within = true
+		}
 	}
 	if slices.ContainsFunc(g.Rules, func(r provider.Rule) bool { return r.Compact }) && compacting(req) {
 		// the agent summarizing its conversation: the first rule it matches,
@@ -332,7 +350,7 @@ func ruleFor(key string, g provider.Group, ms []provider.Member, req *Request, a
 		turnRules.Lock()
 		defer turnRules.Unlock()
 		switch {
-		case !had || tr.turn != turn && turn > 0:
+		case !had || !sameNativeTurn && (tr.turn != turn && turn > 0 || req.nativeRuleTurn != "" && tr.nativeTurn != req.nativeRuleTurn):
 			hit.Waits = true
 		case tr.use == "":
 			hit.Held = true
@@ -346,7 +364,8 @@ func ruleFor(key string, g provider.Group, ms []provider.Member, req *Request, a
 		}
 		if grown, ok := outgrown(g, ctx, hit, q); ok {
 			hit = grown
-			turnRules.m[key] = turnRule{turn: turn, use: hit.Use, n: hit.N, at: now, input: tr.input, intent: q.Intent, by: tr.by, effort: tr.effort, wanted: tr.wanted, answered: tr.answered, size: size, hour: tr.hour, cold: tr.cold}
+			turnRules.m[key] = turnRule{turn: turn, use: hit.Use, n: hit.N, at: now, input: tr.input, intent: q.Intent, by: tr.by, effort: tr.effort, wanted: tr.wanted, answered: tr.answered, size: size, hour: tr.hour, cold: tr.cold,
+				nativeTurn: req.nativeRuleTurn, asked: hit.Effort, useEffort: g.Rules[hit.N-1].UseEffort}
 			return hit
 		}
 		if had {
@@ -466,7 +485,14 @@ func ruleFor(key string, g provider.Group, ms []provider.Member, req *Request, a
 		// answered while the classifier was asked
 		input, answered, hour, cold, by = cur.input, cur.answered, cur.hour, cur.cold, cur.by
 	}
-	turnRules.m[key] = turnRule{turn: turn, use: hit.Use, n: hit.N, at: now, input: input, intent: q.Intent, ruleIntent: ruleIntent, by: by, effort: hit.Pick, wanted: hit.Wanted, answered: answered, size: size, hour: hour, cold: cold}
+	next := turnRule{turn: turn, use: hit.Use, n: hit.N, at: now, input: input, intent: q.Intent, ruleIntent: ruleIntent, by: by, effort: hit.Pick, wanted: hit.Wanted, answered: answered, size: size, hour: hour, cold: cold}
+	if req.threadRule {
+		next.nativeTurn, next.asked = req.nativeRuleTurn, hit.Effort
+		if hit.N > 0 {
+			next.useEffort = g.Rules[hit.N-1].UseEffort
+		}
+	}
+	turnRules.m[key] = next
 	if len(turnRules.m) > 4096 {
 		for k, tr := range turnRules.m {
 			if now.Sub(tr.at) > stickKeep {
@@ -899,7 +925,7 @@ func ruleOver(hit *RuleHit, ms []provider.Member, cs []candidate, pl planned, af
 		hit.members = ruleMembers(hit, ms)
 	}
 	kept := aff != nil && aff.Kept
-	if hit.Held && kept && len(cs) > 1 {
+	if (hit.Held || hit.keepSession) && kept && len(cs) > 1 {
 		ordered := ruleOrder(hit, ms)
 		ids := append(hit.uses(), hit.Then...)
 		place := func(i int) int { // which of the rule's members cs[i] is of: Use 0, then More's, then the Then's
@@ -921,7 +947,7 @@ func ruleOver(hit *RuleHit, ms []provider.Member, cs []candidate, pl planned, af
 				best = p
 			}
 		}
-		if p := place(0); best < 0 || p == best {
+		if p := place(0); hit.keepSession || best < 0 || p == best {
 			// it stays: the rule's members after it, then the group's
 			sub := pl
 			sub.order = pl.order[1:]
