@@ -168,6 +168,7 @@ type stick struct {
 	// on after one that had: a stand-in, given back at a new turn once a
 	// member ahead is ready (backFromStandIn). Kept on disk too
 	stoodIn bool
+	rules   map[string]sessionRule
 }
 
 // hourCache is the part of a conversation's prompt the vendor said it keeps
@@ -302,7 +303,8 @@ type savedStick struct {
 	CacheHourAt time.Time `json:"cacheHourAt,omitzero"`
 	// StoodIn is its stoodIn, absent from a file written before it was
 	// kept: such a stick is no stand-in, kept by its cache as it was
-	StoodIn bool `json:"stoodIn,omitempty"`
+	StoodIn bool                   `json:"stoodIn,omitempty"`
+	Rules   map[string]sessionRule `json:"rules,omitempty"`
 }
 
 func sticksPath() string { return filepath.Join(filepath.Dir(provider.Path()), "affinity.json") }
@@ -336,7 +338,7 @@ func stickOf(key string) (stick, bool) {
 			continue
 		}
 		sticks.m[k] = stick{rest: v.Rest, who: v.Who, model: v.Model, effort: v.Effort, turn: v.Turn, at: v.At, cacheRead: v.CacheRead, cacheWrite: v.CacheWrite,
-			hour: hourCache{tokens: v.CacheHour, at: v.CacheHourAt}, stoodIn: v.StoodIn}
+			hour: hourCache{tokens: v.CacheHour, at: v.CacheHourAt}, stoodIn: v.StoodIn, rules: v.Rules}
 	}
 	st, ok := sticks.m[key]
 	return st, ok
@@ -361,7 +363,9 @@ func saveSticks() {
 	sticks.Lock()
 	for k, st := range sticks.m {
 		if now.Sub(st.at) <= stickKeep {
-			ks = append(ks, kept{k, savedStick{st.rest, st.who, st.model, st.effort, st.turn, st.at, st.cacheRead, st.cacheWrite, st.hour.tokens, st.hour.at, st.stoodIn}})
+			ks = append(ks, kept{k, savedStick{Rest: st.rest, Who: st.who, Model: st.model, Effort: st.effort, Turn: st.turn,
+				At: st.at, CacheRead: st.cacheRead, CacheWrite: st.cacheWrite, CacheHour: st.hour.tokens,
+				CacheHourAt: st.hour.at, StoodIn: st.stoodIn, Rules: st.rules}})
 		}
 	}
 	sticks.Unlock()
@@ -1339,12 +1343,12 @@ func after(cs []candidate, pl planned, at int) ([]candidate, planned) {
 // building it afresh elsewhere. A reply that reports no usage at all
 // (Input 0) counts as no cache, as it did.
 func answered(key string, c candidate, turn int, u Usage) {
-	answeredStanding(key, c, turn, u, false)
+	answeredStanding(key, c, turn, u, false, nil)
 }
 
 // answeredStanding is answered, with whether c stood in for a member
 // listed ahead of its own (standsInFor).
-func answeredStanding(key string, c candidate, turn int, u Usage, stoodIn bool) {
+func answeredStanding(key string, c candidate, turn int, u Usage, stoodIn bool, rules map[string]sessionRule) {
 	cacheRead, cacheWrite := u.CacheRead, u.CacheWrite
 	if cacheRead == 0 && cacheWrite == 0 {
 		cacheWrite = u.Input
@@ -1360,7 +1364,7 @@ func answeredStanding(key string, c candidate, turn int, u Usage, stoodIn bool) 
 		stoodIn = stoodIn || st.stoodIn
 	}
 	hour = hour.after(u, now)
-	sticks.m[key] = stick{rest: c.rest, who: c.who(), model: c.model, effort: c.effort, turn: turn, at: now, cacheRead: cacheRead, cacheWrite: cacheWrite, hour: hour, stoodIn: stoodIn}
+	sticks.m[key] = stick{rest: c.rest, who: c.who(), model: c.model, effort: c.effort, turn: turn, at: now, cacheRead: cacheRead, cacheWrite: cacheWrite, hour: hour, stoodIn: stoodIn, rules: rules}
 	delete(sticks.opening, key)
 	if len(sticks.m) > 4096 {
 		for k, st := range sticks.m {
