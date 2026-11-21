@@ -274,3 +274,8 @@ body.window .row.sm-sub-row { min-height: 42px; padding-left: calc(14px + var(--
 
 /* the rest of a long session, read when asked */
 .sess-talk > .sess-rest { display: block; margin: 12px 0 4px; }
+.sm-carryovers h2 { margin: 0 0 8px; font-size: 14px; }
+.sm-carryovers h3 { margin: 0; padding: 8px 12px; font-size: 12px; color: var(--muted); }
+.sm-carryovers .who { min-width: 0; overflow-wrap: anywhere; }
+.sm-carryovers .who button { height: auto; white-space: normal; text-align: start; }
+.sm-carryovers .who .sub { white-space: normal; }

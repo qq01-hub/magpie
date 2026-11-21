@@ -81,6 +81,9 @@ func helpFor(args []string) string {
 	case "log", "logs":
 		return logUsage
 	case "sessions":
+		if len(args) > 1 && args[1] == "task" {
+			return sessionsCarryoverUsage
+		}
 		if len(args) > 1 && args[1] == "search" {
 			return sessionsSearchUsage
 		}

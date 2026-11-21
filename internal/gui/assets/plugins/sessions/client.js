@@ -742,6 +742,32 @@ magpie.plugin("sessions", (ctx) => {
     return h;
   }
 
+  function carryovers() {
+    const section = el("section", "sm-carryovers");
+    const label = t("Unfinished from earlier days");
+    section.setAttribute("aria-label", label);
+    section.append(el("h2", "", label));
+    const groups = new Map();
+    for (const task of data.carryovers) {
+      if (!groups.has(task.agent)) {
+        const group = el("div", "list sm-group");
+        group.append(el("h3", "", agentOf(task.agent).name));
+        groups.set(task.agent, group);
+        section.append(group);
+      }
+      const row = el("div", "row");
+      const who = el("div", "who");
+      const open = el("button", "text", task.title);
+      open.type = "button";
+      open.setAttribute("aria-haspopup", "dialog");
+      open.onclick = () => talkSheet({ agent: task.agent, id: task.session, title: task.title });
+      who.append(open, el("div", "sub", task.next));
+      row.append(who);
+      groups.get(task.agent).append(row);
+    }
+    return section;
+  }
+
   function body() {
     const box = el("div", "sm-body");
     if (failed) { box.append(el("div", "empty-state", failed)); return box; }
@@ -755,6 +781,8 @@ magpie.plugin("sessions", (ctx) => {
     if (consentApplies()) box.append(consentCard());
     else if (laterFound().length) box.append(laterCard(laterFound()));
     if (recordingApplies()) box.append(recordingCard());
+    if (data.carryoversError) box.append(el("p", "usage-note sm-note", t("Could not read unfinished tasks")));
+    if (data.carryovers?.length) box.append(carryovers());
     if (!data.agents.length) {
       if (consentApplies()) return box;
       const e = el("div", "empty-state");

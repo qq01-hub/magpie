@@ -192,6 +192,9 @@ const usage = `magpie — one place to pick every agent's model
   magpie sessions show <agent:id> [--find <words>] [--from N] [--max-chars N] [--full] [--json]
                                   one session's conversation as text, from where the words were said;
                                   --full gives each message whole (cut at 8000 characters otherwise)
+  magpie sessions task set <agent:id> <task-key> <title> <next-step>
+                                  record or update an unfinished task for this session
+  magpie sessions task done <agent:id> <task-key>   close that task
   magpie quota [<provider>] [--json]  what is left of every subscription, plan and key balance
   magpie quota wait <provider|account> [--timeout <d>] [--quiet]
                                   block until that subscription (any of its accounts) or account has allowance again
