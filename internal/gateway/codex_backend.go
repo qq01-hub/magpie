@@ -436,24 +436,27 @@ func (s *Server) sealedReader(p provider.Provider, model string, sealers []strin
 
 // sealedReaders keeps of cands those that can read a sealed subagent task,
 // pl's order, held, capped and unlisted with them.
-func (s *Server) sealedReaders(cands []candidate, pl planned, sealers []string) ([]candidate, planned) {
+func (s *Server) sealedReaders(cands []candidate, pl planned, sealers []string, owner string) ([]candidate, planned) {
+	reads := func(c candidate) bool {
+		return (owner == "" || c.who() == owner) && s.sealedReader(c.p, c.model, sealers)
+	}
 	var kept []candidate
 	var order []Weighed
 	for i, c := range cands {
-		if s.sealedReader(c.p, c.model, sealers) {
+		if reads(c) {
 			kept = append(kept, c)
 			order = append(order, pl.order[i])
 		}
 	}
 	cands, pl.order = kept, order
-	pl.held = slices.DeleteFunc(slices.Clone(pl.held), func(c candidate) bool { return !s.sealedReader(c.p, c.model, sealers) })
-	pl.capped = slices.DeleteFunc(slices.Clone(pl.capped), func(c candidate) bool { return !s.sealedReader(c.p, c.model, sealers) })
+	pl.held = slices.DeleteFunc(slices.Clone(pl.held), func(c candidate) bool { return !reads(c) })
+	pl.capped = slices.DeleteFunc(slices.Clone(pl.capped), func(c candidate) bool { return !reads(c) })
 	// the accounts whose list lacks the model, which a native compaction's
 	// writer is taken back from (checkpointReaders), are narrowed alike
 	var unlisted []candidate
 	var unlistedW []Weighed
 	for i, c := range pl.unlisted {
-		if s.sealedReader(c.p, c.model, sealers) {
+		if reads(c) {
 			unlisted = append(unlisted, c)
 			unlistedW = append(unlistedW, pl.unlistedW[i])
 		}
@@ -468,6 +471,10 @@ func (s *Server) sealedReaders(cands []candidate, pl planned, sealers []string) 
 // Given a lead's own conversation, it is the provider that answered the
 // lead.
 func leadProvider(scope, parent string) string {
+	return providerOfSealer(leadWho(scope, parent))
+}
+
+func leadWho(scope, parent string) string {
 	parent = strings.TrimSpace(parent)
 	if parent == "" {
 		return ""
@@ -485,8 +492,12 @@ func leadProvider(scope, parent string) string {
 	if !had || time.Since(st.at) > stickKeep {
 		return ""
 	}
-	id, _, _ := strings.Cut(st.who, "@") // an account: provider@user
-	id, _, _ = strings.Cut(id, "#")      // a key: provider#key
+	return st.who
+}
+
+func providerOfSealer(who string) string {
+	id, _, _ := strings.Cut(who, "@") // an account: provider@user
+	id, _, _ = strings.Cut(id, "#")   // a key: provider#key
 	return id
 }
 

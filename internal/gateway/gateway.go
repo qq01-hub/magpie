@@ -3358,13 +3358,14 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 		}
 	}
 	var affinityThread string
-	if isGroup && g.Affinity == provider.AffinitySession && from == provider.Responses && (agent == "codex" || fromCodex(r.Header)) {
-		affinityThread = strings.TrimSpace(metadata.Thread)
-		if affinityThread == "" {
-			affinityThread = strings.TrimSpace(r.Header.Get("thread-id"))
-		}
-		if len(affinityThread) > 128 || strings.ContainsAny(affinityThread, "|\r\n\t") {
-			affinityThread = ""
+	codexSessionGroup := isGroup && g.Affinity == provider.AffinitySession && from == provider.Responses && (agent == "codex" || fromCodex(r.Header))
+	if codexSessionGroup {
+		session := sessionOf(r.Header)
+		for _, id := range []string{metadata.Thread, r.Header.Get("thread-id")} {
+			if thread := codexAffinityThread(session, id); thread != "" {
+				affinityThread = thread
+				break
+			}
 		}
 	}
 	// a Codex subagent's task its lead sealed — the lead answered by a
@@ -3375,7 +3376,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 	// that has answered the lead's conversation (#1237); with none, it is
 	// turned away before anyone is asked
 	sealedTask := from == provider.Responses && hasSealedAgentMessage(body)
-	sealedLead := ""
+	sealedLead, sealedOwner := "", ""
 	var sealers []string
 	if sealedTask {
 		parent := metadata.Parent
@@ -3387,13 +3388,29 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 			scope = provider.GroupPrefix + g.ID
 		}
 		conv := conversationID(r.Header, body)
-		sealedLead = leadProvider(scope, parent)
+		parent = strings.TrimSpace(parent)
+		bindSealedOwner := codexSessionGroup && parent != ""
+		if bindSealedOwner {
+			session := sessionOf(r.Header)
+			if thread := codexAffinityThread(session, parent); thread != "" {
+				sealedOwner = leadWho(scope, thread)
+			}
+			if sealedOwner == "" && parent == session {
+				sealedOwner = leadWho(scope, parent)
+			}
+			sealedLead = providerOfSealer(sealedOwner)
+		} else {
+			sealedLead = leadProvider(scope, parent)
+		}
 		sealer := leadProvider(scope, affinityThread)
 		if sealer == "" {
 			sealer = leadProvider(scope, affinityID(r.Header, body))
 		}
 		sealers = []string{sealedLead, sealer}
 		readable := func() bool {
+			if bindSealedOwner && sealedOwner == "" {
+				return false
+			}
 			return isGroup && slices.ContainsFunc(ms, func(m provider.Member) bool { return s.sealedReader(m.Provider, m.Model, sealers) }) || !isGroup && s.sealedReader(p, model, sealers)
 		}
 		if !readable() {
@@ -3457,7 +3474,15 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 		return g.Ruled() || slices.ContainsFunc(m.Via, provider.Group.Ruled)
 	}) {
 		if req, err := parse(from, body); err == nil {
-			ruleReq, ruleAt, words = req, ruleKey(g, r.Header, req), firstWords(req)
+			ruleReq, ruleAt = req, ruleKey(g, r.Header, req, affinityThread)
+			if affinityThread != "" {
+				req.threadRule = true
+				if len(metadata.Turn) <= 128 {
+					req.nativeRuleTurn = strings.TrimSpace(metadata.Turn)
+				}
+			} else {
+				words = firstWords(req)
+			}
 			ruleReq.subagent = subOf(r.Header) != "" ||
 				(agent == "codex" || fromCodex(r.Header)) && usage.PurposeOf(call.Kind) == "kind:collab_spawn"
 		}
@@ -3634,7 +3659,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 	}
 	agentPick := provider.AgentEffort(agent)
 	if sealedTask {
-		cands, pl = s.sealedReaders(cands, pl, sealers)
+		cands, pl = s.sealedReaders(cands, pl, sealers, sealedOwner)
 	}
 	// a compaction a provider set to compact natively sealed goes only to
 	// the key or account that sealed it, or is refused saying so: never
@@ -3840,7 +3865,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 	}
 	defer opened(stuck)
 	leadAccount := ""
-	if sealedTask && !aff.Kept {
+	if sealedTask && sealedOwner == "" && !aff.Kept {
 		parent := metadata.Parent
 		if parent == "" {
 			parent = r.Header.Get("x-codex-parent-thread-id")

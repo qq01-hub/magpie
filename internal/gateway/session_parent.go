@@ -1,10 +1,20 @@
 package gateway
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 )
+
+func codexAffinityThread(session, thread string) string {
+	thread = strings.TrimSpace(thread)
+	if thread == "" || len(thread) > 128 || strings.ContainsAny(thread, "|\r\n\t") {
+		return ""
+	}
+	return fmt.Sprintf("codex:%x", sha256.Sum256([]byte(session+"|"+thread)))
+}
 
 func isTitleKind(kind string) bool {
 	return kind == "thread_title" || kind == "thread_title_reconsideration" || kind == "title_generation"
