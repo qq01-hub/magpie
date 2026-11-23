@@ -94,6 +94,8 @@ func balanceSourceOf(p Provider) (balanceSource, bool) {
 				return balanceSource{"https://aihubmix.com/api/user/self", readAiHubMixAccount, p.BalanceToken, nil, nil, nil}, true
 			}
 			return balanceSource{aiHubMixKeyRemain, readAiHubMix, "", nil, nil, nil}, true
+		case "hrouter.net":
+			return balanceSource{url: "https://hrouter.net/v1/usage", read: func(b []byte) (string, error) { return readBalancePath(b, "¥remaining") }}, true
 		}
 	}
 	return balanceSource{}, false
