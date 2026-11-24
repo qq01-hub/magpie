@@ -592,6 +592,13 @@ key, added in provider settings under *Account balance*.
 [`readAiHubMix`](../../internal/provider/balance.go) and `TestReadAiHubMix`
 cover the sentinel and its neighboring values.
 
+The provider editor's icon lookups and picture uploads belong to the editor
+that started them (`iconPicker` in [app.js](../../internal/gui/assets/app.js)).
+Saving does not wait for the site's automatic icon lookup. Once the editor
+has closed or been replaced, a late result or error is discarded; it cannot
+change another provider's icon. A typed image URL still finishes before Save.
+See [icon-url.test.cjs](../../internal/gui/tests/icon-url.test.cjs).
+
 An allowance deliberately not requested (a saved Claude account outside
 its card refresh, or allowances set to *When I ask*) can use the last
 reading with `readDeferred: true`. `AsOf` and `ReadAt` still date that
