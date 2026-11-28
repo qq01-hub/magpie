@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 150,
-  "completed": 120,
+  "completed": 125,
   "issues": [
     {
       "issue": 7901,
@@ -961,6 +961,46 @@
       "branch": "fix/r4-7571-plan-catalog-regions",
       "head": "dad5694013f894d3808027a82ed40d68a3894daa",
       "comment": "https://github.com/yetone/magpie/issues/7571#issuecomment-7246508966",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 7570,
+      "branch": "fix/r4-7570-provider-panel-advanced",
+      "head": "5890cff119e50729d2e1f4ce3ec4566329efbd96",
+      "comment": "https://github.com/yetone/magpie/issues/7570#issuecomment-7246885759",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 7040,
+      "branch": "fix/r4-7040-small-claude-window",
+      "head": "21a34d369b680499a6e95f06a2fd592ffa72a765",
+      "comment": "https://github.com/yetone/magpie/issues/7040#issuecomment-7246886672",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6595,
+      "branch": "fix/r4-6595-buffered-stop-sequence",
+      "head": "e132862c3385806012156abbcd2641f7ba16b9e8",
+      "comment": "https://github.com/yetone/magpie/issues/6595#issuecomment-7246887471",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 7137,
+      "branch": "fix/r4-7137-wsl-skill-router",
+      "head": "0b0eacd0458e982e36c6a1d06132cf50764a8a56",
+      "comment": "https://github.com/yetone/magpie/issues/7137#issuecomment-7246888285",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 5144,
+      "branch": "fix/r4-5144-codex-switch-sizes",
+      "head": "750f97ba9666d04da3c6a7a99d5fdfb2c0d2923f",
+      "comment": "https://github.com/yetone/magpie/issues/5144#issuecomment-7246889149",
       "verified": true,
       "round": 4
     }

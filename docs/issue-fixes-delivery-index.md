@@ -1,6 +1,6 @@
 # 已回复 issue 的修复索引
 
-已修复并回复 120 个独立 issue，发布前逐条确认仍然开放且无人回复，评论发布后读回核对作者和正文
+已修复并回复 125 个独立 issue，发布前逐条确认仍然开放且无人回复，评论发布后读回核对作者和正文
 
 所有独立分支均在 [qq01-hub/magpie](https://github.com/qq01-hub/magpie)，每项保留自己的提交和验证记录
 
@@ -126,6 +126,11 @@
 | [#8118](https://github.com/yetone/magpie/issues/8118#issuecomment-7246507175) | Offer GMI Cloud in all three site import builders and show its name and icon in the import preview | [fix/r4-8118-gmi-import](https://github.com/qq01-hub/magpie/tree/fix/r4-8118-gmi-import) | `51f59b87c8b4cdbfdc662e01c28ee62bb237df3c` |
 | [#6737](https://github.com/yetone/magpie/issues/6737#issuecomment-7246508071) | Lowercase generated skill alias suffixes so source names with capitals do not hide imported skills from DSH | [fix/r4-6737-lowercase-skill-alias](https://github.com/qq01-hub/magpie/tree/fix/r4-6737-lowercase-skill-alias) | `47881fc579007468bfd882aea622c3779d79c87d` |
 | [#7571](https://github.com/yetone/magpie/issues/7571#issuecomment-7246508966) | Read existing plan regions' own model metadata while retaining documented models, paid prices and user catalog overrides | [fix/r4-7571-plan-catalog-regions](https://github.com/qq01-hub/magpie/tree/fix/r4-7571-plan-catalog-regions) | `dad5694013f894d3808027a82ed40d68a3894daa` |
+| [#7570](https://github.com/yetone/magpie/issues/7570#issuecomment-7246885759) | Keep provider iframe rows at their content height while Advanced opens and resizes | [fix/r4-7570-provider-panel-advanced](https://github.com/qq01-hub/magpie/tree/fix/r4-7570-provider-panel-advanced) | `5890cff119e50729d2e1f4ce3ec4566329efbd96` |
+| [#7040](https://github.com/yetone/magpie/issues/7040#issuecomment-7246886672) | Keep generated Claude compaction thresholds within its accepted positive range instead of silently falling back to a larger default | [fix/r4-7040-small-claude-window](https://github.com/qq01-hub/magpie/tree/fix/r4-7040-small-claude-window) | `21a34d369b680499a6e95f06a2fd592ffa72a765` |
+| [#6595](https://github.com/yetone/magpie/issues/6595#issuecomment-7246887471) | Preserve Anthropic stop reasons and exact stop sequences when buffering a stream-only plugin response | [fix/r4-6595-buffered-stop-sequence](https://github.com/qq01-hub/magpie/tree/fix/r4-6595-buffered-stop-sequence) | `e132862c3385806012156abbcd2641f7ba16b9e8` |
+| [#7137](https://github.com/yetone/magpie/issues/7137#issuecomment-7246888285) | Make the skill router available to WSL agents through their distro-local store and Linux paths | [fix/r4-7137-wsl-skill-router](https://github.com/qq01-hub/magpie/tree/fix/r4-7137-wsl-skill-router) | `0b0eacd0458e982e36c6a1d06132cf50764a8a56` |
+| [#5144](https://github.com/yetone/magpie/issues/5144#issuecomment-7246889149) | Keep Codex credit-priority switches the same compact size as reset controls on Usage, Providers and the panel | [fix/r4-5144-codex-switch-sizes](https://github.com/qq01-hub/magpie/tree/fix/r4-5144-codex-switch-sizes) | `750f97ba9666d04da3c6a7a99d5fdfb2c0d2923f` |
 
 ## 整合分支与验证记录
 
