@@ -40,6 +40,11 @@ Issue state is checked at selection and immediately before replying, and each po
 | [#7164](https://github.com/yetone/magpie/issues/7164) | Omit Pi cache-warming metadata on stateful agy-cli routes | [fix/r4-7164-pi-stateful-prompt-cache](https://github.com/qq01-hub/magpie/tree/fix/r4-7164-pi-stateful-prompt-cache) | `f1315716f38d2291d8da92b054e545643ed26b9b` |
 | [#7104](https://github.com/yetone/magpie/issues/7104) | Advertise legacy Fast on Codex entries that offer priority | [fix/r4-7104-codex-group-fast-tier](https://github.com/qq01-hub/magpie/tree/fix/r4-7104-codex-group-fast-tier) | `4fc1fc251f332116109bd309e8c5b58f03b16ca3` |
 | [#5512](https://github.com/yetone/magpie/issues/5512) | Keep skill status tags readable with measured virtual-list heights | [fix/r4-5512-library-row-tags](https://github.com/qq01-hub/magpie/tree/fix/r4-5512-library-row-tags) | `64c7714a2caa8e9a9aa8250ef113abc4bd7c488e` |
+| [#5736](https://github.com/yetone/magpie/issues/5736) | End eligible small relayed probes with native length terminals | [fix/r4-5736-relayed-probe-cap-end](https://github.com/qq01-hub/magpie/tree/fix/r4-5736-relayed-probe-cap-end) | `7a16f7b7de8c49eda5b45145e6e37e580cf86d7c` |
+| [#4045](https://github.com/yetone/magpie/issues/4045) | Explain unavailable masking Original and comparison views | [fix/r4-4045-mask-unavailable-reason](https://github.com/qq01-hub/magpie/tree/fix/r4-4045-mask-unavailable-reason) | `626e40fe2c0cdf77062e9d88302e204b6028148f` |
+| [#4774](https://github.com/yetone/magpie/issues/4774) | Keep Command Code usage-value credits out of a key's dollar balance | [fix/r4-4774-commandcode-balance-units](https://github.com/qq01-hub/magpie/tree/fix/r4-4774-commandcode-balance-units) | `95d403512ff933c79ca4e73a9f013b1b141d916c` |
+| [#4789](https://github.com/yetone/magpie/issues/4789) | Explain setup-token reuse separately from renewable Claude sign-ins | [fix/r4-4789-claude-import-token-warning](https://github.com/qq01-hub/magpie/tree/fix/r4-4789-claude-import-token-warning) | `4466ba4dc8a3cf3f86826a665d3f6582c73b7c73` |
+| [#6739](https://github.com/yetone/magpie/issues/6739) | Keep the scrolled mirror settings row steady when editing | [fix/r4-6739-mirror-scroll-anchor](https://github.com/qq01-hub/magpie/tree/fix/r4-6739-mirror-scroll-anchor) | `e9df5dc06e9efd5ee4b407da6f46300818c00d31` |
 
 ### #7850
 
@@ -450,6 +455,65 @@ Production head: `260822b30759b65de68190d31fdac556fb5937a8`
 - Base-to-head and working-tree diff checks passed
 
 No full repository test suite, real vendor or desktop client was run
+
+### #5736
+
+Same-protocol Anthropic and Responses streams now use the existing 1..1024-token probe policy when output was spent and the upstream ended cleanly without a native terminal
+The appended native max_tokens/message_stop or response.incomplete preserves the response identity, metadata, completed items and sequence
+Review found and reproduced false completion for missing starts, half-events, unfinished Responses items and open Anthropic blocks; those cases keep their cut/error behavior
+Capture is bounded by one MiB of cumulative input JSON, and cancellation, read errors, explicit stops, empty replies, uncapped/large requests and native Gemini are excluded
+Ten positive handler cases failed before implementation; later review boundary failures were retained as separate red logs
+The independent final run passed eighteen top-level tests, 64 tests and subtests, with no failures or skips (`r4-5736-main-review.jsonl`); the identical worker race selection and Windows/Linux gateway vet passed
+The existing ordinary-cut fixture now requests 2048 tokens so it continues to test a non-probe request
+No real client or vendor was called
+
+### #4045
+
+The masking detail view now puts a visible explanation beside unavailable Original/Side-by-side choices and associates it with both disabled buttons through title and aria-describedby
+The wording covers unavailable text without assuming that every failed request means a restart; values still in memory retain the original reconstruction path
+The missing explanation failed on the old code; the independent integrated browser selection passed all 22 checks without failures or skips (`4045-main-review.log`)
+Coverage includes five languages, missing original records, HTTP503 reads, restored values, real view clicks, narrow layout and the existing restart explanation
+The worker's eight translation checks, core-script budget and Windows/Linux GUI vet passed; narrow German and Chinese screenshots were inspected
+No native WebView or live remote service was tested
+
+### #4774
+
+The key balance path resolves nonzero monthly credits through the existing shared plan cache before treating them as dollars
+Go, GOAT, Pro and unknown plans contribute purchased/free dollars only; known dollar plans retain their monthly dollars, and a lone numeric zero remains $0 without a subscription lookup
+The original consumer tests reproduced mixed units ($46.20 instead of $5.00), and a review boundary reproduced an unknown plan's lone zero incorrectly becoming no balance
+The independent run passed ten top-level tests, 27 tests and subtests, with no failures or skips (`r4-4774-main-review.jsonl`)
+It covers inline and missing plans, shared and stale cache, failed subscription/credit reads, only-monthly amounts, custom Balance URL and neighboring quota cards
+The same worker selection passed race checking; Windows/Linux provider vet, formatting and diff checks passed
+All HTTP calls were intercepted in memory or served on loopback; no live Command Code key was used
+
+### #4789
+
+The Claude import warning now distinguishes renewable sign-ins from setup-tokens in all five languages, using the generic two-case wording allowed by the issue
+The original warning failed the setup-token regression before implementation
+The independent integrated Chromium/WebKit run passed all eighteen cases with no failures or skips (`4789-main-review.log`), covering five languages, 380/900px forms, actual import clicks, unchanged posted bytes and neighboring Codex access-only behavior
+The worker's eight text guards, unchanged script budget and Windows/Linux GUI vet passed; narrow German and Chinese screenshots were inspected
+No live Anthropic account or native WebView was used
+
+### #6739
+
+The mirror value now uses the existing data-unrolls marker so click hold follows its row instead of a value that recenters as the input opens
+The old production code reproduced scrollTop changing from 180 to 178 in a 420x560 viewport
+The independent integrated Chromium/WebKit selection passed 42 tests and subtests without failures or skips (`6739-main-review.log`)
+The new matrix uses real wheel and pointer input in five languages, with add and existing-mirror change, nonzero scroll, stable row positions, Cancel and no writes on opening
+Neighboring checks cover 900/420px descriptions, invalid URLs, saving, removing and GitHub retry; the worker's eight text guards, unchanged script budget and Windows/Linux GUI vet passed
+German WebKit and Chinese Chromium screenshots were inspected; no real update or download was started
+
+### Batch 7: #5736, #4045, #4774, #4789, #6739
+
+Tested production head: `017e30c2cd8ee496e8a8d4c83fab16a93c386fd3`
+
+- Selected integrated Go regressions: 29 top-level tests, 92 tests and subtests, zero failed or skipped across gateway, provider and gui (`r4-batch7-final-regressions.jsonl`)
+- Independent integrated Chromium/WebKit checks: 22 masking, 18 import and 42 mirror cases, all passed without skips; each ran after its corresponding changes were integrated
+- Windows full-repository vet and GUI-enabled build: exit 0 (`r4-batch7-windows-vet.log`, `r4-batch7-windows-build.log`)
+- Linux full-repository nogui vet and build: exit 0 (`r4-batch7-linux-vet.log`, `r4-batch7-linux-build.log`)
+- Script budget, formatting and base-to-head/working diff checks passed
+
+No full repository suite, real vendor, native desktop client or real download was exercised
 
 ## Environment and limits
 
