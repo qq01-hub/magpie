@@ -30,6 +30,11 @@ Issue state is checked at selection and immediately before replying, and each po
 | [#8118](https://github.com/yetone/magpie/issues/8118) | Include GMI Cloud in the site import builders and landing preview | [fix/r4-8118-gmi-import](https://github.com/qq01-hub/magpie/tree/fix/r4-8118-gmi-import) | `51f59b87c8b4cdbfdc662e01c28ee62bb237df3c` |
 | [#6737](https://github.com/yetone/magpie/issues/6737) | Lowercase generated skill aliases while preserving source names and collision handling | [fix/r4-6737-lowercase-skill-alias](https://github.com/qq01-hub/magpie/tree/fix/r4-6737-lowercase-skill-alias) | `47881fc579007468bfd882aea622c3779d79c87d` |
 | [#7571](https://github.com/yetone/magpie/issues/7571) | Read plan-specific catalogs without losing fallback models, prices or user choices | [fix/r4-7571-plan-catalog-regions](https://github.com/qq01-hub/magpie/tree/fix/r4-7571-plan-catalog-regions) | `dad5694013f894d3808027a82ed40d68a3894daa` |
+| [#7570](https://github.com/yetone/magpie/issues/7570) | Keep provider panels clear of Advanced during opening and resizing | [fix/r4-7570-provider-panel-advanced](https://github.com/qq01-hub/magpie/tree/fix/r4-7570-provider-panel-advanced) | `5890cff119e50729d2e1f4ce3ec4566329efbd96` |
+| [#7040](https://github.com/yetone/magpie/issues/7040) | Bound generated Claude compaction settings to its accepted positive range | [fix/r4-7040-small-claude-window](https://github.com/qq01-hub/magpie/tree/fix/r4-7040-small-claude-window) | `21a34d369b680499a6e95f06a2fd592ffa72a765` |
+| [#6595](https://github.com/yetone/magpie/issues/6595) | Preserve Messages stop reasons and sequences through buffered plugin replies | [fix/r4-6595-buffered-stop-sequence](https://github.com/qq01-hub/magpie/tree/fix/r4-6595-buffered-stop-sequence) | `e132862c3385806012156abbcd2641f7ba16b9e8` |
+| [#7137](https://github.com/yetone/magpie/issues/7137) | Route WSL agents through their distro-local skills and Linux paths | [fix/r4-7137-wsl-skill-router](https://github.com/qq01-hub/magpie/tree/fix/r4-7137-wsl-skill-router) | `0b0eacd0458e982e36c6a1d06132cf50764a8a56` |
+| [#5144](https://github.com/yetone/magpie/issues/5144) | Match Codex credit-priority switches to the existing compact reset controls | [fix/r4-5144-codex-switch-sizes](https://github.com/qq01-hub/magpie/tree/fix/r4-5144-codex-switch-sizes) | `750f97ba9666d04da3c6a7a99d5fdfb2c0d2923f` |
 
 ### #7850
 
@@ -299,6 +304,77 @@ Final production head: `7db8e9d10a40c82c406301e8b1c7ddc52aca72fc`
 - All changed Go files were formatted and base-to-head/working diff checks passed
 
 All browser, update and provider checks used local fixtures, without real installers, clients, vendors or a full repository test suite
+
+### #7570
+
+The provider editor's implicit grid rows could shrink below an iframe's reported height as Advanced expanded, placing the following fields over it
+The scoped grid-auto-rows rule keeps the content height and lets the editor scroll
+The final regression on old CSS reproduced approximately 149px of overlap through the actual sandboxed pagebridge; an earlier bridge-loading timeout was fixture setup, not red evidence
+The independent full selected browser file passed 44 tests and subtests, representing 40 scenarios in Chromium/WebKit, five languages and wide/narrow layouts (`7570-main-review.log`)
+It opens from the Providers row, waits for the iframe to report 180px, samples real animation frames, closes Advanced, clicks the iframe's own resize button to reach 280px and opens again with reduced motion
+The reviewed narrow German screenshot retains separate panel and Advanced rows; existing unrelated horizontal overflow is not claimed repaired
+Windows/Linux GUI vet and nine related text/navigation guards passed
+The Safari 15 CSS source guard still reports six existing selector incompatibilities on both base and fix; this failed guard is not represented as passing
+No real plugin, native WebView, installer or client was run
+
+### #7040
+
+Positive generated Claude compaction values now fall within the client's accepted 100000–1000000 range; zero and negative sentinels remain unchanged
+This prevents a 64K per-model value from being ignored in favor of a much larger top-level default, using the first option proposed in the issue
+It cannot express a threshold below 100K or guarantee a 64K model is safe at 100K
+Four new tests failed behaviorally on the old code, including actual per-model and top-level configuration writes
+The independent review passed eight exact tests (`r4-7040-main-review.jsonl`), including repeated sync, unchanged saved source values, user-owned entries, Tune readback and the single-model environment path
+The same selection passed race checking and Windows/Linux agent vet
+The reporter's schema evidence and diagnosis are credited; no real Claude client was run, and user-owned out-of-range entries are intentionally not rewritten
+
+### #6595
+
+Messages stop metadata now follows the decoder, collector and renderer when a stream-only plugin account serves a buffered request
+The exact stop word, including empty string versus null, survives; pause_turn and model_context_window_exceeded retain their distinct Messages reasons
+A later stop or synthesized tool ending wins over earlier metadata, and Chat-shaped aliases keep the existing protocol mapping
+The original code lost five leaf cases, including the reported stop_sequence response and rebuilt Messages SSE
+The independent review passed 10 top-level tests, 40 tests and subtests with no failures or skips (`r4-6595-main-review.jsonl`), and the worker's same selection passed race checking and Windows/Linux package vet
+The fixture enters the real attempt path with a stream-only PluginForTest account and raw SSE over an in-memory transport; no Bun host, Bedrock account or real vendor was used
+The original report's diagnosis is credited to roeseth
+
+### #7137
+
+Junwei Huang's original 9908096e70ada7da99bd73428229b13ad7ad9654 was ported with authorship retained and adapted to the current router APIs
+WSL routers live under the distro store, use distro-native links and Linux paths, and retain manual invocation stubs, Claude commands and Read rules
+The router is published before removing direct links; failed publication or blocked restoration keeps the available skills, and edits through the router still synchronize back
+Both new regressions failed on the old code; the independent review passed 18 exact tests with no failures or skips (`r4-7137-main-review.jsonl`)
+Those checks cover enabling/disabling, path consumption, edit sync, unticking and cleanup, write failure/retry, user files, shared/native skills, manual commands, Unicode description limits and code.js
+The two new regressions passed race checking; Windows/Linux agent and library vet passed
+An initial strengthened fixture wrongly treated WSLOpen as a Linux-path translator; its failure is retained, and the corrected FakeWSL mapping passed both ordinary and race runs without production changes
+All checks used temporary HOME and FakeWSL, without starting a real distro or client
+
+### #5144
+
+Anankequ's d2015b70a9136fdf9b6d6ba03861e5324de818d3 was ported with its authorship retained
+The existing compact switch rules now include credits-first and credits-last on Usage, Providers and the tray panel: 28x16 tracks, 12x12 thumbs and 2px insets in both states
+The original CSS failed the rendered 32x19 versus 28x16 assertion; the worker's two-engine, five-language interaction matrix passed ten cases, including actual settings requests and mutual exclusion
+The initial integrated browser run passed 62 of 64 tests and subtests, with two WebKit cases timing out on initial Providers clicks; a focused diagnostic passed zh-TW but failed de on the panel tab click
+Instrumentation observed initial clicks before load.done and fresh-provider redraw completion; adding startup-readiness waits preserved all geometry assertions and the original 5-second click deadline
+The final worker matrix passed 10/10 (`5144-green-ready-matrix.log`); this supports the fixture improvement without claiming the intermittent WebKit timeout's exact cause was proven
+The independent final integrated check passed both previously failing WebKit zh-TW/de cases (`5144-main-ready-review.log`), with no failures or skips
+An adjacent panel-fold assertion formerly compared a dynamic set of overflowing nodes; it now compares persistent scroll surfaces, and an injected 40px scroll failed the updated assertion
+Panel-fold passed all ten integrated cases, while the independent reset/credit neighbors passed sixteen cases; text/navigation guards, core budget and Windows/Linux GUI vet passed
+No native WebView or real account was used
+
+### Batch 5: #7570, #7040, #6595, #7137, #5144
+
+Tested production head: `ec0d539476b7b106bd864178bb0b371dad3d09c0`
+The subsequent 5144 readiness commit changes only a browser test fixture
+
+- Selected integrated Go regressions: 39 top-level tests, 82 tests and subtests, 0 failed and 0 skipped across agent, gateway, library and gui (`r4-batch5-final-regressions.jsonl`)
+- The selection repeats #6822's router-summary boundaries because the WSL router port changes the same file; it is not counted as another fix
+- Windows full-repository vet and GUI-enabled build: exit 0 (`r4-batch5-windows-vet.log`, `r4-batch5-windows-build.log`)
+- Linux full-repository nogui vet and build: exit 0 (`r4-batch5-linux-vet.log`, `r4-batch5-linux-build.log`)
+- The first browser run passed all 44 provider-panel tests/subtests and all 10 panel-fold cases; the two initial Codex credit fixture failures and their follow-up are recorded above
+- The final readiness-only fixture commit passed both prior failures independently; the unchanged production assets were not rebuilt again
+- Base-to-head and working-tree diff checks passed
+
+No full repository test suite, real vendor, native WSL distro, native WebView or real client was exercised
 
 ## Environment and limits
 
