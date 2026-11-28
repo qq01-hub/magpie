@@ -124,16 +124,18 @@ var biliMu sync.Mutex
 // read "magpie couldn't read which agents have it" (0.1.3960). Only the one
 // whose --version is bili's is taken (biliOwn).
 var biliPath = func() string {
-	if p := proc.FindTool("bili"); p != "" && biliOwn(p) {
+	if p := biliFindTool("bili"); p != "" && biliOwn(p) {
 		return p
 	}
-	for _, p := range proc.FindTools("bili") {
+	for _, p := range biliFindTools("bili") {
 		if biliOwn(p) {
 			return p
 		}
 	}
 	return ""
 }
+
+var biliFindTool, biliFindTools = proc.FindTool, proc.FindTools
 
 // biliOwn is whether the program at p is billion-context's bili: its
 // --version says a version where bili's does ("0.1.215 (4d2382bd5)"), and
@@ -144,27 +146,34 @@ func biliOwn(p string) bool {
 	if err != nil {
 		return false
 	}
-	key := fmt.Sprintf("%s\x00%d\x00%d", p, st.Size(), st.ModTime().UnixNano())
 	biliOwned.Lock()
-	own, ok := biliOwned.m[key]
+	prev, ok := biliOwned.m[p]
 	biliOwned.Unlock()
-	if ok {
-		return own
+	if ok && prev.size == st.Size() && prev.mtime == st.ModTime().UnixNano() {
+		return prev.own
 	}
 	out, err := biliRun(p, nil, 10*time.Second, "--version")
-	own = err == nil && biliVersion(out) != ""
+	if err != nil {
+		return false
+	}
+	own := biliVersion(out) != ""
 	biliOwned.Lock()
 	if biliOwned.m == nil {
-		biliOwned.m = map[string]bool{}
+		biliOwned.m = map[string]biliIdentity{}
 	}
-	biliOwned.m[key] = own
+	biliOwned.m[p] = biliIdentity{st.Size(), st.ModTime().UnixNano(), own}
 	biliOwned.Unlock()
 	return own
 }
 
+type biliIdentity struct {
+	size, mtime int64
+	own         bool
+}
+
 var biliOwned = struct {
 	sync.Mutex
-	m map[string]bool
+	m map[string]biliIdentity
 }{}
 
 // biliInstaller is billion-context's documented install: npm's global
