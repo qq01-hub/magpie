@@ -1,5 +1,11 @@
 # Dropdown browser regression
 
+`usage-all-accounts.test.cjs` also checks each tray account's own counted
+amount (#7946), Used/Left switching, several windows and percentage-only
+neighbors, with long decimal counts fitting a 360px panel in both engines
+and every language
+`MAGPIE_ASSETS` selects older assets for a failing comparison
+
 `agent-details-ready.test.cjs` holds the first settings read and the lazy
 Long conversations module on the main window's Agents → Details path. It
 checks a complete first and warm opening without a final height jump in all

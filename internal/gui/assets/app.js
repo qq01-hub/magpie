@@ -18199,7 +18199,7 @@ function panelQuotaCard(q, first = false) {
     if (balance) card.append(balance);
     return card;
   }
-  const ws = fam.slice(0, fam.some((w) => w.members) ? Math.max(4, fam.filter((w) => w.members).length) : 3);
+  const ws=fam.slice(0,fam.some((w)=>w.members)?Math.max(4,fam.filter((w)=>w.members).length):3);
   // when the windows begun start again: the first bare, the others by name
   const begun = ws.filter((w) => w.resetsAt && w.used > 0);
   const say = el("span", "pq-say", begun.length
@@ -18217,18 +18217,18 @@ function panelQuotaCard(q, first = false) {
   const pace = line ? quotaEtaText(line, Date.now()) : "";
   if (pace) say.append(el("span", "pq-pace", " · " + pace));
   card.append(pqLine(say, q));
-  const rings = el("span", "pq-rings" + (ws.length > 4 ? " many" : ""));
+  const rings=el("span","pq-rings"+(ws.length>4?" many":""));
   for (const w of ws) {
-    const used = to100(w.used);
-    const r = el("span", "pq-ring" + (used >= 90 ? " full" : ""));
-    const dial = el("span", "pq-dial");
-    dial.style.setProperty("--p", quotaFill(w));
-    dial.append(el("b", "", quotaFill(w) + "%"));
+    const used=to100(w.used),at=new Date(w.resetsAt);
+    const r=el("span","pq-ring"+(used>=90?" full":""));
+    const dial=el("span","pq-dial");
+    dial.style.setProperty("--p",quotaFill(w));
+    dial.append(el("b","",quotaFill(w)+"%"));
     // a pool's ring: its first word over its span, too long for one line
-    const two = ringParts(w), rn = el("span", "pq-rn" + (two ? " pq-rn2" : ""), two ? void 0 : ringName(w));
-    two?.forEach((x) => rn.append(el("span", "", x)));
-    r.append(dial, rn);
-    r.title = t(w.name) + " · " + quotaText(w) + (w.resetsAt ? "\n" + resetText(new Date(w.resetsAt), new Date(w.resetsAt).toLocaleString(intlLang())) + (new Date(w.resetsAt) > Date.now() ? " · " + untilText(new Date(w.resetsAt)) : "") : "")
+    const two=ringParts(w),rn=el("span","pq-rn"+(two?" pq-rn2":""),two?void 0:ringName(w));
+    two?.forEach((x)=>rn.append(el("span","",x)));
+    r.append(dial,rn);
+    r.title = t(w.name) + " · " + quotaText(w) + (w.resetsAt ? "\n" + resetText(at, at.toLocaleString(intlLang())) + (at > Date.now() ? " · " + untilText(at) : "") : "")
       + (w.tiers ? "\n\n" + tiersText(w) + "\n" : "")
       + (w.members ? "\n\n" + poolTip(w) + "\n" : "")
       + "\n" + t(quotaLeft ? "Show how much of each window is used" : "Show how much of each window is left");
@@ -18237,13 +18237,15 @@ function panelQuotaCard(q, first = false) {
     rings.append(r);
   }
   card.append(rings);
+  // each account's counted allowance, as the strip above adds them up
+  for(const w of ws)if(w.limit>0)card.append(el("span","pq-sub pq-own",(ws.length>1?t(w.name)+" ":"")+quotaText(w)));
   // a wallet beside the rings (Kimi Code's booster, "Extra usage"): what
   // is left on it, not only on the Usage page (apple_test_src on X)
-  if (wallets) card.append(el("span", "pq-sub", wallets));
+  if(wallets)card.append(el("span", "pq-sub", wallets));
   if (balance) card.append(balance);
   // the first window's cycle, a thin line under the card (#651)
   const spark = ws[0] && !ws[0].tiers ? quotaSpark(q, ws[0]) : null;
-  if (spark) card.append(spark);
+  if(spark)card.append(spark);
   if (q.asOf) card.append(el("span", "pq-sub pq-asof", asOfText(q, true)));
   if (q.resets?.count) {
     const r = el("div", "pq-resets");

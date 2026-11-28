@@ -454,6 +454,14 @@ There is no switch: it is additive, and the figure follows used or left
 with the rest. See `usage-merge.test.cjs` (the merge) and
 `usage-all-accounts.test.cjs` (the three places).
 
+Each tray account card also shows its own counted windows (`limit > 0`)
+under the rings, using `quotaText` as the combined strip does (#7946,
+SkyeBeFreeman)
+The amount follows Used/Left, each counted window gets a separate line,
+and multiple ring windows identify the line by its window name
+Percentage-only windows keep their rings without an amount line
+Long decimal counts wrap within a narrow panel
+
 Below the strip each account of a card with several is a card of its own
 inside the provider's (`.subscription-acct`, a box on `--card-2` with a
 hairline all round; normalcoder_ on X: a hairline between accounts didn't
