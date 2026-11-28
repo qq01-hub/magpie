@@ -10594,7 +10594,7 @@ function drawEditor(p, presetID) {
       balPair.append(res);
       balPair.classList.add("wrap");
     }
-    balSlot.append(...field(t("Balance field"), balPair, t("Where the amount is in the reply, e.g. data.balance; it can be a sum with + - * / and brackets, e.g. data.total / 500000 or (1 - credits.used / 70) %; \"$\" in front adds the sign, \"%\" after it shows a percent, with a bar; several, each with a label, go apart by \";\", e.g. 5h: a.used / a.cap %; $credits.left; a list's items are a.*.used, or a[status=active].used for those that match, put in sum(), max(), min() or count(); a path ending in \"@\" is a time (Unix seconds or milliseconds, or a date), shown as its date, e.g. 重置: quota.resetsAt@; an amount the reply hasn't shows \"—\" and the others still show")));
+    balSlot.append(...field(t("Balance field"), balPair, t("Paths, e.g. data.balance, support + - * / and brackets: data.total / 500000 or (1 - credits.used / 70) %; \"$\" before adds currency, \"%\" after adds a percent and bar; separate labeled parts with \";\": 5h: a.used / a.cap %; $credits.left; aggregate a list's a.*.used or matching a[status=active].used with sum(), max(), min() or count(); \"@\" after a path shows a date (Unix seconds/milliseconds or a date): Reset: quota.resetsAt@; a missing part shows \"—\" while the rest still show")));
     ed.append(more);
   }
 

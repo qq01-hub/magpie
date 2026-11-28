@@ -86,17 +86,16 @@ func TestBalanceParts(t *testing.T) {
 // of 1796832000000.00. skygunner's #3011 and hong65201's #5660 asked for
 // it: a panel's resets_at came to the card as a number.
 func TestBalanceFieldTime(t *testing.T) {
-	body := []byte(`{"quota":{"resetsAt":1796832000,"resetsMs":1796832000000,"text":"2026-12-10T00:00:00+08:00","day":"2026-12-10"},"n":5}`)
-	local := time.Date(2026, 12, 10, 0, 0, 0, 0, time.Local)
-	if local.Month() != 12 || local.Day() != 10 {
-		t.Fatalf("the fixture's date: %v", local)
-	}
+	year := time.Now().Year() + 1
+	local := time.Date(year, 12, 10, 0, 0, 0, 0, time.Local)
+	body := []byte(`{"quota":{"resetsAt":` + strconv.FormatInt(local.Unix(), 10) + `,"resetsMs":` + strconv.FormatInt(local.UnixMilli(), 10) + `,"text":"` + local.Format(time.RFC3339) + `","day":"` + strconv.Itoa(year) + `-12-10"},"n":5}`)
+	date := "Dec 10 " + strconv.Itoa(year)
 	for _, c := range []struct{ path, want string }{
-		{"quota.resetsAt@", "Dec 10"},
-		{"quota.resetsMs@", "Dec 10"},
-		{"quota.text@", "Dec 10"},
-		{"quota.day@", "Dec 10"},
-		{"重置: quota.resetsAt@; n: n", "重置 Dec 10 · n 5.00"},
+		{"quota.resetsAt@", date},
+		{"quota.resetsMs@", date},
+		{"quota.text@", date},
+		{"quota.day@", date},
+		{"重置: quota.resetsAt@; n: n", "重置 " + date + " · n 5.00"},
 	} {
 		if got, err := readBalancePath(body, c.path); err != nil || got != c.want {
 			t.Errorf("%q: %q %v, want %q", c.path, got, err, c.want)
@@ -121,5 +120,32 @@ func TestBalanceFieldTime(t *testing.T) {
 	}
 	if _, err := readBalancePath([]byte(`{"d":"not a date"}`), "d@"); err == nil || !strings.Contains(err.Error(), "not a date") {
 		t.Errorf("text: %v", err)
+	}
+}
+
+func TestBalanceTimeUsesLocalClock(t *testing.T) {
+	year := time.Now().Year() + 1
+	local := time.Date(year, 1, 2, 0, 30, 0, 0, time.Local)
+	_, offset := local.Zone()
+	sourceOffset := -12 * 60 * 60
+	if offset <= -11*60*60 {
+		sourceOffset = 14 * 60 * 60
+	}
+	// The reply's zone puts the same instant on a different calendar day
+	source := local.In(time.FixedZone("reply", sourceOffset))
+	body := []byte(`{"t":"` + source.Format(time.RFC3339) + `"}`)
+	want := "Jan 2 " + strconv.Itoa(year)
+	if got, err := readBalancePath(body, "t@"); err != nil || got != want {
+		t.Fatalf("the reset on this computer's next day: %q %v, want %q", got, err, want)
+	}
+}
+
+func TestBalanceTimeRejectsOverflow(t *testing.T) {
+	for _, value := range []string{`1e300`, `"1e300"`, `9223372036854775808`, `"9223372036854775808"`, `"NaN"`, `"+Inf"`} {
+		t.Run(value, func(t *testing.T) {
+			if got, err := readBalancePath([]byte(`{"t":`+value+`}`), "t@"); err == nil {
+				t.Fatalf("an unrepresentable reset: %q, want an error", got)
+			}
+		})
 	}
 }
