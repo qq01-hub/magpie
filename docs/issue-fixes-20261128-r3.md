@@ -1,6 +1,6 @@
 # Issue fixes, 2026-11-28, round 3
 
-Each independent branch starts at `e87965dcd302f62f9c11ba1c622d1cdab0bdc4d8`
+Independent branches start at `e87965dcd302f62f9c11ba1c622d1cdab0bdc4d8`, except #7819, which starts at `1038298ffabb167600a2afe8ddb4a165a2794541`; only its issue-specific commits are applied to the integration branch
 The integration branch is [qq01-hub/magpie:fix/unanswered-issues-20261128-r3](https://github.com/qq01-hub/magpie/tree/fix/unanswered-issues-20261128-r3)
 Issue state is checked again immediately before a comment is posted
 
@@ -63,6 +63,11 @@ Issue state is checked again immediately before a comment is posted
 | [#6544](https://github.com/yetone/magpie/issues/6544) | Exact repeated output blocks are detected even when earlier diverse text remains in the window | [fix/6544-detect-exact-stream-cycles](https://github.com/qq01-hub/magpie/tree/fix/6544-detect-exact-stream-cycles) | `cd5f5393420b9858774850e081689057480dc47b` |
 | [#4549](https://github.com/yetone/magpie/issues/4549) | Stacked subgroup logos share a column with ordinary member logos, aligning names without widening ordinary lists | [fix/4549-routing-member-icon-slot](https://github.com/qq01-hub/magpie/tree/fix/4549-routing-member-icon-slot) | `f6ba1881931b1b05dd26b666bdede91e5594ef6b` |
 | [#7946](https://github.com/yetone/magpie/issues/7946) | Each tray account shows its counted allowance, following used/remaining mode and wrapping long amounts | [fix/7946-panel-account-counts](https://github.com/qq01-hub/magpie/tree/fix/7946-panel-account-counts) | `56b03717d6bb6091222173f6fb025e4772d22dfa` |
+| [#6443](https://github.com/yetone/magpie/issues/6443) | An accepted in-progress Responses interruption retains its input for continuation while excluding discarded output | [fix/6443-keep-accepted-interrupt-context](https://github.com/qq01-hub/magpie/tree/fix/6443-keep-accepted-interrupt-context) | `fe396571940272618f65a1faf01a0e67b45dfb1b` |
+| [#3987](https://github.com/yetone/magpie/issues/3987) | Failed instructions and whole MCP files remain marked beside their agent after the summary is hidden | [fix/3987-library-agent-write-warning](https://github.com/qq01-hub/magpie/tree/fix/3987-library-agent-write-warning) | `0228f98bebbd30b63e7c41bf91a1e049a0d06404` |
+| [#7712](https://github.com/yetone/magpie/issues/7712) | Claude's resume confirmations are dismissed without compaction and quoted local TUI failures stay outside quota classification | [fix/7712-claude-resume-dialog](https://github.com/qq01-hub/magpie/tree/fix/7712-claude-resume-dialog) | `ba7aa284c62364662220647dd7d7aa6612ca2704` |
+| [#6639](https://github.com/yetone/magpie/issues/6639) | History-found Lite tools remain callable on non-Lite providers, keeping current schemas and unrelated deferred siblings | [fix/6639-keep-lite-found-tools](https://github.com/qq01-hub/magpie/tree/fix/6639-keep-lite-found-tools) | `95c6b84fd8808628832b75010b85109e62347fa2` |
+| [#7819](https://github.com/yetone/magpie/issues/7819) | Saved API-key accounts are named as keys and the plugin note describes model-list-first routing without relabeling other account types | [fix/r3-7819-plugin-key-copy](https://github.com/qq01-hub/magpie/tree/fix/r3-7819-plugin-key-copy) | `c09366043e6997ffce90481fc065d659c406d31a` |
 
 ## Reproduction and checks
 
@@ -352,6 +357,48 @@ Machine-readable results: [tenth five-fix batch](issue-fixes-20261128-r3-batch10
 - Credits: alympra for #6537/#6544, so2liu for #8060, yetone for #4549 and SkyeBeFreeman for #7946
 
 Machine-readable results: [eleventh five-fix batch](issue-fixes-20261128-r3-batch11-results.json)
+
+## Twelfth batch checks
+
+- #6443: both fresh and completed-history interruption fixtures fail on the original code with previous_response_not_found; the fix retains prior and fresh input under the explicitly accepted response ID before acknowledging its cancellation
+- #6443: independent review passed nine top-level tests and 11 tests/subtests with zero failures/skips, covering actual Front WebSocket traffic, upstream cancellation, wrong IDs, cross-socket isolation, discarded partial output and another normal continuation afterward
+- #6443: keeping output items instead of nil causes both extended regressions to fail with one extra input item; after restoring the exact source, three race runs and scoped Windows/Linux vet passed
+- #6443: the initial extended fixture omitted a commentary phase and was held by the existing phase-tidying code; that timeout was a fixture error, corrected before the passing runs, and this change does not address the separate terminal-event/interrupt race
+- Credit: MiracleCrane for #6443's reproduction and proposed fix
+- #3987: the original UI loses the affected instructions file's only failure indicator when its summary is hidden; the fix adds a localized accessible mark with the complete diagnostic and a separate agent/path row for whole-file MCP failures
+- #3987: independent combined-head review passed 58 browser tests/subtests with zero failures/skips across Chromium/WebKit, five languages and wide/narrow viewports, including hidden-summary behavior, no-server pages, item-level exclusion, no writes from reading/hiding and a chip write clearing then restoring the marker
+- #3987: the original core-script budget passed; the reviewer inspected the narrow WebKit screenshot, and asleep-agent paths remain inert while the gateway page retains remote-only visibility
+- #3987: neighboring summary-card WebKit geometry tests measure a close control as 0px instead of 44px in several languages; the same error class recurs in an unchanged base archive, with varying languages, and that broader run is not reported as passing or modified here
+- Credit: yinwu01 for #3987's report
+- #7712: vashone's author is retained while adapting dialog matching to the current shared dialog helper; cold-resume and summary-offer prompts receive Esc, preserving the conversation and user preferences, and prompt text quoted in history is ignored
+- #7712: the original classifier turns quoted local TUI failures into 429/quota/credit outcomes or retries a local 400; a dedicated pure-function regression reproduces these failures and retains actual upstream quota handling and explicit status precedence
+- #7712: independent review passed six exact top-level tests and 23 tests/subtests with zero failures/skips, using Windows fake PTYs that execute only the test binary; the same selected worker checks passed race detection and Windows/Linux scoped vet
+- #7712: disabling only resume dismissal leaves the fake client unanswered for 30 seconds and fails the new regression; the mutation was restored before final checks, which also cover deaf dialogs and caller deadlines
+- #7712: an earlier reviewer selection included an author Unix shell-harness subtest, which skipped on Windows before running the harness; that review was stopped and excluded, and the final exact selection uses the portable fake PTY and pure-function checks only
+
+- #6639: the captured Codex 0.169 request loses five multi-agent tools on the original Responses path; the fix restores tools found in Lite history only when the reshaped request still offers current tools, preserving non-tool input bytes and ordinary translated loading positions
+- #6639: review identified existing current definitions that remained deferred; root, MCP namespace and opened functions-namespace callability regressions all fail before the supplement, then pass while retaining the current schema and unmatched deferred siblings
+- #6639: independent review passed 19 exact top-level tests and 29 tests/subtests, zero failures/skips; the same worker selection passed race detection and scoped Windows/Linux vet
+- #6639: removing the nonempty-current-tools guard fails the compaction boundary; the mutation was restored before final validation, and no real Codex or upstream provider was used
+- Credit: yetone's captured request and @m0eaki's spawn_agent report for #6639
+
+- #7819: actual temporary credential files reproduce missing key-type metadata, and the original browser editor has no Keys field; the fix classifies only nonempty all-API accounts as keys, preserving OAuth, mixed, unknown and empty account naming
+- #7819: independent review passed four exact top-level Go tests and nine tests/subtests, zero failures/skips, checking model-listed B/C before A and unchanged A/B/C fallback for a model nobody lists
+- #7819: the worker's four-file browser run passed 66 tests/subtests; after replacing the new test's opening path with actual provider-row and close-button clicks, its final two-engine/five-language/two-width run passed 22 tests/subtests, with a narrow Chinese WebKit screenshot inspected
+- #7819: two neighboring account-editor tests use independent pages per scenario after their original repeated navigation reproduced cancelled-fetch page errors against unchanged assets; their assertions remain intact, and this fixture-only commit does not count as another issue
+- #7819 integration: the older integration base lacked the newer switch-only note carried by the patch context; the reviewed note and its four translations are retained without importing unrelated upstream account-switching code
+- Credit: zwenooo for #7819's report and credential-kind distinction
+
+### Twelfth five-fix integration
+
+- The combined selection ran 38 exact top-level Go tests and 72 tests/subtests across gateway, claudetui, gui and provider: 71 passed, zero skipped, with only the core-script budget failing at 1,283,089 bytes against its unchanged 1,282,778-byte limit
+- Identical confirmation-dialog setup and proxy-field visibility code were shared without changing labels, focus, callbacks or mode conditions, saving 428 code bytes; the final independent budget check passed at 1,282,661 bytes, leaving 117 bytes of room
+- Review caught a helper name colliding with the existing proxy URL parser before release; it was renamed to `proxyFieldMode`, with both helpers present under distinct names and actual proxy-mode/save interactions passing afterward
+- The initial combined browser run passed 50 tests/subtests covering #3987, #7819 and translation keys; the final helper change additionally passed 22 existing disconnect/forgotten-account cases, four Codex cancel/Escape/sign-out cases and four provider/account/key proxy-mode cases across Chromium and WebKit
+- The final production head `42e7506786bdfed900cee8e3c859796b843c7195` also passed all 22 plugin account-editor cases again after the helper change, and both platform vet/build pairs were rerun successfully against it
+- The proxy fixture's first attempt lacked the saved-proxy preference because it had not visited Settings; the corrected fixture waits for Settings → Network through normal UI navigation before opening Providers, and does not set application globals or call the helper directly
+- Windows/Linux repository vet, Windows GUI-enabled and Linux nogui builds passed; all 185 changed Go files were formatted and `git diff --check` passed
+- Machine-readable results: [twelfth five-fix batch](issue-fixes-20261128-r3-batch12-results.json)
 
 ## Environment and limits
 

@@ -1,0 +1,98 @@
+{
+  "production_head": "42e7506786bdfed900cee8e3c859796b843c7195",
+  "issues": [
+    6443,
+    3987,
+    7712,
+    6639,
+    7819
+  ],
+  "initial_combined_go": {
+    "production_head": "45ab8e49b",
+    "log": "r3-batch12-final-regressions.jsonl",
+    "tests_and_subtests": 72,
+    "top_level_tests": 38,
+    "passed": 71,
+    "failed": 1,
+    "skipped": 0,
+    "packages": {
+      "github.com/yetone/magpie/internal/provider": {
+        "result": "pass",
+        "seconds": 4.293
+      },
+      "github.com/yetone/magpie/internal/gui": {
+        "result": "fail",
+        "seconds": 7.736
+      },
+      "github.com/yetone/magpie/internal/gateway": {
+        "result": "pass",
+        "seconds": 11.04
+      },
+      "github.com/yetone/magpie/internal/claudetui": {
+        "result": "pass",
+        "seconds": 64.336
+      }
+    },
+    "non_json_lines": 0,
+    "failures": [
+      "github.com/yetone/magpie/internal/gui:TestCoreScriptBudget"
+    ],
+    "limits": "Selected local regression tests only; no full repository suite or live vendor/client validation"
+  },
+  "final_budget": {
+    "log": "r3-batch12-budget-review-final.jsonl",
+    "passed": true,
+    "detail": "Only initially failing check; no budget increase"
+  },
+  "browser_checks": [
+    {
+      "log": "batch12-ui-review.log",
+      "tests": 50,
+      "pass": 50,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "log": "batch12-plugin-final.log",
+      "tests": 22,
+      "pass": 22,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "log": "batch12-confirm-review.log",
+      "tests": 22,
+      "pass": 22,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "log": "batch12-budget-dom-final.log",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "log": "batch12-budget-modal.log",
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    }
+  ],
+  "static_and_build": [
+    "Windows vet ./... passed",
+    "Linux vet -tags nogui ./... passed",
+    "Windows GUI-enabled build passed",
+    "Linux nogui build passed",
+    "185 changed Go files formatted",
+    "git diff --check clean"
+  ],
+  "limits": "Selected fixture and loopback checks only; no full repository test suite, live clients, real account actions or Linux runtime tests"
+}
