@@ -59,28 +59,76 @@ function server(lang, web, ctl) {
 
 const pill = (page) => page.locator("#update");
 
+async function visibleUpdate(page) {
+  // A competing fixture's page can hold WebKit's entrance at width zero,
+  // even while document.hidden is false: wake its renderer after it is ready
+  await page.waitForFunction(() => document.querySelector("#update").hidden === false);
+  await page.bringToFront();
+  await pill(page).waitFor({ state: "visible" });
+}
+
 async function open(browser, width, lang, web, ctl, clock) {
   const errors = [];
-  const page = await (await browser.newContext({ viewport: { width, height: 700 }, reducedMotion: "reduce" })).newPage();
-  page.setDefaultTimeout(5000);
-  page.setDefaultNavigationTimeout(60000);
-  page.on("pageerror", (e) => { if (!/^ResizeObserver loop completed with undelivered notifications/.test(e.message)) errors.push(e.message); });
-  if (clock) await page.clock.install();
-  await page.route("**/*", server(lang, web, ctl));
-  await page.goto("http://magpie.test/?view=settings");
-  await pill(page).waitFor({ state: "visible" });
-  await page.evaluate(() => { window.oldPage = true; });
-  return { page, errors };
+  const context = await browser.newContext({ viewport: { width, height: 700 }, reducedMotion: "reduce" });
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    page.setDefaultNavigationTimeout(60000);
+    page.on("pageerror", (e) => { if (!/^ResizeObserver loop completed with undelivered notifications/.test(e.message)) errors.push(e.message); });
+    if (clock) await page.clock.install();
+    await page.route("**/*", server(lang, web, ctl));
+    await page.goto("http://magpie.test/?view=settings");
+    await visibleUpdate(page);
+    await page.evaluate(() => { window.oldPage = true; });
+    return { page, errors };
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
 }
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
   test(engine + ": a page whose magpie restarted into another's update reloads", async (t) => {
     const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
     t.after(() => browser.close());
+    if (engine === "webkit") await t.test("a ready update in a background fixture can be shown before testing focus", async (t) => {
+      const context = await browser.newContext({ viewport: { width: 1100, height: 700 }, reducedMotion: "reduce" });
+      const frontContext = await browser.newContext();
+      t.after(async () => { await context.close(); await frontContext.close(); });
+      const page = await context.newPage(), ctl = { version: "0.1.400", pages: 0, reads: 0 };
+      page.setDefaultTimeout(5000);
+      page.setDefaultNavigationTimeout(60000);
+      let release, entered;
+      const held = new Promise((resolve) => { release = resolve; });
+      const started = new Promise((resolve) => { entered = resolve; });
+      t.after(() => release());
+      const serve = server("zh", true, ctl);
+      await page.route("**/*", async (route) => {
+        if (new URL(route.request().url()).pathname === "/api/update") { entered(); await held; }
+        return serve(route);
+      });
+      const loading = page.goto("http://magpie.test/?view=settings");
+      await started;
+      const front = await frontContext.newPage();
+      await front.setContent("<title>Foreground fixture</title><p>Fixture</p>");
+      await front.bringToFront();
+      release();
+      await loading;
+      await page.waitForFunction(() => document.querySelector("#update").hidden === false);
+      await visibleUpdate(page);
+      assert.equal(await pill(page).isVisible(), true);
+      await page.evaluate(() => { window.oldPage = true; });
+      ctl.version = "0.1.401";
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await page.waitForFunction(() => !window.oldPage && document.readyState === "complete");
+      assert.equal(ctl.pages, 2);
+      assert.equal(await pill(page).isHidden(), true);
+    });
     for (const width of [1100, 420]) for (const lang of langs) {
-      await t.test(`${lang} at ${width}: clicked back into`, async () => {
+      await t.test(`${lang} at ${width}: clicked back into`, async (t) => {
         const ctl = { version: "0.1.400", pages: 0, reads: 0 };
         const { page, errors } = await open(browser, width, lang, true, ctl);
+        t.after(() => page.context().close());
         // the app's window put 0.1.401 in, and magpie web restarted into it
         ctl.version = "0.1.401";
         await page.evaluate(() => window.dispatchEvent(new Event("focus")));
@@ -89,31 +137,30 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert.equal(await pill(page).isHidden(), true, "the reloaded page offers no update");
         assert.equal(ctl.pages, 2, "loaded again once");
         assert.deepEqual(errors, []);
-        await page.context().close();
       });
     }
     for (const lang of langs) {
-      await t.test(`${lang}: left on screen, within a minute`, async () => {
+      await t.test(`${lang}: left on screen, within a minute`, async (t) => {
         const ctl = { version: "0.1.400", pages: 0, reads: 0 };
         const { page, errors } = await open(browser, 1100, lang, true, ctl, true);
+        t.after(() => page.context().close());
         ctl.version = "0.1.401";
         await page.clock.runFor(61e3);
         await page.waitForFunction(() => !window.oldPage, null, { polling: 50 });
         assert.equal(ctl.pages, 2);
         assert.deepEqual(errors, []);
-        await page.context().close();
       });
     }
-    await t.test("the app's own window doesn't reload", async () => {
+    await t.test("the app's own window doesn't reload", async (t) => {
       const ctl = { version: "0.1.400", pages: 0, reads: 0 };
       const { page, errors } = await open(browser, 1100, "en", false, ctl);
+      t.after(() => page.context().close());
       ctl.version = "0.1.401";
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
       await page.waitForTimeout(600);
       assert.equal(await page.evaluate(() => window.oldPage), true);
       assert.equal(ctl.pages, 1);
       assert.deepEqual(errors, []);
-      await page.context().close();
     });
   });
 }
