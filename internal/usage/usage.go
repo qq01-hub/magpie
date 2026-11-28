@@ -115,8 +115,10 @@ type Record struct {
 	// reasoning or a tool call — and FirstText to its first text, counted
 	// as Millis is, so Millis-TTFT is how long the reply took to write;
 	// none for a reply that wasn't streamed (#196)
-	TTFT        int64 `json:"ttft_ms,omitempty"`
-	FirstText   int64 `json:"first_text_ms,omitempty"`
+	TTFT      int64 `json:"ttft_ms,omitempty"`
+	FirstText int64 `json:"first_text_ms,omitempty"`
+	// AnswerStart is output resumed after later reasoning, for burst detection;
+	// FirstText remains the first visible text. Zero means none was observed.
 	AnswerStart int64 `json:"answer_start_ms,omitempty"`
 	// Compaction is Codex's explicit native marker. Nil means no matching
 	// native Codex call established whether a gateway row compacted.

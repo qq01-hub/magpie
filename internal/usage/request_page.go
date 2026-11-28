@@ -548,10 +548,21 @@ func (c *rowChunk) setAnswerStart(index int, millis int32) {
 	if millis <= 0 {
 		return
 	}
+	before := c.answerStartBytes()
 	if c.answerStarts == nil {
 		c.answerStarts = make(map[int]int32)
 	}
 	c.answerStarts[index] = millis
+	c.Bytes += c.answerStartBytes() - before
+}
+
+// answerStartBytes counts the sparse timings beside the fixed rows, including
+// room for the map's first group and growth, as the string dictionary does.
+func (c *rowChunk) answerStartBytes() int64 {
+	if c.answerStarts == nil {
+		return 0
+	}
+	return 256 + int64(len(c.answerStarts))*32
 }
 
 type rowRef struct {

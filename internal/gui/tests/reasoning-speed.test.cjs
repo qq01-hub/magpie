@@ -34,12 +34,14 @@ const timing = [
   [1500, 1400, 0, 15000, 1000, 0],      // paced visible reasoning: 107 tok/s
   [1500, 1400, 0, 9000, 8000, 0],       // a late summary stays untimed, ≥100 on both pages
   [120, 0, 0, 9000, 1000, 0],           // mixed redacted thinking without a reasoning count
-  [1239, 609, 0, 21114, 2720, 19484],   // preamble, reasoning seen at 3.2 s, a shell call: 1239 in 18.4 s, 67 tok/s
+  [1239, 609, 0, 21114, 2720, 2726],    // preamble, reasoning seen at 3.2 s, a shell call: 1239 in 18.4 s, 67 tok/s
+  [1239, 609, 0, 21114, 2720, 2726],    // the same output with an unknown reasoning start: only a whole-time floor
 ];
 const routes = timing.map(([out, reasoning, usageReasoning, ms, ttft, firstText], i) => ({
   ...(i === 4 ? { firstReasoning: 1000, flow: 12000 } : {}),
   ...(i === 6 ? { reasoningHidden: true, flow: 7000 } : {}),
   ...(i === 7 ? { firstReasoning: 3166, reasoningHidden: true } : {}),
+  ...(i >= 7 ? { answerStart: 19484, reasoningHidden: true } : {}),
   id: 100 - i, seq: 100 - i, time: at(i), agent: "codex", session: "think-chat", model: "codex/gpt-6.1-sol", provider: "codex",
   order: [seat], tries: [{ id: seat.id, model: seat.model, start: at(i), done: true, status: 200, ms, ttft, firstText }],
   done: true, status: 200, ms, ttft, firstText, tokens: out + 9000, out, ...(reasoning ? { reasoning } : {}),
@@ -49,6 +51,7 @@ const rows = timing.map(([out, reasoning, usageReasoning, ms, ttft, firstText], 
   ...(i === 4 ? { first_reasoning_ms: 1000, flow_ms: 12000 } : {}),
  ...(i === 6 ? { reasoning_hidden: true, flow_ms: 7000 } : {}),
   ...(i === 7 ? { first_reasoning_ms: 3166, reasoning_hidden: true } : {}),
+  ...(i >= 7 ? { answer_start_ms: 19484, reasoning_hidden: true } : {}),
   route_id: 100 - i, t: at(i), agent: "codex", agentName: "Codex", icon: "codex-color", provider: "codex", providerName: "Codex",
   host: "test@example.com", req: "codex/gpt-6.1-sol", model: "gpt-6.1-sol", served: "gpt-6.1-sol", in: 9000, out,
   ...(reasoning || usageReasoning ? { reasoning: reasoning || usageReasoning } : {}), ms, ttft_ms: ttft, ...(firstText ? { first_text_ms: firstText } : {}),
@@ -56,7 +59,7 @@ const rows = timing.map(([out, reasoning, usageReasoning, ms, ttft, firstText], 
 }));
 // what the server sums: 1000 answer tokens plus 1500 visible output tokens in
 // 23.5 s, and the Codex turn's 1239 in 18.394 s
-const M = { id: "gpt-6.1-sol", calls: 8, input: 72000, output: 9859, cache_read: 0, cache_write: 0, cost: 0.05, timed: 5, ttft_ms: 32720, decode_ms: 41894, decode_out: 3739 };
+const M = { id: "gpt-6.1-sol", calls: 9, input: 81000, output: 11098, cache_read: 0, cache_write: 0, cost: 0.05, timed: 5, ttft_ms: 32720, decode_ms: 41894, decode_out: 3739 };
 
 function serve(lang) {
   const state = { agents: [{ id: "codex", name: "Codex", path: "/t/c.toml", icon: "codex-color", fields: [] }], profiles: [], settings: { lang, theme: "light" } };
@@ -88,20 +91,21 @@ function serve(lang) {
 }
 
 const L = {
-  "zh-TW": { s: (n) => `${n} token/秒`, speed: "速度", note: /首個正文後/, rule: /推理和工具呼叫/ },
-  en: { s: (n) => `${n} tok/s`, speed: "Speed", note: /200 answer tokens in 1\.5 s after the first text, the 2,000 reasoning tokens before it left out/, rule: /[Rr]easoning and tool calls/ },
-  zh: { s: (n) => `${n} token/秒`, speed: "速度", note: /首个正文后 1\.5 秒 输出 200 个正文 token，之前的 2,000 个推理 token 不计/, rule: /推理和工具调用/ },
-  ja: { s: (n) => `${n} トークン/秒`, speed: "速度", note: /回答 200 トークン（その前の推論 2,000 トークンは含めず）/, rule: /推論とツール呼び出し/ },
-  de: { s: (n) => `${n} Token/s`, speed: "Tempo", note: /200 Antwort-Token in .* nach dem ersten Text, ohne die 2\.000 Reasoning-Token davor/, rule: /Reasoning und Tool-Aufrufe/ },
+  "zh-TW": { s: (n) => `${n} token/秒`, speed: "速度", note: /首個正文後/, rule: /推理和工具呼叫/, first: /後出現正文/, mixed: /未記錄推理起點/ },
+  en: { s: (n) => `${n} tok/s`, speed: "Speed", note: /200 answer tokens in 1\.5 s after the first text, the 2,000 reasoning tokens before it left out/, rule: /[Rr]easoning and tool calls/, first: /First visible text in/, mixed: /reasoning with no known start/ },
+  zh: { s: (n) => `${n} token/秒`, speed: "速度", note: /首个正文后 1\.5 秒 输出 200 个正文 token，之前的 2,000 个推理 token 不计/, rule: /推理和工具调用/, first: /后出现正文/, mixed: /未记录推理起点/ },
+  ja: { s: (n) => `${n} トークン/秒`, speed: "速度", note: /回答 200 トークン（その前の推論 2,000 トークンは含めず）/, rule: /推論とツール呼び出し/, first: /最初のテキストまで/, mixed: /推論の開始時刻が不明/ },
+  de: { s: (n) => `${n} Token/s`, speed: "Tempo", note: /200 Antwort-Token in .* nach dem ersten Text, ohne die 2\.000 Reasoning-Token davor/, rule: /Reasoning und Tool-Aufrufe/, first: /Erster sichtbarer Text nach/, mixed: /Ohne dessen Startzeit/ },
 };
 
+const views = Object.keys(L).flatMap((lang) => [1280, 420].map((width) => [lang, width]));
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
-  for (const lang of Object.keys(L)) {
-    test(`${engine} ${lang}: a reply that reasoned is timed by its answer`, async (t) => {
+  for (const [lang, width] of views) {
+    test(`${engine} ${lang} ${width}px: a reply that reasoned is timed by its answer`, async (t) => {
       const w = L[lang];
       const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
       t.after(() => browser.close());
-      const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+      const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
       page.setDefaultTimeout(5000);
       page.setDefaultNavigationTimeout(60000);
       const errors = [];
@@ -122,6 +126,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       assert.equal(await speedOf(5), "≥" + w.s(100), "a late hidden summary tells the least, as the Usage row");
  assert.equal(await speedOf(6), "", "redacted reasoning stays untimed without a count");
       assert.equal(await speedOf(7), w.s(67), "all the Codex turn's output from its first token, not its call's 386");
+      assert.equal(await speedOf(8), "≥" + w.s(59), "an unknown reasoning start cannot time the mixed output after its preamble");
       assert.match(await reqs.nth(0).locator(".speed").getAttribute("title"), w.rule);
       await reqs.nth(0).click();
       await page.waitForTimeout(200);
@@ -156,11 +161,22 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       assert.equal((await cell(5).textContent()).trim(), "≥" + w.s(100));
  assert.equal((await cell(6).textContent()).trim(), "—");
       assert.equal((await cell(7).textContent()).trim(), w.s(67));
+      assert.equal((await cell(8).textContent()).trim(), "≥" + w.s(59));
+      const firstText = await page.locator(".led tbody tr.led-row").nth(7).locator("td.ttft").getAttribute("title");
+      assert.match(firstText, w.first, "first visible text is localized");
+      assert.match(firstText, /2[,.]7/, "first visible text stays at the preamble");
+      assert.doesNotMatch(firstText, /19[,.]5/, "resumed output is not the first visible text");
+      const noSpeed = await cell(8).getAttribute("title");
+      assert.match(noSpeed, w.mixed, "the floor explains why the mixed output cannot be measured");
       const kpi = page.locator("#ledKpi .blk").nth(4);
       assert.equal((await kpi.locator(".v").textContent()).trim(), w.s(89));
       assert.match(await kpi.getAttribute("title") || await kpi.locator("[title]").first().getAttribute("title"), w.rule);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "no sideways scroll");
       assert.deepEqual(errors, []);
+      if (process.env.ARTIFACT_DIR) {
+        await fs.mkdir(process.env.ARTIFACT_DIR, { recursive: true });
+        await page.screenshot({ path: path.join(process.env.ARTIFACT_DIR, `first-visible-${engine}-${lang}-${width}.png`), fullPage: true });
+      }
     });
   }
 }

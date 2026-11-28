@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -480,5 +481,103 @@ func TestCodexPreambleThenReasoningTellsSpeed(t *testing.T) {
 	row.FirstReasoning = 0
 	if rn, rw := row.Decode(); rn != 0 || rw != 0 {
 		t.Fatalf("mixed output with an unknown reasoning start claims speed = %d/%d", rn, rw)
+	}
+}
+
+// Replay the report's events through both request paths, waiting until the
+// preamble has reached the caller before the later reasoning and tool output
+// arrive. Their absolute timings may move, but their order must not.
+func TestPreambleTimingThroughGateway(t *testing.T) {
+	var sample struct {
+		Events []struct {
+			Data json.RawMessage `json:"data"`
+		} `json:"events"`
+	}
+	b, err := os.ReadFile("testdata/codex-preamble-reasoning-tool.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = json.Unmarshal(b, &sample); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"provider", "Codex backend", "retry"} {
+		t.Run(name, func(t *testing.T) {
+			backend := name == "Codex backend"
+			fresh(t)
+			rec := newHearing(0, "response.output_text.delta", `"type":"reasoning"`)
+			replay := func(w http.ResponseWriter, r *http.Request) {
+				io.Copy(io.Discard, r.Body)
+				w.Header().Set("Content-Type", "text/event-stream")
+				reasoned, resumed := false, false
+				for _, event := range sample.Events {
+					data := string(event.Data)
+					if !reasoned && strings.Contains(data, `"type":"reasoning"`) {
+						rec.heard(0)
+						time.Sleep(200 * time.Millisecond)
+						reasoned = true
+					}
+					if !resumed && strings.Contains(data, `"type":"response.function_call_arguments.delta"`) {
+						rec.heard(1)
+						time.Sleep(200 * time.Millisecond)
+						resumed = true
+					}
+					io.WriteString(w, "data: "+data+"\n\n")
+					w.(http.Flusher).Flush()
+				}
+			}
+			path, body := "/v1/responses", `{"model":"fake/m1","stream":true,"input":"hi"}`
+			if backend {
+				chatgpt(t, replay)
+				path, body = CodexPath+"/responses", `{"model":"gpt-5.5","stream":true,"input":"hi"}`
+			} else {
+				up := httptest.NewServer(http.HandlerFunc(replay))
+				t.Cleanup(up.Close)
+				if err := provider.Save(provider.Provider{ID: "fake", Name: "Fake", Responses: up.URL + "/v1", Key: "k", Models: []string{"m1"}}); err != nil {
+					t.Fatal(err)
+				}
+				if name == "retry" {
+					serveOn(t, "failed", "k", []string{"m1"}, &paced{fail: 429, gap: pacedGap})
+					if err := provider.SaveGroup(provider.Group{Name: "Preamble", Members: []string{"failed/m1", "fake/m1"}, Routing: provider.Ordered}); err != nil {
+						t.Fatal(err)
+					}
+					body = `{"model":"group/preamble","stream":true,"input":"hi"}`
+				}
+			}
+			o := &fakeObserver{watch: true}
+			defer usage.Observe(o)()
+			req := httptest.NewRequest("POST", path, strings.NewReader(body))
+			if backend {
+				req.Header.Set("Authorization", "Bearer chatgpt-token")
+				req.Header.Set("chatgpt-account-id", "acct-1")
+			}
+			s := New()
+			s.Handler().ServeHTTP(rec, req)
+			u, route := lastUsage(t), lastRoute(s)
+			if rec.Code != 200 || u.FirstText <= 0 || u.AnswerStart-u.FirstText < 300 {
+				t.Fatalf("preamble overwritten: status %d, first text %d, resumed output %d", rec.Code, u.FirstText, u.AnswerStart)
+			}
+			tries := 1
+			if name == "retry" {
+				tries = 2
+			}
+			if route.FirstText != u.FirstText || route.AnswerStart != u.AnswerStart || len(route.Tries) != tries {
+				t.Fatalf("route lost separate output times: %+v", route)
+			}
+			answered := route.Tries[tries-1]
+			if answered.AnswerStart-answered.FirstText < 300 {
+				t.Fatalf("answering try lost separate output times: %+v", answered)
+			}
+			if name == "retry" && (route.Tries[0].AnswerStart != 0 || u.AnswerStart-answered.AnswerStart < route.Tries[0].Millis || u.FirstText-answered.FirstText < route.Tries[0].Millis) {
+				t.Fatalf("request timing lost the failed try's duration: usage %+v, tries %+v", u, route.Tries)
+			}
+			if calls := s.Recent(); len(calls) != 1 || calls[0].FirstText != u.FirstText || calls[0].AnswerStart != u.AnswerStart {
+				t.Fatalf("recent calls lost separate output times: %+v", calls)
+			}
+			o.mu.Lock()
+			defer o.mu.Unlock()
+			if !backend && (len(o.attempts) != tries || o.attempts[tries-1].AnswerStart-o.attempts[tries-1].FirstText < 300) {
+				t.Fatalf("observed attempt lost separate output times: %+v", o.attempts)
+			}
+		})
 	}
 }
