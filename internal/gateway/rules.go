@@ -302,10 +302,11 @@ func ruleFor(key string, g provider.Group, ms []provider.Member, req *Request, a
 		rulePath = strings.TrimPrefix(key, req.threadRuleKey)
 		prior = req.priorSessionRules[rulePath]
 		b, err := json.Marshal(struct {
-			Rules              []provider.Rule
-			Effort, Classifier string
-			IntentSure         *float64
-		}{g.Rules, g.Effort, g.Classifier, g.IntentSure})
+			Rules                  []provider.Rule
+			Effort, ClassifyPrompt string
+			Classifiers            []string
+			IntentSure             *float64
+		}{g.Rules, g.Effort, g.ClassifyPrompt, g.Classifiers(), g.IntentSure})
 		if err == nil {
 			config = fmt.Sprintf("%x", sha256.Sum256(b))
 		}
