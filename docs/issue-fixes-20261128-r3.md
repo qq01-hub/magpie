@@ -43,6 +43,11 @@ Issue state is checked again immediately before a comment is posted
 | [#6377](https://github.com/yetone/magpie/issues/6377) | Plugin MCP icons survive full Library reads and partial refreshes while explicit icons retain precedence | [fix/6377-library-plugin-icons](https://github.com/qq01-hub/magpie/tree/fix/6377-library-plugin-icons) | `dd038edada1ad91f0565a394b2f4315c527cac09` |
 | [#6565](https://github.com/yetone/magpie/issues/6565) | Buddy usage reads only newly completed lines, retaining reply replacement, disk continuation and old-cache rebuilding | [fix/6565-workbuddy-incremental-calls](https://github.com/qq01-hub/magpie/tree/fix/6565-workbuddy-incremental-calls) | `45b6cfb32b783ee84ff2edd38966b7fda1a38eb5` |
 | [#7221](https://github.com/yetone/magpie/issues/7221) | Completely shared subgroups keep their metadata and chosen paths, and their models display under the correct headings | [fix/7221-nested-group-trace](https://github.com/qq01-hub/magpie/tree/fix/7221-nested-group-trace) | `cb43fe135b1b3f9562c9ca4e2b29fc5c48947aad` |
+| [#5308](https://github.com/yetone/magpie/issues/5308) | No-GUI builds refuse unusable autostart records, and Windows repairs same-directory entries without resetting disabled state | [fix/5308-nogui-autostart](https://github.com/qq01-hub/magpie/tree/fix/5308-nogui-autostart) | `04cd02e40700209a318f87c9ec94afd45aaf24df` |
+| [#5227](https://github.com/yetone/magpie/issues/5227) | MCP Router carries environment references for HTTP-capable agents while direct and WSL image restrictions remain | [fix/5227-mcp-router-env-refs](https://github.com/qq01-hub/magpie/tree/fix/5227-mcp-router-env-refs) | `c2fead65b5c9f130ad6422d9f05abe469ef56f25` |
+| [#7069](https://github.com/yetone/magpie/issues/7069) | A successful replacement restart preserves agent wiring, while failed restarts and explicit disconnect retain their original behavior | [fix/7069-restart-keeps-agent-wiring](https://github.com/qq01-hub/magpie/tree/fix/7069-restart-keeps-agent-wiring) | `31b7a332eca2f1b2e7aee3a7a702a858a6bb6920` |
+| [#7547](https://github.com/yetone/magpie/issues/7547) | Failed non-turn Codex backend requests retain vendor details and attribution in Usage Requests and Recent calls | [fix/7547-codex-backend-failure-records](https://github.com/qq01-hub/magpie/tree/fix/7547-codex-backend-failure-records) | `825768ceaeca3192f5a79724af1c440d4cea356c` |
+| [#6420](https://github.com/yetone/magpie/issues/6420) | Timestamp balance fields display in local time, reject overflowing values and preserve ordinary amounts and partial errors | [fix/6420-balance-time](https://github.com/qq01-hub/magpie/tree/fix/6420-balance-time) | `2ed20f92be9b8738f8830e036ffad128427603e1` |
 
 ## Reproduction and checks
 
@@ -224,6 +229,36 @@ Machine-readable results: [sixth five-fix batch](issue-fixes-20261128-r3-batch6-
 - The independent UI branch's generated asset archive matched its source tree and served successfully, and its original core-script budget remained unchanged
 
 Machine-readable results: [seventh five-fix batch](issue-fixes-20261128-r3-batch7-results.json)
+
+## Eighth batch checks
+
+- #5308: WindriseAI's two commits retain their original author; Windows/macOS/Linux nogui commands reject autostart before writing an unusable tray entry, while Android's serve-based startup remains allowed
+- #5308: actual command and Refresh regressions reproduce the old behavior, and a directory-guard mutation demonstrates that unrelated launch paths would otherwise be rewritten; off/query and system write errors remain intact
+- #5308: the real Refresh/Repoint implementation is exercised through in-memory registry seams, retaining arguments and never opening StartupApproved; no actual Run key, startup approval marker or client was read or changed
+- #5308: 14 top-level tests and 25 tests/subtests passed in independent review, and the exact selected suite passed with race detection at one and four CPUs; targeted Windows/Linux vet passed
+- #5308: native macOS/Android execution and migration of existing Linux/macOS records are outside the change
+- #5227: wangjianjq's port retains its author and adapts the eligibility check to the current local, sleeping-WSL and remote-agent structure; agents receiving only the router's HTTP entry no longer need to support the upstream server's variable references or SSE
+- #5227: review reproduced a mismatch for WSL's own image server, then aligned UI eligibility with the backend's exact nonremote mcp/image argument check; direct servers and agents without HTTP support keep their restrictions
+- #5227: an actual local MCP request verifies the Authorization header is expanded in memory, the agent file contains only the router entry and no secret/reference, and the Library retains its original reference
+- #5227: five top-level tests and 15 tests/subtests passed in independent integration review and under race detection; 26 environment-reference and 46 adjacent Chromium/WebKit browser checks passed, followed by 12 stable screenshot checks, with the final WebKit Chinese editor inspected by the main reviewer
+- #5227: the additional TestRemoteAgentGivenTheRoutersServers case fails with dsh is still an agent here on both the candidate and an independent clean base on Windows; it is recorded as an existing environment-dependent failure and is not represented as passing
+- #7069: the old implementation restores Codex on all four successful replacement paths: plain restart, manual update, automatic update and handover fallback; the fix marks the process only after a replacement is arranged successfully
+- #7069: failed restart attempts still permit restoration on a later real quit, explicit Disconnect remains effective and successful handover retains its existing shutdown behavior; only process launch and agent-restore boundaries are replaced in the tests
+- #7069: seven top-level tests and 15 tests/subtests passed in independent integration review; the safe exact selection passed repeated checks and race detection, and Linux nogui vet passed
+- #7069: an inherited broader check attempted to execute an invalid temporary binary and was refused by Windows; it is excluded from the confirmed reruns, which do not start real desktop programs or change live configuration
+- #7547: six HTTP failure fixtures reproduce the missing Usage Requests and Recent calls rows for compact and memories endpoints; connection failures and an API-key 401 missing its vendor message were reproduced separately
+- #7547: failure-only recording retains the endpoint, request ID, error type, native session, provider account, gateway key and network bytes without opening a live route; regular responses keep their existing single-record path and successful non-turn calls stay outside the chat ledger
+- #7547: 11 top-level tests and 17 tests/subtests passed in independent review, followed by the worker's race and scoped Windows/Linux vet checks; HTTP 200 bodies cut partway through remain outside this change
+- #6420: Ouyang Xingyuan's original commit and co-author attribution are retained; the time suffix reads Unix seconds/milliseconds, numeric strings and date text without inventing a routing allowance
+- #6420: the original case fails on the base, and independent boundary cases fail on the author patch for a date in another timezone and a float outside int64 range; both now pass without changing global time.Local or relying on a fixed current year
+- #6420: seven top-level tests and 13 tests/subtests passed in independent review; the six exact provider cases passed race detection three times, and the original core-script budget is unchanged
+- #6420: 30 final browser/localization checks passed across Chromium/WebKit, five languages and 420/1100-pixel viewports; actual hover text, bounds, Check balance and Save were checked, and Japanese/German example labels were corrected after review
+- All five changes together at `4e22f6933` passed 44 top-level tests and 85 tests/subtests across six packages, with zero failures and zero skips
+- The final follow-up at `952dcc6ca` only updates Japanese/German text and browser assertions; its Go sources equal the passing combined regression head
+- Windows go vet ./... and Linux go vet -tags nogui ./... passed
+- The final integration head passed 16 selected browser cases across both changed UI areas, followed by GUI-enabled Windows and nogui Linux builds; 129 changed Go files are formatted and git diff --check is clean
+
+Machine-readable results: [eighth five-fix batch](issue-fixes-20261128-r3-batch8-results.json)
 
 ## Environment and limits
 

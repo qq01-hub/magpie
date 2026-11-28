@@ -1,0 +1,78 @@
+{
+  "production_head": "4e22f6933",
+  "log": "r3-batch8-final-regressions.jsonl",
+  "tests_and_subtests": 85,
+  "top_level_tests": 44,
+  "passed": 85,
+  "failed": 0,
+  "skipped": 0,
+  "packages": {
+    "github.com/yetone/magpie/internal/autostart": {
+      "result": "pass",
+      "seconds": 2.44
+    },
+    "github.com/yetone/magpie/internal/cli": {
+      "result": "pass",
+      "seconds": 5.695
+    },
+    "github.com/yetone/magpie/internal/gateway": {
+      "result": "pass",
+      "seconds": 4.37
+    },
+    "github.com/yetone/magpie/internal/provider": {
+      "result": "pass",
+      "seconds": 4.504
+    },
+    "github.com/yetone/magpie/internal/gui": {
+      "result": "pass",
+      "seconds": 6.232
+    },
+    "github.com/yetone/magpie/internal/library": {
+      "result": "pass",
+      "seconds": 57.407
+    }
+  },
+  "non_json_lines": 0,
+  "failures": [],
+  "limits": "Selected local regression tests only; no full repository suite or live vendor/client validation",
+  "final_production_head": "952dcc6ca5e1e753b61ac27f05c2961cfc555a9b",
+  "final_head_scope": "Only Japanese/German translations and browser assertions changed after the Go regression head",
+  "browser_checks": [
+    {
+      "log": "6420-localized-green.log",
+      "passed": 30,
+      "skipped": 0,
+      "failed": 0
+    },
+    {
+      "log": "batch8-browser.log",
+      "passed": 2,
+      "skipped": 0,
+      "failed": 0
+    },
+    {
+      "log": "batch8-router-browser.log",
+      "passed": 14,
+      "skipped": 0,
+      "failed": 0
+    }
+  ],
+  "static_and_build": [
+    "Windows vet ./... passed",
+    "Linux vet -tags nogui ./... passed",
+    "Windows GUI-enabled build passed",
+    "Linux nogui build passed",
+    "129 changed Go files formatted",
+    "git diff --check clean"
+  ],
+  "baseline_failures": [
+    {
+      "test": "TestRemoteAgentGivenTheRoutersServers",
+      "logs": [
+        "r3-5227-remote-baseline"
+      ],
+      "scope": "Fails on both the independent clean baseline and the candidate on Windows",
+      "detail": "dsh is still an agent here"
+    }
+  ]
+}
