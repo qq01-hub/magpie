@@ -154,7 +154,27 @@ Desktop's user agent, in `MergeExternal`, the stats' native keys, the GUI's
 list and Via. Usage counts it under Desktop, as its calls are: the stats'
 rows and its summary carry `claude-desktop`, its key stays `claude:<id>`,
 and Usage › Sessions files it under its `app` (`TestStatsDesktopCodeTab`,
-`usage-sessions-desktop-app.test.cjs`). `NativeIDs` for `claude-desktop`
+`usage-sessions-desktop-app.test.cjs`). Cindy's Codex uses its own
+`<userData>/codex-home` (`getDesktopCodexHome`), in both the Chinese
+`Cindy` and global `CindyGlobal` data folders under the OS config folder
+([`appdir.CindyDirs`](../../internal/appdir/cindy.go)).
+`appdir.CodexHomes` discovers either home once it has signed in or kept
+active or archived sessions. Its rollouts keep the Codex parser, session
+key, resume and transcript behavior, with `Session.App` set to `cindy`;
+Sessions, usage totals and the calls returned by `Calls` and
+`ReadCallSource` attribute them to Cindy. The call source and its cached
+parser remain Codex's, and `ContentOf` reads those calls as Codex's
+rollouts. The `cindy|<id>` gateway record is the same native session,
+so it is not listed or counted twice. Ordinary Codex and Cindy's Pi
+sessions keep their own behavior. Reading those Codex files requires
+permission for Cindy, independently of the permission for ordinary Codex:
+the list, calls, trace discovery and searches, as well as a previously
+listed session or call source, all use the app owning the Codex home for
+the read gate. `NativeIDs` also names Cindy's Codex ids under `cindy`, so
+the management page recognizes their gateway rows as native. Verification: `TestCindyCodexHomes`,
+`TestCindyCodexSessions`, `TestCodexOtherHomeSessionsCounted`,
+`TestCindyPiSessions`, `TestCindyCodexReadPermission`,
+`TestCindyCodexWindowsHomeCase`. `NativeIDs` for `claude-desktop`
 doesn't read Claude Code's files yet (#4333). On `/api/sessions/manage`,
 in its
 counts as in its list, and on `/api/sessions/delete`, a native session is any

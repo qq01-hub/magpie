@@ -82,7 +82,7 @@ func TranscriptOf(s Session) (Transcript, error) { return transcriptOf(s, false)
 
 // transcriptOf is TranscriptOf, each part whole with whole.
 func transcriptOf(s Session, whole bool) (Transcript, error) {
-	if !Reads(s.Agent) {
+	if !Reads(readAgent(s.Agent, s.Path)) {
 		return Transcript{Parts: []Part{}}, ErrNotRead
 	}
 	out := Transcript{Parts: []Part{}, whole: whole}
@@ -110,7 +110,7 @@ func transcriptAt(s Session, needle string, whole bool) (Transcript, error) {
 	if needle == "" {
 		return transcriptOf(s, whole)
 	}
-	if !Reads(s.Agent) {
+	if !Reads(readAgent(s.Agent, s.Path)) {
 		return Transcript{Parts: []Part{}}, ErrNotRead
 	}
 	if !HasTranscript(s.Agent) || s.Path == "" {
@@ -165,7 +165,7 @@ func transcriptAfter(s Session, n int, whole bool) (Transcript, error) {
 	if n <= 0 {
 		return transcriptOf(s, whole)
 	}
-	if !Reads(s.Agent) {
+	if !Reads(readAgent(s.Agent, s.Path)) {
 		return Transcript{Parts: []Part{}}, ErrNotRead
 	}
 	if !HasTranscript(s.Agent) || s.Path == "" {
@@ -197,7 +197,7 @@ func turn(p Part) bool {
 // a part at a time, and still says how many turns the session has
 // (usrname1833 on Discord: "turn i / N" counted only what was read).
 func TurnsOf(s Session, before int) (all, inBefore int, err error) {
-	if !Reads(s.Agent) {
+	if !Reads(readAgent(s.Agent, s.Path)) {
 		return 0, 0, ErrNotRead
 	}
 	if !HasTranscript(s.Agent) || s.Path == "" {

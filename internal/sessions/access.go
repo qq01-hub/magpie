@@ -193,15 +193,16 @@ func SetReads(all *bool, agents map[string]bool) error {
 // allowed is fs without the files of agents magpie may not read.
 func allowed(fs []file) []file {
 	r := currentReads()
+	owner := readAgents()
 	// most polls read every agent: fs as it is then, not a copy of each
 	// file listed (#2278)
-	k := slices.IndexFunc(fs, func(f file) bool { return !r.Reads(f.agent) })
+	k := slices.IndexFunc(fs, func(f file) bool { return !r.Reads(owner(f.agent, f.path)) })
 	if k < 0 {
 		return fs
 	}
 	out := slices.Clone(fs[:k])
 	for _, f := range fs[k+1:] {
-		if r.Reads(f.agent) {
+		if r.Reads(owner(f.agent, f.path)) {
 			out = append(out, f)
 		}
 	}
@@ -243,14 +244,19 @@ func Found() []string {
 	}
 	add("claude-desktop", desktop...)
 	var codex []string
+	cindy := cindySessionDirs()
 	for _, h := range CodexDirs() {
-		codex = append(codex, filepath.Join(h, "sessions"), filepath.Join(h, "archived_sessions"))
+		if codexHomeApp(h) == "cindy" {
+			cindy = append(cindy, filepath.Join(h, "sessions"), filepath.Join(h, "archived_sessions"))
+		} else {
+			codex = append(codex, filepath.Join(h, "sessions"), filepath.Join(h, "archived_sessions"))
+		}
 	}
 	add("codex", codex...)
 	add("opencode", OpenCodeDir())
 	add("pi", PiDir())
 	add("raft", filepath.Join(SlockDir(), "agents"))
-	add("cindy", cindySessionDirs()...)
+	add("cindy", cindy...)
 	add("zcode", zcodeDB())
 	add("dsh", filepath.Join(DshDir(), "sessions"))
 	add("cline", ClineSessionDir())

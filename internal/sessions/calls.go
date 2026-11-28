@@ -257,8 +257,11 @@ func callsFor(since time.Time, session, agent string) []Call {
 	all := callSources()
 	pruneCalls(all)
 	files := all
+	owner := readAgents()
 	if agent != "" {
-		files = slices.DeleteFunc(slices.Clone(all), func(f file) bool { return f.agent != agent })
+		files = slices.DeleteFunc(slices.Clone(all), func(f file) bool {
+			return owner(f.agent, f.path) != agent
+		})
 	}
 	// Earlier files own messages copied into a resumed Claude session.
 	sort.Slice(files, func(i, j int) bool {
@@ -285,7 +288,14 @@ func callsFor(since time.Time, session, agent string) []Call {
 			continue
 		}
 		st := readCalls(f)
+		app := ""
+		if f.agent == "codex" {
+			app = owner(f.agent, f.path)
+		}
 		for _, c := range st.Calls {
+			if app != "" {
+				c.Agent = app
+			}
 			if c.Msg != "" {
 				if seen[c.Msg] {
 					continue
@@ -1440,7 +1450,8 @@ func callSourcesOf(fs []file) []CallSource {
 // ReadCallSource returns immutable calls for one source. Independent files can
 // be read concurrently; disk IO never holds callsMu.
 func ReadCallSource(s CallSource) []Call {
-	if !Reads(s.Agent) {
+	owner := readAgent(s.Agent, s.Path)
+	if !Reads(owner) {
 		return nil
 	}
 	st := readCalls(file{path: s.Path, key: s.Key, agent: s.Agent, size: s.Size, mod: modOf(s.Modified)})
@@ -1462,6 +1473,15 @@ func ReadCallSource(s CallSource) []Call {
 		}
 	}
 	callsMu.Unlock()
+	if s.Agent == "codex" {
+		if owner != s.Agent {
+			calls := slices.Clone(st.Calls)
+			for i := range calls {
+				calls[i].Agent = owner
+			}
+			return calls
+		}
+	}
 	return st.Calls
 }
 

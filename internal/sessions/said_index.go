@@ -263,6 +263,7 @@ type saidRow struct {
 // newest first, so a search while it is first made finds the latest.
 func (x *saidIndex) refresh(db *sql.DB) {
 	list := x.list()
+	owner := readAgents()
 	sort.SliceStable(list, func(i, j int) bool { return list[i].s.Last.After(list[j].s.Last) })
 	now := make(map[string]saidSession, len(list))
 	for _, ss := range list {
@@ -303,7 +304,7 @@ func (x *saidIndex) refresh(db *sql.DB) {
 		if had && saidSame(ss, r) {
 			continue
 		}
-		if !Reads(ss.s.Agent) {
+		if !Reads(owner(ss.s.Agent, ss.s.Path)) {
 			continue
 		}
 		var err error
@@ -608,8 +609,9 @@ func (x *saidIndex) searchSince(ctx context.Context, needle, agent string, since
 	}
 	x.mu.Lock()
 	var found []saidSession
+	owner := readAgents()
 	for k := range keys {
-		if ss, ok := x.sessions[k]; ok && (agent == "" || ss.s.Agent == agent) && !ss.s.Last.Before(since) && Reads(ss.s.Agent) {
+		if ss, ok := x.sessions[k]; ok && (agent == "" || ss.s.Agent == agent) && !ss.s.Last.Before(since) && Reads(owner(ss.s.Agent, ss.s.Path)) {
 			found = append(found, ss)
 		}
 	}
@@ -653,12 +655,13 @@ func saidSessions() []saidSession {
 	copies, branches := ccFamily(files)
 	titles := codexTitleOf()
 	price := func(string) *catalog.Price { return nil }
+	owner := readAgents()
 	out := make([]saidSession, 0, len(groups))
 	for k, fs := range groups {
-		if copies[k] != "" || len(fs) == 0 || !HasTranscript(fs[0].agent) || !Reads(fs[0].agent) {
+		if copies[k] != "" || len(fs) == 0 || !HasTranscript(fs[0].agent) || !Reads(owner(fs[0].agent, fs[0].path)) {
 			continue
 		}
-		s, ok := assembleListed(fs, price, titles)
+		s, ok := assembleListed(fs, price, titles, owner)
 		if !ok || !readable(s) || s.Path == "" {
 			continue
 		}

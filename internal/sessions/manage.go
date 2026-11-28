@@ -278,10 +278,12 @@ func nativeIDs(agents map[string]bool, all []file) map[string]map[string]bool {
 func nativeIDsWith(agents map[string]bool, all []file, quick bool) map[string]map[string]bool {
 	// Raft's Pi sessions are Pi's to the gateway (GatewayKeys)
 	asked := func(agent string) bool { return agents[agent] || agent == "raft" && agents["pi"] }
-	groups := byKey(all, func(f *file) bool { return asked(f.agent) })
+	owner := readAgents()
+	askedFile := func(f file) bool { return asked(f.agent) || asked(owner(f.agent, f.path)) }
+	groups := byKey(all, func(f *file) bool { return askedFile(*f) })
 	var want []file
 	for _, f := range all {
-		if !asked(f.agent) {
+		if !askedFile(f) {
 			continue
 		}
 		if idInFile(f.agent) {
@@ -308,6 +310,13 @@ func nativeIDsWith(agents map[string]bool, all []file, quick bool) map[string]ma
 		}
 		if fs[0].agent == "raft" && agents["pi"] {
 			out["pi"][id] = true
+		}
+		if a := owner(fs[0].agent, fs[0].path); a != fs[0].agent && agents[a] {
+			for _, sid := range append([]string{id}, subIDs(fs, id)...) {
+				for _, rid := range requestIDs(a, sid) {
+					out[a][rid] = true
+				}
+			}
 		}
 	}
 	return out
@@ -336,12 +345,13 @@ func listAgentWith(agent string, all []file, quick bool) []Managed {
 	copies, branches := ccFamily(mine)
 	copyIDs := copiesByKeeper(copies, groups)
 	price, titles := pricer(), codexTitleOf()
+	owner := readAgents()
 	out := []Managed{}
 	for k, fs := range groups {
 		if copies[k] != "" {
 			continue
 		}
-		s, _ := assemble(fs, price, titles)
+		s, _ := assemble(fs, price, titles, owner)
 		s.Copies = copyIDs[k]
 		setBranch(&s, branches[k], groups)
 		setSessionCodexIdentity(&s, identities)
@@ -504,8 +514,9 @@ func Delete(agent, id string) (Trashed, error) {
 	var s Session
 	key := ""
 	price, titles := pricer(), codexTitleOf()
+	owner := readAgents()
 	for k, g := range groups {
-		if one, _ := assembleListed(g, price, titles); one.ID == id {
+		if one, _ := assembleListed(g, price, titles, owner); one.ID == id {
 			fs, s, key = g, one, k
 			break
 		}

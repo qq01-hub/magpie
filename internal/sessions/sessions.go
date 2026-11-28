@@ -1209,7 +1209,7 @@ const zstSuffix = ".zst"
 // reading CodexDir alone left out every other account's sessions and
 // calls (phantom3792 on X).
 func codexFiles() []file {
-	if !Reads("codex") {
+	if !Reads("codex") && !Reads("cindy") {
 		return nil
 	}
 	if !quiet() {
@@ -1289,7 +1289,7 @@ func walkLinked(root string, fn fs.WalkDirFunc) error {
 
 // codexFilesIn are the rollouts in a Codex folder.
 func codexFilesIn(dir string) []file {
-	if !Reads("codex") {
+	if !Reads(codexHomeAgent(dir)) {
 		return nil
 	}
 	// its unchanged day folders aren't read again; a change in dir itself
@@ -2166,11 +2166,12 @@ func listing(limit, made int) ([]Session, int, bool) {
 
 	// made for the page at once, not grown an append at a time (#2278)
 	out := make([]Session, 0, min(limit, len(keys)))
+	owner := readAgents()
 	for _, k := range keys {
 		if copies[k] != "" {
 			continue
 		}
-		if s, ok := assemble(groups[k], price, titles); ok {
+		if s, ok := assemble(groups[k], price, titles, owner); ok {
 			s.Copies = copyIDs[k]
 			setBranch(&s, branches[k], groups)
 			setSessionCodexIdentity(&s, identities)
@@ -2231,8 +2232,8 @@ func subIDs(fs []file, id string) []string {
 }
 
 // assemble puts a session together from its files' parses.
-func assemble(fs []file, price func(string) *catalog.Price, codexTitle func(string) string) (Session, bool) {
-	s, ok := assembleListed(fs, price, codexTitle)
+func assemble(fs []file, price func(string) *catalog.Price, codexTitle func(string) string, owner func(string, string) string) (Session, bool) {
+	s, ok := assembleListed(fs, price, codexTitle, owner)
 	if !ok {
 		return s, false
 	}
@@ -2251,9 +2252,14 @@ func assemble(fs []file, price func(string) *catalog.Price, codexTitle func(stri
 // agent, id, title and usage. The stats ask it of every session on each
 // poll, and building every session's subagents there read each Claude Code
 // subagent's file again (3.5 GB of a live magpie's 6.3 GB of scans).
-func assembleListed(fs []file, price func(string) *catalog.Price, codexTitle func(string) string) (Session, bool) {
+func assembleListed(fs []file, price func(string) *catalog.Price, codexTitle func(string) string, owner func(string, string) string) (Session, bool) {
 	sortSessionFiles(fs)
 	s := Session{Agent: fs[0].agent, Path: fs[0].path, Models: []Model{}, WSL: fs[0].m().wsl}
+	if s.Agent == "codex" {
+		if app := owner(s.Agent, s.Path); app != s.Agent {
+			s.App = app
+		}
+	}
 	for _, f := range fs {
 		s.ReadOnly = s.ReadOnly || f.readOnly
 	}
@@ -3308,8 +3314,9 @@ func Titles(keys []string) map[string]string {
 	taskTitles := codexSubagentTaskTitles(titleFiles)
 	identities := codexIdentitySnapshot(fs)
 	price, titles := pricer(), codexTitleOf()
+	owner := readAgents()
 	for k, g := range groups {
-		if s, ok := assembleListed(g, price, titles); ok {
+		if s, ok := assembleListed(g, price, titles, owner); ok {
 			setSessionCodexIdentity(&s, identities)
 			setSessionCodexTaskTitle(&s, taskTitles)
 			if s.Title == "" {
@@ -3387,7 +3394,7 @@ func get(key string) (s Session, ok, found bool) {
 	} else {
 		refresh(fs, files)
 	}
-	s, ok = assemble(fs, pricer(), codexTitleOf())
+	s, ok = assemble(fs, pricer(), codexTitleOf(), readAgent)
 	setSessionCodexIdentity(&s, identities)
 	setSessionCodexTaskTitle(&s, taskTitles)
 	if parserFor(fs[0].agent).claude {

@@ -90,6 +90,11 @@ func CodexHomesIn(home string) []string {
 			}
 		}
 	}
+	for _, dir := range CindyDirs() {
+		if dir = filepath.Join(dir, "codex-home"); codexHomeAt(dir) {
+			add(dir)
+		}
+	}
 	return out
 }
 
@@ -99,6 +104,10 @@ func codexHomeAt(dir string) bool {
 	if fi, err := os.Stat(filepath.Join(dir, "auth.json")); err == nil && fi.Mode().IsRegular() {
 		return true
 	}
-	_, _, isDir, err := DirStat(filepath.Join(dir, "sessions"))
-	return err == nil && isDir
+	for _, folder := range []string{"sessions", "archived_sessions"} {
+		if _, _, isDir, err := DirStat(filepath.Join(dir, folder)); err == nil && isDir {
+			return true
+		}
+	}
+	return false
 }
