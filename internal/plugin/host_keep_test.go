@@ -153,6 +153,120 @@ func TestSetOptionsOfAMiddlewareLeavesTheHost(t *testing.T) {
 	}
 }
 
+// A local middleware write must not acknowledge another process's host
+// changes without replacing the host that still has the previous inputs
+func TestMiddlewareOptionsKeepAnUnseenHostChange(t *testing.T) {
+	for _, tc := range []struct{ name, body string }{
+		{"provider options", `{"plugins":[{"spec":"@magpie-community/opencode-zcode-auth","options":{"x":1}},{"spec":"MW","options":{"seatUntil":1}}]}`},
+		{"host config", `{"plugins":[{"spec":"@magpie-community/opencode-zcode-auth"},{"spec":"MW","options":{"seatUntil":1}}],"config":{"provider":{"zcode":{"options":{"x":1}}}}}`},
+		{"provider pick", `{"plugins":[{"spec":"@magpie-community/opencode-zcode-auth"},{"spec":"MW","options":{"seatUntil":1}}],"prefer":{"zcode":"@magpie-community/opencode-zcode-auth"}}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mw, write := keepSandbox(t)
+			write(`{"plugins":[{"spec":"@magpie-community/opencode-zcode-auth"},{"spec":"MW","options":{"seatUntil":1}}]}`)
+			checkList()
+			hostStale.Store(false)
+			before := epoch()
+			write(tc.body)
+			middlewareWriteNoticesHostChange(t, mw, before)
+		})
+	}
+}
+
+func TestMiddlewareOptionsKeepAnUnseenInstall(t *testing.T) {
+	mw, write := keepSandbox(t)
+	write(`{"plugins":[{"spec":"@magpie-community/opencode-zcode-auth"},{"spec":"MW","options":{"seatUntil":1}}]}`)
+	if err := os.MkdirAll(Dir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	lock := filepath.Join(Dir(), "bun.lock")
+	if err := os.WriteFile(lock, []byte("version-one"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	checkList()
+	hostStale.Store(false)
+	before := epoch()
+	if err := os.WriteFile(lock, []byte("a-new-installed-version"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	middlewareWriteNoticesHostChange(t, mw, before)
+}
+
+func TestMiddlewareOptionsKeepAnUnseenPathEdit(t *testing.T) {
+	mw, write := keepSandbox(t)
+	provider := filepath.Join(t.TempDir(), "provider.js")
+	if err := os.WriteFile(provider, []byte("export default () => ({})"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	quoted, err := json.Marshal(provider)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(strings.ReplaceAll(`{"plugins":[{"spec":"PROVIDER"},{"spec":"MW","options":{"seatUntil":1}}]}`, `"PROVIDER"`, string(quoted)))
+	checkList()
+	hostStale.Store(false)
+	before := epoch()
+	if err := os.WriteFile(provider, []byte("export default () => ({ changed: true })"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	middlewareWriteNoticesHostChange(t, mw, before)
+}
+
+// Install and path files do not take plugins.json's lock, and may change
+// after SetOptions has read the list but before it saves its own options
+func TestMiddlewareOptionsKeepChangesDuringSave(t *testing.T) {
+	for _, kind := range []string{"install", "path"} {
+		t.Run(kind, func(t *testing.T) {
+			mw, write := keepSandbox(t)
+			var file string
+			if kind == "install" {
+				if err := os.MkdirAll(Dir(), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				file = filepath.Join(Dir(), "bun.lock")
+				write(`{"plugins":[{"spec":"@magpie-community/opencode-zcode-auth"},{"spec":"MW","options":{"seatUntil":1}}]}`)
+			} else {
+				file = filepath.Join(t.TempDir(), "provider.js")
+				quoted, err := json.Marshal(file)
+				if err != nil {
+					t.Fatal(err)
+				}
+				write(strings.ReplaceAll(`{"plugins":[{"spec":"PROVIDER"},{"spec":"MW","options":{"seatUntil":1}}]}`, `"PROVIDER"`, string(quoted)))
+			}
+			if err := os.WriteFile(file, []byte("original"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			checkList()
+			hostStale.Store(false)
+			before := epoch()
+			validators := optionsValidators
+			t.Cleanup(func() { optionsValidators = validators })
+			optionsValidators = append(append([]func(string, map[string]any) error{}, validators...), func(_ string, _ map[string]any) error {
+				return os.WriteFile(file, []byte("changed while the middleware options were being saved"), 0o600)
+			})
+			middlewareWriteNoticesHostChange(t, mw, before)
+		})
+	}
+}
+
+func middlewareWriteNoticesHostChange(t *testing.T, mw string, before uint64) {
+	t.Helper()
+	if err := SetOptions(mw, map[string]any{"seatUntil": float64(2)}); err != nil {
+		t.Fatal(err)
+	}
+	if got := Load().Plugins[1].Options["seatUntil"]; got != float64(2) {
+		t.Fatalf("middleware options read back %v, want the saved lease", got)
+	}
+	checkList()
+	if !hostStale.Load() || epoch() == before {
+		t.Fatalf("a local middleware write swallowed an unseen host change: host stale %v, providers forgotten %v", hostStale.Load(), epoch() != before)
+	}
+	after := epoch()
+	if checkList() || epoch() != after {
+		t.Fatal("the host input change was counted again after it had been noticed")
+	}
+}
+
 // Another magpie's write that lands between seeList's two reads is not
 // taken as seen: its plugin's options would be in what seeList keeps of
 // the host, under the stamp from before the write, and the next look
