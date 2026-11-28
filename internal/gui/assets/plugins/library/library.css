@@ -249,9 +249,13 @@ button.row.lib-hubfolded:hover { background: var(--pill); }
 .lib-tag.warn::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 /* what a check for updates found, beside a skill's name */
 .lib-row .name .lib-tag { height: 17px; padding: 0 6px; margin-left: 7px; font-size: 10.5px; font-weight: 500; vertical-align: 1px; }
-/* a tag that can be clicked wraps under a long name instead of being cut off
-   by its ellipsis, where a narrow window or a long translation needs it */
-.lib-row .name:has(> .lib-tag.link) { white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
+/* The name gives way first; tags that still do not fit start another
+   line, whose height the windowed list measures (#5512) */
+.lib-row .name:has(> .lib-nametext) { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 7px; }
+.lib-nametext { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-row .name:has(> .lib-nametext) .lib-tag { margin-left: 0; max-width: 100%; height: auto; min-height: 17px; white-space: normal; overflow-wrap: anywhere; }
+/* Other rows are not windowed and can put clickable tags on another line */
+.lib-row .name:has(> .lib-tag.link), .lib-row .name:has(> .lib-tag.lib-route) { white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
 .lib-tag.lib-new { color: var(--accent); background: var(--accent-soft); }
 .lib-tag.lib-new::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 .lib-tag.lib-new.link { cursor: pointer; }
@@ -268,7 +272,6 @@ button.row.lib-hubfolded:hover { background: var(--pill); }
 .lib-tag.lib-route.lib-direct { color: var(--muted); background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
 @media (hover: hover) and (pointer: fine) { .lib-tag.lib-route:hover { color: var(--fg); } }
 .lib-tag.lib-route:active { transform: scale(.97); }
-.lib-row .name:has(> .lib-tag.lib-route) { white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
 .lib-tag.lib-signed { color: var(--green); background: var(--green-soft); }
 .lib-tag.lib-signed::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 
@@ -802,11 +805,10 @@ input.lib-setname:focus { border-color: var(--accent); box-shadow: 0 0 0 3px col
 /* a project's skills out of view are neither laid out nor painted until they near it */
 .lib-projskill { content-visibility: auto; contain-intrinsic-size: auto 76px; }
 .lib-grouphead .lib-rowacts { min-width: 26px; }
-/* A group's skills are drawn near the view first (library.js, windowed),
+/* A group's skills are drawn near the view first (skill-list.js, windowed),
    room kept for the rest, which are drawn in while nothing else is going
-   on and then stay. Every row is held to the height the list counts on —
-   its description one line, the whole of it in its tooltip — so the room
-   kept is exactly what's missing. */
+   on and then stay. The list measures drawn rows, including wrapped
+   tags, and keeps their heights when reserving room for the rest */
 .lib-vl { flex: none; }
 /* each row kept to itself, as a skipped one was; and a row the pointer
    passes over in a scroll shows its buttons at once rather than fading them
@@ -815,12 +817,12 @@ input.lib-setname:focus { border-color: var(--accent); box-shadow: 0 0 0 3px col
 .lib-vl > .row { border-top: 1px solid var(--line-2); overflow: hidden; flex-wrap: nowrap; contain: layout paint style; }
 .lib-vl.scrolling > .row .lib-rowacts { transition: none; }
 .lib-vl.bare > .row.first { border-top: 0; }
-.lib-vl > .row.lib-skill { height: 51px; min-height: 0; padding: 7px 10px 7px 12px; gap: 11px; }
-.lib-vl > .row.lib-skill.src { height: 67px; }
+.lib-vl > .row.lib-skill { min-height: 51px; padding: 7px 10px 7px 12px; gap: 11px; }
+.lib-vl > .row.lib-skill.src { min-height: 67px; }
 /* the "Off on this computer" tag's line (.lib-hereline: 20px and 3px
    above it) is room the list counts too (library.js, HERE_H) */
-.lib-vl > .row.lib-skill.offhere { height: 74px; }
-.lib-vl > .row.lib-skill.src.offhere { height: 90px; }
+.lib-vl > .row.lib-skill.offhere { min-height: 74px; }
+.lib-vl > .row.lib-skill.src.offhere { min-height: 90px; }
 .lib-vl > .lib-skill .sub { display: block; white-space: nowrap; -webkit-line-clamp: none; }
 .lib-vl > .lib-skill .lib-src { margin-top: 2px; }
 /* a part of a group: the folder its skills sit in, or the start of their names */
