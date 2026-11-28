@@ -1,5 +1,14 @@
 # Dropdown browser regression
 
+`account-mask-alias-plan.test.cjs` also checks tray quota tooltips when
+a plan word or user-chosen label equals another account's name (#4677)
+The account and distinct seat stay masked in their own tooltip; plan and
+chosen-name labels stay readable while addresses remain masked
+It covers named and unnamed aliases, alias/account and alias/seat equality,
+repeated hide/show restoration and error/cached-reading diagnostic tooltips
+in all five languages on Chromium and WebKit at wide and narrow widths
+`MAGPIE_ASSETS` selects older assets for a failing comparison
+
 `agent-details-ready.test.cjs` holds the first settings read and the lazy
 Long conversations module on the main window's Agents → Details path. It
 checks a complete first and warm opening without a final height jump in all

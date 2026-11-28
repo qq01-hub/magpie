@@ -514,6 +514,20 @@ scrolls in its own box at a narrow width, the subscription held at the left.
 See `usage-quota-table.test.cjs`, `usage-table-groups.test.cjs`,
 `usage-table-lengths.test.cjs` and `TestWithWindowPeriods`.
 
+### Tray quota tooltips
+
+`panelQuotaCard` keeps the account and its distinct seat in the `.pq-user`
+tooltip, where Hide accounts masks account names as well as addresses
+The card's own tooltip contains its provider, user-chosen name and plan,
+with address-only masking so a plan word or chosen label that is also
+another account's name stays readable
+Balance cards keep their existing account masking
+An error's full diagnostic stays on `pqLine` and its text's tooltip;
+a cached reading's full diagnostic is on `.pq-asof`, with account masking
+`account-mask-alias-plan.test.cjs` covers name collisions, seat handling,
+repeated hide/show restoration and those diagnostics in both engines
+and every language
+
 ### The Sessions page's folders
 
 The Sessions page lists an agent's project folders as one list, newest
