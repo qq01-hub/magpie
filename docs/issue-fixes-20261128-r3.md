@@ -68,6 +68,11 @@ Issue state is checked again immediately before a comment is posted
 | [#7712](https://github.com/yetone/magpie/issues/7712) | Claude's resume confirmations are dismissed without compaction and quoted local TUI failures stay outside quota classification | [fix/7712-claude-resume-dialog](https://github.com/qq01-hub/magpie/tree/fix/7712-claude-resume-dialog) | `ba7aa284c62364662220647dd7d7aa6612ca2704` |
 | [#6639](https://github.com/yetone/magpie/issues/6639) | History-found Lite tools remain callable on non-Lite providers, keeping current schemas and unrelated deferred siblings | [fix/6639-keep-lite-found-tools](https://github.com/qq01-hub/magpie/tree/fix/6639-keep-lite-found-tools) | `95c6b84fd8808628832b75010b85109e62347fa2` |
 | [#7819](https://github.com/yetone/magpie/issues/7819) | Saved API-key accounts are named as keys and the plugin note describes model-list-first routing without relabeling other account types | [fix/r3-7819-plugin-key-copy](https://github.com/qq01-hub/magpie/tree/fix/r3-7819-plugin-key-copy) | `c09366043e6997ffce90481fc065d659c406d31a` |
+| [#7551](https://github.com/yetone/magpie/issues/7551) | Shared instructions reach each Hermes home while preserving its identity and profile isolation | [fix/7551-hermes-instructions](https://github.com/qq01-hub/magpie/tree/fix/7551-hermes-instructions) | `8d36b24bb9cfb42c231c3998ef1ce6fd9742dc54` |
+| [#6731](https://github.com/yetone/magpie/issues/6731) | Memory fits an unset reasoning level to known model capabilities and leaves answer room above thinking | [fix/6731-memory-default-reasoning-room](https://github.com/qq01-hub/magpie/tree/fix/6731-memory-default-reasoning-room) | `b56b8f0d74969dc9c947028295be1f5365e1bb94` |
+| [#7494](https://github.com/yetone/magpie/issues/7494) | Boot script URLs carry the serving version so an update requests new boot preferences | [fix/r3-7494-web-boot-version](https://github.com/qq01-hub/magpie/tree/fix/r3-7494-web-boot-version) | `702a10bd1f4c934dd6e3a7ca8b5d188d14d70fca` |
+| [#7635](https://github.com/yetone/magpie/issues/7635) | Late icon fetch/upload results and errors cannot change a replacement editor | [fix/r3-7635-icon-request-owner](https://github.com/qq01-hub/magpie/tree/fix/r3-7635-icon-request-owner) | `04ac5987d0f28b19c71a131000bce6d293cdb599` |
+| [#7485](https://github.com/yetone/magpie/issues/7485) | Saved Library routing reads avoid slow synchronization locks while retaining complete revisions and local repairs | [fix/7485-hub-reads-saved-library](https://github.com/qq01-hub/magpie/tree/fix/7485-hub-reads-saved-library) | `c553b43c0b4b0fbaa5a9272c41401ebadaef0aee` |
 
 ## Reproduction and checks
 
@@ -399,6 +404,24 @@ Machine-readable results: [eleventh five-fix batch](issue-fixes-20261128-r3-batc
 - The proxy fixture's first attempt lacked the saved-proxy preference because it had not visited Settings; the corrected fixture waits for Settings → Network through normal UI navigation before opening Providers, and does not set application globals or call the helper directly
 - Windows/Linux repository vet, Windows GUI-enabled and Linux nogui builds passed; all 185 changed Go files were formatted and `git diff --check` passed
 - Machine-readable results: [twelfth five-fix batch](issue-fixes-20261128-r3-batch12-results.json)
+
+### Thirteenth five-fix integration
+
+- #7551: old code omits shared instructions from existing/missing Hermes identity files, profiles and fake WSL homes; independent review passed eight top-level tests and 12 tests/subtests, covering preserved identity, no import of personal identity, idempotence, removal and home isolation
+- #7551: Hermes source at `4957e8e4e95502c23a92d3731efb603b91b2b473` confirms the SOUL.md consumer; Hermes deliberately skips it for delegated agents, so this change covers its main agent only, without claiming native Hermes execution
+- #6731: a local consumer reproduces the reported pure-reasoning 4096-token failure through real Dream → distillComplete → gateway routing; all three supplied capability sets then complete an archive and advance Dreamt, leaving the user's stored effort unset
+- #6731: independent review passed nine top-level tests and 12 tests/subtests; scoped race/vet passed, explicit picks and unknown-level behavior stay unchanged, and the shared artifact reasoning policy was not altered
+- #6731 limitation: the test supplies model reasoning levels through SaveLive, and no current WorkBuddy model response was captured; the plugin Variants / borrowed-efforts path can supply levels, but an actual account yielding none retains its prior behavior, so the reporter's live WorkBuddy case is not claimed as verified
+- #7494: original generated URLs remain fixed across versions and fail the reproduction; the adapted author patch passes five reviewer tests covering changing versions, special characters staying within one query value, the real handler's no-store behavior and unchanged static hashes/ETags
+- #7494 limitation: the server URL/handler behavior was verified locally, but stale browser memory-cache reloads and a real service update were not exercised
+- #7635: the author's out-of-order reproduction and four cancelled-editor automatic/upload success/error boundaries fail against old resources; the worker's final issue file passed 30 cases and two neighboring files passed 40 cases
+- #7635: the old narrow WebKit Japanese scroller also clamps from 346 to 292 against untouched base assets when the temporary Looking label wraps less; initial scrolling is centered while the exact scroll-position equality assertion remains intact
+- #7485: three held-sync-lock paths fail after five seconds on the original code; independent review passed four top-level tests and seven tests/subtests, covering actual gateway status, router calls/descriptions, atomic saved revisions, invalid configuration, local command repair, unchanged direct commands and immediate off
+- #7485: the same selection passed race, Windows/Linux vet passed; a broader neighboring stdio test fails equally on base because its fixture HOME falls outside its test sandbox (#5290, already replied to), and neither that guard nor unrelated code was changed
+- Credit: babyjiang7 (#7551), shikihane (#6731), retained author MRQC-st (#7494), retained author wlndysky (#7635), and wlz6's report/inline patch (#7485)
+- Combined production head `76843ba7f`: 27 exact top-level tests and 37 tests/subtests across library, gui and memdistill passed with zero failures/skips; Windows/Linux repository vet, Windows GUI and Linux nogui builds passed, 193 changed Go files were formatted and `git diff --check` passed
+- The integrated 70-case icon browser run passed 67 cases and had three WebKit provider-row click timeouts before reaching an icon operation; all three exact cases passed when rerun with the same code, assertions and timeout, recorded separately rather than rewriting the original result as fully passing
+- Machine-readable results: [thirteenth five-fix batch](issue-fixes-20261128-r3-batch13-results.json)
 
 ## Environment and limits
 

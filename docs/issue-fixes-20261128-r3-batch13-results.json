@@ -1,0 +1,68 @@
+{
+  "production_head": "76843ba7f",
+  "log": "r3-batch13-final-regressions.jsonl",
+  "tests_and_subtests": 37,
+  "top_level_tests": 27,
+  "passed": 37,
+  "failed": 0,
+  "skipped": 0,
+  "packages": {
+    "github.com/yetone/magpie/internal/memdistill": {
+      "result": "pass",
+      "seconds": 8.071
+    },
+    "github.com/yetone/magpie/internal/gui": {
+      "result": "pass",
+      "seconds": 17.057
+    },
+    "github.com/yetone/magpie/internal/library": {
+      "result": "pass",
+      "seconds": 79.277
+    }
+  },
+  "non_json_lines": 0,
+  "failures": [],
+  "limits": "Selected local regression tests only; no full repository suite or live vendor/client validation",
+  "issues": [
+    7551,
+    6731,
+    7494,
+    7635,
+    7485
+  ],
+  "browser_checks": [
+    {
+      "log": "batch13-icons-review.log",
+      "tests": 70,
+      "pass": 67,
+      "fail": 3,
+      "cancelled": 0,
+      "skipped": 0,
+      "detail": "Three WebKit cases timed out clicking the provider row before the icon operation"
+    },
+    {
+      "log": "batch13-icons-focused.log",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "detail": "Exact three cases passed without changing code, test assertions or timeout"
+    }
+  ],
+  "static_and_build": [
+    "Windows vet ./... passed",
+    "Linux vet -tags nogui ./... passed",
+    "Windows GUI-enabled build passed",
+    "Linux nogui build passed",
+    "Changed Go files formatted",
+    "git diff --check clean"
+  ],
+  "limitations": [
+    "6731 reasoning-level metadata is supplied by fixtures; current live WorkBuddy model metadata is unverified and unknown-level behavior remains unchanged",
+    "7494 verifies generated URLs and the real handler; stale browser memory-cache reload was not reproduced locally",
+    "7485 neighboring TestHubToolsAndCalls fails on unchanged base due to existing #5290 temporary-home containment; its guard was not disabled",
+    "7635 narrow WebKit scroll clamp also occurs on unchanged base assets; initial scroll is centered and all exact scroll assertions retained",
+    "No full repository suite, real desktop client, account action, live provider call or Linux runtime test"
+  ]
+}
