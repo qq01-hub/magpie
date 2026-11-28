@@ -69,8 +69,8 @@ type Target struct {
 	// version here; the others that always do are in readsShared
 	SharedToo bool
 	// Profile says the instructions file is the user's profile to the
-	// agent, not instructions alone (Alma's USER.md): magpie adds its part
-	// after the user's, but never moves the user's own lines out of it
+	// agent, not instructions alone (Alma's USER.md, Hermes's SOUL.md):
+	// magpie adds its part after the user's, but never moves their lines out
 	// (ImportInstructions), as the agent reads who its owner is there.
 	Profile bool
 	// Unreached, for an agent in a WSL distro, is why its folder there
@@ -151,7 +151,9 @@ func targetOf(a *agent.Agent) *Target {
 	if strings.HasPrefix(a.ID, "hermes#") {
 		// another Hermes profile (agent.hermesProfileAgents) is a Hermes
 		// home of its own: its config.yaml holds its mcp_servers, and its
-		// skills folder is beside it
+		// skills folder and identity file are beside it
+		t.Instructions = filepath.Join(a.Dir, "SOUL.md")
+		t.Profile = true
 		t.MCP = &mcpFile{Path: a.Path, Format: fmtHermes}
 		t.Skills = filepath.Join(a.Dir, "skills")
 		return t
@@ -473,7 +475,11 @@ func targetOf(a *agent.Agent) *Target {
 	case "hermes":
 		// Hermes Agent reads mcp_servers from $HERMES_HOME/config.yaml, the
 		// file magpie sets its model in too (tools/mcp_tool.py), and skills
-		// from $HERMES_HOME/skills
+		// from $HERMES_HOME/skills. Its identity slot reads SOUL.md there
+		// (agent/prompt_builder.py, load_soul_md, 4957e8e4); it stays local
+		// to this profile rather than being imported into the shared text
+		t.Instructions = filepath.Join(a.Dir, "SOUL.md")
+		t.Profile = true
 		t.MCP = &mcpFile{Path: a.Path, Format: fmtHermes}
 		t.Skills = filepath.Join(a.Dir, "skills")
 	case "minimax-code":
