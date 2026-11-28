@@ -30,7 +30,7 @@ func repoint(from, to string) error {
 	if !ok {
 		return nil
 	}
-	return k.SetStringValue(name, nv)
+	return writeRunValue(k, nv)
 }
 
 // besideSelf is the program a Windows Run value opens when that is another
