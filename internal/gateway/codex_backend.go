@@ -13,6 +13,7 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptrace"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -203,6 +204,8 @@ func (s *Server) codexBackend(w http.ResponseWriter, r *http.Request) {
 		// The namespace owns the route even if a model is not in the catalog.
 		// Unknown providers/groups must fail locally, never fall through to OpenAI.
 		if strings.Contains(model, "/") {
+			w.Header().Set("X-Models-Etag", codexcat.WithTag(codexCachedListEtag(r), codexListTag()))
+			r = r.WithContext(context.WithValue(r.Context(), codexCatalogReply{}, true))
 			if most := s.bodyLimitOf(); int64(len(body)) > most {
 				writeError(w, provider.Responses, http.StatusRequestEntityTooLarge, overLimit(most).Error()+
 					"; this limit is for a magpie model, and one of Codex's own models takes up to "+sizeWord(s.codexLimitOf()))
@@ -2595,7 +2598,9 @@ func (s *Server) askCodexList(rctx context.Context, h http.Header, query string,
 type codexListAuth struct{}
 
 func keepCodexListAuth(r *http.Request, identified bool) *http.Request {
-	if r.Method != http.MethodGet || r.URL.Path != CodexPath+"/models" {
+	models := r.Method == http.MethodGet && r.URL.Path == CodexPath+"/models"
+	turn := r.Method == http.MethodPost && r.URL.Path == CodexPath+"/responses"
+	if !models && !turn {
 		return r
 	}
 	auth := ""
@@ -2839,6 +2844,35 @@ func modelsEtag(h http.Header) {
 	if v := h.Get("X-Models-Etag"); v != "" {
 		h.Set("X-Models-Etag", codexcat.WithTag(v, codexListTag()))
 	}
+}
+
+// codexCatalogReply keeps the route's catalog tag above a vendor's passed headers
+type codexCatalogReply struct{}
+
+// A turn on a magpie model has no ChatGPT reply headers. Reuse only its
+// sign-in and client version's last catalog tag, without starting a fetch
+func codexCachedListEtag(r *http.Request) string {
+	lookup := *r
+	if auth, kept := r.Context().Value(codexListAuth{}).(string); kept {
+		if auth == "" {
+			return ""
+		}
+		lookup.Header = r.Header.Clone()
+		lookup.Header.Set("Authorization", auth)
+	}
+	u := *r.URL
+	lookup.URL = &u
+	q := url.Values{}
+	if version := r.Header.Get("Version"); version != "" {
+		q.Set("client_version", version)
+	}
+	u.RawQuery = q.Encode()
+	codexLists.Lock()
+	defer codexLists.Unlock()
+	if e := codexLists.at[codexListKey(&lookup)]; e != nil && e.body != nil {
+		return e.etag
+	}
+	return ""
 }
 
 // CodexOwnOnly reports whether the Codex asking for its model list at

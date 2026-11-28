@@ -3572,6 +3572,20 @@ serves it on `/v1/responses`, `/responses` and the Codex backend's
 `/responses`, with Codex's protocol (codex-rs
 `responses_websocket.rs`):
 
+On the Codex backend path, a namespaced model's HTTP reply carries
+`X-Models-Etag` too: the last backend catalog tag for the same sign-in and
+`Version` (`client_version` in discovery), with the current magpie list tag
+appended, or the magpie-only fallback when no catalog is cached
+`codexCachedListEtag` reads the cache without fetching a list
+When a gateway key accompanies OAuth, the original client sign-in kept by
+`keepCodexListAuth` is used for this lookup too, never the internal token
+Even when a provider explicitly passes `X-Models-Etag` in `ReplyHeaders`,
+the Codex route keeps its catalog tag; other passed headers and the general
+Responses routes retain their provider's header forwarding
+The socket sends it in `codex.response.metadata` for embedded Codex clients
+whose originator is not recognized as Codex, so discovery can recover after
+a failed first fetch (`TestCodexThirdPartyReplyAdvertisesCatalog`, #7129)
+
 - Each `response.create` text frame is one turn, served as the POST it
   stands for: the upgrade's own request (URL, Host, address, headers but
   the socket's own and `OpenAI-Beta: responses_websockets`) with the frame
@@ -3604,9 +3618,12 @@ serves it on `/v1/responses`, `/responses` and the Codex backend's
   `x-codex-turn-state`, `openai-model` and `x-reasoning-included`;
   `codex.response.metadata` with `x-models-etag`, the backend's own event
   given magpie's tag as `modelsEtag` gives it; `codex.rate_limits` from the
-  `x-codex-*` windows), to Codex alone: a client that isn't Codex gets none
-  of them, as on the HTTP route (`TestSocketHeaderFramesOnlyForCodex`,
-  #4482). A whole JSON reply is told as its stream would be. A
+  `x-codex-*` windows), to identified Codex clients alone
+  An embedded client on the Codex backend path also gets the catalog tag
+  alone; another client on `/v1/responses` or `/responses` gets none
+  (`TestSocketHeaderFramesOnlyForCodex`, #4482;
+  `TestCodexEmbeddedSocketCatalogMetadataOnly`, #7129)
+  A whole JSON reply is told as its stream would be. A
   refused turn is an `error` frame with the status, the error object and
   the headers Codex acts on (`Retry-After`, `x-codex-*`, `x-ratelimit-*`).
 - The conversation a turn continues is the socket's own: each completed
