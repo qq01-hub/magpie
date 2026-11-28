@@ -21,7 +21,7 @@ const quotas = [
 ];
 const LANGS = ["en", "zh", "zh-TW", "ja", "de"];
 
-function serve(lang) {
+function serve(lang, cards = quotas) {
   const settings = { theme: "light", lang, tray: "panel", quotaLeft: false, currency: "usd" };
   return async (route) => {
     const url = new URL(route.request().url());
@@ -30,7 +30,7 @@ function serve(lang) {
     if (url.pathname === "/wails/runtime.js") return route.fulfill({ contentType: "text/javascript", body: "export const Window = {};" });
     if (url.pathname === "/api/state") return json({ agents: [], profiles: [], settings });
     if (url.pathname === "/api/settings") return json(settings);
-    if (url.pathname === "/api/usage/quotas") return json(quotas);
+    if (url.pathname === "/api/usage/quotas") return json(cards);
     if (url.pathname === "/api/groups") return json({ groups: [], models: [] });
     if (url.pathname === "/api/plugins") return json({ plugins: [] });
     if (url.pathname.startsWith("/api/")) return json({});
@@ -72,6 +72,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       // the account's name is on the card, not cut off
       const cut = await page.locator("#panelQuota .pq-card.bal .pq-user").evaluateAll((us) => us.filter((u) => u.scrollWidth > u.clientWidth).length);
       assert.equal(cut, 0);
+      assert.deepEqual(await page.locator("#panelQuota .pq-card.bal").evaluateAll((cs) => cs.map((c) => c.title)), ["sub2api · WaWa", "sub2api · yundou@example.com", "DeepSeek"]);
       assert.deepEqual(errors, []);
     });
   }
@@ -89,5 +90,30 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     await page.waitForFunction(() => [...document.querySelectorAll("#panelQuota .pq-card.bal .pq-user .pii")].map((e) => e.dataset.raw).join() === "WaWa,YunDou");
     const shown = await page.locator("#panelQuota .pq-card.bal .pq-user").allTextContents();
     assert.ok(shown.every((s) => s !== "WaWa" && s !== "YunDou"), shown.join());
+    const tips = await page.locator("#panelQuota .pq-card.bal").evaluateAll((cs) => cs.map((c) => c.title));
+    assert.deepEqual(tips, ["sub2api · ••••", "sub2api · ••••••@•••••••.•••", "DeepSeek"]);
+    assert.deepEqual(await page.locator("#panelQuota .pq-bn").allTextContents(), ["sub2api", "sub2api", "DeepSeek"]);
+  });
+
+  test(`${engine}: a balance keeps a named label while hiding its account`, async (t) => {
+    const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
+    t.after(() => browser.close());
+    const page = await browser.newPage({ viewport: { width: 440, height: 600 }, reducedMotion: "reduce" });
+    page.setDefaultTimeout(5000);
+    await page.addInitScript(() => { localStorage.setItem("magpie.maskEmails", "1"); });
+    await page.route("**/*", serve("en", [
+      quotas[0],
+      { ...quotas[1], alias: "WaWa Work", named: true },
+      { provider: "alias-only", name: "Relay", alias: "AliasOnly", balance: "$1.00", windows: [] },
+      quotas[2],
+    ]));
+    await page.goto("http://magpie.test/?mode=panel");
+    await page.evaluate(() => setPanelTab("usage"));
+    const cards = page.locator("#panelQuota .pq-card.bal");
+    await cards.nth(3).waitFor();
+    await page.waitForFunction(() => document.querySelector("#panelQuota .pq-user .pii"));
+    assert.equal(await cards.nth(1).locator(".pq-user").textContent(), "WaWa Work", "a user's label is not an account name to hide");
+    assert.equal(await cards.nth(2).locator(".pq-user .pii").getAttribute("data-raw"), "AliasOnly");
+    assert.equal(await cards.nth(3).locator(".pq-user").count(), 0);
   });
 }

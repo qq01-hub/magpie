@@ -3015,8 +3015,10 @@ measurement. The API is faked.
 in the menu bar panel's Usage tab: each sub2api card names its account under
 the provider's logo and name, uncut, by the name the user gave it before the
 account itself, as an account's card does; the balance without a user is its
-provider's name alone. With Hide accounts on, the names on the cards are
-blurred. Every language, Chromium and WebKit.
+provider's name alone. With Hide accounts on, account names and tooltips
+are masked, while the user's own named label keeps its words even when
+one is also another account's name. Alias-only cards and cards without
+accounts are covered. Every language, Chromium and WebKit.
 
 ```sh
 node --test internal/gui/tests/panel-balance-user.test.cjs
