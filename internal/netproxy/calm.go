@@ -46,6 +46,9 @@ func CalmHTTP2(t *http.Transport) error {
 	return CalmHTTP2WithPingInterval(t, 0)
 }
 
+// CalmHTTP2WithPingInterval uses interval between repeat health pings on t
+// and its Dispatch clones. A non-positive interval keeps PingAgain's default.
+// As with CalmHTTP2, it configures a transport only once, before it is used.
 func CalmHTTP2WithPingInterval(t *http.Transport, interval time.Duration) error {
 	if _, ok := calmed.Load(t); ok {
 		return nil
