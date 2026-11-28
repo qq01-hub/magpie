@@ -396,8 +396,9 @@ func namelessItemsOut(body []byte) []byte {
 // answering them. An assistant message left with neither calls nor content
 // is left out. A body with none comes back byte for byte. The Gemini
 // signature a left-out call carried, in its id (signatureTail) or in
-// extra_content, goes on the next named call of its message that has
-// none, and an id given it on the tool message answering that call.
+// extra_content or a direct signature field, goes on the next named call
+// of its message that has none, and an id given it on the tool message
+// answering that call.
 func namelessChatCallsOut(body []byte) []byte {
 	if !emptyName.Match(body) || !bodyHas(body, `"tool_calls"`) {
 		return body
@@ -413,6 +414,8 @@ func namelessChatCallsOut(body []byte) []byte {
 			Name json.RawMessage `json:"name"`
 		} `json:"function"`
 		Extra json.RawMessage `json:"extra_content"`
+		Snake json.RawMessage `json:"thought_signature"`
+		Camel json.RawMessage `json:"thoughtSignature"`
 	}
 	gone := map[string]bool{}
 	seen := false
@@ -465,13 +468,18 @@ func namelessChatCallsOut(body []byte) []byte {
 			}
 			if namesNothing(cl.Function.Name) {
 				if tail == "" && extra == nil {
-					if tail = signatureTail(cl.ID); tail == "" && googleSignature(cl.Extra) != "" {
-						extra = cl.Extra
+					if tail = signatureTail(cl.ID); tail == "" {
+						if sig := chatSignature(cl.Extra, cl.Snake, cl.Camel); sig != "" {
+							extra = cl.Extra
+							if googleSignature(extra) == "" {
+								extra, _ = marshalPlain(googleExtra(sig))
+							}
+						}
 					}
 				}
 				continue
 			}
-			if (tail != "" || extra != nil) && callSignature(cl.ID) == "" && googleSignature(cl.Extra) == "" {
+			if (tail != "" || extra != nil) && callSignature(cl.ID) == "" && chatSignature(cl.Extra, cl.Snake, cl.Camel) == "" {
 				switch {
 				case tail != "" && cl.ID != "":
 					renamed[cl.ID] = cl.ID + tail
