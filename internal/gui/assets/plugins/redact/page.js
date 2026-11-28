@@ -987,9 +987,19 @@ function maskContent(r, o, info) {
   const known = o.sent || o.vals.size;
   const views = [["here", t("Original")], ["vendor", t("What the vendor saw")], ["both", t("Side by side")]];
   const sg = segs(views, o.view, (v) => { o.view = v; drawMaskOne(); });
-  if (!known && o.sent !== undefined) for (const b of sg.querySelectorAll("button")) if (!b.getAttribute("aria-pressed") || b.getAttribute("aria-pressed") === "false") b.disabled = true;
+  const why = !known && o.sent !== undefined ? t("Original and side-by-side views are unavailable because the original text could not be retrieved") : "";
+  if (why) for (const b of sg.querySelectorAll("button")) if (!b.getAttribute("aria-pressed") || b.getAttribute("aria-pressed") === "false") {
+    b.disabled = true;
+    b.title = why;
+    b.setAttribute("aria-describedby", "msk-viewwhy");
+  }
   head.append(sg);
   sec.append(head);
+  if (why) {
+    const note = el("p", "msk-viewwhy", why);
+    note.id = "msk-viewwhy";
+    sec.append(note);
+  }
   const view = known || o.sent === undefined ? o.view : "vendor";
   if (o.sent === undefined) return sec.append(el("div", "msk-none", t("Loading…"))), sec;
 

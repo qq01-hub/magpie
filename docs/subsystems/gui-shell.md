@@ -43,6 +43,17 @@ three.
 
 ## Constraints and failure behavior
 
+### Masking view availability
+
+When a request has neither its sent body nor any original masked values
+available, `maskContent` in
+[`plugins/redact/page.js`](../../internal/gui/assets/plugins/redact/page.js)
+keeps Original and Side by side disabled and explains why beside the
+choices, in their titles and through `aria-describedby` (#4045)
+The explanation does not claim a restart caused an unavailable read
+Values still in memory keep these views available even after the complete
+body is gone, so the remaining snippets can still be reconstructed
+
 ### First opening of an agent's Details
 
 In the main window, `expandLink` in
