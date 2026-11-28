@@ -110,6 +110,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         page.on("pageerror", (e) => errors.push(e.message));
         await page.route("**/*", serve(lang, posts));
         await page.goto(url);
+        // Navigation can finish before the initial state and provider redraw
+        // Settle those reads before a click starts its own actionability wait
+        await page.waitForFunction(() => load.done && (view !== "providers" || (providers && !providers.last && !loadProviders.first)));
         return page;
       };
       const wait = async (posts, n) => { for (let i = 0; i < 60 && posts.length < n; i++) await new Promise((r) => setTimeout(r, 50)); };
