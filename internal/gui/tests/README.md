@@ -22,6 +22,13 @@ wrap, and five rings keep their compact layout. `MAGPIE_ASSETS` selects older
 assets for a failing comparison; `ARTIFACT_DIR` retains screenshots. All
 requests are intercepted with local fixtures.
 
+`library-memory-ime.test.cjs` keeps Memory's search input connected during
+typing and asynchronous ranking, including a reply after the input loses
+focus, in all five languages at 980px and 420px. Chromium drives the native
+CDP composition path; WebKit checks simulated composition events and normal
+typing, not a native OS IME. It also covers caret editing, Chinese insertion,
+empty results and layout with local API fixtures and blocked external traffic.
+
 `agent-details-ready.test.cjs` holds the first settings read and the lazy
 Long conversations module on the main window's Agents → Details path. It
 checks a complete first and warm opening without a final height jump in all
