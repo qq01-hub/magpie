@@ -58,6 +58,11 @@ neighbors, with long decimal counts fitting a 360px panel in both engines
 and every language
 `MAGPIE_ASSETS` selects older assets for a failing comparison
 
+`plugin-account-words.test.cjs` covers a plugin editor's saved API-key
+credentials versus OAuth, mixed, unknown and empty account lists (#7819)
+It checks field/add-row naming and the model-aware routing note in both
+engines and five languages at wide and narrow widths, using local fixtures
+
 `agent-details-ready.test.cjs` holds the first settings read and the lazy
 Long conversations module on the main window's Agents → Details path. It
 checks a complete first and warm opening without a final height jump in all
