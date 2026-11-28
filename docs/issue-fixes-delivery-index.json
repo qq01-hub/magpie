@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 150,
-  "completed": 125,
+  "completed": 130,
   "issues": [
     {
       "issue": 7901,
@@ -1001,6 +1001,46 @@
       "branch": "fix/r4-5144-codex-switch-sizes",
       "head": "750f97ba9666d04da3c6a7a99d5fdfb2c0d2923f",
       "comment": "https://github.com/yetone/magpie/issues/5144#issuecomment-7246889149",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6105,
+      "branch": "fix/r4-6105-secondary-codex-catalogs",
+      "head": "1cf9352d932a10b22d532a326451c5b3e5eef95a",
+      "comment": "https://github.com/yetone/magpie/issues/6105#issuecomment-7247432654",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 4211,
+      "branch": "fix/r4-4211-media-reply-headers",
+      "head": "2c2ffe4ae991df51932d1a93eae4d000454f6302",
+      "comment": "https://github.com/yetone/magpie/issues/4211#issuecomment-7247433376",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 7164,
+      "branch": "fix/r4-7164-pi-stateful-prompt-cache",
+      "head": "f1315716f38d2291d8da92b054e545643ed26b9b",
+      "comment": "https://github.com/yetone/magpie/issues/7164#issuecomment-7247434114",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 7104,
+      "branch": "fix/r4-7104-codex-group-fast-tier",
+      "head": "4fc1fc251f332116109bd309e8c5b58f03b16ca3",
+      "comment": "https://github.com/yetone/magpie/issues/7104#issuecomment-7247434891",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 5512,
+      "branch": "fix/r4-5512-library-row-tags",
+      "head": "64c7714a2caa8e9a9aa8250ef113abc4bd7c488e",
+      "comment": "https://github.com/yetone/magpie/issues/5512#issuecomment-7247435693",
       "verified": true,
       "round": 4
     }

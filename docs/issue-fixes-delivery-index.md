@@ -1,6 +1,6 @@
 # 已回复 issue 的修复索引
 
-已修复并回复 125 个独立 issue，发布前逐条确认仍然开放且无人回复，评论发布后读回核对作者和正文
+已修复并回复 130 个独立 issue，发布前逐条确认仍然开放且无人回复，评论发布后读回核对作者和正文
 
 所有独立分支均在 [qq01-hub/magpie](https://github.com/qq01-hub/magpie)，每项保留自己的提交和验证记录
 
@@ -131,6 +131,11 @@
 | [#6595](https://github.com/yetone/magpie/issues/6595#issuecomment-7246887471) | Preserve Anthropic stop reasons and exact stop sequences when buffering a stream-only plugin response | [fix/r4-6595-buffered-stop-sequence](https://github.com/qq01-hub/magpie/tree/fix/r4-6595-buffered-stop-sequence) | `e132862c3385806012156abbcd2641f7ba16b9e8` |
 | [#7137](https://github.com/yetone/magpie/issues/7137#issuecomment-7246888285) | Make the skill router available to WSL agents through their distro-local store and Linux paths | [fix/r4-7137-wsl-skill-router](https://github.com/qq01-hub/magpie/tree/fix/r4-7137-wsl-skill-router) | `0b0eacd0458e982e36c6a1d06132cf50764a8a56` |
 | [#5144](https://github.com/yetone/magpie/issues/5144#issuecomment-7246889149) | Keep Codex credit-priority switches the same compact size as reset controls on Usage, Providers and the panel | [fix/r4-5144-codex-switch-sizes](https://github.com/qq01-hub/magpie/tree/fix/r4-5144-codex-switch-sizes) | `750f97ba9666d04da3c6a7a99d5fdfb2c0d2923f` |
+| [#6105](https://github.com/yetone/magpie/issues/6105#issuecomment-7247432654) | Refresh existing managed catalogs in secondary Codex homes without changing their settings or sign-ins | [fix/r4-6105-secondary-codex-catalogs](https://github.com/qq01-hub/magpie/tree/fix/r4-6105-secondary-codex-catalogs) | `1cf9352d932a10b22d532a326451c5b3e5eef95a` |
+| [#4211](https://github.com/yetone/magpie/issues/4211#issuecomment-7247433376) | Pass the final provider's allowed response headers through image and video routes, including retries and partial parallel success | [fix/r4-4211-media-reply-headers](https://github.com/qq01-hub/magpie/tree/fix/r4-4211-media-reply-headers) | `2c2ffe4ae991df51932d1a93eae4d000454f6302` |
+| [#7164](https://github.com/yetone/magpie/issues/7164#issuecomment-7247434114) | Stop advertising stateless prompt-cache warming for Pi routes backed by agy-cli | [fix/r4-7164-pi-stateful-prompt-cache](https://github.com/qq01-hub/magpie/tree/fix/r4-7164-pi-stateful-prompt-cache) | `f1315716f38d2291d8da92b054e545643ed26b9b` |
+| [#7104](https://github.com/yetone/magpie/issues/7104#issuecomment-7247434891) | Expose the legacy Fast field on Codex catalogs that actually offer priority, for older Lody consumers | [fix/r4-7104-codex-group-fast-tier](https://github.com/qq01-hub/magpie/tree/fix/r4-7104-codex-group-fast-tier) | `4fc1fc251f332116109bd309e8c5b58f03b16ca3` |
+| [#5512](https://github.com/yetone/magpie/issues/5512#issuecomment-7247435693) | Keep long skill names from hiding tags and measure wrapped virtual-list rows, with recoverable lazy loading | [fix/r4-5512-library-row-tags](https://github.com/qq01-hub/magpie/tree/fix/r4-5512-library-row-tags) | `64c7714a2caa8e9a9aa8250ef113abc4bd7c488e` |
 
 ## 整合分支与验证记录
 
