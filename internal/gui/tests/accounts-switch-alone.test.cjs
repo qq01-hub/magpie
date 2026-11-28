@@ -51,19 +51,22 @@ for (const engine of engines) {
       test(`${engine} ${lang} ${width}px: Claude Code's and Codex's Accounts say switching needs no connecting`, async (t) => {
         const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
         t.after(() => browser.close());
-        const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
-        page.setDefaultTimeout(5000);
-        page.setDefaultNavigationTimeout(60000);
         const errors = [];
-        page.on("pageerror", (e) => errors.push(e.message));
-        await page.route("**/*", serve(lang));
         for (const [name, agent, shown] of [["Claude", "Claude Code", true], ["Codex", "Codex", true], ["Copilot", "Copilot", false]]) {
+          // Do not navigate away from another scenario's pending reads
+          const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
+          page.setDefaultTimeout(5000);
+          page.setDefaultNavigationTimeout(60000);
+          page.on("pageerror", (e) => errors.push(e.message));
+          await page.route("**/*", serve(lang));
           await page.goto("http://magpie.test/?view=providers");
+          await page.waitForLoadState("networkidle");
           await page.locator(".row.provider", { hasText: name }).first().click();
           await page.locator(".editor .acc").first().waitFor();
           const text = await page.locator(".editor").innerText();
           assert.equal(text.includes(says[lang](agent)), shown, `${name}'s editor ${shown ? "doesn't say" : "says"} it needs no connecting`);
           if (shown) assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${name}'s editor is wider than the window`);
+          await page.close();
         }
         assert.deepEqual(errors, []);
       });
