@@ -343,32 +343,46 @@ var codexExecutable = func() string {
 // parseCodexModels reads the backend's list, the listed ones in its order.
 func parseCodexModels(b []byte) []catalog.Model {
 	var list struct {
-		Models []struct {
-			Slug        string   `json:"slug"`
-			DisplayName string   `json:"display_name"`
-			Visibility  string   `json:"visibility"`
-			Priority    int      `json:"priority"`
-			Input       []string `json:"input_modalities"`
-			Levels      []struct {
-				Effort string `json:"effort"`
-			} `json:"supported_reasoning_levels"`
-			Context int `json:"context_window"`
-			Max     int `json:"max_context_window"`
-			Tiers   []struct {
-				ID string `json:"id"`
-			} `json:"service_tiers"`
-		} `json:"models"`
+		Models []json.RawMessage `json:"models"`
 	}
 	if json.Unmarshal(b, &list) != nil {
 		return nil
 	}
-	sort.SliceStable(list.Models, func(i, j int) bool { return list.Models[i].Priority < list.Models[j].Priority })
+	type listedModel struct {
+		Raw         json.RawMessage `json:"-"`
+		Slug        string          `json:"slug"`
+		DisplayName string          `json:"display_name"`
+		Visibility  string          `json:"visibility"`
+		Priority    int             `json:"priority"`
+		Input       []string        `json:"input_modalities"`
+		Levels      []struct {
+			Effort string `json:"effort"`
+		} `json:"supported_reasoning_levels"`
+		Context int `json:"context_window"`
+		Max     int `json:"max_context_window"`
+		Tiers   []struct {
+			ID string `json:"id"`
+		} `json:"service_tiers"`
+	}
+	var models []listedModel
+	for _, raw := range list.Models {
+		models = append(models, listedModel{})
+		m := &models[len(models)-1]
+		if json.Unmarshal(raw, m) != nil {
+			return nil
+		}
+		m.Raw = raw
+	}
+	sort.SliceStable(models, func(i, j int) bool { return models[i].Priority < models[j].Priority })
 	var out []catalog.Model
-	for _, m := range list.Models {
+	for _, m := range models {
 		if m.Slug == "" || m.Visibility == "hide" {
 			continue
 		}
 		mm := catalog.Model{ID: m.Slug, Name: m.DisplayName, Provider: "openai", Context: m.Context}
+		if catalog.CodexEntry(m.Raw) {
+			mm.Codex = m.Raw
+		}
 		if m.Max > m.Context {
 			mm.MaxContext = m.Max
 		}
@@ -1038,6 +1052,14 @@ func codexListedIf(shown []Entry, members func(id string) []Member, listed func(
 			continue
 		}
 		m := catalog.Model{ID: e.ID, Name: labels[i], Efforts: CodexEfforts(e), Images: e.Images || seen, Context: e.Context, AgentsV2: e.AgentsV2, Codex: e.Codex, Apart: apart[i]}
+		if len(m.Codex) > 0 && e.Group == "" && e.Provider != nil {
+			switch {
+			case CodexOwn(e), HostOf(e.Provider.Responses) == "api.openai.com":
+				m.CodexInstructionSlug = e.Model
+			case e.Provider.IsRemoteMagpie():
+				m.CodexInstructionSlug, _ = codexcat.OwnSlug(m)
+			}
+		}
 		m.Compact = CompactFor(s, e, find)
 		CodexTiersWith(&m, e, members, ultra)
 		CodexSeals(&m, e, members)
