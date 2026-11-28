@@ -68,7 +68,11 @@ func (s *Server) toolLoopGuard(w http.ResponseWriter, r *http.Request, from prov
 	if settings.Shared().NoLoopGuard || !mayLoop(from, body) {
 		return body, false
 	}
-	req, err := parse(from, tailOf(from, body))
+	tail := tailOf(from, body)
+	if (from == provider.Anthropic || from == provider.Chat) && !textToolNotes(tail) {
+		return body, false
+	}
+	req, err := parse(from, tail)
 	if err != nil {
 		return body, false // serve says what is wrong with it
 	}
@@ -98,6 +102,32 @@ func mayLoop(from provider.Protocol, body []byte) bool {
 		n += bytes.Count(body, m)
 	}
 	return n >= toolLoopRepeats
+}
+
+// textToolNotes checks the raw notes before the parser can leave an
+// unfamiliar block out. Only text or a genuinely empty marker can be
+// compared safely; an instruction in any other shape lets this turn by.
+func textToolNotes(body []byte) bool {
+	known := true
+	getIn(body, "messages").ForEach(func(_, m gjson.Result) bool {
+		if role := m.Get("role").String(); role != "system" && role != "developer" {
+			return true
+		}
+		content := m.Get("content")
+		if content.Type == gjson.String {
+			return true
+		}
+		if !content.IsArray() {
+			known = false
+			return false
+		}
+		content.ForEach(func(_, p gjson.Result) bool {
+			known = p.Get("type").String() == "text" && p.Get("text").Type == gjson.String
+			return known
+		})
+		return known
+	})
+	return known
 }
 
 // conversationKey is where each API keeps a request's conversation.

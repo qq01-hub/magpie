@@ -81,6 +81,12 @@ func TestToolLoopWithClaudeSystemNotes(t *testing.T) {
 			{"empty effort message", toolLoopStops, codexRead, func(int) []map[string]any {
 				return []map[string]any{{"role": "system", "content": []any{}, "output_config": map[string]any{"effort": "high"}}}
 			}, nil, true},
+			{"empty string marker", toolLoopStops, codexRead, func(int) []map[string]any {
+				return []map[string]any{note("system", "")}
+			}, nil, true},
+			{"text block note", toolLoopStops, codexRead, func(int) []map[string]any {
+				return []map[string]any{{"role": "developer", "content": []any{map[string]any{"type": "text", "text": claudeToolStyle}}}}
+			}, nil, true},
 			{"seven turns", 7, codexRead, style, nil, false},
 			{"progressing poll", 24, pollJob, style, nil, false},
 			{"last result changed", toolLoopStops, func(i int) (string, string) {
@@ -128,6 +134,23 @@ func TestToolLoopWithClaudeSystemNotes(t *testing.T) {
 			{"user followup", toolLoopStops, codexRead, style, []string{`{"role":"user","content":"Read once more, then stop."}`}, false},
 			{"assistant finished", toolLoopStops, codexRead, style, []string{`{"role":"assistant","content":"Finished checking."}`}, false},
 			{"unknown note role", toolLoopStops, codexRead, func(int) []map[string]any { return []map[string]any{note("unknown", claudeToolStyle)} }, nil, false},
+			{"unknown raw block", toolLoopStops, codexRead, func(i int) []map[string]any {
+				instruction := "Keep reading the same file."
+				if i == toolLoopStops-1 {
+					instruction = "Read the other file next."
+				}
+				return []map[string]any{{"role": "system", "content": []any{map[string]any{"type": "client_instruction", "instruction": instruction}}}}
+			}, nil, false},
+			{"text and unknown raw block", toolLoopStops, codexRead, func(i int) []map[string]any {
+				instruction := "Keep reading the same file."
+				if i == toolLoopStops-1 {
+					instruction = "Read the other file next."
+				}
+				return []map[string]any{{"role": "developer", "content": []any{
+					map[string]any{"type": "text", "text": claudeToolStyle},
+					map[string]any{"type": "client_instruction", "instruction": instruction},
+				}}}
+			}, nil, false},
 		} {
 			t.Run(fmt.Sprintf("%s/stream=%t", x.name, stream), func(t *testing.T) {
 				v := &countingVendor{}
@@ -214,6 +237,47 @@ func TestToolLoopSystemNotesNudgeKeepsRequest(t *testing.T) {
 	got, ok := nudged(provider.Anthropic, []byte(body), "NOTE")
 	if !ok || string(got) != strings.Replace(body, oldResult, newResult, 1) {
 		t.Fatalf("nudge changed more than the newest tool result: %s", got)
+	}
+}
+
+func TestToolLoopChatNotesKeepUnknownBlocks(t *testing.T) {
+	for _, role := range []string{"system", "developer"} {
+		for _, stream := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/stream=%t", role, stream), func(t *testing.T) {
+				var req map[string]any
+				if err := json.Unmarshal([]byte(toolTurns(provider.Chat, toolLoopStops, codexRead, stream)), &req); err != nil {
+					t.Fatal(err)
+				}
+				var out []any
+				turn := 0
+				for _, raw := range req["messages"].([]any) {
+					out = append(out, raw)
+					if raw.(map[string]any)["role"] != "tool" {
+						continue
+					}
+					instruction := "Keep reading the same file."
+					if turn == toolLoopStops-1 {
+						instruction = "Read the other file next."
+					}
+					out = append(out, map[string]any{"role": role, "content": []any{
+						map[string]any{"type": "text", "text": claudeToolStyle},
+						map[string]any{"type": "client_instruction", "instruction": instruction},
+					}})
+					turn++
+				}
+				req["messages"] = out
+				body, err := json.Marshal(req)
+				if err != nil {
+					t.Fatal(err)
+				}
+				v := &countingVendor{}
+				gw := toolNotesGateway(t, v)
+				got := askAgent(t, gw+"/v1/chat/completions", string(body))
+				if strings.Contains(got, "This turn was stopped") || v.asked.Load() != 1 {
+					t.Fatalf("unknown Chat note was counted as the same instruction: %s", got)
+				}
+			})
+		}
 	}
 }
 
