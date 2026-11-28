@@ -312,7 +312,10 @@ starts a Bun host.
   `/api/plugin-pages/read` and `/options`. The bridge
   ([`pagebridge.js`](../../internal/gui/pagebridge.js)) gives it
   `magpie.context` and posts its height (`size`), which the window holds
-  to 0..2400px. A panel that throws, or doesn't say hello in 10s, is
+  to 0..2400px. The provider editor keeps its rows at their content height
+  when Advanced opens or animates: its body scrolls rather than compressing
+  the iframe's row under the following fields (`plugin-provider-panel.test.cjs`).
+  A panel that throws, or doesn't say hello in 10s, is
   replaced by its own card ("{name} stopped working", Try again); the page
   around it and the panels beside it go on. The size watch's own
   "ResizeObserver loop" notice, which WebKit gives a sandboxed page as a
