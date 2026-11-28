@@ -58,6 +58,11 @@ Issue state is checked again immediately before a comment is posted
 | [#5592](https://github.com/yetone/magpie/issues/5592) | The tray aggregate displays every shared allowance window instead of stopping after three | [fix/5592-panel-aggregate](https://github.com/qq01-hub/magpie/tree/fix/5592-panel-aggregate) | `62ca0139f1988fde6f0ebf273520f94784198c3b` |
 | [#6854](https://github.com/yetone/magpie/issues/6854) | Library skips another tool's bili executable and retries identity checks after transient execution failures | [fix/6854-bili-path-identity](https://github.com/qq01-hub/magpie/tree/fix/6854-bili-path-identity) | `fe67d4379e79ad7d6ece5048153b64de526eed46` |
 | [#4677](https://github.com/yetone/magpie/issues/4677) | Tray tooltips keep plans and chosen names readable while masking accounts and preserving cached-reading diagnostics | [fix/4677-panel-tooltip-mask](https://github.com/qq01-hub/magpie/tree/fix/4677-panel-tooltip-mask) | `f9bcfee4260fb98f7687997529223c488771e755` |
+| [#6537](https://github.com/yetone/magpie/issues/6537) | Repeated tool turns are recognized through unchanged system/developer reminders, with unknown instructions preserved | [fix/6537-detect-tool-loops-with-system-reminders](https://github.com/qq01-hub/magpie/tree/fix/6537-detect-tool-loops-with-system-reminders) | `2985f99192993cb4342f34538888977e2cadd494` |
+| [#8060](https://github.com/yetone/magpie/issues/8060) | Artifact iframe navigation consumes preload once without applying the app window's offline page to a frame | [fix/8060-iframe-navigation-preload](https://github.com/qq01-hub/magpie/tree/fix/8060-iframe-navigation-preload) | `794c938646a6b6d987730124a7d2e1157cc1c6e6` |
+| [#6544](https://github.com/yetone/magpie/issues/6544) | Exact repeated output blocks are detected even when earlier diverse text remains in the window | [fix/6544-detect-exact-stream-cycles](https://github.com/qq01-hub/magpie/tree/fix/6544-detect-exact-stream-cycles) | `cd5f5393420b9858774850e081689057480dc47b` |
+| [#4549](https://github.com/yetone/magpie/issues/4549) | Stacked subgroup logos share a column with ordinary member logos, aligning names without widening ordinary lists | [fix/4549-routing-member-icon-slot](https://github.com/qq01-hub/magpie/tree/fix/4549-routing-member-icon-slot) | `f6ba1881931b1b05dd26b666bdede91e5594ef6b` |
+| [#7946](https://github.com/yetone/magpie/issues/7946) | Each tray account shows its counted allowance, following used/remaining mode and wrapping long amounts | [fix/7946-panel-account-counts](https://github.com/qq01-hub/magpie/tree/fix/7946-panel-account-counts) | `56b03717d6bb6091222173f6fb025e4772d22dfa` |
 
 ## Reproduction and checks
 
@@ -324,6 +329,29 @@ Machine-readable results: [ninth five-fix batch](issue-fixes-20261128-r3-batch9-
 - Windows and Linux vet passed before the final JavaScript-only diagnostic follow-up; both final GUI-enabled Windows and nogui Linux builds passed, all 168 changed Go files are formatted and `git diff --check` is clean
 
 Machine-readable results: [tenth five-fix batch](issue-fixes-20261128-r3-batch10-results.json)
+
+## Eleventh batch checks
+
+- #6537: the reporter's repeated calls and results with fixed system notes fail to trigger the original guard; the fix hashes the complete note text and role with each exchange, preserves the original Parts storage and keeps the existing eighth-turn nudge/ninth-turn stop
+- #6537: review reproduced unknown raw instruction blocks being dropped by the parser and then mistaken for unchanged notes; Anthropic and Chat now conservatively bypass this guard for unrecognized note shapes before parsing, without changing the common parser or other protocols
+- #6537: independent review passed 16 top-level tests and 113 tests/subtests with zero failures/skips, including actual Front stream/whole requests, changed results/arguments/notes/roles, waits, user follow-up, optout and nudge preservation; repeated race checks and scoped Windows/Linux vet passed
+- #6537: removing the Parts clone fails the mutation sentinel; unknown-only and text-plus-unknown instructions fail on the initial implementation, and both Anthropic and Chat regressions pass after the follow-up
+- #8060: a real headless Chromium service worker and loopback server reproduce document/preload, iframe/preload and a second iframe request on the original code; after the fix, viewer reload and live iframe refresh each consume the iframe preload once
+- #8060: independent review passed all 20 artifact-install browser checks and TestAppWorkerJS; iframe failure does not get the window's offline replacement, the top-level offline page still works and a worker without navigation preload leaves network navigation alone
+- #6544: the original synthetic long/short cycles fail to stop across seven event shapes and four protocols; the fix keeps a bounded 256-entry hash/word ring and compares complete case-sensitive units for periods 1-64, requiring at least max(128, 4*period) units and at least half with words
+- #6544: independent review passed 15 top-level tests and 62 tests/subtests with zero failures/skips, and the same selected suite passed race detection; cancellation, single retry, optout, three-copy negatives, numeric/code changes and suffixes beyond the old shortened key are covered
+- #6544: replacing the full-unit hash with the old shortened key makes three progress controls fail; scoped Windows/Linux vet passed, and fixed-iteration local scanning benchmarks measured 53-58% more CPU, about 0.94ms extra for 4096 units, with no additional per-unit allocation, not a whole-gateway throughput result
+- #4549: both engines and all five languages fail the original 1180px name alignment, with name starts at 421.76/457.76/473.76; the fix gives member logos a common 68px slot only when a list contains a multi-provider subgroup
+- #4549: independent review passed 50 browser tests/subtests across alignment, row dragging and member information, with ordinary/single-provider lists retaining compact spacing, narrow rows wrapping and no child overflow or row overlap; the original script budget passed and the reviewer inspected wide Chromium and narrow WebKit screenshots
+- #7946: the original account card has no own-count line; the fix reuses quotaText for each visible counted window, follows used/remaining mode and leaves percentage-only and error cards unchanged
+- #7946: all 24 account-allowance browser checks pass independently and after integration, including multiple accounts/windows, decimal amounts, five languages, light/dark themes and 360px fit; the reviewer inspected the German narrow-panel screenshot
+- #7946 integration preserves #6674's more-than-five-rings wrap and existing dial helper, adds only reset-Date reuse from the independent branch and retains #4677's complete cached-reading tooltip
+- Combined production head `ae4b7572f`: 33 top-level Go tests and 177 tests/subtests across gateway, artifact and gui passed with zero failures/skips
+- Combined panel browser review passed 63 of 64 cases; the remaining WebKit Japanese 360px case timed out clicking the Usage tab and passed an exact focused rerun with no code or timeout changes
+- Windows and Linux vet, the GUI-enabled Windows build and nogui Linux build passed; all 174 changed Go files are formatted and `git diff --check` is clean
+- Credits: alympra for #6537/#6544, so2liu for #8060, yetone for #4549 and SkyeBeFreeman for #7946
+
+Machine-readable results: [eleventh five-fix batch](issue-fixes-20261128-r3-batch11-results.json)
 
 ## Environment and limits
 

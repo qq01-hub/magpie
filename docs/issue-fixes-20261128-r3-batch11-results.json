@@ -1,0 +1,75 @@
+{
+  "production_head": "ae4b7572f",
+  "log": "r3-batch11-final-regressions.jsonl",
+  "tests_and_subtests": 177,
+  "top_level_tests": 33,
+  "passed": 177,
+  "failed": 0,
+  "skipped": 0,
+  "packages": {
+    "github.com/yetone/magpie/internal/gui": {
+      "result": "pass",
+      "seconds": 5.39
+    },
+    "github.com/yetone/magpie/internal/artifact": {
+      "result": "pass",
+      "seconds": 8.147
+    },
+    "github.com/yetone/magpie/internal/gateway": {
+      "result": "pass",
+      "seconds": 55.622
+    }
+  },
+  "non_json_lines": 0,
+  "failures": [],
+  "limits": "Selected local regression tests only; no full repository suite or live vendor/client validation",
+  "browser_checks": [
+    {
+      "log": "4549-main-review.log",
+      "passed": 50,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "log": "8060-main-review.log",
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "log": "r3-7946-green-confirm-ui.log",
+      "passed": 24,
+      "failed": 0,
+      "skipped": 0,
+      "detail": "Final independent branch"
+    },
+    {
+      "log": "batch11-panel-review.log",
+      "passed": 63,
+      "failed": 1,
+      "skipped": 0,
+      "detail": "All 24 account-count cases passed; one neighboring WebKit Japanese 360px Usage-tab click timeout"
+    },
+    {
+      "log": "batch11-panel-focused.log",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "detail": "Exact timed-out case passed with unchanged code and timeout"
+    }
+  ],
+  "static_and_build": [
+    "Windows vet ./... passed",
+    "Linux vet -tags nogui ./... passed",
+    "Windows GUI-enabled build passed",
+    "Linux nogui build passed",
+    "174 changed Go files formatted",
+    "git diff --check clean"
+  ],
+  "performance": {
+    "issue": 6544,
+    "before_log": "r3-6544-benchmark-before.log",
+    "after_log": "r3-6544-benchmark-after.log",
+    "detail": "100-iteration local unit-scanner benchmark: 53-58% more CPU, about 0.94ms extra for 4096 units, no new per-unit allocation; not whole-gateway throughput"
+  }
+}
