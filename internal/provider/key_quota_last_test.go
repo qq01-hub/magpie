@@ -86,7 +86,7 @@ func TestKeyQuotasKeepLast(t *testing.T) {
 	if q := plans["commandcode"]; len(q.Windows) != 2 || q.Windows[0].Used != 30 || q.AsOf != nil {
 		t.Fatalf("plan read: %+v", q)
 	}
-	if q := bals["commandcode"]; q.Balance != "$46.20" || q.AsOf != nil {
+	if q := bals["commandcode"]; q.Balance != "$5.00" || q.AsOf != nil {
 		t.Fatalf("balance read: %+v", q)
 	}
 
@@ -98,7 +98,7 @@ func TestKeyQuotasKeepLast(t *testing.T) {
 	if q := plans["commandcode"]; q.Error != "" || q.AsOf == nil || len(q.Windows) != 2 || q.Windows[1].Used != 30 || q.Name != "commandCode" {
 		t.Fatalf("plan while down: %+v", q)
 	}
-	if q := bals["commandcode"]; q.Error != "" || q.AsOf == nil || q.Balance != "$46.20" || q.Name != "commandCode" {
+	if q := bals["commandcode"]; q.Error != "" || q.AsOf == nil || q.Balance != "$5.00" || q.Name != "commandCode" {
 		t.Fatalf("balance while down: %+v", q)
 	}
 	// a key never read: no plan card, and its balance says why

@@ -161,8 +161,8 @@ func cmdPlanName(id string) string {
 }
 
 // cmdCredits is /alpha/billing/credits as the CLI's /usage reads it
-// (projectUsageView): the dollars left of the month's credits, and of the
-// bought and free ones beside them, under "credits"; the plan's windows
+// (projectUsageView): the month's credits (whose units depend on the plan)
+// and the bought and free dollars beside them, under "credits"; its windows
 // next to it, not in it —
 //
 //	{"credits":{"planId":"individual-goat-monthly","monthlyCredits":41.2,
@@ -237,9 +237,9 @@ func cmdWindows(c cmdCredits) []QuotaWindow {
 	return out
 }
 
-// cmdLeft is the dollars left on the account, the month's credits and the
-// bought and free ones together (the CLI's totalRemaining), and the
-// month's alone; ok is false when the reply tells none of them.
+// cmdLeft reads the month's credits and their sum with bought and free
+// dollars (the CLI's totalRemaining). That sum is dollars only on a known
+// dollar plan; ok is false when the reply tells none of them
 func cmdLeft(c cmdCredits) (monthly, left float64, ok bool) {
 	for i, v := range []any{c.Credits.Monthly, c.Credits.Purchased, c.Credits.Free} {
 		if n, is := number(v); is {
