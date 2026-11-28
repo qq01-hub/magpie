@@ -393,6 +393,17 @@ A completed fetch still drains its queued response head before interpreting the 
 
 The GUI's plugin integration includes `subOf`, `pluginSubs`, and `startPluginSignIn`. A change to sign-in or provider presentation must follow these paths as well as the built-in paths it affects.
 
+The editor names its credential field Keys and its add row Add another key
+only when the plugin reports at least one saved account and every account
+has type `api` (`pluginSubJSON.Keys`, #7819, zwenooo)
+OAuth, mixed, missing-type and empty account lists keep Accounts
+The default plugin routing note explains that ticked accounts listing the
+model are tried first, in order, with the others kept as fallbacks, as
+`provider.AccountsFor` orders them
+Switch-only, single-identity and explicit-routing notes keep their own rules
+`TestPluginSubscriptionsNameOnlyActualKeys` and
+`tests/plugin-account-words.test.cjs` cover the metadata and the editor
+
 ## Verification
 
 Plugins may also declare a provider-independent `magpie.hooks` entry, including pure gateway packages and mixed provider/Pi packages. Its asynchronous request contract and verification are documented in [Gateway request hooks](gateway-request-hooks.md). Existing provider hooks still use their normal entry path.
