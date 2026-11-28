@@ -20,6 +20,11 @@ Issue state is checked at selection and immediately before replying, and each po
 | [#5375](https://github.com/yetone/magpie/issues/5375) | Advertise permitted V1 subagent models in Codex Code Mode and Responses Lite | [fix/r4-5375-codex-code-mode-catalog](https://github.com/qq01-hub/magpie/tree/fix/r4-5375-codex-code-mode-catalog) | `54137753c58c3544828efe90a2f03c715a9172b4` |
 | [#6069](https://github.com/yetone/magpie/issues/6069) | Retry inclusive output-token minimum errors at the stated minimum | [fix/r4-6069-inclusive-token-floor](https://github.com/qq01-hub/magpie/tree/fix/r4-6069-inclusive-token-floor) | `55c349337a5a8a7a4c74c658c2173acf78983745` |
 | [#5302](https://github.com/yetone/magpie/issues/5302) | Exclude recognized third-party hook-only configurations from agent detection | [fix/r4-5302-integration-only-detection](https://github.com/qq01-hub/magpie/tree/fix/r4-5302-integration-only-detection) | `26f62097dcc5180eb3d3810c23c34ce2a5b7a411` |
+| [#6132](https://github.com/yetone/magpie/issues/6132) | Recognize NIM unsupported parameter lists without dropping accepted reasoning fields | [fix/r4-6132-nim-unsupported-parameters](https://github.com/qq01-hub/magpie/tree/fix/r4-6132-nim-unsupported-parameters) | `ed605ff2cc0d91ace7b210677c6e92620e8f0565` |
+| [#8112](https://github.com/yetone/magpie/issues/8112) | Apply the actual routed key's rate in request details, consistently with the ledger and CSV | [fix/r4-8112-request-key-cost](https://github.com/qq01-hub/magpie/tree/fix/r4-8112-request-key-cost) | `c0287ed0e40d37ebc553ede8c31e3d4555a74fb2` |
+| [#6833](https://github.com/yetone/magpie/issues/6833) | Treat quoted onboarding text as history once the resumed input prompt is drawn | [fix/r4-6833-quoted-ready-history](https://github.com/qq01-hub/magpie/tree/fix/r4-6833-quoted-ready-history) | `4a868f5fa47cc80c3d9a1e71a01ac2de717ea020` |
+| [#8110](https://github.com/yetone/magpie/issues/8110) | Save a summary model's known context window while preserving explicit settings | [fix/r4-8110-summary-context-window](https://github.com/qq01-hub/magpie/tree/fix/r4-8110-summary-context-window) | `1549153ba3e2ac2055cad92eb292a07246786cb3` |
+| [#7425](https://github.com/yetone/magpie/issues/7425) | Keep Codex Session routing and saved rule decisions scoped to the native thread | [fix/r4-7425-codex-thread-affinity](https://github.com/qq01-hub/magpie/tree/fix/r4-7425-codex-thread-affinity) | `ef38b9b1b06e330c79948fafcffb66350718d390` |
 
 ### #7850
 
@@ -123,6 +128,59 @@ The worker's same selected tests passed race checking, and Windows/Linux agent v
 The report-time Orca and CodeIsland installer formats were inspected, and Drswith's reproduction is credited
 Tests use temporary homes and fake executable presence only; POSIX hook commands are literal inputs, not executed shell commands, and no macOS client or real integration was run
 
+### #6132
+
+The optional-field refusal reader recognizes NVIDIA NIM's explicit `Unsupported parameter(s)` list and uses the existing learned retry path
+It drops only the named root fields, preserving the caller's accepted reasoning_effort, native thinking and metadata, with learning scoped to the provider
+The original literal and actual Handler requests failed before the fix; a second behavioral red exposed bare nested paths and array indices being mistaken for root fields, then the complete field boundary was corrected
+The independent review passed 8 top-level tests, 215 tests and subtests, with no failures or skips (`r4-6132-main-review.jsonl`), covering high/max, whole/SSE replies, subsequent requests, nested locations, value errors and proxy error wrappers
+The same selected set passed race checking, and Windows/Linux gateway vet passed
+The reporter's error is credited; all HTTP calls use in-memory transports, without real NIM or Codex validation
+
+### #8112
+
+Compact routing usage now retains the actual provider key ID using the full ledger's existing JSON field, and PricingRecord passes it to the same price calculation as CSV
+All six routeUsage production callers, advisor rows and deferred usage carry their actual key identity; native unmanaged Codex requests explicitly have none
+Using the report's 582 uncached input, 2542 output and 53760 cache-read tokens, the real local gateway/ledger/CSV path priced two keys at 0.0070312 and 0.04794 while the old route API returned 0.03196 for both
+That mismatch and the advisor identity loss were reproduced before the fix
+The initial fixture mistakenly used explicit model-price overrides, which intentionally ignore key multipliers; it was corrected to a fixed local catalog before the valid red/green run and is not counted as a product failure
+The independent review passed 9 top-level tests, 13 tests and subtests, with no failures or skips (`r4-8112-main-review.jsonl`), including the GUI route API after changing the selected key, compressed history, legacy JSON, embeddings/rerank and decision failover
+The same set passed race checking, and Windows/Linux gateway/gui vet passed
+Old compact history without a key ID retains provider pricing rather than inventing an identity; older full ledger history that already carries the ID remains readable
+No GUI asset changes or new browser matrix were needed, and no real provider or client was used
+
+### #6833
+
+Adapted coder-tq's `ed9513e91b425334e8f33a5c70d61cee49eabb8f` with its authorship, keeping the current base's optionDialog, headingDialog and endSettle behavior
+The base had already repaired part of the trust-question case, but quoted sign-in text still made an already drawn prompt fail initialization; the author's saved screen and pure in-memory tests reproduce that remaining failure
+The ready loop now recognizes the prompt before handling quoted onboarding text, while still waiting for the MCP tool list
+The independent review passed 7 top-level tests, 31 tests and subtests across two finished runs (`r4-6833-main-review.jsonl`, `r4-6833-main-current-trust-review.jsonl`), with no failures or skips
+The added review boundary feeds the existing real 2.1.329 ANSI trust screen through ready and verifies it remains unanswered, with no synthetic keypress
+The author's adapted six-test selection passed race checking five times, and the final seven-test selection passed race checking; Windows/Linux claudetui vet passed
+No real Claude process, authentication, installer or terminal subprocess was started, and Linux/macOS runtimes were not tested
+
+### #8110
+
+Selecting a gateway model for external summaries saves the positive effective context window from provider.EntryOf when the model entry lacks one
+New recipes, new models and existing empty/options-only entries are covered; explicit windows, including zero, and all unrelated options remain unchanged
+Unknown windows are not invented, and switching to a user-owned recipe preserves both its options and fallback targets
+The old save path failed the new fixtures with missing contextWindow values
+The independent review passed 3 top-level tests, 10 tests and subtests, with no failures or skips (`r4-8110-main-review.jsonl`); the same selection passed race checking five times, and Windows/Linux library vet passed
+The reporter's diagnosis is credited; tests use only temporary configuration and the internal save path, without triggering biliReload or a real million-token request
+Existing records are filled when selected and saved again, not rewritten in the background
+
+### #7425
+
+Ported wizardpc-com's three commits (`0a3d13a28ba96105439becbcf9ec434f41d3cd62`, `90c6a995dc0c802290b7fae2d67e6a99d964c617`, `928d3444594308a43969f15986f8d6a1e1c12bc8`) with their authorship
+Codex Responses Session groups use the session and native thread for provider/account/model affinity and rule decisions, preserving a healthy fallback across transcript replacement while separating child threads
+Successful rule decisions are saved with affinity and restored for a matching native turn; changed effort, rules, classifier instructions or classifier fallback chains cause reevaluation
+Sealed child tasks with a named parent can only use that parent's recorded key/account, including when the child lacks a usable thread ID
+Five of the six author tests failed on the base; review then exposed two missing configuration-hash inputs through real Handler requests, and repaired them
+The worker's final 21 top-level tests, 40 tests and subtests passed with and without race checking; Windows/Linux gateway vet passed
+The independent review passed 14 top-level tests, 26 tests and subtests with no failures or skips (`r4-7425-main-review.jsonl`), including temporary-file restart, rules, compaction-shaped transcript replacement, thread/session boundaries and sealed-account refusal
+Integration preserves the prior agy search-history request field alongside the new thread fields, and retains the current ruleIntent/by/cold/keepsMember logic
+All upstreams are loopback fixtures; no live Codex compaction, real provider or user gateway restart was performed
+
 ## Completed batch checks
 
 ### Batch 1: #7850, #8115, #7937, #6822, #8121
@@ -154,6 +212,20 @@ The following documentation commit changes no production or test code
 
 No full repository suite or real vendor/client run was performed
 The separately investigated #7667 update-window change is not in this batch: two adjacent WebKit initial-visibility checks failed before a successful rerun, and their cause is still being investigated
+
+### Batch 3: #6132, #8112, #6833, #8110, #7425
+
+Tested production head: `ec45505c20eca6d59b3ca91d367edd2426f58faa`
+The following documentation commit changes no production or test code
+
+- Selected integrated Go regressions: 50 top-level tests, 323 tests and subtests, 0 failed and 0 skipped across gateway, gui, claudetui and library (`r4-batch3-final-regressions.jsonl`)
+- The selection also repeats the already delivered #7937 search-history regressions because its IR field shares the integration conflict with #7425; it does not count as another delivered issue
+- Windows full-repository vet and GUI-enabled build: exit 0 (`r4-batch3-windows-vet.log`, `r4-batch3-windows-build.log`)
+- Linux full-repository nogui vet and build: exit 0 (`r4-batch3-linux-vet.log`, `r4-batch3-linux-build.log`)
+- Changed Go files: gofmt -l printed nothing; base-to-head and working diff checks passed
+- This batch changes no GUI assets, and the GUI selection includes the core script budget
+
+These checks are selected local regressions, not a full repository suite or real vendor/client validation
 
 ## Environment and limits
 
