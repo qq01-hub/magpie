@@ -311,7 +311,7 @@ func seeList(set bool) {
 	listSeen.Unlock()
 }
 
-// hostPartOf is hostPart; a test lands a write between seeList's reads
+// hostPartOf is hostPart; tests land a write between the snapshot reads
 var hostPartOf = hostPart
 
 // hostPart is what of plugins.json the host loads, as text to compare
@@ -386,7 +386,10 @@ func checkList() bool {
 	if !first && !moved {
 		return false
 	}
-	hp := hostPart()
+	hp := hostPartOf()
+	if seenStamp() != st {
+		hp = ""
+	}
 	listSeen.Lock()
 	if listSeen.stamp == st {
 		listSeen.host = hp
