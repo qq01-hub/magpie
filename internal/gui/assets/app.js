@@ -4558,6 +4558,8 @@ async function renderUpdateBadge() {
   const u = await api(updatePath("update")).catch(() => null);
   if (servedAnew(u)) return;
   if (u) updateLast = u, u.at = Date.now();
+  const following = !!u && (u.updating || u.waiting && ["checking", "downloading"].includes(u.state));
+  if (b.dataset.following && !following) { delete b.dataset.following; b.classList.remove("busy"); }
   // pulling: a click is downloading it again, and restarts once it's in
   const pulling = !!u && !!b.dataset.pulling && ["checking", "downloading", "ready"].includes(u.state);
   if (b.dataset.pulling && !pulling) {
@@ -4565,7 +4567,7 @@ async function renderUpdateBadge() {
     b.classList.remove("busy");
   }
   // a package manager's magpie: Settings names its command, no pill
-  const on = pulling || (!!u && !u.quiet && !updatePillOff(u.latest) && (u.state === "ready" || (u.state === "available" && !u.packaged) || u.state === "found" || (u.state === "error" && u.retry)));
+  const on = following || pulling || (!!u && !u.quiet && !updatePillOff(u.latest) && (u.state === "ready" || (u.state === "available" && !u.packaged) || u.state === "found" || (u.state === "error" && u.retry)));
   if (b.hidden !== !on) b.hidden = !on;
   if (!on) return;
   const hide = $("#updateHide");
@@ -4588,6 +4590,13 @@ async function renderUpdateBadge() {
       renderUpdateBadge();
     }
   };
+  if (following) {
+    b.dataset.following = "1";
+    b.classList.add("busy"); b.onclick = null;
+    b.title = label.textContent = u.state === "checking" ? t("Checking for updates…") : u.state === "downloading" ? downloadingText(u) : t("Updating…");
+    setTimeout(renderUpdateBadge, 700);
+    return;
+  }
   if (pulling && u.state === "ready") {
     delete b.dataset.pulling;
     // the click's restart, armed in the app while the feed was asked or
@@ -4663,30 +4672,11 @@ function updatePillOff(v) {
 }
 
 // skipUpdate hides the pill until a version newer than v ("" shows it again)
-async function skipUpdate(v) {
-  $("#update").hidden = true;
-  try {
-    const ns = await writingPrefs(api("settings/update-skip", { version: v }));
-    prefs = ns;
-    if (state) state.settings = ns;
-    if (v) status(t("Update hidden for 3 days; Settings still has it"), "ok", 3000);
-  } catch (e) {
-    statusErr(e);
-  }
-  renderUpdateBadge();
-  if (view === "settings" && prefs) renderSettings();
-}
+function skipUpdate(v) { return import("./updateactions.js").then(() => skipUpdate(v), statusErr); }
 
 // backAsNew waits, in magpie web, for the version the page restarted into
 // to answer in its place, and reloads the page from it (#111).
-async function backAsNew(was) {
-  if (!web) return;
-  for (let i = 0; i < 180; i++) {
-    await new Promise((r) => setTimeout(r, 1000));
-    const u = await fetch("/api/update").then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    if (u && u.current !== was) return location.reload();
-  }
-}
+function backAsNew(was) { return import("./updateactions.js").then(() => backAsNew(was), statusErr); }
 
 // servedAnew reloads, once, a page another magpie version now answers for
 // (visamzh on X); the badge and the Version row ask
