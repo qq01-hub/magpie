@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/yetone/magpie/internal/update"
@@ -20,6 +21,10 @@ import (
 
 // runStarted is when this run of magpie started: /api/update's run.
 var runStarted = time.Now().UnixNano()
+
+// restartArranged keeps connected agents on magpie when this process exits
+// into its replacement, rather than for a quit that leaves no gateway
+var restartArranged atomic.Bool
 
 // restartSelfNow arranges for this magpie to start again once it is gone;
 // the caller then quits (leave). An update staged is installed on the way,
@@ -64,6 +69,7 @@ func restartSelfNow(web, window bool, view string) bool {
 		log.Println("restart:", err)
 		return false
 	}
+	restartArranged.Store(true)
 	return true
 }
 
