@@ -18175,7 +18175,7 @@ function panelQuotaCard(q, first = false) {
     card.classList.add("first");
   }
   const u=el("span", "pq-user" + (q.alias && q.named ? " own-name" : ""), q.alias || q.user || q.name);
-  u.title=[q.user, q.seat && q.seat !== q.alias && "≡ " + q.seat].filter(Boolean).join(" · ");
+  u.title=[q.user,q.seat&&q.seat!==q.alias&&"≡ "+q.seat,q.asOf&&asOfText(q)].filter(Boolean).join(" · ");
   n.append(u);
   if ((q.user || q.alias) && window.hideAccounts) n.append(hideAccounts.eye(q.user || q.alias, q.provider));
   card.append(n);
@@ -18243,7 +18243,7 @@ function panelQuotaCard(q, first = false) {
   // the first window's cycle, a thin line under the card (#651)
   const spark = ws[0] && !ws[0].tiers ? quotaSpark(q, ws[0]) : null;
   if (spark) card.append(spark);
-  if (q.asOf) card.append(Object.assign(el("span", "pq-sub pq-asof", asOfText(q, true)), { title: asOfText(q) }));
+  if (q.asOf) card.append(el("span", "pq-sub pq-asof", asOfText(q, true)));
   if (q.resets?.count) {
     const r = el("div", "pq-resets");
     r.append(resetsWords(q.resets, q));

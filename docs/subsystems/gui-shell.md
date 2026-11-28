@@ -523,7 +523,8 @@ with address-only masking so a plan word or chosen label that is also
 another account's name stays readable
 Balance cards keep their existing account masking
 An error's full diagnostic stays on `pqLine` and its text's tooltip;
-a cached reading's full diagnostic is on `.pq-asof`, with account masking
+a cached reading's full diagnostic is on `.pq-user`, with account masking,
+including count and unlimited cards that have no `.pq-asof` line
 `account-mask-alias-plan.test.cjs` covers name collisions, seat handling,
 repeated hide/show restoration and those diagnostics in both engines
 and every language

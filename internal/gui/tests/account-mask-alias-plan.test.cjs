@@ -183,9 +183,22 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           q.readError = "Reading failed for " + iam;
           renderPanelQuota();
         }, { raw: RAW, iam: IAM });
-        await ownCard.locator(".pq-asof[data-pii-title]").waitFor();
-        assert.match(await ownCard.locator(".pq-asof").getAttribute("title"), /Reading failed for •/);
-        assert.ok(!(await seen(ownCard)).includes(IAM), "a kept reading's failure stays masked on its own line");
+        await ownCard.locator(".pq-user[data-pii-title]").waitFor();
+        assert.match(await ownUser.getAttribute("title"), /Reading failed for •/);
+        assert.ok(!(await seen(ownCard)).includes(IAM), "a kept reading's failure stays masked in its account tooltip");
+        const cached = [];
+        for (const windows of [
+          [{ name: "Credits", balance: 19, unit: "credits" }],
+          [{ name: "Gemini", unlimited: true }],
+        ]) {
+          await panel.evaluate(({ raw, windows }) => {
+            quotas.find((q) => q.user === raw).windows = windows;
+            renderPanelQuota();
+          }, { raw: RAW, windows });
+          cached.push(await seen(ownCard));
+        }
+        assert.ok(cached.every((text) => /Reading failed for •/.test(text)), "cached count and unlimited readings keep complete masked diagnostics: " + JSON.stringify(cached));
+        assert.ok(cached.every((text) => !text.includes(IAM)), "their diagnostics still hide the account");
         for (const variant of [
           { alias: RAW, named: true, seat: RAW },
           { alias: "Google", named: true, seat: "Google" },
