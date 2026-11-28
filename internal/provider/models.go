@@ -117,7 +117,7 @@ func (p Provider) available() []catalog.Model {
 		}
 		return known
 	}
-	if strings.Contains(p.firstCatalog(), "-plan") {
+	if plan := p.defaultPlanCatalog(); plan != "" {
 		if ms := p.planModels(nil); len(ms) > 0 {
 			// Keep the documented fallback, adding models the plan's own
 			// catalog learned since. Later catalogs enrich these models;
@@ -126,7 +126,7 @@ func (p Provider) available() []catalog.Model {
 			for _, m := range ms {
 				seen[m.ID] = true
 			}
-			for _, m := range catalog.ProviderShared(p.firstCatalog()) {
+			for _, m := range catalog.ProviderShared(plan) {
 				if !seen[m.ID] && released(m) {
 					ms = append(ms, m)
 					seen[m.ID] = true
@@ -189,6 +189,24 @@ func (p Provider) firstCatalog() string {
 		return cs[0]
 	}
 	return ""
+}
+
+// defaultPlanCatalog is the selected preset region's own plan catalog, only
+// while the user hasn't replaced its catalog list with one of their own
+func (p Provider) defaultPlanCatalog() string {
+	pr := Preset(p.Preset)
+	if pr == nil {
+		return ""
+	}
+	chosen := pr.Catalog
+	if r := p.regionOf(pr); r != nil {
+		chosen = cmp.Or(r.Catalog, chosen)
+	}
+	cs := (Provider{Catalog: chosen}).Catalogs()
+	if len(cs) == 0 || !strings.Contains(cs[0], "-plan") || !slices.Equal(cs, p.Catalogs()) {
+		return ""
+	}
+	return cs[0]
 }
 
 // Fetched reports when the vendor's own list was last fetched.
@@ -1333,6 +1351,11 @@ func (p Provider) planModels(ms []catalog.Model) []catalog.Model {
 				m.ImageInput, m.Images = &v, v
 			}
 			out = append(out, m)
+		}
+		if p.defaultPlanCatalog() != "" {
+			// A plan's own limits precede the all-provider defaults below;
+			// the region's explicit image input still has the last word
+			out = catalog.Decorate(out, catalogsOf(p.Catalogs()))
 		}
 	}
 	if len(free) == 0 && p.IsCline() {
