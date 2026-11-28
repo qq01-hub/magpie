@@ -53,6 +53,11 @@ Issue state is checked again immediately before a comment is posted
 | [#7539](https://github.com/yetone/magpie/issues/7539) | Folded accounts with an exhausted primary window show available trial or secondary quota beside it | [fix/7539-fold-trial-credits](https://github.com/qq01-hub/magpie/tree/fix/7539-fold-trial-credits) | `5cb53fefcf081184250d300e21fb7e64aa6b89ce` |
 | [#4651](https://github.com/yetone/magpie/issues/4651) | Cindy's native Codex sessions and usage are discovered with correct app attribution and actual-home read permissions | [fix/4651-cindy-codex-sessions](https://github.com/qq01-hub/magpie/tree/fix/4651-cindy-codex-sessions) | `e0bae827795b5ccc2b9514296a3570bb739fd0ec` |
 | [#6674](https://github.com/yetone/magpie/issues/6674) | Tray allowance cards wrap more than five rings below the account name without horizontal overflow | [fix/6674-panel-rings-wrap](https://github.com/qq01-hub/magpie/tree/fix/6674-panel-rings-wrap) | `8f49d8964d037c30b74094cce14ed00417eec870` |
+| [#7129](https://github.com/yetone/magpie/issues/7129) | Embedded Codex clients receive the recovered catalog tag on third-party responses, scoped to the same account and version | [fix/7129-refresh-codex-model-metadata](https://github.com/qq01-hub/magpie/tree/fix/7129-refresh-codex-model-metadata) | `0ae40b52fa9054c9eaa2612b7d3e442763871f64` |
+| [#6935](https://github.com/yetone/magpie/issues/6935) | Memory search keeps its input and ancestor nodes connected during IME composition and asynchronous redraws | [fix/6935-memory-search-ime](https://github.com/qq01-hub/magpie/tree/fix/6935-memory-search-ime) | `0d69dfe7343fdb82d9ef97ebbd48a68f53da6311` |
+| [#5592](https://github.com/yetone/magpie/issues/5592) | The tray aggregate displays every shared allowance window instead of stopping after three | [fix/5592-panel-aggregate](https://github.com/qq01-hub/magpie/tree/fix/5592-panel-aggregate) | `62ca0139f1988fde6f0ebf273520f94784198c3b` |
+| [#6854](https://github.com/yetone/magpie/issues/6854) | Library skips another tool's bili executable and retries identity checks after transient execution failures | [fix/6854-bili-path-identity](https://github.com/qq01-hub/magpie/tree/fix/6854-bili-path-identity) | `fe67d4379e79ad7d6ece5048153b64de526eed46` |
+| [#4677](https://github.com/yetone/magpie/issues/4677) | Tray tooltips keep plans and chosen names readable while masking accounts and preserving cached-reading diagnostics | [fix/4677-panel-tooltip-mask](https://github.com/qq01-hub/magpie/tree/fix/4677-panel-tooltip-mask) | `f9bcfee4260fb98f7687997529223c488771e755` |
 
 ## Reproduction and checks
 
@@ -292,6 +297,33 @@ Machine-readable results: [eighth five-fix batch](issue-fixes-20261128-r3-batch8
 - A mechanical UI scan found 14 existing patterns outside the changed quota-card rules; its empty-image finding is an existing source comment, not a rendered image
 
 Machine-readable results: [ninth five-fix batch](issue-fixes-20261128-r3-batch9-results.json)
+
+## Tenth batch checks
+
+- #7129: actual Front HTTP and WebSocket fixtures reproduce the missing tag on the original code; the fix reads the same identity/version's cached backend tag, combines it with Magpie's current catalog tag and performs no extra model-list fetch
+- #7129: review separately reproduced lost OAuth cache identity behind a managed gateway key, extra metadata events sent to an embedded client and a configured vendor reply header overriding the catalog tag; all three have dedicated failing-before/passing-after evidence
+- #7129: 11 top-level tests and 46 tests/subtests passed independent review with zero failures/skips, and the final selection passed three race runs plus scoped Windows/Linux vet
+- #7129: cold cache, missing/different version, other accounts/tokens, renewed tokens and gateway-key-only requests are covered; generic Responses retains vendor headers and client detection while the Codex backend path reserves its own catalog tag
+- #6935: ten language/width cases on the base reproduce `nihao你好` with the original input disconnected during Chromium CDP composition; the fix keeps the existing input, toolbar and body connected, including during ranking and background rereads
+- #6935: review limited detached rendering to an existing Memory input, keeping first render and other tabs on their previous path; current focus/selection is left alone, while replaced editors still receive their usual restoration
+- #6935: independent combined-head review passed 50 tests/subtests with zero failures/skips across the IME, Memory selection and Instructions suites; worker Skills checks also passed both engines, and the reviewer inspected the narrow Chinese screenshot
+- #6935: stale rankings after tab changes, unfocused search, caret editing, Chinese insertion, clearing and empty results are covered; WebKit uses simulated composition events, not an OS IME, and real WebView2 was not tested
+- #6935: neighboring Memory line-height and Library reopen tests fail on both candidate and base and correspond to already-answered #7735 and #6751; neither is included in this fix or reported as passing
+- #5592: Xzaohui's author is retained; all 20 base browser cases fail on missing fourth/fifth shared windows and all pass after removing the caller's three-window cap, with three-account means, account-only exclusion and fold/unfold checks
+- #5592: combined-head review passed 40 aggregate/ring checks with zero failures/skips; worker aggregation neighbors passed 33 checks, and the original script budget passed
+- #5592: four neighboring quota-curve test failures point to an obsolete DOM traversal, also reproduced on the base and already filed as #6789; that broader run is not reported as passing
+- #6854: the original author is retained, with native Windows fake-command coverage for identity collisions and plugin-list reads; review also reproduced persistent false-negative caching after a transient failure
+- #6854: each path now retains only its most recent file stamp/result, execution errors are not cached, and unchanged successful probes remain cached; changed files, equal-size timestamp changes and recovery without modifying the executable are tested
+- #6854: 11 independent tests passed without failures/skips, as did five race runs and Windows/Linux vet; final failing-before/passing-after runs inject both discovery functions to enumerate only the temporary PATH
+- #6854: earlier discovery runs read the real Windows registry through proc's path stamping and are excluded from final evidence; final runs use isolated discovery and fake commands, with no registry writes or installed client execution, and Unix/Bun discovery runtime tests were not run
+- #4677: the original browser fixture masks Google inside Google AI Pro and masks a chosen name that matches another account; the fix separates label-only card titles from account and seat tooltips
+- #4677: review reproduced cached-reading diagnostics disappearing on count and unlimited cards that return before the timestamp line; the follow-up preserves the complete masked diagnostic in the account tooltip before those returns, without changing the layout
+- #4677: original-error and cached-error details, account/name collisions, distinct seats and repeated hide/show toggles are covered; both independent final browser matrices passed 20 cases across Chromium/WebKit, five languages and 1100/420px widths, and the original script budget is unchanged
+- Combined production head `98f3852e7b445b3590c8c9bb1d5a439ff527db76`: 23 top-level Go tests and 58 tests/subtests across gateway, library and gui passed, with zero failures or skips
+- Combined UI review passed 50 Memory/selection/Instructions checks and 40 aggregate/ring checks; final masking review passed 19 of 20 cases with one WebKit 1100px account-expansion click timeout, and that exact case passed a focused rerun without changing code or timeouts
+- Windows and Linux vet passed before the final JavaScript-only diagnostic follow-up; both final GUI-enabled Windows and nogui Linux builds passed, all 168 changed Go files are formatted and `git diff --check` is clean
+
+Machine-readable results: [tenth five-fix batch](issue-fixes-20261128-r3-batch10-results.json)
 
 ## Environment and limits
 

@@ -1,0 +1,86 @@
+{
+  "production_head": "98f3852e7b445b3590c8c9bb1d5a439ff527db76",
+  "log": "r3-batch10-final-regressions.jsonl",
+  "tests_and_subtests": 58,
+  "top_level_tests": 23,
+  "passed": 58,
+  "failed": 0,
+  "skipped": 0,
+  "packages": {
+    "github.com/yetone/magpie/internal/library": {
+      "result": "pass",
+      "seconds": 4.252
+    },
+    "github.com/yetone/magpie/internal/gateway": {
+      "result": "pass",
+      "seconds": 11.289
+    },
+    "github.com/yetone/magpie/internal/gui": {
+      "result": "pass",
+      "seconds": 2.879
+    }
+  },
+  "non_json_lines": 0,
+  "failures": [],
+  "limits": "Selected local regression tests only; no full repository suite or live vendor/client validation",
+  "browser_checks": [
+    {
+      "log": "6935-main-review.log",
+      "passed": 50,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "log": "5592-main-review.log",
+      "passed": 40,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "log": "4677-main-review-final.log",
+      "passed": 19,
+      "failed": 1,
+      "skipped": 0,
+      "detail": "One WebKit 1100px account-expansion click timeout"
+    },
+    {
+      "log": "4677-main-review-focused.log",
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "detail": "Exact timed-out case passed with unchanged code and timeout"
+    },
+    {
+      "log": "r3-4677-asof-green-ui.log",
+      "passed": 20,
+      "failed": 0,
+      "skipped": 0,
+      "detail": "Final independent branch including cached-reading early returns"
+    }
+  ],
+  "static_and_build": [
+    "Windows vet ./... passed before the final JavaScript-only follow-up",
+    "Linux vet -tags nogui ./... passed before the final JavaScript-only follow-up",
+    "Final Windows GUI-enabled build passed",
+    "Final Linux nogui build passed",
+    "168 changed Go files formatted",
+    "git diff --check clean"
+  ],
+  "baseline_failures": [
+    {
+      "issue": 7735,
+      "test": "Memory line-height",
+      "detail": "Also fails on clean base; already answered; excluded"
+    },
+    {
+      "issue": 6751,
+      "test": "Library reopen",
+      "detail": "Also fails on clean base; already answered; excluded"
+    },
+    {
+      "issue": 6789,
+      "test": "quota-curve.test.cjs",
+      "detail": "Obsolete DOM traversal also reproduced on base; excluded"
+    }
+  ]
+}
