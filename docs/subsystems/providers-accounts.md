@@ -738,6 +738,34 @@ and `TestHistoricalWindowHoldsUsesEachWindowsOwnReading`.
   `TestClaudeSwitchWaitsForClaudeCodesRefresh`,
   `TestClaudeSwitchStaleAndHeldLocks`.
 
+### Plan model catalogs
+
+Volcengine's Coding and Agent Plan regions read `volcengine-coding-plan`
+before `volcengine`; its paid API reads `volcengine` alone. Tencent's China
+and international plan regions read `tencent-token-plan`, the former
+`tencent-coding-plan` router and `tencent-tokenhub` in that order. Its paid
+regions keep `tencent-tokenhub` alone. Alibaba's four Token Plan presets
+read the China or international `alibaba-token-plan` catalog before
+`alibaba`. These catalogs supply the model's inputs, window, output limit
+and reasoning metadata through `Available` and `Exposed` (#7571). Without
+a fetched list, the documented fallback remains, with new models added
+from the plan's first catalog alone; paid-only models in later fallback
+catalogs aren't offered as plan models.
+
+The zero-rate membership catalogs of Volcengine, MiniMax, Alibaba, Tencent's
+former Coding Plan, Kuae, SCnet and Umans are excluded from price lookup,
+including when a user names a catalog themselves. The API catalog or the
+model's maker supplies a price instead; with neither, it stays unknown.
+Tencent's Token Plan catalog has actual nonzero token prices and remains
+a price source. User-set catalogs and prices win as before. MiniMax's
+existing presets still read its paid catalog: they have no separate plan
+region that can safely select its plan catalog. No presets are added for
+vendors that only have a models.dev catalog.
+
+`TestPlanRegionCatalogMetadata`, `TestPlanRegionCatalogBoundaries` and
+`TestPlanCatalogZeroPricesAreNotModelPrices` exercise these rules against
+saved models.dev records, without fetching a live catalog.
+
 ## Verification
 
 ```sh

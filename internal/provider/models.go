@@ -117,6 +117,24 @@ func (p Provider) available() []catalog.Model {
 		}
 		return known
 	}
+	if strings.Contains(p.firstCatalog(), "-plan") {
+		if ms := p.planModels(nil); len(ms) > 0 {
+			// Keep the documented fallback, adding models the plan's own
+			// catalog learned since. Later catalogs enrich these models;
+			// their paid-only models aren't part of the plan (#7571).
+			seen := make(map[string]bool, len(ms))
+			for _, m := range ms {
+				seen[m.ID] = true
+			}
+			for _, m := range catalog.ProviderShared(p.firstCatalog()) {
+				if !seen[m.ID] && released(m) {
+					ms = append(ms, m)
+					seen[m.ID] = true
+				}
+			}
+			return catalog.Decorate(ms, known)
+		}
+	}
 	if len(known) == 0 {
 		// a plan's models, before its list was fetched
 		if ms := p.planModels(nil); len(ms) > 0 {
@@ -2923,8 +2941,13 @@ func (p Provider) factoryFastPrice(model string) (catalog.Price, bool) {
 // and stood before xiaomi's own prices, so a pay-as-you-go call was
 // counted at $0 (#1873, mengyianx).
 // Zhipu's and Z.ai's GLM Coding Plan catalogs list theirs at $0 too.
+// Volcengine's, MiniMax's, Alibaba's and Tencent's Coding Plans, Alibaba's
+// Token Plans, Kuae's, SCnet's and Umans' do too (#7571). Tencent's Token
+// Plan has nonzero list prices and remains a price source.
 var membershipCatalogs = append(slices.Clone(kimiCodePlans), "xiaomi-token-plan-cn", "xiaomi-token-plan-sgp", "xiaomi-token-plan-ams",
-	"zhipuai-coding-plan", "zai-coding-plan")
+	"zhipuai-coding-plan", "zai-coding-plan", "volcengine-coding-plan", "minimax-coding-plan", "minimax-cn-coding-plan",
+	"alibaba-coding-plan", "alibaba-coding-plan-cn", "alibaba-token-plan", "alibaba-token-plan-cn", "tencent-coding-plan",
+	"kuae-cloud-coding-plan", "scnet-token-plan", "umans-ai-coding-plan")
 
 // kimiCodePlans are Kimi Code's membership catalogs, whose models are
 // priced as the Kimi API's (kimiCodeAPI).
