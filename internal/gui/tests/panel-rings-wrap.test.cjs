@@ -5,14 +5,15 @@
 // line to nothing and pushed the rings past the card and the panel's right
 // edge. Past five rings (.pq-wrap), the rings move below the header lines and
 // wrap inside the card, while five or fewer stay beside the name at 440px.
-// English and Chinese, Chromium and WebKit, at 440px and 360px; API mocked.
+// All five languages, Chromium and WebKit, at 440px and 360px; API mocked
+// MAGPIE_ASSETS selects older assets for the failing regression comparison
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { test } = require("node:test");
 const { chromium, webkit } = require("playwright");
 
-const assets = path.resolve(__dirname, "../assets");
+const assets = process.env.MAGPIE_ASSETS || path.resolve(__dirname, "../assets");
 const at = (h) => new Date(Date.now() + h * 36e5).toISOString();
 const model = (name, family, pool, used, h) => ({ name, family, pool, used, resetsAt: at(h) });
 const pool = (pool, name, used, h) => ({ name, pool, used, resetsAt: at(h) });
@@ -56,12 +57,17 @@ const agFive = {
   ],
 };
 
-const quotas = [agMany, agFive];
+const agSix = {
+  ...agFive, user: "cy@example.com",
+  windows: [...agFive.windows, pool("Gemini 4 Argon", "5 hours", 47, 5)],
+};
+const quotas = [agMany, agFive, agSix];
 
 function serve(lang) {
   const settings = { theme: "light", lang, tray: "panel", quotaLeft: true, currency: "usd" };
   return async (route) => {
     const url = new URL(route.request().url());
+    if (url.origin !== "http://magpie.test") return route.abort();
     const json = (data) => route.fulfill({ json: data });
     if (url.pathname === "/boot.js") return route.fulfill({ contentType: "text/javascript", body: `window.bootPrefs = {lang:"${lang}",theme:"light",web:false};` });
     if (url.pathname === "/wails/runtime.js") return route.fulfill({ contentType: "text/javascript", body: "export const Window = {};" });
@@ -79,7 +85,7 @@ function serve(lang) {
 }
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
-  for (const lang of ["en", "zh"]) {
+  for (const lang of ["en", "zh", "zh-TW", "ja", "de"]) {
     for (const width of [440, 360]) {
       test(`${engine} ${lang} ${width}px: many quota rings wrap inside the tray card without overflowing`, async (t) => {
         const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
@@ -95,7 +101,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.locator(".pq-group .pq-more").click();
         const cards = page.locator(".pq-group .pq-card");
         await cards.first().locator(".pq-ring").first().waitFor();
-        assert.equal(await cards.count(), 2);
+        assert.equal(await cards.count(), 3);
 
         const many = cards.nth(0);
         const m = await many.evaluate((c) => {
@@ -130,8 +136,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert(m.viewScrollW <= m.viewClientW + 1, `view does not scroll sideways: ${JSON.stringify(m)}`);
         assert(m.docScrollW <= m.innerW + 1, `document does not scroll sideways: ${JSON.stringify(m)}`);
 
-        // 5 rings at 440px still stay beside the name on one row
-        if (width === 440) {
+        // Five rings keep their compact layout, including the narrow panel
+        {
           const five = cards.nth(1);
           const f = await five.evaluate((c) => {
             const cr = c.getBoundingClientRect();
@@ -140,6 +146,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
             return {
               count: rings.length,
               userW: u.width,
+              subW: c.querySelector(".pq-sub").getBoundingClientRect().width,
               rows: new Set(rings.map((r) => Math.round(r.top))).size,
               ringsRight: Math.max(...rings.map((r) => r.right)),
               cardRight: cr.right,
@@ -148,11 +155,32 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           });
           assert.equal(f.count, 5);
           assert.equal(f.rows, 1);
-          assert(f.sideBySide, `5 rings stay beside the name at 440px: ${JSON.stringify(f)}`);
-          assert(f.userW >= 80);
+          assert(f.sideBySide, `5 rings stay beside the name: ${JSON.stringify(f)}`);
+          assert(f.userW >= 80, `5-ring account name keeps room: ${JSON.stringify(f)}`);
+          assert(f.subW >= 80, `5-ring reset line keeps room: ${JSON.stringify(f)}`);
           assert(f.ringsRight <= f.cardRight + 0.5);
         }
+
+        const six = await cards.nth(2).evaluate((c) => {
+          const u = c.querySelector(".pq-user").getBoundingClientRect();
+          const rings = [...c.querySelectorAll(".pq-ring")].map((r) => r.getBoundingClientRect());
+          return {
+            count: rings.length,
+            userW: u.width,
+            belowName: Math.min(...rings.map((r) => r.top)) >= u.bottom,
+            ringsRight: Math.max(...rings.map((r) => r.right)),
+            cardRight: c.getBoundingClientRect().right,
+          };
+        });
+        assert.equal(six.count, 6);
+        assert(six.belowName, `6 rings move below the account name: ${JSON.stringify(six)}`);
+        assert(six.userW >= 80, `6-ring account name keeps room: ${JSON.stringify(six)}`);
+        assert(six.ringsRight <= six.cardRight + 0.5, `6 rings stay inside the card: ${JSON.stringify(six)}`);
         assert.deepEqual(errors, []);
+        if (process.env.ARTIFACT_DIR) {
+          await fs.mkdir(process.env.ARTIFACT_DIR, { recursive: true });
+          await page.screenshot({ path: path.join(process.env.ARTIFACT_DIR, `panel-rings-${engine}-${lang}-${width}.png`), fullPage: true });
+        }
         await page.context().close();
       });
     }

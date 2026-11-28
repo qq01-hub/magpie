@@ -15,6 +15,13 @@ It checks both engines, all five languages, 1100px and 420px, and overflow.
 The neighboring `routing-fold-accounts-together.test.cjs` covers aggregation,
 plan compatibility, open folds, reset text and the independent Hide plans setting.
 
+`panel-rings-wrap.test.cjs` checks the tray's 5/6/13-ring allowance cards
+at 440px and 360px, in every language on Chromium and WebKit: account and
+reset text keep readable room, every ring stays inside its card, large sets
+wrap, and five rings keep their compact layout. `MAGPIE_ASSETS` selects older
+assets for a failing comparison; `ARTIFACT_DIR` retains screenshots. All
+requests are intercepted with local fixtures.
+
 `agent-details-ready.test.cjs` holds the first settings read and the lazy
 Long conversations module on the main window's Agents → Details path. It
 checks a complete first and warm opening without a final height jump in all
