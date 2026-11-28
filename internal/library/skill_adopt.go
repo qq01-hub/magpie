@@ -34,7 +34,7 @@ func (l *Library) adoptLibraryFolders() (adopted []string, given bool) {
 	for _, e := range es {
 		name := e.Name()
 		p := filepath.Join(skillsDir(), name)
-		if strings.HasPrefix(name, ".") || l.skill(name) != nil || routerOurs(p) {
+		if strings.HasPrefix(name, ".") || l.skill(name) != nil || routerOurs(nil, p) {
 			continue
 		}
 		m, ok := readMeta(p)
