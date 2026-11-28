@@ -270,6 +270,16 @@ func writeWhole(p string, b []byte) error {
 }
 
 func save(l List) error {
+	if err := saveUnseen(l); err != nil {
+		return err
+	}
+	seeList(true)
+	return nil
+}
+
+// saveUnseen writes the list without acknowledging its host inputs
+// A middleware-only write must compare them against the host's old view
+func saveUnseen(l List) error {
 	b, err := json.MarshalIndent(l, "", "  ")
 	if err != nil {
 		return err
@@ -284,7 +294,6 @@ func save(l List) error {
 	if err := writeWhole(listPath(), append(b, '\n')); err != nil {
 		return err
 	}
-	seeList(true)
 	return nil
 }
 
@@ -853,13 +862,19 @@ func SetOptions(name string, opts map[string]any) error {
 		opts = nil
 	}
 	l.Plugins[i].Options = opts
-	if err := save(l); err != nil {
-		return err
-	}
-	if InMagpieOnly(Target(l.Plugins[i].Spec)) {
+	if InMagpieOnly(target) {
 		// No part of this plugin runs in the host; its options are read
 		// again inside magpie, without cutting calls on a replaced host
+		// Other host inputs may have changed before or during this save,
+		// so keep the old view until checkList has compared them
+		if err := saveUnseen(l); err != nil {
+			return err
+		}
+		checkList()
 		return nil
+	}
+	if err := save(l); err != nil {
+		return err
 	}
 	Restart()
 	return nil
