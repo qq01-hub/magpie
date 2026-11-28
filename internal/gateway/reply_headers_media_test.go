@@ -211,6 +211,20 @@ func TestMediaReplyHeadersForgetKeyWithoutReply(t *testing.T) {
 }
 
 func TestParallelImagesKeepSuccessfulReplyHeaders(t *testing.T) {
+	for _, failure := range []string{"no-reply", "400", "500", "no-images", "bad-json"} {
+		for _, late := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/late-success=%t", failure, late), func(t *testing.T) {
+				parallelImageReplyHeaders(t, failure, late, false)
+			})
+		}
+	}
+}
+
+func TestParallelImagesKeepFailureReplyHeaders(t *testing.T) {
+	parallelImageReplyHeaders(t, "400", false, true)
+}
+
+func parallelImageReplyHeaders(t *testing.T, failure string, late, allFailed bool) {
 	fresh(t)
 	p := provider.Provider{ID: "art", Name: "Art", Chat: "https://parallel-headers.invalid/v1", Key: "key", ReplyHeaders: []string{"X-Trace-Token"}}
 	s := New()
@@ -220,31 +234,105 @@ func TestParallelImagesKeepSuccessfulReplyHeaders(t *testing.T) {
 			t.Errorf("unexpected upstream: %s", r.URL)
 			return nil, errors.New("unexpected fixture path")
 		}
-		if sent.Add(1) != 1 {
-			return nil, errors.New("fixture connection failed before a reply")
-		}
 		h := http.Header{"Content-Type": {"application/json"}}
 		setVendorHeaders(h, "drawn")
+		first := sent.Add(1) == 1
+		if allFailed && first {
+			return &http.Response{StatusCode: http.StatusBadRequest, Header: h, Body: io.NopCloser(strings.NewReader(`{"error":{"message":"fixture refused the first drawing"}}`)), Request: r}, nil
+		}
+		if first == late || allFailed {
+			setVendorHeaders(h, "discarded")
+			code, body := http.StatusOK, `{"choices":[]}`
+			failedAs := failure
+			if allFailed {
+				failedAs = "no-images"
+			}
+			switch failedAs {
+			case "no-reply":
+				return nil, errors.New("fixture connection failed before a reply")
+			case "400":
+				code, body = http.StatusBadRequest, `{"error":{"message":"fixture refused this drawing"}}`
+			case "500":
+				code, body = http.StatusInternalServerError, `{"error":{"message":"fixture failed this drawing"}}`
+			case "bad-json":
+				body = `{broken`
+			}
+			return &http.Response{StatusCode: code, Header: h, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+		}
 		return &http.Response{StatusCode: http.StatusOK, Header: h, Body: io.NopCloser(strings.NewReader(`{"choices":[{"message":{"images":[{"image_url":{"url":"data:image/png;base64,iVBORw0KGgo="}}]}}]}`)), Request: r}, nil
 	})
 	var heard heardHeaders
 	ctx := withReplySink(context.Background(), p.ID, heard.put)
 	firstDone := make(chan struct{})
 	var started atomic.Int32
-	out, code, err := s.eachDrawing(2, func() (drawn, int, error) {
+	out, code, err := s.eachDrawing(ctx, 2, func(ctx context.Context) (drawn, int, error) {
 		if started.Add(1) == 1 {
 			defer close(firstDone)
 		} else {
-			<-firstDone // a no-reply branch starts after the successful reply was collected
+			<-firstDone // the second branch starts after the first reply was collected
 		}
 		return s.drawChat(ctx, p, "painter-image-preview", drawing{N: 1, Prompt: "a blue bird"})
 	})
-	if err != nil || code != http.StatusOK || len(out.Images) != 1 || sent.Load() != 2 {
+	if allFailed {
+		if err == nil || code != http.StatusBadRequest || len(out.Images) != 0 || sent.Load() != 2 {
+			t.Fatalf("failed image answer: %d, %d images, %d requests, %v", code, len(out.Images), sent.Load(), err)
+		}
+	} else if err != nil || code != http.StatusOK || len(out.Images) != 1 || sent.Load() != 2 {
 		t.Fatalf("partial image answer: %d, %d images, %d requests, %v", code, len(out.Images), sent.Load(), err)
 	}
 	h := http.Header{}
 	heard.into(h)
 	checkPassed(t, h, "drawn")
+}
+
+func TestParallelImageReplyHeadersThroughHandler(t *testing.T) {
+	fresh(t)
+	p := provider.Provider{ID: "art", Name: "Art", Chat: "https://parallel-headers.invalid/v1", Key: "key", Models: []string{"painter-image-preview"}, ReplyHeaders: []string{"X-Trace-Token"}}
+	if err := provider.Save(p); err != nil {
+		t.Fatal(err)
+	}
+	if err := catalog.SaveLive(p.ID, p.Chat, []catalog.Model{{ID: "painter-image-preview", Draws: true}}); err != nil {
+		t.Fatal(err)
+	}
+	s := New()
+	var sent atomic.Int32
+	arrived := make(chan struct{})
+	s.client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Host != "parallel-headers.invalid" || r.URL.Path != "/v1/chat/completions" {
+			t.Errorf("unexpected upstream: %s", r.URL)
+			return nil, errors.New("unexpected fixture path")
+		}
+		i := sent.Add(1)
+		if i == 4 {
+			close(arrived)
+		}
+		select {
+		case <-arrived:
+		case <-r.Context().Done():
+			return nil, r.Context().Err()
+		}
+		h := http.Header{"Content-Type": {"application/json"}}
+		code, body := http.StatusBadRequest, `{"error":{"message":"fixture refused this drawing"}}`
+		setVendorHeaders(h, "discarded")
+		if i == 1 {
+			code, body = http.StatusOK, `{"choices":[{"message":{"images":[{"image_url":{"url":"data:image/png;base64,iVBORw0KGgo="}}]}}]}`
+			setVendorHeaders(h, "drawn")
+		}
+		return &http.Response{StatusCode: code, Header: h, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodPost, "/v1/images/generations", strings.NewReader(`{"model":"art/painter-image-preview","prompt":"a blue bird","n":4}`)).WithContext(ctx)
+	r.Header.Set("Content-Type", "application/json")
+	s.Handler().ServeHTTP(w, r)
+	var out struct {
+		Data []json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || w.Code != http.StatusOK || len(out.Data) != 1 || sent.Load() != 4 {
+		t.Fatalf("parallel partial answer: %d, %d requests, %s (%v)", w.Code, sent.Load(), w.Body.String(), err)
+	}
+	checkPassed(t, w.Header(), "drawn")
 }
 
 func TestNativeVideoReplyHeadersComeFromStatus(t *testing.T) {
