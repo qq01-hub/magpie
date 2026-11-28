@@ -4583,12 +4583,10 @@ async function renderUpdateBadge() {
     // failed, or a newer version is out and downloading first (dawnmarch7429)
     const a = await api("update/install", installFrom()).catch(() => ({}));
     if (!a) return backAsNew(u.current);
-    if (a) {
-      if (["checking", "downloading"].includes(a.state)) b.dataset.pulling = "1";
-      else b.classList.remove("busy");
-      if (a.waiting) b.dataset.armed = String(Date.now());
-      renderUpdateBadge();
-    }
+    if (["checking", "downloading"].includes(a.state)) b.dataset.pulling = "1";
+    else b.classList.remove("busy");
+    if (a.waiting) b.dataset.armed = String(Date.now());
+    renderUpdateBadge();
   };
   if (following) {
     b.dataset.following = "1";
