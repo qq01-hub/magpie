@@ -64,6 +64,15 @@ in the source tool
 The warning is shown before import for files, pasted tokens and mixed
 exports, without changing the imported bytes or Codex's access-only option
 
+### Download source field keeps its row in place
+
+`renderUpdateMirror` in [`updatesource.js`](../../internal/gui/assets/updatesource.js)
+marks its value as `data-unrolls`, so the shared click hold follows the
+Download source row when Use a mirror, Change or Cancel redraws its value
+The value is vertically centred and can move inside the row as the field
+and explanation change height, so holding the value itself would scroll
+an already scrolled Settings page (#6739)
+
 ### First opening of an agent's Details
 
 In the main window, `expandLink` in
