@@ -9,6 +9,7 @@ const { strings } = require("./strings.cjs");
 
 const { I18N } = strings();
 const tr = (lang, key) => lang === "en" ? key : I18N[lang][key];
+const resetLabel = { en: "Reset", zh: "重置", "zh-TW": "重置", ja: "リセット", de: "Reset" };
 const assets = path.resolve(__dirname, "../assets");
 const balancePath = "Reset: quota.resetsAt@; $left";
 const relay = {
@@ -60,6 +61,7 @@ for (const engine of process.env.BROWSER ? [process.env.BROWSER] : ["chromium", 
         const hint = input.locator("xpath=ancestor::div[contains(concat(' ',normalize-space(@class),' '),' fld ')]").locator(".hint.expl");
         const text = await hint.textContent();
         assert(text.includes('"@"') && text.includes("quota.resetsAt@"), "the field explains the time suffix and gives an example");
+        assert(text.includes(resetLabel[lang] + ": quota.resetsAt@"), "the example label uses the reader's language");
         if (lang !== "en") assert(!text.startsWith("Paths, e.g."), "the hint is translated");
         await input.scrollIntoViewIfNeeded();
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, "the editor stays within the viewport");
