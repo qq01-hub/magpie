@@ -35,6 +35,11 @@ Issue state is checked at selection and immediately before replying, and each po
 | [#6595](https://github.com/yetone/magpie/issues/6595) | Preserve Messages stop reasons and sequences through buffered plugin replies | [fix/r4-6595-buffered-stop-sequence](https://github.com/qq01-hub/magpie/tree/fix/r4-6595-buffered-stop-sequence) | `e132862c3385806012156abbcd2641f7ba16b9e8` |
 | [#7137](https://github.com/yetone/magpie/issues/7137) | Route WSL agents through their distro-local skills and Linux paths | [fix/r4-7137-wsl-skill-router](https://github.com/qq01-hub/magpie/tree/fix/r4-7137-wsl-skill-router) | `0b0eacd0458e982e36c6a1d06132cf50764a8a56` |
 | [#5144](https://github.com/yetone/magpie/issues/5144) | Match Codex credit-priority switches to the existing compact reset controls | [fix/r4-5144-codex-switch-sizes](https://github.com/qq01-hub/magpie/tree/fix/r4-5144-codex-switch-sizes) | `750f97ba9666d04da3c6a7a99d5fdfb2c0d2923f` |
+| [#6105](https://github.com/yetone/magpie/issues/6105) | Refresh managed catalogs in secondary local Codex homes | [fix/r4-6105-secondary-codex-catalogs](https://github.com/qq01-hub/magpie/tree/fix/r4-6105-secondary-codex-catalogs) | `1cf9352d932a10b22d532a326451c5b3e5eef95a` |
+| [#4211](https://github.com/yetone/magpie/issues/4211) | Pass allowed provider reply headers through image and video routes | [fix/r4-4211-media-reply-headers](https://github.com/qq01-hub/magpie/tree/fix/r4-4211-media-reply-headers) | `2c2ffe4ae991df51932d1a93eae4d000454f6302` |
+| [#7164](https://github.com/yetone/magpie/issues/7164) | Omit Pi cache-warming metadata on stateful agy-cli routes | [fix/r4-7164-pi-stateful-prompt-cache](https://github.com/qq01-hub/magpie/tree/fix/r4-7164-pi-stateful-prompt-cache) | `f1315716f38d2291d8da92b054e545643ed26b9b` |
+| [#7104](https://github.com/yetone/magpie/issues/7104) | Advertise legacy Fast on Codex entries that offer priority | [fix/r4-7104-codex-group-fast-tier](https://github.com/qq01-hub/magpie/tree/fix/r4-7104-codex-group-fast-tier) | `4fc1fc251f332116109bd309e8c5b58f03b16ca3` |
+| [#5512](https://github.com/yetone/magpie/issues/5512) | Keep skill status tags readable with measured virtual-list heights | [fix/r4-5512-library-row-tags](https://github.com/qq01-hub/magpie/tree/fix/r4-5512-library-row-tags) | `64c7714a2caa8e9a9aa8250ef113abc4bd7c488e` |
 
 ### #7850
 
@@ -375,6 +380,76 @@ The subsequent 5144 readiness commit changes only a browser test fixture
 - Base-to-head and working-tree diff checks passed
 
 No full repository test suite, real vendor, native WSL distro, native WebView or real client was exercised
+
+### #6105
+
+Harzva's 86ef180a0dfad275a8a05a519e2e31c68cd7491c was ported with authorship retained and the current directory-identity deduplication preserved
+SyncCatalog refreshes existing managed lists in sibling Codex homes and bounded accounts containers, while credential/session discovery retains its prior scope
+Each home keeps its native model metadata, unknown fields, own effort and selected model's first-page placement; only the managed catalog changes
+Custom/remote lists, active profiles, missing or malformed lists, redirected files and hard links are left alone
+Two actual catalog-consumer tests failed on the old code; the independent review passed 13 top-level tests, 25 tests and subtests, with no failures or skips (`r4-6105-main-review.jsonl`)
+The worker's eleven-test agent selection passed race checking, and Windows/Linux vet passed for agent, appdir, codexcat and edit
+The separate Unix unreadable-file test was skipped on Windows and is not counted as runtime coverage; symlink and hardlink cases ran and passed
+No real Codex process, secondary-account fetch, live configuration or native Linux/macOS runtime was used
+
+### #4211
+
+Image and video handlers collect the final provider's allowed reply headers from sendWith, and direct OpenAI-shaped video downloads use the existing filter
+Provider fallback and serial key changes clear stale headers; native video downloads retain the status API's metadata instead of trusting an arbitrary asset URL's headers
+The original code failed all twelve primary leaf cases for missing request IDs and listed headers
+Independent review found that clearing the collector inside every sendWith would erase successful images' headers when a later parallel branch received no reply
+That case was reproduced before moving the reset to serial key boundaries; a mutex protects concurrent collection
+The first independent review passed eleven top-level tests, 33 tests and subtests (`r4-4211-main-review.jsonl`), but a further partial-success check found that a discarded HTTP400/500 or malformed/empty HTTP200 reply could still overwrite the successful image's headers
+Those four cases failed on the first commit; each drawing now has a separate collector, and aggregation chooses the first branch contributing an image, or the first returned error's branch when all drawings fail
+The final independent header review passed thirteen top-level tests, 45 tests and subtests, without failures or skips (`r4-4211-followup-main-review.jsonl`); five additional Chat/Gemini/CodeAssist/Ark caller regressions also passed (`r4-4211-callers-main-review.jsonl`)
+The worker's four concurrency tests ran twenty times under race, with 260 leaf passes, and Windows/Linux gateway vet passed
+Actual handlers cover image generation/edit, video create/status/content, success and rejection, fallback ownership, forbidden fields and native status-versus-asset metadata
+Muse's identical context propagation was reviewed and statically checked; its Bun-host fixture was deliberately not launched
+All requests used loopback or intercepted HTTP fixtures; no real generation, plugin host or vendor request was run
+
+### #7164
+
+Following iamhucong's report and diagnosis, Pi model entries no longer advertise stateless prompt-cache warming when the actual provider identity is agy-cli or a ready group member uses it
+This includes forced protocols, nested/mixed groups and plugin identities renamed after a collision; an ordinary HTTP provider merely named agy-cli keeps its existing cache settings
+The existing member cache remains in use, and adding or removing the stateful member invalidates the generated metadata through the real Sync/models.json writer
+Three primary tests and the three forced-protocol subcases failed on the old implementation
+The independent review passed nine top-level tests, twelve tests and subtests, without failures or skips (`r4-7164-main-review.jsonl`); the worker's matching race run and Windows/Linux agent/provider vet also passed
+The existing zero-extra-parse budget is unchanged
+No real Pi/agy process, warm timer, vendor 409 or billing validation was performed
+
+### #7104
+
+p1ac4's report identified the legacy field the old Lody consumer reads
+Generated Codex catalog entries now include additional_speed_tiers=["fast"] only when their final service_tiers include priority
+Keep refreshes this generated metadata without dropping unrelated user fields, and changing a group's members removes stale Fast capability
+Three old-code tests failed across the catalog generator, actual agent writer/Sync and public desktop catalog; all ten independently selected regressions passed with no failures or skips (`r4-7104-main-review.jsonl`), as did the matching worker race selection and Windows/Linux three-package vet
+The pinned Lody consumer function from c8fd16652b55c226329fb43d58f5419798fa541b was executed against real generated catalog fields: its priority-group assertion failed before the change, and all three checks passed afterward
+Codex rust-v0.169.1 still forwards this deprecated field, while newer Lody already supports serviceTiers as a fallback; this change restores compatibility with the reported older consumer
+No real Lody/Codex process or actual service-tier billing was tested
+
+### #5512
+
+Skill names now have their own ellipsis span, allowing status tags to wrap without being hidden in the name's clipping box
+The list measures actual row heights and updates its placeholders after wrapping or resizing; the existing list manager loads with Library as a separate module without increasing the core-script budget
+Review rejected both a CSS-only change and a fixed-height follow-up because they still clipped tags vertically
+It also found failed-module caching and late loading continuations after leaving the page; a new browser regression failed all three lifecycle scenarios before adding retryable module loading and visit checks
+The independent integrated browser run passed 68 tests and subtests in Chromium and WebKit, with no failures or skips (`5512-integrated-main-review.log`): five languages, four widths, saving/reopening, 150-row wheel scrolling, resizing, filtering/folding and failed/delayed loading
+Narrow German/Chinese and wide English screenshots were inspected
+The old wide-sidebar reopening fixture also failed on the unchanged base because clicking the current Library heading folds navigation; it now returns through Providers while retaining its original row-identity and content-refresh assertions
+The core-script budget and Windows/Linux GUI vet passed; no native WebView or real backend was used
+
+## Sixth batch verification
+
+Production head: `260822b30759b65de68190d31fdac556fb5937a8`
+
+- Selected integrated Go regressions: 49 top-level tests, 96 tests and subtests, zero failed or skipped in codexcat, agent, gateway and gui (`r4-batch6-final-regressions.jsonl`)
+- Two appdir tests omitted from that initial package selection were then run on the same head, both passing (`r4-batch6-appdir-final-regressions.jsonl`); the combined selection covers all 51 reviewed top-level tests and 98 tests and subtests
+- Integrated Chromium/WebKit checks: 68 tests and subtests, zero failed or skipped (`5512-integrated-main-review.log`)
+- Windows full-repository vet and GUI-enabled build: exit 0 (`r4-batch6-windows-vet.log`, `r4-batch6-windows-build.log`)
+- Linux full-repository nogui vet and build: exit 0 (`r4-batch6-linux-vet.log`, `r4-batch6-linux-build.log`)
+- Base-to-head and working-tree diff checks passed
+
+No full repository test suite, real vendor or desktop client was run
 
 ## Environment and limits
 
