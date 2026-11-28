@@ -1133,9 +1133,7 @@ function explainDrift(a) {
   }
   bar.append(ok);
   ed.append(bar);
-  confirmAsk = ed;
-  openModal(ed);
-  $("#modal").classList.add("lib");
+  openConfirmAsk(ed);
   ok.focus(NO_SCROLL);
 }
 
@@ -2501,9 +2499,7 @@ function askDisconnect(a) {
   cancel.onclick = cancelAsk;
   bar.append(reopenNote(a), el("span", "grow"), cancel, go);
   ed.append(bar);
-  confirmAsk = ed;
-  openModal(ed);
-  $("#modal").classList.add("lib");
+  openConfirmAsk(ed);
   cancel.focus(NO_SCROLL);
 }
 
@@ -4736,9 +4732,7 @@ function cliBehindOnce() {
   ok.onclick = cancelAsk;
   bar.append(el("span", "grow"), quiet, ok);
   ed.append(bar);
-  confirmAsk = ed;
-  openModal(ed);
-  $("#modal").classList.add("lib");
+  openConfirmAsk(ed);
   ok.focus(NO_SCROLL);
 }
 // configBlockedAsk: a folder magpie can't write (a ~/.config sudo made root's,
@@ -5878,9 +5872,7 @@ function askLeave(a, field, value, opt) {
   }
   bar.append(go);
   ed.append(bar);
-  confirmAsk = ed;
-  openModal(ed);
-  $("#modal").classList.add("lib");
+  openConfirmAsk(ed);
   cancel.focus(NO_SCROLL);
 }
 
@@ -6812,9 +6804,7 @@ function askForgetSaved(x) {
   cancel.onclick = cancelAsk;
   bar.append(el("span", "grow"), cancel, go);
   ed.append(bar);
-  confirmAsk = ed;
-  openModal(ed);
-  $("#modal").classList.add("lib");
+  openConfirmAsk(ed);
   cancel.focus();
 }
 
@@ -6845,9 +6835,7 @@ function askForgetAccount(x) {
   cancel.onclick = cancelAsk;
   bar.append(el("span", "grow"), cancel, go);
   ed.append(bar);
-  confirmAsk = ed;
-  openModal(ed);
-  $("#modal").classList.add("lib");
+  openConfirmAsk(ed);
   cancel.focus(NO_SCROLL);
 }
 
@@ -6875,9 +6863,7 @@ function askSignOutLogin(a, l) {
   bar.append(el("span", "grow"), cancel, go);
   ed.append(bar);
   ed.back = renderProviders; // the provider's editor it was asked from
-  confirmAsk = ed;
-  openModal(ed);
-  $("#modal").classList.add("lib");
+  openConfirmAsk(ed);
   cancel.focus(NO_SCROLL);
 }
 
@@ -7979,6 +7965,15 @@ function savedProxyButton(ref, onPick) {
   };
   return b;
 }
+function proxyFieldMode(addr, login, saved) {
+  return (v) => {
+    for (const f of [addr, login]) {
+      f.classList.toggle("off", v !== "custom");
+      f.classList.toggle("gone", v === "saved");
+    }
+    saved.hidden = v !== "saved";
+  };
+}
 function proxyPicker() {
   const box = el("div", "stack proxy-pick");
   const hint = el("div", "hint", t(PROXY_HINT[draft.proxyMode || ""]));
@@ -7987,13 +7982,7 @@ function proxyPicker() {
   addr.classList.toggle("off", draft.proxyMode !== "custom");
   const login = proxyLoginRow(addr, (v) => { draft.proxyURL = v; });
   const saved = savedProxyButton(draft.proxyRef, (v) => { draft.proxyRef = v; });
-  const place = (v) => {
-    addr.classList.toggle("off", v !== "custom");
-    addr.classList.toggle("gone", v === "saved");
-    login.classList.toggle("off", v !== "custom");
-    login.classList.toggle("gone", v === "saved");
-    saved.hidden = v !== "saved";
-  };
+  const place = proxyFieldMode(addr, login, saved);
   const seg = segs(withSavedMode([["", t("Global proxy")], ["direct", t("Direct")], ["custom", t("Custom")]], draft.proxyMode === "saved"), draft.proxyMode || "", (v) => {
     draft.proxyMode = v;
     if (v === "saved" && !draft.proxyRef) {
@@ -8431,13 +8420,7 @@ function proxyLine(it) {
   addr.classList.toggle("off", cur.mode !== "custom");
   const login = proxyLoginRow(addr, (v) => { draft.accountProxies[k] = { ...(draft.accountProxies[k] || { mode: "custom" }), url: v }; });
   const saved = savedProxyButton(cur.ref, (v) => { draft.accountProxies[k] = { ...(draft.accountProxies[k] || {}), ref: v }; });
-  const place = (v) => {
-    addr.classList.toggle("off", v !== "custom");
-    addr.classList.toggle("gone", v === "saved");
-    login.classList.toggle("off", v !== "custom");
-    login.classList.toggle("gone", v === "saved");
-    saved.hidden = v !== "saved";
-  };
+  const place = proxyFieldMode(addr, login, saved);
   const seg = segs(withSavedMode([["", t("Provider's proxy")], ["direct", t("Direct")], ["custom", t("Custom")]], cur.mode === "saved"), cur.mode || "", (v) => {
     const now = { ...(draft.accountProxies[k] || {}), mode: v };
     if (v === "saved" && !now.ref) {
@@ -18779,6 +18762,11 @@ function wbToday() {
 
 // askReset: a Codex reset's confirmation, in resetask.js, loaded when asked
 let confirmAsk = null;
+function openConfirmAsk(ed) {
+  confirmAsk = ed;
+  openModal(ed);
+  $("#modal").classList.add("lib");
+}
 async function askReset(q) {
   try { await import("./resetask.js"); } catch (err) { return statusErr(err); }
   askResetSheet(q);
