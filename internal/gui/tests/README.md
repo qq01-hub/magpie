@@ -8,6 +8,13 @@ and nested ancestors at 1100px and 420px in all five languages on Chromium
 and WebKit. The APIs are isolated; `ARTIFACT_DIR` retains Chinese screenshots
 from both engines and widths.
 
+`routing-fold-trial-credits.test.cjs` checks a folded account group whose
+primary quota is exhausted: available trial credits follow its monthly
+figure, while a group with monthly credits left keeps that figure alone.
+It checks both engines, all five languages, 1100px and 420px, and overflow.
+The neighboring `routing-fold-accounts-together.test.cjs` covers aggregation,
+plan compatibility, open folds, reset text and the independent Hide plans setting.
+
 `agent-details-ready.test.cjs` holds the first settings read and the lazy
 Long conversations module on the main window's Agents → Details path. It
 checks a complete first and warm opening without a final height jump in all
