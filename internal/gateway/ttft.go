@@ -26,7 +26,7 @@ type firstToken struct {
 	start                    time.Time
 	first                    time.Duration // to the first content; 0 until it comes
 	text                     time.Duration // to the first text
-	answer                   time.Duration
+	answer                   time.Duration // output resumed after later reasoning; text stays first
 	reasoning, lastReasoning time.Duration
 	// think: the first sign of reasoning of any kind, seen or sealed — a
 	// reasoning delta, a Responses reasoning item's start, an Anthropic

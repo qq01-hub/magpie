@@ -178,7 +178,7 @@ func (c *rowChunk) within(lo, hi time.Time) *rowChunk {
 	}
 	out.shapeIDs, out.codexActors = nil, actors
 	out.Count = len(out.Rows)
-	out.Bytes = int64(len(out.Rows)) * int64(unsafe.Sizeof(packedRow{}))
+	out.Bytes = int64(len(out.Rows))*int64(unsafe.Sizeof(packedRow{})) + out.answerStartBytes()
 	return out
 }
 

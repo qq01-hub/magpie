@@ -1,7 +1,8 @@
 package usage
 
 // Cache snapshots encode the fixed request fields without reflection. The
-// encoding is private to this process: no on-disk format or migration. Time
+// encoding is also used by the private disk caches: rowSource and logSource
+// include this file, so a changed format invalidates the older caches. Time
 // locations are retained separately so a round trip preserves displayed times.
 //
 // The blocks are compressed with S2, not flate: a query over the whole
