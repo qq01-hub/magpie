@@ -1,6 +1,6 @@
 # 已回复 issue 的修复索引
 
-已修复并回复 130 个独立 issue，发布前逐条确认仍然开放且无人回复，评论发布后读回核对作者和正文
+已修复并回复 135 个独立 issue，发布前逐条确认仍然开放且无人回复，评论发布后读回核对作者和正文
 
 所有独立分支均在 [qq01-hub/magpie](https://github.com/qq01-hub/magpie)，每项保留自己的提交和验证记录
 
@@ -136,6 +136,11 @@
 | [#7164](https://github.com/yetone/magpie/issues/7164#issuecomment-7247434114) | Stop advertising stateless prompt-cache warming for Pi routes backed by agy-cli | [fix/r4-7164-pi-stateful-prompt-cache](https://github.com/qq01-hub/magpie/tree/fix/r4-7164-pi-stateful-prompt-cache) | `f1315716f38d2291d8da92b054e545643ed26b9b` |
 | [#7104](https://github.com/yetone/magpie/issues/7104#issuecomment-7247434891) | Expose the legacy Fast field on Codex catalogs that actually offer priority, for older Lody consumers | [fix/r4-7104-codex-group-fast-tier](https://github.com/qq01-hub/magpie/tree/fix/r4-7104-codex-group-fast-tier) | `4fc1fc251f332116109bd309e8c5b58f03b16ca3` |
 | [#5512](https://github.com/yetone/magpie/issues/5512#issuecomment-7247435693) | Keep long skill names from hiding tags and measure wrapped virtual-list rows, with recoverable lazy loading | [fix/r4-5512-library-row-tags](https://github.com/qq01-hub/magpie/tree/fix/r4-5512-library-row-tags) | `64c7714a2caa8e9a9aa8250ef113abc4bd7c488e` |
+| [#5736](https://github.com/yetone/magpie/issues/5736#issuecomment-7247766479) | Terminate clean small relayed probes with native length events only when their native output is complete enough to preserve | [fix/r4-5736-relayed-probe-cap-end](https://github.com/qq01-hub/magpie/tree/fix/r4-5736-relayed-probe-cap-end) | `7a16f7b7de8c49eda5b45145e6e37e580cf86d7c` |
+| [#4045](https://github.com/yetone/magpie/issues/4045#issuecomment-7247767401) | Explain why masking Original and Side-by-side views are unavailable without blaming every failed read on a restart | [fix/r4-4045-mask-unavailable-reason](https://github.com/qq01-hub/magpie/tree/fix/r4-4045-mask-unavailable-reason) | `626e40fe2c0cdf77062e9d88302e204b6028148f` |
+| [#4774](https://github.com/yetone/magpie/issues/4774#issuecomment-7247768234) | Keep Command Code usage-value credits out of a key's dollar balance | [fix/r4-4774-commandcode-balance-units](https://github.com/qq01-hub/magpie/tree/fix/r4-4774-commandcode-balance-units) | `95d403512ff933c79ca4e73a9f013b1b141d916c` |
+| [#4789](https://github.com/yetone/magpie/issues/4789#issuecomment-7247769095) | Explain renewable sign-ins and reusable setup-tokens separately before Claude import | [fix/r4-4789-claude-import-token-warning](https://github.com/qq01-hub/magpie/tree/fix/r4-4789-claude-import-token-warning) | `4466ba4dc8a3cf3f86826a665d3f6582c73b7c73` |
+| [#6739](https://github.com/yetone/magpie/issues/6739#issuecomment-7247769913) | Keep the scrolled Download source row steady when its mirror field opens or closes | [fix/r4-6739-mirror-scroll-anchor](https://github.com/qq01-hub/magpie/tree/fix/r4-6739-mirror-scroll-anchor) | `e9df5dc06e9efd5ee4b407da6f46300818c00d31` |
 
 ## 整合分支与验证记录
 

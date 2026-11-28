@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 150,
-  "completed": 130,
+  "completed": 135,
   "issues": [
     {
       "issue": 7901,
@@ -1041,6 +1041,46 @@
       "branch": "fix/r4-5512-library-row-tags",
       "head": "64c7714a2caa8e9a9aa8250ef113abc4bd7c488e",
       "comment": "https://github.com/yetone/magpie/issues/5512#issuecomment-7247435693",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 5736,
+      "branch": "fix/r4-5736-relayed-probe-cap-end",
+      "head": "7a16f7b7de8c49eda5b45145e6e37e580cf86d7c",
+      "comment": "https://github.com/yetone/magpie/issues/5736#issuecomment-7247766479",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 4045,
+      "branch": "fix/r4-4045-mask-unavailable-reason",
+      "head": "626e40fe2c0cdf77062e9d88302e204b6028148f",
+      "comment": "https://github.com/yetone/magpie/issues/4045#issuecomment-7247767401",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 4774,
+      "branch": "fix/r4-4774-commandcode-balance-units",
+      "head": "95d403512ff933c79ca4e73a9f013b1b141d916c",
+      "comment": "https://github.com/yetone/magpie/issues/4774#issuecomment-7247768234",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 4789,
+      "branch": "fix/r4-4789-claude-import-token-warning",
+      "head": "4466ba4dc8a3cf3f86826a665d3f6582c73b7c73",
+      "comment": "https://github.com/yetone/magpie/issues/4789#issuecomment-7247769095",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6739,
+      "branch": "fix/r4-6739-mirror-scroll-anchor",
+      "head": "e9df5dc06e9efd5ee4b407da6f46300818c00d31",
+      "comment": "https://github.com/yetone/magpie/issues/6739#issuecomment-7247769913",
       "verified": true,
       "round": 4
     }
