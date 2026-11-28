@@ -18169,28 +18169,27 @@ function panelQuotaCard(q, first = false) {
   // by the name the user gave the account, or the key plan it stands
   // in for (#1515), before the account itself
   // and its eye while Hide accounts is on, as on the Usage page (yogurt36)
-  const who = el("span", "pq-who");
+  const n = el("span", "pq-who");
   if (first) {
     const tick = el("span", "pq-first");
     tick.append(svg(CHECK, 10, 2.2));
     tick.title = t("First");
-    who.append(tick);
+    n.append(tick);
     card.classList.add("first");
   }
-  who.append(el("span", "pq-user" + (q.alias && q.named ? " own-name" : ""), q.alias || q.user || q.name));
-  if ((q.user || q.alias) && window.hideAccounts) who.append(hideAccounts.eye(q.user || q.alias, q.provider));
-  card.append(who);
-  card.title = [q.name, q.alias, q.user, q.seat && q.seat !== q.alias && "≡ " + q.seat, planName(q.plan), q.until ? planTerm(q) : "", q.balance && t("Balance") + " " + q.balance].filter(Boolean).join(" · ");
+  const u=el("span", "pq-user" + (q.alias && q.named ? " own-name" : ""), q.alias || q.user || q.name);
+  u.title=[q.user, q.seat && q.seat !== q.alias && "≡ " + q.seat].filter(Boolean).join(" · ");
+  n.append(u);
+  if ((q.user || q.alias) && window.hideAccounts) n.append(hideAccounts.eye(q.user || q.alias, q.provider));
+  card.append(n);
+  // the account's tooltip stays on its name; the card's labels hide only addresses
+  card.title = [q.name,q.named&&q.alias,planName(q.plan),planTerm(q),q.balance&&`${t("Balance")} ${q.balance}`].filter(Boolean).join(" · ");
   if (q.error) {
     card.classList.add("err");
     card.append(pqLine(quotaError(q.error, q), q, " err", q.error));
-    card.title += "\n" + q.error;
     return card;
   }
-  if (q.asOf) {
-    card.classList.add("stale");
-    card.title += "\n" + asOfText(q);
-  }
+  if (q.asOf) card.classList.add("stale");
   const balance = q.balance && balanceRow(q, "What is left on the account besides its windows", false);
   // a pool's 5-hour and weekly rings, every pool's (a third pool once left
   // Claude's out: 01huadalang on Discord), else three
@@ -18246,7 +18245,7 @@ function panelQuotaCard(q, first = false) {
   // the first window's cycle, a thin line under the card (#651)
   const spark = ws[0] && !ws[0].tiers ? quotaSpark(q, ws[0]) : null;
   if (spark) card.append(spark);
-  if (q.asOf) card.append(el("span", "pq-sub pq-asof", asOfText(q, true)));
+  if (q.asOf) card.append(Object.assign(el("span", "pq-sub pq-asof", asOfText(q, true)), { title: asOfText(q) }));
   if (q.resets?.count) {
     const r = el("div", "pq-resets", resetsWords(q.resets, q));
     if (codexResetCard(q)) { // as on the Usage page
@@ -24826,7 +24825,7 @@ window.noteAccounts = noteAccounts;
   const NAMELESS = "#sessionsPane, #contextPane";
   // labels (the user's own name, a plan, a model, a card's title) hide an
   // address only, not "Google" of "Google AI Pro" (#3656); TIPS, tooltips
-  const LABELS = ".own-name, .plan, .acct-plan, .model-value, .subscription-head > b", TIPS = ".plan, .acct-plan, .model-value";
+  const LABELS = ".own-name,.plan,.acct-plan,.model-value,.subscription-head>b", TIPS = ".plan,.acct-plan,.model-value,.pq-card:not(.bal)";
   // A switch's chosen is the choice made here; till then accounts hide
   // while Privacy masks personal data (inaction). One switch for the whole
   // window and the tray panel: Routing's, Usage's and Providers' buttons
