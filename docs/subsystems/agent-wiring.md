@@ -8,6 +8,13 @@ supported agent: where its config lives, which fields matter and which
 values to offer. It also records what magpie set, so a later change made by
 something else shows up as drift.
 
+When omp's `models.yml` provider carries a gateway key, including a loopback
+provider that lists image models, `ompProviderAt` writes `auth: apiKey`
+explicitly (#6943, Romanroad6). Omitting it makes omp's custom Anthropic
+models force OAuth request shaping, which can replace omp's identity with
+Claude Code's. Keyless providers keep `auth: none`, and a sync repairs
+previously generated keyed providers
+
 ## Responsibilities and sources of truth
 
 | Part | Responsibility | Source |
