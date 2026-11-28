@@ -117,10 +117,12 @@ function serve(lang, sum, asked, opts = {}) {
     }
     if (url.pathname === "/api/masking/sent") {
       asked.push("sent " + url.searchParams.get("key"));
+      if (opts.readFailed) return route.fulfill({ status: 503, body: "temporarily unavailable" });
       const body = opts.sent ? opts.sent[url.searchParams.get("key")] : url.searchParams.get("key") === K2 && SENT;
       return body ? json({ body }) : route.fulfill({ status: 404, body: "404 page not found" });
     }
     if (url.pathname === "/api/masking/values") {
+      if (opts.readFailed) return route.fulfill({ status: 503, body: "temporarily unavailable" });
       const known = { [KEY]: SECRET, [MAIL]: ADDR, ...opts.known };
       const ps = JSON.parse(req.postData()).ps;
       asked.push("values " + ps.join(","));
@@ -524,6 +526,50 @@ const restarted = {
     values: [{ p: NAME, k: "PERSON", b: "model", h: "", l: 3, n: 1 }] }],
   sent: {},
 };
+// #4045: the disabled view choices must explain their unavailable source
+// Missing records and transient read failures are not the same as a restart
+const viewWhy = {
+  en: "Original and side-by-side views are unavailable because the original text could not be retrieved",
+  zh: "无法获取原文，因此不能显示原文或对照视图",
+  "zh-TW": "無法取得原文，因此無法顯示原文或對照檢視",
+  ja: "元のテキストを取得できないため、原文表示と並列表示は利用できません",
+  de: "Original- und Vergleichsansicht sind nicht verfügbar, da der ursprüngliche Text nicht abgerufen werden konnte",
+};
+for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
+  for (const lang of Object.keys(viewWhy)) for (const width of lang === "en" ? [420, 1100] : [420]) {
+    test(`${engine} ${lang} ${width}px: unavailable original views explain why and recover when values remain`, async (t) => {
+      const opts = { records: [records[2]], sent: {}, known: {} };
+      const { browser, page, errors } = await open(engine, lang, width, summary, "?view=masking&key=" + K1, opts);
+      t.after(() => browser.close());
+      const content = page.locator("#maskOne .msk-content"), choices = content.locator(".segs .opt");
+      for (const failed of [false, true]) {
+        if (failed) { opts.readFailed = true; await page.goto("http://magpie.test/?view=masking&key=" + K1); }
+        const disabled = content.locator(".segs button:disabled");
+        await disabled.first().waitFor();
+        assert.equal(await disabled.count(), 2, "only the vendor view is available");
+        const reason = content.locator(".msk-viewwhy");
+        assert.equal(await reason.count(), 1, "the unavailable choices have no visible reason");
+        assert.equal(await reason.innerText(), viewWhy[lang], "the unavailable choices have no visible reason");
+        for (const b of await disabled.all()) {
+          assert.equal(await b.getAttribute("title"), viewWhy[lang]);
+          assert.equal(await b.getAttribute("aria-describedby"), await reason.getAttribute("id"));
+        }
+        assert.deepEqual(await wide(page), { page: false, over: [] });
+        await shot(page, `unavailable-${engine}-${lang}-${width}-${failed ? "failed" : "missing"}`);
+      }
+      opts.readFailed = false;
+      opts.known[NAME] = "Ann";
+      await page.goto("http://magpie.test/?view=masking&key=" + K1);
+      await page.waitForFunction(() => document.querySelector("#maskOne .msk-content .msk-msg"));
+      assert.equal(await content.locator(".segs button:disabled").count(), 0, "values in memory still allow reconstruction");
+      assert.equal(await content.locator(".msk-viewwhy").count(), 0, "an available original is labelled unavailable");
+      await choices.first().click();
+      assert.equal(await content.locator(".msk-msg .msk-text").count(), 1);
+      assert.match(await content.locator(".msk-msg .msk-text").innerText(), /Ann/);
+      assert.deepEqual(errors, []);
+    });
+  }
+}
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
   for (const lang of ["en", "zh", "zh-TW", "ja", "de"]) {
     test(`${engine} ${lang}: a request from before a restart says its text was in memory only, once`, async (t) => {

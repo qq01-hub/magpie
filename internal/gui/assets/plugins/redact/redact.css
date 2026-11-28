@@ -208,7 +208,7 @@ body.window .msk-onebar::before { inset: -6px calc(var(--bar, 0px) - 16px) -6px 
 .msk-chead { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 10px; }
 .msk-chead h2 { margin: 0; font-size: 13px; font-weight: 600; }
 .msk-hint { font-size: 11.5px; color: var(--faint); }
-.msk-gone { margin: 0 0 10px; font-size: 12px; line-height: 1.55; color: var(--muted); }
+.msk-gone, .msk-viewwhy { margin: 0 0 10px; font-size: 12px; line-height: 1.55; color: var(--muted); }
 .msk-msgs { display: flex; flex-direction: column; gap: 8px; }
 .msk-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 11px; color: var(--muted); }
 .msk-msg { border-radius: 10px; background: var(--card-2); box-shadow: inset 0 0 0 1px var(--line); }
