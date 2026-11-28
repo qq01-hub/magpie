@@ -43,6 +43,16 @@ three.
 
 ## Constraints and failure behavior
 
+### Claude account import warning
+
+The Claude import sheet's `importSay` warning distinguishes the source
+tool's renewable sign-in from a setup-token (#4789)
+First use can renew a sign-in with a refresh token and require the source
+to sign in again, while a setup-token is never renewed and keeps working
+in the source tool
+The warning is shown before import for files, pasted tokens and mixed
+exports, without changing the imported bytes or Codex's access-only option
+
 ### First opening of an agent's Details
 
 In the main window, `expandLink` in
