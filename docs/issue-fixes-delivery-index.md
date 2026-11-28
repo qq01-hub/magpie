@@ -1,6 +1,6 @@
 # 已回复 issue 的修复索引
 
-已修复并回复 110 个独立 issue，发布前逐条确认仍然开放且无人回复，评论发布后读回核对作者和正文
+已修复并回复 115 个独立 issue，发布前逐条确认仍然开放且无人回复，评论发布后读回核对作者和正文
 
 所有独立分支均在 [qq01-hub/magpie](https://github.com/qq01-hub/magpie)，每项保留自己的提交和验证记录
 
@@ -116,6 +116,11 @@
 | [#5375](https://github.com/yetone/magpie/issues/5375#issuecomment-7245840300) | Expose the permitted V1 subagent model catalog through the Codex Code Mode exec tool, including Responses Lite | [fix/r4-5375-codex-code-mode-catalog](https://github.com/qq01-hub/magpie/tree/fix/r4-5375-codex-code-mode-catalog) | `54137753c58c3544828efe90a2f03c715a9172b4` |
 | [#6069](https://github.com/yetone/magpie/issues/6069#issuecomment-7245841215) | Recognize inclusive output-token minimum errors and retry once at the stated minimum | [fix/r4-6069-inclusive-token-floor](https://github.com/qq01-hub/magpie/tree/fix/r4-6069-inclusive-token-floor) | `55c349337a5a8a7a4c74c658c2173acf78983745` |
 | [#5302](https://github.com/yetone/magpie/issues/5302#issuecomment-7245842115) | Keep recognized third-party hook-only Kimi and OpenClaw configuration from being mistaken for an installed agent | [fix/r4-5302-integration-only-detection](https://github.com/qq01-hub/magpie/tree/fix/r4-5302-integration-only-detection) | `26f62097dcc5180eb3d3810c23c34ce2a5b7a411` |
+| [#6132](https://github.com/yetone/magpie/issues/6132#issuecomment-7246091070) | Retry NIM's explicit unsupported-parameter list without dropping accepted reasoning settings or nested fields | [fix/r4-6132-nim-unsupported-parameters](https://github.com/qq01-hub/magpie/tree/fix/r4-6132-nim-unsupported-parameters) | `ed605ff2cc0d91ace7b210677c6e92620e8f0565` |
+| [#8112](https://github.com/yetone/magpie/issues/8112#issuecomment-7246091940) | Price request details using the actual routed key, matching the usage ledger and CSV | [fix/r4-8112-request-key-cost](https://github.com/qq01-hub/magpie/tree/fix/r4-8112-request-key-cost) | `c0287ed0e40d37ebc553ede8c31e3d4555a74fb2` |
+| [#6833](https://github.com/yetone/magpie/issues/6833#issuecomment-7246092891) | Recognize a resumed Claude input prompt before acting on quoted onboarding and sign-in text | [fix/r4-6833-quoted-ready-history](https://github.com/qq01-hub/magpie/tree/fix/r4-6833-quoted-ready-history) | `4a868f5fa47cc80c3d9a1e71a01ac2de717ea020` |
+| [#8110](https://github.com/yetone/magpie/issues/8110#issuecomment-7246093799) | Save the selected summary model's known context window without overwriting explicit billion-context settings | [fix/r4-8110-summary-context-window](https://github.com/qq01-hub/magpie/tree/fix/r4-8110-summary-context-window) | `1549153ba3e2ac2055cad92eb292a07246786cb3` |
+| [#7425](https://github.com/yetone/magpie/issues/7425#issuecomment-7246094660) | Keep Codex Session routing and saved rule decisions scoped to each thread through transcript replacement and gateway restart | [fix/r4-7425-codex-thread-affinity](https://github.com/qq01-hub/magpie/tree/fix/r4-7425-codex-thread-affinity) | `ef38b9b1b06e330c79948fafcffb66350718d390` |
 
 ## 整合分支与验证记录
 

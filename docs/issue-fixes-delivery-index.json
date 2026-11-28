@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 150,
-  "completed": 110,
+  "completed": 115,
   "issues": [
     {
       "issue": 7901,
@@ -881,6 +881,46 @@
       "branch": "fix/r4-5302-integration-only-detection",
       "head": "26f62097dcc5180eb3d3810c23c34ce2a5b7a411",
       "comment": "https://github.com/yetone/magpie/issues/5302#issuecomment-7245842115",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6132,
+      "branch": "fix/r4-6132-nim-unsupported-parameters",
+      "head": "ed605ff2cc0d91ace7b210677c6e92620e8f0565",
+      "comment": "https://github.com/yetone/magpie/issues/6132#issuecomment-7246091070",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 8112,
+      "branch": "fix/r4-8112-request-key-cost",
+      "head": "c0287ed0e40d37ebc553ede8c31e3d4555a74fb2",
+      "comment": "https://github.com/yetone/magpie/issues/8112#issuecomment-7246091940",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6833,
+      "branch": "fix/r4-6833-quoted-ready-history",
+      "head": "4a868f5fa47cc80c3d9a1e71a01ac2de717ea020",
+      "comment": "https://github.com/yetone/magpie/issues/6833#issuecomment-7246092891",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 8110,
+      "branch": "fix/r4-8110-summary-context-window",
+      "head": "1549153ba3e2ac2055cad92eb292a07246786cb3",
+      "comment": "https://github.com/yetone/magpie/issues/8110#issuecomment-7246093799",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 7425,
+      "branch": "fix/r4-7425-codex-thread-affinity",
+      "head": "ef38b9b1b06e330c79948fafcffb66350718d390",
+      "comment": "https://github.com/yetone/magpie/issues/7425#issuecomment-7246094660",
       "verified": true,
       "round": 4
     }
