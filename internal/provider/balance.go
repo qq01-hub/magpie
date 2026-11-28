@@ -966,7 +966,7 @@ func balanceClock(v any) (time.Time, error) {
 		}
 		for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02 15:04:05", "2006-01-02"} {
 			if t, err := time.ParseInLocation(layout, s, time.Local); err == nil {
-				return t, nil
+				return t.In(time.Local), nil
 			}
 		}
 		return time.Time{}, fmt.Errorf("%q is not a date", s)
@@ -982,7 +982,7 @@ func balanceClock(v any) (time.Time, error) {
 // to be a time (a count of 5, the epoch itself) is refused rather than
 // shown as 1970: a field naming a time names one ahead.
 func unixClock(f float64) (time.Time, error) {
-	if f != f || math.IsInf(f, 0) || f < 1e9 {
+	if f != f || math.IsInf(f, 0) || f < 1e9 || f >= 1<<63 {
 		return time.Time{}, errors.New("not a time")
 	}
 	// 1e11 seconds is year 5138; past it the figure is milliseconds
