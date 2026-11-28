@@ -18098,13 +18098,10 @@ function panelFirstMenu(qs, f) {
 // panelBalances is a run of balances on the Allowances tab, under their
 // heading, as figures side by side.
 function panelBalances(bals) {
-  const g = el("div", "pq-group");
-  const head = el("div", "pq-gh");
-  head.append(el("span", "pq-gn", t("Balances")));
-  g.append(head);
+  const g = el("div", "pq-group", el("div", "pq-gh", el("span", "pq-gn", t("Balances"))));
   const grid = el("div", "pq-bals");
   for (const q of bals) {
-    const card = el("div", "pq-card bal");
+    const card = el("div", "pq-card bal" + (q.asOf ? " stale" : ""));
     card.dataset.card = trayCardID(q);
     card.title = [q.name, q.user].filter(Boolean).join(" · ");
     // whose balance, at a glance: the provider's logo before its name
@@ -18112,30 +18109,28 @@ function panelBalances(bals) {
     who.append(icon(q.icon || "generic"), el("span", "", q.name), quotaRefresh(q));
     card.append(who);
     // which of the provider's accounts, as an account's card says
-    if (q.alias || q.user) card.append(el("span", "pq-user", q.alias || q.user));
+    if (q.alias || q.user) card.append(panelWho(q));
     // a balance field with several amounts: the first as the figure,
     // the others each a quiet line, a percent a meter (#420); what the
     // vendor says it is made of, those lines too
     const parts = balanceShown(q) || [{ text: q.balance }];
     for (const [i, p] of parts.entries()) {
       let amount;
-      if (!i && !p.label) card.append(amount = el("b", "pq-amt", balanceText(p)));
+      if (!i && !p.label) amount = el("b", "pq-amt", balanceText(p));
       else if (!i) {
-        amount = el("span", "pq-lead");
-        amount.append(el("b", "pq-amt", balanceText(p)), el("span", "", p.label));
-        card.append(amount);
+        amount = el("span", "pq-lead", el("b", "pq-amt", balanceText(p)));
+        amount.append(el("span", "", p.label));
       } else {
-        amount = el("span", "pq-sub pq-bp" + (p.soon ? " soon" : ""));
-        amount.append(el("span", "", p.label || ""), el("b", "", balanceText(p)));
-        card.append(amount);
+        amount = el("span", "pq-sub pq-bp" + (p.soon ? " soon" : ""), el("span", "", p.label || ""));
+        amount.append(el("b", "", balanceText(p)));
       }
+      card.append(amount);
       // an amount the reply hadn't, "—": why, on hover (#1993)
       if (p.error) amount.title = p.error;
       if (p.percent != null) card.append(balanceMeter(p.percent));
     }
     // standing in for a reading that failed just now: as of when
     if (q.asOf) {
-      card.classList.add("stale");
       card.title += "\n" + asOfText(q);
       card.append(el("span", "pq-sub pq-asof", t("As of {when}", { when: stamp(q.asOf) })));
     }
@@ -18161,6 +18156,11 @@ function shortWindow(name) {
   return m ? m[1] + { minute: "m", hour: "h", day: "d", week: "w", month: "mo" }[m[2].toLowerCase()] : t(name);
 }
 
+// A user's own label keeps its words when account names are hidden
+function panelWho(q) {
+  return el("span", "pq-user" + (q.alias && q.named ? " own-name" : ""), q.alias || q.user || q.name);
+}
+
 function panelQuotaCard(q, first = false) {
   const card = el("div", "pq-card");
   card.dataset.card = trayCardID(q);
@@ -18176,7 +18176,7 @@ function panelQuotaCard(q, first = false) {
     who.append(tick);
     card.classList.add("first");
   }
-  who.append(el("span", "pq-user" + (q.alias && q.named ? " own-name" : ""), q.alias || q.user || q.name));
+  who.append(panelWho(q));
   if ((q.user || q.alias) && window.hideAccounts) who.append(hideAccounts.eye(q.user || q.alias, q.provider));
   card.append(who);
   card.title = [q.name, q.alias, q.user, q.seat && q.seat !== q.alias && "≡ " + q.seat, planName(q.plan), q.until ? planTerm(q) : "", q.balance && t("Balance") + " " + q.balance].filter(Boolean).join(" · ");
