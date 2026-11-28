@@ -197,8 +197,12 @@ published file can take) the gateway serves, for `/a/<id>/` only:
   has no such letter (a Chinese title); `no-cache`, since a new version
   may retitle it;
 - `app-sw.js` (`AppWorkerJS`), with `Service-Worker-Allowed: /a/<id>/`.
-  It handles the app's window opening only (a navigation to a document)
-  and answers it from navigation preload. It never fetches the window
+  It answers window and frame navigations from navigation preload, so
+  reloading the viewer or its live-updating iframe consumes the one preload
+  instead of cancelling it and requesting the iframe a second time (#8060)
+  Only the window gets the offline page; a failed iframe stays a failed
+  navigation instead of displaying the window's replacement
+  It never fetches the window
   itself: a worker's fetch goes as `Sec-Fetch-Dest: empty`, where the
   gateway serves the page alone, not the shell. When magpie can't be
   reached it answers a page saying so in magpie's language (the
