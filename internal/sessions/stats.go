@@ -279,12 +279,13 @@ func statsKept(ranges []int, now time.Time, wantNative bool, alias func(string) 
 	// range's sessions are summed up from
 	var listed map[string]Session
 	if wantNative {
+		owner := readAgents()
 		groups := byKey(files, nil)
 		listed = make(map[string]Session, len(groups))
 		native := make(map[string]bool, len(groups))
 		for key, fs := range groups {
 			// as List: a session nothing was said in is not listed
-			if s, ok := assembleListed(fs, price, titles); ok {
+			if s, ok := assembleListed(fs, price, titles, owner); ok {
 				for _, k := range GatewayKeys(s) {
 					native[k] = true
 				}
@@ -327,9 +328,14 @@ func statsKept(ranges []int, now time.Time, wantNative bool, alias func(string) 
 // transcript is in Claude Code's own folder.
 func appsOf(files []file) map[string]string {
 	out := map[string]string{}
+	owner := readAgents()
 	for _, f := range files {
 		if st := cache[f.path]; f.main && f.agent == "claude" && st != nil && desktopEntrypoint(st.Entry) {
 			out[f.key] = "claude-desktop"
+		} else if f.main && f.agent == "codex" {
+			if app := owner(f.agent, f.path); app != f.agent {
+				out[f.key] = app
+			}
 		}
 	}
 	return out
@@ -557,6 +563,7 @@ func statsOfRange(days int, today time.Time, files []file, copies map[string]str
 	// made to size: grown by append, 34k sessions' list held a quarter
 	// more than its rows, and every copy it was grown through (#2278)
 	out.Sessions = make([]Summary, 0, len(shares))
+	owner := readAgents()
 	for key, sh := range shares {
 		if !slices.ContainsFunc(sh.perDate, func(pd dayShare) bool { return pd.counted }) {
 			continue
@@ -566,7 +573,7 @@ func statsOfRange(days int, today time.Time, files []file, copies map[string]str
 		if listed != nil {
 			s, ok = listed[key]
 		} else {
-			s, ok = assembleListed(groups[key], price, titles)
+			s, ok = assembleListed(groups[key], price, titles, owner)
 		}
 		if !ok {
 			continue

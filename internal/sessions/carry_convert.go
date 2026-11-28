@@ -126,7 +126,7 @@ type carryKey struct {
 // CarryOver converts a session for the agent to (one carries offers it
 // with Convert), and says how to open the new one.
 func CarryOver(s Session, to string) (CarryResult, error) {
-	if !Reads(s.Agent) {
+	if !Reads(readAgent(s.Agent, s.Path)) {
 		return CarryResult{}, ErrNotRead
 	}
 	ok := false

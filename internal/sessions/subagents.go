@@ -337,7 +337,7 @@ func SubagentTranscript(s Session, sub string) (Transcript, error) {
 // SubagentTranscriptAfter is SubagentTranscript from the part after the
 // first n (TranscriptAfter).
 func SubagentTranscriptAfter(s Session, sub string, n int) (Transcript, error) {
-	if !Reads(s.Agent) {
+	if !Reads(readAgent(s.Agent, s.Path)) {
 		return Transcript{Parts: []Part{}}, ErrNotRead
 	}
 	c, ok := subagentSession(s, sub)

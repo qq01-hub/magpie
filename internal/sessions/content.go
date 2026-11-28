@@ -94,7 +94,7 @@ func keep(p Part) (Part, bool) {
 
 // ContentOf reads what was said in a call from its file.
 func ContentOf(c Call) (Content, error) {
-	if !Reads(c.Agent) {
+	if !Reads(readAgent(c.Agent, c.File)) {
 		return Content{Input: []Part{}, Output: []Part{}}, ErrNotRead
 	}
 	out := Content{Input: []Part{}, Output: []Part{}}
@@ -102,7 +102,7 @@ func ContentOf(c Call) (Content, error) {
 		return out, errNoPlace
 	}
 	var err error
-	if c.Agent == "codex" {
+	if c.Agent == "codex" || c.Agent == "cindy" && codexApp(c.File) == "cindy" {
 		err = codexContent(c, out.add)
 	} else {
 		err = claudeContent(c, out.add)

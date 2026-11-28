@@ -80,7 +80,9 @@ const callCacheVersion = "calls-v15"
 // antigravity 3: a call the vendor's response id names counts once by it,
 // in whichever conversation's database it is (antigravityCallID): a
 // subagent's call was its own and its parent's.
-var callParseVersions = map[string]int{"agy": 2, "antigravity": 3, "cindy": 2, "codex": 3, "pi": 1, "raft": 1, "zcode": 4}
+// cindy 3: Cindy's Codex calls are attributed to Cindy at the read boundary
+// Derived usage caches must reread them even if CODEX_HOME found them before
+var callParseVersions = map[string]int{"agy": 2, "antigravity": 3, "cindy": 3, "codex": 3, "pi": 1, "raft": 1, "zcode": 4}
 
 // CallCacheVersion is callCacheVersion and callParseVersions, for a cache
 // of what is made of the calls (usage's requests-v1.bin and heatmap): a
