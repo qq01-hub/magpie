@@ -110,6 +110,64 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     assert.deepEqual(saved, [[first.id, "generic"], [relay.id, ICON.url]], "the first provider's icon reached a save after its editor closed");
   });
 
+  for (const operation of ["automatic", "upload"]) for (const outcome of ["success", "error"]) {
+    test(`${engine}: a cancelled editor's late ${operation} ${outcome} leaves the next editor alone`, async (t) => {
+      const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
+      const reply = Promise.withResolvers();
+      t.after(async () => { reply.resolve(); await browser.close(); });
+      const page = await browser.newPage({ viewport: { width: 1100, height: 760 }, reducedMotion: "reduce" });
+      page.setDefaultTimeout(5000);
+      const errors = [], posts = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      const first = { ...relay, id: "first", name: "First Relay", chat: "https://first.example.com/v1" };
+      await page.route("**/*", serve("en", posts, [first, relay]));
+      const endpoint = operation === "upload" ? "/api/icons" : "/api/icons/favicon";
+      await page.route(`**${endpoint}`, async (route) => {
+        await reply.promise;
+        await route.fulfill({ status: outcome === "error" ? 500 : 200, json: outcome === "error" ? { error: "the previous editor's request failed" } : { icon: ICON.favicon } });
+      });
+      await page.addInitScript((endpoint) => {
+        const fetch = window.fetch;
+        window.fetch = async (url, options) => {
+          const res = await fetch(url, options);
+          if (url === endpoint && options?.method === "POST") {
+            const text = res.text.bind(res);
+            res.text = async () => {
+              const body = await text();
+              setTimeout(() => { window.previousIconRead = true; }, 0);
+              return body;
+            };
+          }
+          return res;
+        };
+      }, endpoint);
+      await page.goto("http://magpie.test/?view=providers");
+      const editor = page.locator("#modal:not([hidden]) .editor");
+      await page.locator('.row.provider[data-id="first"]').click();
+      const requested = page.waitForRequest((req) => new URL(req.url()).pathname === endpoint && req.method() === "POST");
+      if (operation === "upload") {
+        await editor.locator('input[type="file"]').setInputFiles({ name: "fixture.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/6ioAAAAASUVORK5CYII=", "base64") });
+      } else {
+        await editor.getByRole("button", { name: "Get icon" }).click();
+        await page.locator(".proto-menu").getByRole("menuitemradio", { name: /^Automatic/ }).click();
+      }
+      await requested;
+      await editor.locator(":scope > .bar .ed-cancel").click();
+      await editor.waitFor({ state: "hidden" });
+      await page.locator('.row.provider[data-id="relay"]').click();
+      await editor.getByRole("button", { name: "Built-in icons", exact: true }).click();
+      await editor.locator('.icon-grid button[title="github"]').click();
+      reply.resolve();
+      await page.waitForFunction(() => window.previousIconRead);
+      assert.equal(await editor.locator(".icon-now [data-icon]").getAttribute("data-icon"), "github");
+      assert.equal(await editor.locator(".editor-error").count(), 0, "the previous editor's error reached this editor");
+      await editor.getByRole("button", { name: "Save", exact: true }).click();
+      await editor.waitFor({ state: "hidden" });
+      assert.deepEqual(posts.filter(({ path }) => path === "/api/provider/save").map(({ body }) => [body.id, body.icon]), [[relay.id, "github"]]);
+      assert.deepEqual(errors, []);
+    });
+  }
+
   for (const width of [420, 1100]) {
     for (const lang of ["en", "zh", "zh-TW", "ja", "de"]) {
       test(`${engine} ${width} ${lang}: a custom provider's icon from an image URL or its letters`, async (t) => {
@@ -139,8 +197,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const pick = editor.locator(".icon-pick");
         await pick.waitFor();
         const scrolls = () => page.evaluate(() => [scrollY, ...[...document.querySelectorAll("#modal, #modal .editor, #modal .ebody")].map((e) => e.scrollTop)]);
-        // the row and the address box under it in view, so no step needs Playwright to scroll
-        await pick.evaluate((p) => p.scrollIntoView({ block: "start" }));
+        // Keep the row and its address box in view, away from the bottom where
+        // the shorter Looking… label can clamp the scroller as it wraps less
+        await pick.evaluate((p) => p.scrollIntoView({ block: "center" }));
         const before = await scrolls();
 
         const get = pick.getByRole("button", { name: w["Get icon"] });
