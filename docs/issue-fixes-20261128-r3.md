@@ -74,6 +74,12 @@ Issue state is checked again immediately before a comment is posted
 | [#7635](https://github.com/yetone/magpie/issues/7635) | Late icon fetch/upload results and errors cannot change a replacement editor | [fix/r3-7635-icon-request-owner](https://github.com/qq01-hub/magpie/tree/fix/r3-7635-icon-request-owner) | `04ac5987d0f28b19c71a131000bce6d293cdb599` |
 | [#7485](https://github.com/yetone/magpie/issues/7485) | Saved Library routing reads avoid slow synchronization locks while retaining complete revisions and local repairs | [fix/7485-hub-reads-saved-library](https://github.com/qq01-hub/magpie/tree/fix/7485-hub-reads-saved-library) | `c553b43c0b4b0fbaa5a9272c41401ebadaef0aee` |
 
+| [#7471](https://github.com/yetone/magpie/issues/7471) | Third-party Codex models inherit matching live official instructions while preserving relay metadata and source boundaries | [fix/7471-live-codex-relay-instructions](https://github.com/qq01-hub/magpie/tree/fix/7471-live-codex-relay-instructions) | `38b0789733c369840d1023a1719b0f600ef12b07` |
+| [#2805](https://github.com/yetone/magpie/issues/2805) | Tray balance cards name their account or alias, retaining user-defined labels when account masking is enabled | [fix/r3-2805-panel-balance-account](https://github.com/qq01-hub/magpie/tree/fix/r3-2805-panel-balance-account) | `39adf58cd9f62db85847b9e25a505aeef4694b20` |
+| [#5377](https://github.com/yetone/magpie/issues/5377) | Copilot image model tests use the images API and preserve image errors without retrying them as chat requests | [fix/5377-copilot-image-probe](https://github.com/qq01-hub/magpie/tree/fix/5377-copilot-image-probe) | `b9495b8e6c245211afda6ae7926c735fe838c844` |
+| [#7681](https://github.com/yetone/magpie/issues/7681) | Middleware-only option updates retain the provider host without swallowing external configuration, installation or path changes | [fix/7681-middleware-options-keep-host](https://github.com/qq01-hub/magpie/tree/fix/7681-middleware-options-keep-host) | `0d04dba48a8410cbc7dc64450b3bec40c57e26d5` |
+| [#7466](https://github.com/yetone/magpie/issues/7466) | Routing key rows show cached balances matched by provider and exact unique key name, preserving history and error behavior | [fix/r3-7466-routing-api-balances](https://github.com/qq01-hub/magpie/tree/fix/r3-7466-routing-api-balances) | `dce118463815c5a5d244fd6955cb6f569277527d` |
+
 ## Reproduction and checks
 
 - #8068: browser-only and browser-plus-skills directories both incorrectly detected OpenCode on the old code; both pass after the change, with a real `opencode.json` still detected
@@ -422,6 +428,26 @@ Machine-readable results: [eleventh five-fix batch](issue-fixes-20261128-r3-batc
 - Combined production head `76843ba7f`: 27 exact top-level tests and 37 tests/subtests across library, gui and memdistill passed with zero failures/skips; Windows/Linux repository vet, Windows GUI and Linux nogui builds passed, 193 changed Go files were formatted and `git diff --check` passed
 - The integrated 70-case icon browser run passed 67 cases and had three WebKit provider-row click timeouts before reaching an icon operation; all three exact cases passed when rerun with the same code, assertions and timeout, recorded separately rather than rewriting the original result as fully passing
 - Machine-readable results: [thirteenth five-fix batch](issue-fixes-20261128-r3-batch13-results.json)
+
+### Fourteenth five-fix integration
+
+- #7471: old production code gives third-party models generic instructions even when matching official live entries are available; the retained author patch was scoped to instruction fields, trusted sources and existing cache priority, without changing embedded prompts or window resources
+- #7471: independent review passed 15 top-level tests and 24 tests/subtests, including raw entry ordering, duplicate slugs, template-only entries, relay/lookalike source exclusion, remote original entries and unknown-model fallback; provider race passed
+- #2805: the author's old-code browser reproduction misses both account names; review then reproduced an own-label masking regression and reused the existing panel account-name behavior, preserving the earlier #4677 masking fix during integration
+- #2805: integrated browser review passed 14 issue cases and 24 alias/part neighbors, Chromium/WebKit and the files' five-language cases; the unchanged core script budget passed, and the isolated branch retains the original author plus the review commit
+- #5377: the real Copilot provider, token signature, model parsing and TestModels path hit local endpoints; old code sends image-capable models to chat, and the first repair's 404/405 fallback was separately reproduced before preventing the extra chat request
+- #5377: six top-level reviewer tests and nine tests/subtests passed, with the same worker race selection covering image request parameters, normal chat, 400/404/405 failures, ChatGPT, OpenRouter and ordinary API keys; a real Copilot account was not used
+- #7681: middleware-only option edits preserve the provider host and cache, while mixed Bun entries, installation files, path source, spec/off/config/prefer and provider options retain invalidation
+- #7681: two review findings were reproduced and fixed before publication: a first-check concurrent write paired an old stamp with new input, and a local middleware save acknowledged unrelated unobserved host inputs; saveUnseen now leaves the old observation baseline intact for checkList
+- #7681: independent review passed 14 top-level tests and 20 tests/subtests, including seven new external/during-save scenarios; race and six deliberate mutations passed their expected checks, with final-source restoration verified by hash; a separate source reviewer cleared the save-observation blocker and checked lock ordering and background observer interleavings
+- #7681 limitation: tests use isolated files and in-memory host fixtures, without a real Bun long-running request; the ten-minute retirement policy and paid-call retry policy were not changed
+- #7466: the reporter's inline patch displays already-read API balances alongside Routing tallies; review reproduced the case-folded key identity error and kept exact unique names within the provider, including literal punctuation and sole unnamed-card fallback
+- #7466: integrated review passed 14 browser cases and the worker's final refresh/wallet neighbors passed 56, covering zero/stale amounts, part/read errors, manual refresh, history exclusion, both engines and five languages; the 420px WebKit screenshot was inspected with no horizontal overflow
+- #7466 execution record: the original neighboring run ended without a summary after both account-window parent cases completed, so it is not recorded as a full pass; a replacement browser run accidentally inherited default C-drive TEMP and was superseded by a completed D-drive TEMP/TMP run, while Go caches remained on D
+- Credit: retained author okbexx (#7471), retained author Randy and broven (#2805), yetone's root-cause report (#5377), retained author LiuWei (#7681), and WangHunter's inline patch (#7466)
+- Combined production head `c6b12783cc1d84bce5961435e4702b6782063efb`: 47 exact top-level tests and 100 tests/subtests across provider, codexcat, plugin, gateway and gui passed with zero failures/skips, including the earlier #7129 catalog-tag neighbors and unchanged core script budget
+- Windows/Linux repository vet, Windows GUI and Linux nogui builds passed; 203 changed Go files were formatted, and the final whitespace check removed one redundant EOF blank line from an earlier browser test without altering behavior
+- Machine-readable results: [fourteenth five-fix batch](issue-fixes-20261128-r3-batch14-results.json)
 
 ## Environment and limits
 

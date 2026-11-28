@@ -1,0 +1,98 @@
+{
+  "production_head": "c6b12783cc1d84bce5961435e4702b6782063efb",
+  "log": "r3-batch14-final-regressions.jsonl",
+  "tests_and_subtests": 100,
+  "top_level_tests": 47,
+  "passed": 100,
+  "failed": 0,
+  "skipped": 0,
+  "packages": {
+    "github.com/yetone/magpie/internal/codexcat": {
+      "result": "pass",
+      "seconds": 5.279
+    },
+    "github.com/yetone/magpie/internal/provider": {
+      "result": "pass",
+      "seconds": 7.028
+    },
+    "github.com/yetone/magpie/internal/plugin": {
+      "result": "pass",
+      "seconds": 6.96
+    },
+    "github.com/yetone/magpie/internal/gui": {
+      "result": "pass",
+      "seconds": 2.084
+    },
+    "github.com/yetone/magpie/internal/gateway": {
+      "result": "pass",
+      "seconds": 12.461
+    }
+  },
+  "non_json_lines": 0,
+  "failures": [],
+  "limits": "Selected local regression tests only; no full repository suite or live vendor/client validation",
+  "issues": [
+    7471,
+    2805,
+    5377,
+    7681,
+    7466
+  ],
+  "independent_heads": {
+    "7471": "38b0789733c369840d1023a1719b0f600ef12b07",
+    "2805": "39adf58cd9f62db85847b9e25a505aeef4694b20",
+    "5377": "b9495b8e6c245211afda6ae7926c735fe838c844",
+    "7681": "0d04dba48a8410cbc7dc64450b3bec40c57e26d5",
+    "7466": "dce118463815c5a5d244fd6955cb6f569277527d"
+  },
+  "browser_checks": [
+    {
+      "log": "batch14-balances-review.log",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "log": "batch14-balance-neighbors-review.log",
+      "tests": 24,
+      "pass": 24,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "log": "batch14-routing-balances-review.log",
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    },
+    {
+      "log": "r3-7466-neighbors-final-ui.log",
+      "tests": 56,
+      "pass": 56,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0
+    }
+  ],
+  "static_and_build": [
+    "Windows vet ./... passed",
+    "Linux vet -tags nogui ./... passed",
+    "Windows GUI-enabled build passed",
+    "Linux nogui build passed",
+    "203 changed Go files formatted",
+    "git diff --check clean after removing one trailing blank line in an earlier browser test"
+  ],
+  "limitations": [
+    "7471 preserves the matching local-cache priority and embedded prompt assets; no real Codex account execution",
+    "5377 uses the actual Copilot provider/token/model parser with local endpoints; no real Copilot account check",
+    "7681 uses isolated files and in-memory host fixtures; no real Bun long request, retirement-policy change or gateway retry change",
+    "7466 original neighboring run was interrupted after account-windows completed; only completed parent cases are evidence, not a complete passing run",
+    "7466 first replacement browser-neighbor run used the default C-drive TEMP; it was replaced by a completed run explicitly using D-drive TEMP/TMP, Go caches stayed on D",
+    "No full repository suite, real desktop client, live provider call or Linux/macOS runtime test"
+  ]
+}
