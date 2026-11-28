@@ -1,5 +1,12 @@
 # Dropdown browser regression
 
+`panel-aggregate-windows.test.cjs` checks every shared allowance window in
+the tray's aggregate, including the fourth and fifth, in all five languages
+on Chromium and WebKit at 440px and 360px. It covers the three-account means,
+account-only windows staying out of the aggregate, folding and unfolding,
+and horizontal fit. `MAGPIE_ASSETS` selects older assets for a failing
+comparison; `ARTIFACT_DIR` retains screenshots. All requests use local fixtures.
+
 `agent-details-ready.test.cjs` holds the first settings read and the lazy
 Long conversations module on the main window's Agents → Details path. It
 checks a complete first and warm opening without a final height jump in all

@@ -450,6 +450,9 @@ each place is drawn again once it is in. All three come from
   stay, so `familyWindows` folds the result as an account's.
 
 No account is named in it, and each account stays below it as it was.
+Both strips show every shared window, wrapping within their available
+width; the panel does not cap the list at three
+(`panel-aggregate-windows.test.cjs`, all five languages, both engines).
 There is no switch: it is additive, and the figure follows used or left
 with the rest. See `usage-merge.test.cjs` (the merge) and
 `usage-all-accounts.test.cjs` (the three places).
