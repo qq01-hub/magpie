@@ -48,6 +48,11 @@ Issue state is checked again immediately before a comment is posted
 | [#7069](https://github.com/yetone/magpie/issues/7069) | A successful replacement restart preserves agent wiring, while failed restarts and explicit disconnect retain their original behavior | [fix/7069-restart-keeps-agent-wiring](https://github.com/qq01-hub/magpie/tree/fix/7069-restart-keeps-agent-wiring) | `31b7a332eca2f1b2e7aee3a7a702a858a6bb6920` |
 | [#7547](https://github.com/yetone/magpie/issues/7547) | Failed non-turn Codex backend requests retain vendor details and attribution in Usage Requests and Recent calls | [fix/7547-codex-backend-failure-records](https://github.com/qq01-hub/magpie/tree/fix/7547-codex-backend-failure-records) | `825768ceaeca3192f5a79724af1c440d4cea356c` |
 | [#6420](https://github.com/yetone/magpie/issues/6420) | Timestamp balance fields display in local time, reject overflowing values and preserve ordinary amounts and partial errors | [fix/6420-balance-time](https://github.com/qq01-hub/magpie/tree/fix/6420-balance-time) | `2ed20f92be9b8738f8830e036ffad128427603e1` |
+| [#6725](https://github.com/yetone/magpie/issues/6725) | Dotted model versions with a context-window mark reach the normal price lookup without overriding listed variants or canonical prices | [fix/6725-dotted-window-price](https://github.com/qq01-hub/magpie/tree/fix/6725-dotted-window-price) | `7df880ae23b047951109de92d9924886baec6268` |
+| [#7317](https://github.com/yetone/magpie/issues/7317) | First visible text stays distinct from output resumed after reasoning across routes, observers, usage caches and speed displays | [fix/7317-preserve-first-visible-text](https://github.com/qq01-hub/magpie/tree/fix/7317-preserve-first-visible-text) | `3b3a08cc2291383483656da2f47ba9aee6be7bb9` |
+| [#7539](https://github.com/yetone/magpie/issues/7539) | Folded accounts with an exhausted primary window show available trial or secondary quota beside it | [fix/7539-fold-trial-credits](https://github.com/qq01-hub/magpie/tree/fix/7539-fold-trial-credits) | `5cb53fefcf081184250d300e21fb7e64aa6b89ce` |
+| [#4651](https://github.com/yetone/magpie/issues/4651) | Cindy's native Codex sessions and usage are discovered with correct app attribution and actual-home read permissions | [fix/4651-cindy-codex-sessions](https://github.com/qq01-hub/magpie/tree/fix/4651-cindy-codex-sessions) | `e0bae827795b5ccc2b9514296a3570bb739fd0ec` |
+| [#6674](https://github.com/yetone/magpie/issues/6674) | Tray allowance cards wrap more than five rings below the account name without horizontal overflow | [fix/6674-panel-rings-wrap](https://github.com/qq01-hub/magpie/tree/fix/6674-panel-rings-wrap) | `8f49d8964d037c30b74094cce14ed00417eec870` |
 
 ## Reproduction and checks
 
@@ -259,6 +264,34 @@ Machine-readable results: [seventh five-fix batch](issue-fixes-20261128-r3-batch
 - The final integration head passed 16 selected browser cases across both changed UI areas, followed by GUI-enabled Windows and nogui Linux builds; 129 changed Go files are formatted and git diff --check is clean
 
 Machine-readable results: [eighth five-fix batch](issue-fixes-20261128-r3-batch8-results.json)
+
+## Ninth batch checks
+
+- #6725: the final regression fixtures fail on the original production code for four dotted/window identifiers and two Mythos pricing paths; the five-line fallback combines window removal with the existing exact, dotted/dashed and canonical lookup
+- #6725: 14 top-level tests and 19 tests/subtests passed in independent review; the same neighboring selection passed 20 runs under race detection, and scoped Windows/Linux vet and builds passed
+- #6725: distinct full-window prices, provider order, canonical IDs, known unpriced variants, invalid window marks and unknown versions retain their existing behavior
+- #7317: Ambrose's original author is retained; the original trace replay fails with first text 19484 instead of the preamble's 2726, while resumed output now has its own field
+- #7317: review found and reproduced a missing observer field and uncounted sparse-map memory; the follow-up fixes both, and private disk caches continue to invalidate through their existing source signatures
+- #7317: 20 top-level tests and 68 tests/subtests passed in independent review; actual Handler fixtures cover a provider, Codex's own backend and retry timing across Recent, Trace, Try, Usage and the ordinary observer, with repeated race checks passing
+- #7317: cold-disk reconstruction, settled cache keys, old records without the new field and compressed/unpacked/clipped memory counts pass; 20 final Chromium/WebKit checks across five languages and two widths plus four adjacent burst-speed checks pass
+- #7539: StringKE's original patch and author are retained; ten Chromium language/width cases fail on the base because the trial figure never appears, while 44 fold and neighboring cases pass after the port across both engines, five languages and two widths
+- #7539: quota calculations, routing, the tooltip, mixed-plan behavior and Hide plans remain unchanged; the original script budget passes, and the reviewer inspected the narrow Chinese screenshot
+- #7317/#7539: the combined routing assets passed 42 browser tests/subtests, with no failures, skips or cancellations
+- #4651: the base discovers only the default Codex history; the fix reads Cindy and CindyGlobal homes, including archive-only histories, while keeping native parsing and session keys intact and assigning returned usage to Cindy
+- #4651: review reproduced permission leaks and omissions, retained-object reads, an unauthorized default-home title and missing Cindy native IDs; ownership now controls listing, direct reads and title-index access, with explicit Codex-only, Cindy-only, both and neither controls
+- #4651: 22 top-level tests and 28 tests/subtests passed independent review, with two race runs and scoped Windows/Linux vet/build checks passing; derived usage snapshots are invalidated and cached call objects are not mutated
+- #4651: per-pass ownership resolution cuts the 512-path allocation check from 8448 to 1024, with allowed/appsOf at 1068; Windows casing and a junction retargeted between passes remain recognized, without a global stale ownership cache
+- #4651 integration preserves the already-reviewed WorkBuddy parser versions while raising Cindy's version, and keeps both subsystem documentation additions
+- #6674: Xulin Wu's original patch and author are retained; all 20 base cases fail because thirteen rings squeeze the account and reset lines to zero width and overflow their card
+- #6674: the final fix and neighboring dial/card checks pass 34 browser cases across Chromium/WebKit, five languages and 440/360px widths; six rings move below the name while five retain their compact row
+- #6674: local reuse of the existing element helper saves 54 code bytes in the same card function, keeping the original core budget without adding a new CSS compatibility requirement
+- #6674: an 80-case neighboring run has 75 passes and five failures; four quota-family failures also occur on the clean base and match #7806, while the long-line WebKit click timeout passes its focused rerun, so that broader run is not reported as fully passing
+- Combined production head `949a02168`: 59 top-level Go tests, 124 tests/subtests across seven packages passed with zero failures or skips, including WorkBuddy/Cindy parser-version and incremental-cache checks
+- The combined panel run passed 32 of 34 cases, with two WebKit 360px tab-click timeouts; both exact cases passed a focused rerun after builds and vet completed, without a code or timeout change
+- Windows and Linux vet, the Windows GUI-enabled build and Linux nogui build passed; 160 changed Go files are formatted and `git diff --check` is clean
+- A mechanical UI scan found 14 existing patterns outside the changed quota-card rules; its empty-image finding is an existing source comment, not a rendered image
+
+Machine-readable results: [ninth five-fix batch](issue-fixes-20261128-r3-batch9-results.json)
 
 ## Environment and limits
 
