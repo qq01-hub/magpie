@@ -231,3 +231,19 @@ func TestReadyLeavesAQuestionThatStaysToItsUser(t *testing.T) {
 		})
 	}
 }
+
+// The real 2.1.329 trust dialog has rules too. It must reach the unanswered
+// dialog check rather than being mistaken for the input between two rules.
+func TestReadyLeavesCurrentTrustScreenToItsUser(t *testing.T) {
+	hold(t, &endSettle, 20*time.Millisecond)
+	hold(t, &readyWait, 30*time.Second)
+	t.Setenv(TrustEnv, "")
+	s, k := drawnShim()
+	drawOn(s, trustScreen)
+	if err := s.ready(); err != errUntrusted {
+		t.Fatalf("the current trust dialog must stay its user's to answer: %v", err)
+	}
+	if got := k.keys(); got != "" {
+		t.Fatalf("%q was typed at the current trust dialog without permission", got)
+	}
+}
