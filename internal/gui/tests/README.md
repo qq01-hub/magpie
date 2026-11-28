@@ -2947,3 +2947,18 @@ controls a pointer can reach cross, opacity 0 included, or when a control's
 middle is under something else (`control-room.cjs`). `MAGPIE_ASSETS`
 selects older assets for the failing comparison; `BTN_LOG=1` prints every
 measurement. The API is faked.
+
+`routing-balances.test.cjs` covers #7466: live Routing accounts and keys
+show the already-read API balance beside their success and failure tallies,
+match the exact provider and unique key name, and keep zero, stale amounts,
+reading times, expired-window warnings and part/read errors visible.
+Names containing punctuation are literal, case-distinct names stay distinct,
+duplicates never pick an arbitrary card, and a provider's sole unnamed card
+can serve its key row. Remote/plan/empty cards are not balances for that row.
+Manual refresh reuses the allowance query and historical dates show none of
+today's balances. Chromium and WebKit, five languages, plus 420px identity
+boundaries, with every API served by the local fixture.
+
+```sh
+node --test internal/gui/tests/routing-balances.test.cjs
+```
