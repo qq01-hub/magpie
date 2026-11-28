@@ -4541,6 +4541,9 @@ body.panel #find { display: none; }
 .editor .plugin-slot[data-slot="provider"] .row-head .label { font: inherit; letter-spacing: normal; text-transform: none; color: inherit; }
 .editor .plugin-slot[data-slot="provider"] .row-head .note { display: none; }
 .editor .plugin-slot[data-slot="provider"] .plugin-panel-body { align-self: start; min-width: 0; }
+/* Advanced must not shrink a provider panel's row below its iframe's
+   reported height when the editor body starts to scroll (#7570) */
+.modal .editor.roomy > .ebody { grid-auto-rows: max-content; }
 /* a built-in page a plugin's page replaces steps aside in the sidebar */
 #nav button[data-replaced] { display: none !important; }
 img.nav-ic { border-radius: 3px; object-fit: contain; }
