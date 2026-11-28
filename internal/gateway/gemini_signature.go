@@ -238,19 +238,28 @@ func chatCallSignatures(body []byte, gemini bool, by string, keep bool) []byte {
 				c["id"], _ = marshalPlain(own)
 				changed = true
 			}
-			if s := chatSignature(c["extra_content"], c["thought_signature"], c["thoughtSignature"]); s != "" {
-				sig = s
-			}
 			if sig != "" && (!keep || foreignSignature(sig, by)) {
 				// another provider's, or one turned away: the call goes
 				// as one this provider didn't sign
 				sig = ""
-				if chatSignature(c["extra_content"], c["thought_signature"], c["thoughtSignature"]) != "" {
-					delete(c, "extra_content")
-					delete(c, "thought_signature")
-					delete(c, "thoughtSignature")
+			}
+			// A history can carry several wire forms at once. Check each
+			// one before choosing, so an own signature cannot hide a
+			// foreign one, and survives when another form is foreign.
+			for _, key := range []string{"extra_content", "thought_signature", "thoughtSignature"} {
+				var signature string
+				if key == "extra_content" {
+					signature = googleSignature(c[key])
+				} else {
+					json.Unmarshal(c[key], &signature)
+				}
+				if signature != "" && (!keep || foreignSignature(signature, by)) {
+					delete(c, key)
 					changed = true
 				}
+			}
+			if s := chatSignature(c["extra_content"], c["thought_signature"], c["thoughtSignature"]); s != "" {
+				sig = s
 			}
 			sigs[i] = sig
 			signedStep = signedStep || sig != ""
