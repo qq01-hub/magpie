@@ -32,6 +32,11 @@ var readRunValue = func(k registry.Key) (string, error) {
 	return s, err
 }
 
+// writeRunValue lets tests keep a repaired Run value entirely in memory
+var writeRunValue = func(k registry.Key, value string) error {
+	return k.SetStringValue(name, value)
+}
+
 func enabled() bool {
 	k, err := openRunKey(registry.CURRENT_USER, runKey, registry.QUERY_VALUE)
 	if err != nil {
