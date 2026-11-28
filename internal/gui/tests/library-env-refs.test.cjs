@@ -84,7 +84,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || "chromium" }));
     t.after(() => browser.close());
 
-    for (const lang of ["en", "zh", "ja", "de"]) {
+    for (const lang of ["en", "zh", "zh-TW", "ja", "de"]) {
       await t.test(lang, async () => {
         const w = (key, vars) => tr(lang, key, vars);
         const servers = [
@@ -205,7 +205,68 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     await page.keyboard.press("Escape");
     await sheet.waitFor({ state: "detached" });
 
+    await v.locator(".lib-serverhead .lib-barmore").click();
+    await page.locator(".row-menu .rm-item.lib-byagent").click();
+    const byAgent = page.locator('#modal .lib-byagent-row[data-agent="agy"]');
+    await byAgent.waitFor();
+    assert.equal(await byAgent.locator(".lib-agenton").isDisabled(), false, "Turn all on can give Antigravity the routed server");
+
     assert.deepEqual(errors, []);
     await ctx.close();
+  });
+
+  test(engine + ": the router leaves the WSL image server in the agent's own file", async (t) => {
+    await loadI18N();
+    const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || "chromium" }));
+    t.after(() => browser.close());
+    for (const lang of ["en", "zh", "zh-TW", "ja", "de"]) {
+      await t.test(lang, async () => {
+        const agents = [
+          agent("agy", "Antigravity", { noEnvRefs: true }),
+          agent("agy@wsl:Ubuntu", "Antigravity · WSL", { noEnvRefs: true, asleep: "Ubuntu" }),
+          agent("claude-desktop", "Claude Desktop", { noRemote: true, noEnvRefs: true }),
+          agent("codex", "Codex", { noSSE: true }),
+        ];
+        const servers = [
+          { name: "renamed-image", transport: "stdio", command: "magpie", args: ["mcp", "image"], env: { TOKEN: "${GH_TOKEN}" }, agents: [] },
+          { name: "magpie-image", transport: "stdio", command: "other-mcp", args: ["image"], env: { TOKEN: "${GH_TOKEN}" }, agents: [] },
+          { name: "remote-image", transport: "http", url: "https://api.example.com/mcp", args: ["mcp", "image"], headers: { Authorization: "Bearer ${GH_TOKEN}" }, agents: [] },
+          { name: "old-sse", transport: "sse", url: "https://api.example.com/mcp", agents: [] },
+        ];
+        const ctx = await browser.newContext({ viewport: { width: 900, height: 1000 }, reducedMotion: "reduce" });
+        const errors = [];
+        await ctx.addInitScript(() => { try { localStorage.setItem("magpie.libTab", "mcp"); } catch {} });
+        const page = await ctx.newPage();
+        page.setDefaultTimeout(5000);
+        page.on("pageerror", (e) => errors.push(e.message));
+        await page.route("**/*", server(lang, servers, { agents, mcpHub: true, hubPath: "/mcp/magpie/hub/" }));
+        await page.goto("http://magpie.test/");
+        await page.locator('button[data-view="library"]').click();
+        const v = page.locator("#view-library");
+        const row = (name) => v.locator(".lib-server").filter({ has: page.locator(".name", { hasText: new RegExp("^" + name) }) });
+        await row("renamed-image").waitFor();
+        assert.equal(await row("renamed-image").locator('.lib-ag[data-agent="agy"]').getAttribute("aria-disabled"), null);
+        const wsl = row("renamed-image").locator('.lib-ag[data-agent="agy@wsl:Ubuntu"]');
+        assert.equal(await wsl.getAttribute("aria-disabled"), "true", "WSL starts its own image server and cannot read its reference");
+        assert.match(await wsl.getAttribute("title"), /\$\{NAME\}/);
+        for (const name of ["magpie-image", "remote-image"]) {
+          assert.equal(await row(name).locator('.lib-ag[data-agent="agy@wsl:Ubuntu"]').getAttribute("aria-disabled"), null, name + " is carried by the router");
+        }
+        assert.equal(await row("remote-image").locator('.lib-ag[data-agent="claude-desktop"]').getAttribute("aria-disabled"), "true");
+        assert.equal(await row("renamed-image").locator('.lib-ag[data-agent="claude-desktop"]').getAttribute("aria-disabled"), "true");
+        assert.equal(await row("old-sse").locator('.lib-ag[data-agent="codex"]').getAttribute("aria-disabled"), null, "the router converts SSE for Codex");
+        await row("renamed-image").locator(".sub").click();
+        const sheet = page.locator("#modal .lib-editor");
+        await sheet.waitFor();
+        assert.equal(await sheet.locator('.lib-ag[data-agent="agy@wsl:Ubuntu"]').getAttribute("aria-disabled"), "true");
+        assert.deepEqual(await sideways(page), []);
+        if (process.env.MAGPIE_REVIEW_SCREENSHOTS) {
+          await page.waitForFunction(() => !document.querySelector("#modal").getAnimations({ subtree: true }).some((a) => a.playState === "running"));
+          await page.screenshot({ path: path.join(process.env.MAGPIE_REVIEW_SCREENSHOTS, `5227-${engine}-${lang}.png`), fullPage: true });
+        }
+        assert.deepEqual(errors, []);
+        await ctx.close();
+      });
+    }
   });
 }

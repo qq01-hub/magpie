@@ -3115,7 +3115,7 @@ magpie.plugin("library", (ctx) => {
   const remote = (s) => s.transport === "http" || s.transport === "sse";
   // The router dials the server and expands references itself, so only
   // the router's HTTP entry has to fit the agent's own file
-  const throughHub = (s, a) => !!lib.mcpHub && s.hub !== "direct" && !a.noRemote;
+  const throughHub = (s, a) => !!lib.mcpHub && inHub(s, a) && !a.noRemote;
   const reaches = (s) => (a) => !a || throughHub(s, a) || (!(a.remote && !inHub(s)) && !(remote(s) && a.noRemote) && !(s.transport === "sse" && a.noSSE) && !(envRefs(s) && a.noEnvRefs));
 
   let serversOffFolded = true; // the servers turned off, folded below the ones on
@@ -3397,10 +3397,9 @@ magpie.plugin("library", (ctx) => {
       })));
     return row;
   }
-  // every server is behind the hub, magpie's own image server too, but one
-  // the user keeps direct (#4382): each agent's own entry (inHub in
-  // mcp_hub.go)
-  const inHub = (s) => s.hub !== "direct";
+  // A direct server and a WSL agent's own image server stay in that
+  // agent's file (inHub and isSelf in the library)
+  const inHub = (s, a) => s.hub !== "direct" && !(a?.id?.includes("@wsl:") && !remote(s) && s.args?.[0] === "mcp" && s.args?.[1] === "image");
   // the servers each agent is given directly, by name, for the hub's lines
   const directNames = () => lib.servers.filter((s) => !inHub(s)).map((s) => s.name).join(", ");
   // what the hub serves: its servers, their tools as far as checked, and
