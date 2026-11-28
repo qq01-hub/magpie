@@ -25,6 +25,11 @@ Issue state is checked at selection and immediately before replying, and each po
 | [#6833](https://github.com/yetone/magpie/issues/6833) | Treat quoted onboarding text as history once the resumed input prompt is drawn | [fix/r4-6833-quoted-ready-history](https://github.com/qq01-hub/magpie/tree/fix/r4-6833-quoted-ready-history) | `4a868f5fa47cc80c3d9a1e71a01ac2de717ea020` |
 | [#8110](https://github.com/yetone/magpie/issues/8110) | Save a summary model's known context window while preserving explicit settings | [fix/r4-8110-summary-context-window](https://github.com/qq01-hub/magpie/tree/fix/r4-8110-summary-context-window) | `1549153ba3e2ac2055cad92eb292a07246786cb3` |
 | [#7425](https://github.com/yetone/magpie/issues/7425) | Keep Codex Session routing and saved rule decisions scoped to the native thread | [fix/r4-7425-codex-thread-affinity](https://github.com/qq01-hub/magpie/tree/fix/r4-7425-codex-thread-affinity) | `ef38b9b1b06e330c79948fafcffb66350718d390` |
+| [#7667](https://github.com/yetone/magpie/issues/7667) | Share clicked update and download progress between the panel and full window | [fix/r4-7667-update-window-state](https://github.com/qq01-hub/magpie/tree/fix/r4-7667-update-window-state) | `d5da833cb0fcc42bc8eb27d7faacd20ac3fead0f` |
+| [#6943](https://github.com/yetone/magpie/issues/6943) | Keep keyed OMP providers on explicit API-key authentication | [fix/r4-6943-omp-key-auth](https://github.com/qq01-hub/magpie/tree/fix/r4-6943-omp-key-auth) | `e0002543d9845367480579505cd7674c1ed45625` |
+| [#8118](https://github.com/yetone/magpie/issues/8118) | Include GMI Cloud in the site import builders and landing preview | [fix/r4-8118-gmi-import](https://github.com/qq01-hub/magpie/tree/fix/r4-8118-gmi-import) | `51f59b87c8b4cdbfdc662e01c28ee62bb237df3c` |
+| [#6737](https://github.com/yetone/magpie/issues/6737) | Lowercase generated skill aliases while preserving source names and collision handling | [fix/r4-6737-lowercase-skill-alias](https://github.com/qq01-hub/magpie/tree/fix/r4-6737-lowercase-skill-alias) | `47881fc579007468bfd882aea622c3779d79c87d` |
+| [#7571](https://github.com/yetone/magpie/issues/7571) | Read plan-specific catalogs without losing fallback models, prices or user choices | [fix/r4-7571-plan-catalog-regions](https://github.com/qq01-hub/magpie/tree/fix/r4-7571-plan-catalog-regions) | `dad5694013f894d3808027a82ed40d68a3894daa` |
 
 ### #7850
 
@@ -226,6 +231,74 @@ The following documentation commit changes no production or test code
 - This batch changes no GUI assets, and the GUI selection includes the core script budget
 
 These checks are selected local regressions, not a full repository suite or real vendor/client validation
+
+### #7667
+
+The updater exposes a clicked request and its manual download as shared state, so a second window shows progress and cannot start the same action from its badge
+The counter is protected by the updater mutex and released on every handler exit; failed and cancelled updates restore controls, while automatic background downloads retain their prior display
+Existing occasional actions move unchanged to a lazy module to retain the core script budget
+Both the synchronous and later asynchronous state losses failed on the original code
+The independent review passed 5 top-level Go tests, 9 tests and subtests, and 6 primary browser cases; the worker's same Go selection passed race checking and its final two-engine, five-language matrix passed 22 cases
+Two initial adjacent WebKit visibility failures were investigated: the badge was logically visible with its entrance animation still at zero width, and foregrounding its page resumed the animation
+The fixture now waits for logical readiness, foregrounds the page, then retains the original 5-second visibility assertion and adds cleanup on failure
+The final four adjacent files passed 75 cases, and an independent final WebKit run passed 18 cases (`7667-main-adjacent-cause-review.log`)
+Removing the foreground helper in an isolated diagnostic did not reliably reproduce the failure; those passing diagnostic logs are not presented as red tests
+No real installer, client, gateway restart or native WebView2 was used
+
+### #6943
+
+Romanroad6's reported cause was checked against OMP v18.20.3 source: an omitted provider auth mode forces OAuth shaping for a custom Anthropic model, whereas explicit apiKey leaves it unset
+Generated keyed providers now write auth: apiKey, including image-enabled loopback and LAN-address providers; keyless providers retain auth: none
+Connecting and syncing a legacy missing-auth configuration failed with the old production code, alongside the image and LAN boundary fixtures
+The independent review passed 8 top-level tests, 10 tests and subtests with no failures or skips (`r4-6943-main-review.jsonl`), and the worker's same selection passed race checking and Windows/Linux package vet
+The reporter is credited in the commit; all checks use temporary HOME and YAML files, without running real OMP, Factory, WSL or vendor requests
+
+### #8118
+
+The existing GMI Cloud preset and icon were absent from the English, Chinese and Japanese import builders and the landing preview's preset map
+The six original Chromium language/width cases failed because the option was missing; after adding it, the independent integrated run passed 14 browser tests and subtests across Chromium and WebKit at 1100px and 420px
+Each case selects the preset, fills a fixture key and models, clicks the real Try link, and checks the preview name, loaded icon, complete app link and hidden key
+The 12 actual generated links were then consumed by production ParseImport in a temporary review test, with all 12 subtests passing (`r4-8118-main-actual-links.jsonl`); the repeatable committed two-test native selection also passed
+Both exact site index checks passed after the exported index writer regenerated docs-index.sums; no search content changed because only the script's preset array changed
+The narrow WebKit preview was visually reviewed, and Windows/Linux provider package vet passed
+The external-app automatic handoff alone is suppressed in browser fixtures; no real app launch, vendor request or deployment was performed
+
+### #6737
+
+Only the machine-generated source-owner, repository and group suffix is lowercased, so an otherwise lowercase skill name remains acceptable to DSH after disambiguation
+Collision checks use the normalized name, including unlisted occupied directories and numeric fallbacks; the original name and source metadata keep their case
+The corrected loopback archive fixture failed twice on the old code with uppercase aliases; an earlier local-folder fixture was rejected by the existing folder-collision policy and is not counted as end-to-end red evidence
+The independent review passed four exact tests (`r4-6737-main-review.jsonl`), covering actual archive import, library and fake DSH projected SKILL.md files, reinstall, update, sync and collision boundaries
+The same selection passed race checking and Windows/Linux library vet
+Saved aliases retain their name by source identity; users must remove and reimport an old uppercase alias to regenerate it, with no automatic migration promised
+The reporter is credited; no real DSH, remote repository or live configuration was used
+
+### #7571
+
+Existing Volcengine Coding/Agent regions, Tencent plan regions and four Alibaba Token Plan presets read their own plan catalogs before the paid API metadata
+The documented fallback models remain available, newly listed plan text models are added, and paid-only fallback-catalog models are not exposed as plan members
+Eleven zero-priced membership catalogs are excluded from price lookup; Tencent Token Plan's actual nonzero prices remain usable, while user price overrides retain precedence
+The saved fixture's 22 complete model records from 17 providers were independently compared with the captured models.dev response and matched exactly
+Review reproduced two additional errors before fixing them: global model limits overwrote plan-specific limits for unfetched fallback models, and a user-chosen plan catalog gained unrelated preset fallback models
+The final implementation decorates fallback limits before global defaults and restricts fallback merging to the selected preset region's complete default catalog list
+Explicit region image input and fetched live limits retain precedence
+The independent final selection passed 16 top-level tests, 24 tests and subtests, with no failures or skips (`r4-7571-main-final-review.jsonl`); the same selection passed race checking and Windows/Linux provider vet
+MiniMax's current pay-as-you-go presets remain paid-only, absent supplier presets were not added, and no real vendor calls, purchases or clients were used
+
+### Batch 4: #7667, #6943, #8118, #6737, #7571
+
+Final production head: `7db8e9d10a40c82c406301e8b1c7ddc52aca72fc`
+
+- The initial integrated selection at `8fd75727766096c22682ce2c96a0bda13e42fe04` ran 35 top-level tests and 49 tests and subtests; 48 passed, with no skips, and only TestCoreScriptBudget failed (`r4-batch4-final-regressions.jsonl`)
+- Combining the new shared update behavior with an earlier UI fix made the scripts 8 bytes over the unchanged 1288100-byte limit
+- The final #7667 commit removes a redundant truthiness branch after the same response's falsy early return; no budget or behavior was changed
+- TestCoreScriptBudget then passed at the final head (`r4-batch4-budget-final-review.jsonl`), and six integrated Chromium/WebKit update cases passed again, including both window directions, failure recovery, download progress and the web 204 reload (`7667-main-integrated-final-review.log`)
+- The Go production code was unchanged by that final JavaScript cleanup, so the other 48 checks were not repeated or represented as a new single all-green run
+- Integrated GMI Cloud UI: 14 tests and subtests passed; the 12 actual generated URLs passed production ParseImport; both exact site index checks passed
+- Windows full-repository vet and GUI-enabled build, and Linux full-repository nogui vet and build, exited 0; both binaries were built again with the final embedded assets (`r4-batch4-*-assets-final-build.log`)
+- All changed Go files were formatted and base-to-head/working diff checks passed
+
+All browser, update and provider checks used local fixtures, without real installers, clients, vendors or a full repository test suite
 
 ## Environment and limits
 
