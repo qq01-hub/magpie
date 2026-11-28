@@ -726,21 +726,41 @@ func readAiHubMix(b []byte) (string, error) {
 	return money("$", v), nil
 }
 
-// readCommandCode: the dollars left on a Command Code key's account, the
-// month's credits and the bought and free ones (see cmdCredits), as the
-// CLI's totalRemaining. The plan's 5-hour and weekly windows are a card
-// of their own with meters and resets (readCommandCodePlan), not words
-// squeezed into this amount.
+// readCommandCode reads the dollars left on a Command Code key's account
+// (see cmdCredits): bought and free credits, and the month's only on a
+// known dollar plan. Go, GOAT and Pro spend usage-value credits instead
+// of dollars; an unknown plan's month has no known dollar value either
 func readCommandCode(b []byte) (string, error) {
 	var c cmdCredits
 	if err := json.Unmarshal(b, &c); err != nil {
 		return "", err
+	}
+	return cmdBalanceOf(c)
+}
+
+func cmdBalanceOf(c cmdCredits) (string, error) {
+	_, monthly, units := cmdPlanOf(c.Credits.PlanID)
+	if left, _ := number(c.Credits.Monthly); left != 0 && (monthly == 0 || units) {
+		c.Credits.Monthly = nil
 	}
 	_, left, ok := cmdLeft(c)
 	if !ok {
 		return "", errors.New("no balance in the reply")
 	}
 	return money("$", left), nil
+}
+
+// cmdKeyBalance uses the plan already shared with the key's windows. The
+// credits endpoint usually omits it; only a nonzero month needs its units
+func cmdKeyBalance(ctx context.Context, key string, b []byte) (string, error) {
+	var c cmdCredits
+	if err := json.Unmarshal(b, &c); err != nil {
+		return "", err
+	}
+	if monthly, ok := number(c.Credits.Monthly); ok && monthly > 0 && c.Credits.PlanID == "" {
+		c.Credits.PlanID, _ = cmdKeyPlanID(ctx, key)
+	}
+	return cmdBalanceOf(c)
 }
 
 // readAiHubMixAccount: {"success":true,"data":{"quota":2500000,…}}, the
@@ -1537,7 +1557,11 @@ func balanceRead(ctx context.Context, p Provider) (amount string, parts, split [
 		}
 		return joinBalanceParts(parts), parts, nil, ws, ownWide || balanceAccountWide(p, src, b), true, nil
 	}
-	amount, err = src.read(b)
+	if hostOf(src.url) == "api.commandcode.ai" {
+		amount, err = cmdKeyBalance(ctx, p.Key, b)
+	} else {
+		amount, err = src.read(b)
+	}
 	if err == nil && src.split != nil {
 		split = src.split(b)
 	}
