@@ -182,6 +182,97 @@ func TestPlanCatalogKeepsDocumentedFallback(t *testing.T) {
 	}
 }
 
+// A controlled catalog conflict keeps the plan's limits distinct from the
+// majority of other providers, and its modalities distinct from the region's
+// explicit input declarations. No vendor list has been fetched.
+func useConflictingPlanCatalogs(t *testing.T) {
+	t.Helper()
+	usePlanRegionCatalogs(t)
+	const data = `{
+		"volcengine-coding-plan":{"id":"volcengine-coding-plan","name":"Plan","models":{
+			"glm-5.3-flash":{"id":"glm-5.3-flash","name":"Plan GLM","limit":{"context":1000000,"output":131072},"modalities":{"input":["text"],"output":["text"]}},
+			"deepseek-v4-pro":{"id":"deepseek-v4-pro","name":"Plan DeepSeek","limit":{"context":1000000,"output":131072},"modalities":{"input":["text","image"],"output":["text"]}}
+		}},
+		"volcengine":{"id":"volcengine","name":"API","models":{
+			"glm-5.3-flash":{"id":"glm-5.3-flash","name":"API GLM","limit":{"context":131072,"output":32768}},
+			"deepseek-v4-pro":{"id":"deepseek-v4-pro","name":"API DeepSeek","limit":{"context":131072,"output":32768}}
+		}},
+		"zhipuai":{"id":"zhipuai","name":"Other","models":{
+			"glm-5.3-flash":{"id":"glm-5.3-flash","name":"Other GLM","limit":{"context":131072,"output":32768}},
+			"deepseek-v4-pro":{"id":"deepseek-v4-pro","name":"Other DeepSeek","limit":{"context":131072,"output":32768}}
+		}}
+	}`
+	if err := os.WriteFile(catalog.CachePath(), []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	catalog.Reset()
+}
+
+func TestPlanCatalogFallbackUsesOwnLimits(t *testing.T) {
+	useConflictingPlanCatalogs(t)
+	for _, c := range []struct {
+		model  string
+		images bool
+	}{
+		{"glm-5.3-flash", true},
+		{"deepseek-v4-pro", false},
+	} {
+		p := normalize(planRegionProvider(t, "volcengine", "coding", c.model))
+		for _, surface := range []struct {
+			name   string
+			models []catalog.Model
+		}{{"Available", p.Available()}, {"Exposed", p.Exposed()}} {
+			i := slices.IndexFunc(surface.models, func(m catalog.Model) bool { return m.ID == c.model })
+			if i < 0 {
+				t.Fatalf("%s omitted %s", surface.name, c.model)
+			}
+			m := surface.models[i]
+			if m.Context != 1000000 || m.Output != 131072 || m.Images != c.images {
+				t.Errorf("%s %s has limits %d/%d and images %v, want plan limits 1000000/131072 and region images %v", surface.name, c.model, m.Context, m.Output, m.Images, c.images)
+			}
+		}
+	}
+}
+
+func TestPlanCatalogLiveLimitsStayAuthoritative(t *testing.T) {
+	useConflictingPlanCatalogs(t)
+	p := normalize(planRegionProvider(t, "volcengine", "coding", "glm-5.3-flash"))
+	p.ModelsURL = "https://plan.invalid/models"
+	images := false
+	if err := catalog.SaveLive(p.ID, "", []catalog.Model{{ID: "glm-5.3-flash", Context: 196608, Output: 49152, ImageInput: &images}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, surface := range []struct {
+		name   string
+		models []catalog.Model
+	}{{"Available", p.Available()}, {"Exposed", p.Exposed()}} {
+		if len(surface.models) != 1 {
+			t.Fatalf("%s = %+v", surface.name, surface.models)
+		}
+		m := surface.models[0]
+		if m.Context != 196608 || m.Output != 49152 || m.Images {
+			t.Errorf("%s overwrote the live limits or explicit image input: %+v", surface.name, m)
+		}
+	}
+}
+
+func TestPlanCatalogUserOverrideOffersOnlyItsModels(t *testing.T) {
+	usePlanRegionCatalogs(t)
+	for _, chosen := range []string{"tencent-token-plan", "volcengine-coding-plan"} {
+		p := planRegionProvider(t, "volcengine", "coding", "glm-5.3-flash")
+		p.Catalog = chosen
+		p = normalize(p)
+		ms := p.Available()
+		if len(ms) != 1 || ms[0].ID != "glm-5.3-flash" || ms[0].Provider != chosen {
+			var ids []string
+			for _, m := range ms {
+				ids = append(ids, m.ID)
+			}
+			t.Errorf("user catalog %s offered %v, want only its glm-5.3-flash", chosen, ids)
+		}
+	}
+}
+
 func TestPlanCatalogZeroPricesAreNotModelPrices(t *testing.T) {
 	usePlanRegionCatalogs(t)
 	for _, c := range []struct{ catalog, model string }{

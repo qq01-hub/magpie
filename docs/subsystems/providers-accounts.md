@@ -750,7 +750,12 @@ read the China or international `alibaba-token-plan` catalog before
 and reasoning metadata through `Available` and `Exposed` (#7571). Without
 a fetched list, the documented fallback remains, with new models added
 from the plan's first catalog alone; paid-only models in later fallback
-catalogs aren't offered as plan models.
+catalogs aren't offered as plan models. The documented models take their
+plan catalog's limits before all-provider defaults, while the region's
+explicit image-input declarations and a fetched list's own limits stay
+authoritative. This fallback merge applies only while the catalog list is
+the selected preset region's default; a user's replacement catalog list
+offers its own models without adding the preset's documented fallback.
 
 The zero-rate membership catalogs of Volcengine, MiniMax, Alibaba, Tencent's
 former Coding Plan, Kuae, SCnet and Umans are excluded from price lookup,
@@ -765,6 +770,11 @@ vendors that only have a models.dev catalog.
 `TestPlanRegionCatalogMetadata`, `TestPlanRegionCatalogBoundaries` and
 `TestPlanCatalogZeroPricesAreNotModelPrices` exercise these rules against
 saved models.dev records, without fetching a live catalog.
+`TestPlanCatalogFallbackUsesOwnLimits` and
+`TestPlanCatalogLiveLimitsStayAuthoritative` cover differing plan and
+all-provider limits, explicit region input declarations and fetched limits.
+`TestPlanCatalogUserOverrideOffersOnlyItsModels` covers a user replacing
+the region's catalog list, including with another plan's catalog.
 
 ## Verification
 
