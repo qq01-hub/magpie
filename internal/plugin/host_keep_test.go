@@ -78,7 +78,9 @@ func TestMiddlewareOptionsLeaveTheHost(t *testing.T) {
 	for _, s := range steps {
 		before := epoch()
 		write(s.body)
-		checkList()
+		if got := checkList(); got != s.stale {
+			t.Errorf("%s: providers need relisting %v, want %v", s.name, got, s.stale)
+		}
 		if got := hostStale.Swap(false); got != s.stale {
 			t.Errorf("%s: host stale %v, want %v", s.name, got, s.stale)
 		}
@@ -172,5 +174,67 @@ func TestAWriteBetweenSeeListsReadsReplacesTheHost(t *testing.T) {
 	checkList()
 	if !hostStale.Swap(false) {
 		t.Fatal("another magpie gave the host's plugin options between seeList's reads, and the host was not replaced")
+	}
+}
+
+// The first list check publishes its stamp before reading the host input
+// Another caller may start a host in between, so a concurrent write must
+// remain unseen and make the next check replace that host
+func TestAWriteDuringTheFirstListCheckIsNotTakenAsLoaded(t *testing.T) {
+	_, write := keepSandbox(t)
+	write(`{"plugins":[{"spec":"@magpie-community/opencode-zcode-auth"},{"spec":"MW","options":{"seatUntil":1}}]}`)
+	UseCached(nil)
+	hostStale.Store(false)
+
+	was := hostPartOf
+	t.Cleanup(func() { hostPartOf = was })
+	hostPartOf = func() string {
+		hostPartOf = was
+		write(`{"plugins":[{"spec":"@magpie-community/opencode-zcode-auth","options":{"x":1}},{"spec":"MW","options":{"seatUntil":1}}]}`)
+		return was()
+	}
+	checkList()
+	if !checkList() || !hostStale.Swap(false) {
+		t.Fatal("the first check recorded a concurrent write as already loaded, and the next check did not replace the host")
+	}
+}
+
+// A package with a middleware and a Bun entry receives its options in
+// both runtimes, so it must still replace the Bun host
+func TestMixedMiddlewareOptionsReplaceTheHost(t *testing.T) {
+	dir := storeSandbox(t)
+	pkg := filepath.Join(dir, "mixed-plugin")
+	if err := os.MkdirAll(pkg, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pkg, "package.json"), []byte(`{"main":"index.js","magpie":{"middleware":"hooks.middleware.js"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	write := func(value int) {
+		t.Helper()
+		b, err := json.Marshal(List{Plugins: []Entry{{Spec: pkg, Options: map[string]any{"count": value}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeList(t, string(b))
+	}
+	prev := hostStale.Swap(false)
+	t.Cleanup(func() { hostStale.Store(prev) })
+	write(1)
+	checkList()
+	hostStale.Store(false)
+	before := epoch()
+	if err := SetOptions(pkg, map[string]any{"count": float64(2)}); err != nil {
+		t.Fatal(err)
+	}
+	if epoch() == before {
+		t.Error("mixed plugin options were not handed to a replacement host")
+	}
+	if checkList() || hostStale.Load() {
+		t.Error("the local restart was counted as another process's write")
+	}
+	write(300)
+	if !checkList() || !hostStale.Swap(false) {
+		t.Error("another process's mixed plugin options did not replace the host")
 	}
 }
