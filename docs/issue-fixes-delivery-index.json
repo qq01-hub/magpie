@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 150,
-  "completed": 105,
+  "completed": 110,
   "issues": [
     {
       "issue": 7901,
@@ -841,6 +841,46 @@
       "branch": "fix/r4-8121-provider-editor-overflow",
       "head": "f9571f58f81ea9acbd47fd231610549722b72711",
       "comment": "https://github.com/yetone/magpie/issues/8121#issuecomment-7245351409",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 8122,
+      "branch": "fix/r4-8122-project-plugin-skills",
+      "head": "3605dad411eb5a80ecca67e11aa4d4b3ff40fc62",
+      "comment": "https://github.com/yetone/magpie/issues/8122#issuecomment-7245838597",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 7293,
+      "branch": "fix/r4-7293-idealab-gemini-tools",
+      "head": "63f488b28419dc1ec3bb1a853eeb20493e673e64",
+      "comment": "https://github.com/yetone/magpie/issues/7293#issuecomment-7245839426",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 5375,
+      "branch": "fix/r4-5375-codex-code-mode-catalog",
+      "head": "54137753c58c3544828efe90a2f03c715a9172b4",
+      "comment": "https://github.com/yetone/magpie/issues/5375#issuecomment-7245840300",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6069,
+      "branch": "fix/r4-6069-inclusive-token-floor",
+      "head": "55c349337a5a8a7a4c74c658c2173acf78983745",
+      "comment": "https://github.com/yetone/magpie/issues/6069#issuecomment-7245841215",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 5302,
+      "branch": "fix/r4-5302-integration-only-detection",
+      "head": "26f62097dcc5180eb3d3810c23c34ce2a5b7a411",
+      "comment": "https://github.com/yetone/magpie/issues/5302#issuecomment-7245842115",
       "verified": true,
       "round": 4
     }

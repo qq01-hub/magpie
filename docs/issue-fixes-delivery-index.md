@@ -1,6 +1,6 @@
 # 已回复 issue 的修复索引
 
-已修复并回复 105 个独立 issue，发布前逐条确认仍然开放且无人回复，评论发布后读回核对作者和正文
+已修复并回复 110 个独立 issue，发布前逐条确认仍然开放且无人回复，评论发布后读回核对作者和正文
 
 所有独立分支均在 [qq01-hub/magpie](https://github.com/qq01-hub/magpie)，每项保留自己的提交和验证记录
 
@@ -111,6 +111,11 @@
 | [#7937](https://github.com/yetone/magpie/issues/7937#issuecomment-7245349333) | Restore the original agy-cli search round when Codex sends back search references and a pending tool result | [fix/r4-7937-agy-search-history](https://github.com/qq01-hub/magpie/tree/fix/r4-7937-agy-search-history) | `b007327219980c5b766d55c8adba52c2e27b7c2c` |
 | [#6822](https://github.com/yetone/magpie/issues/6822#issuecomment-7245350359) | Keep domains, versions, decimal numbers and extensions intact in skill-router sentence summaries | [fix/r4-6822-router-sentence-boundaries](https://github.com/qq01-hub/magpie/tree/fix/r4-6822-router-sentence-boundaries) | `5b6b7b078b94330c1a5e0be2022bf6ef1b73d483` |
 | [#8121](https://github.com/yetone/magpie/issues/8121#issuecomment-7245351409) | Wrap long provider preference words and checkbox text inside the editor without horizontal scrolling | [fix/r4-8121-provider-editor-overflow](https://github.com/qq01-hub/magpie/tree/fix/r4-8121-provider-editor-overflow) | `f9571f58f81ea9acbd47fd231610549722b72711` |
+| [#8122](https://github.com/yetone/magpie/issues/8122#issuecomment-7245838597) | Preserve direct project skill and MCP assignments for surviving plugin members, tracking source identity through repeated replacements | [fix/r4-8122-project-plugin-skills](https://github.com/qq01-hub/magpie/tree/fix/r4-8122-project-plugin-skills) | `3605dad411eb5a80ecca67e11aa4d4b3ff40fc62` |
+| [#7293](https://github.com/yetone/magpie/issues/7293#issuecomment-7245839426) | Preserve IdeaLab Gemini nullable tool schemas and direct signatures, including nameless-call cleanup and mixed-provider signature boundaries | [fix/r4-7293-idealab-gemini-tools](https://github.com/qq01-hub/magpie/tree/fix/r4-7293-idealab-gemini-tools) | `63f488b28419dc1ec3bb1a853eeb20493e673e64` |
+| [#5375](https://github.com/yetone/magpie/issues/5375#issuecomment-7245840300) | Expose the permitted V1 subagent model catalog through the Codex Code Mode exec tool, including Responses Lite | [fix/r4-5375-codex-code-mode-catalog](https://github.com/qq01-hub/magpie/tree/fix/r4-5375-codex-code-mode-catalog) | `54137753c58c3544828efe90a2f03c715a9172b4` |
+| [#6069](https://github.com/yetone/magpie/issues/6069#issuecomment-7245841215) | Recognize inclusive output-token minimum errors and retry once at the stated minimum | [fix/r4-6069-inclusive-token-floor](https://github.com/qq01-hub/magpie/tree/fix/r4-6069-inclusive-token-floor) | `55c349337a5a8a7a4c74c658c2173acf78983745` |
+| [#5302](https://github.com/yetone/magpie/issues/5302#issuecomment-7245842115) | Keep recognized third-party hook-only Kimi and OpenClaw configuration from being mistaken for an installed agent | [fix/r4-5302-integration-only-detection](https://github.com/qq01-hub/magpie/tree/fix/r4-5302-integration-only-detection) | `26f62097dcc5180eb3d3810c23c34ce2a5b7a411` |
 
 ## 整合分支与验证记录
 
