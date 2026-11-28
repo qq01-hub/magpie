@@ -143,3 +143,40 @@ func TestBootJSAddressFollowsVersion(t *testing.T) {
 		t.Errorf("boot.js still names %s after the version changed", next)
 	}
 }
+
+func TestBootJSAddressKeepsVersionAsOneQueryValue(t *testing.T) {
+	was := Version
+	t.Cleanup(func() { Version = was })
+	for _, version := range []string{"", "0.1.4668+local preview&x=1", `dev/branch?tag="preview"#fragment`} {
+		Version = version
+		page := string(versionedPage([]byte(`<script src="boot.js"></script>`)))
+		address := strings.TrimSuffix(strings.TrimPrefix(page, `<script src="`), `"></script>`)
+		u, err := url.Parse(address)
+		if err != nil {
+			t.Fatalf("version %q: %v", version, err)
+		}
+		if u.Path != "boot.js" || u.Fragment != "" || len(u.Query()) != 1 || u.Query().Get("v") != version || strings.ContainsAny(address, `"<>&`) {
+			t.Errorf("version %q escaped outside its query value: %s", version, page)
+		}
+	}
+}
+
+func TestVersionedBootJSKeepsNoStore(t *testing.T) {
+	h := t.TempDir()
+	t.Setenv("HOME", h)
+	t.Setenv("USERPROFILE", h)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(h, ".config"))
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(h, ".cache"))
+	srv := webPageHandler(t, webHost{}, nil)
+	page := string(versionedPage([]byte(`<script src="boot.js"></script>`)))
+	address := "/" + strings.TrimSuffix(strings.TrimPrefix(page, `<script src="`), `"></script>`)
+	legacy := httptest.NewRecorder()
+	srv.ServeHTTP(legacy, httptest.NewRequest("GET", "/boot.js", nil))
+	req := httptest.NewRequest("GET", address, nil)
+	req.Header.Set("If-None-Match", `"old-boot"`)
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" || rec.Header().Get("ETag") != "" || !bytes.Equal(rec.Body.Bytes(), legacy.Body.Bytes()) {
+		t.Fatalf("versioned boot: status=%d, headers=%v, same body=%v", rec.Code, rec.Header(), bytes.Equal(rec.Body.Bytes(), legacy.Body.Bytes()))
+	}
+}
