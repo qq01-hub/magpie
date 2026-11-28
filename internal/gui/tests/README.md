@@ -8,6 +8,13 @@ when `document.hidden` says false. The opener waits for that ready state,
 brings its page to the foreground, then checks visibility with the unchanged
 timeout before exercising the focus-triggered reload
 
+`site-import-gmicloud.test.cjs` selects GMI Cloud in the site's English,
+Chinese and Japanese link builders, then clicks through to the real import
+preview in Chromium and WebKit at wide and narrow widths. It checks the
+preset, key and models handed to magpie, its name and loaded icon, and that
+the key is not displayed. Only the landing page's automatic external-app
+handoff is suppressed; every resource comes from local site files
+
 `agent-details-ready.test.cjs` holds the first settings read and the lazy
 Long conversations module on the main window's Agents → Details path. It
 checks a complete first and warm opening without a final height jump in all
