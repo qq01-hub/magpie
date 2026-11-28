@@ -1,5 +1,12 @@
 # Dropdown browser regression
 
+`artifact-install.test.cjs` also checks navigation preload with the actual
+artifact service worker and a loopback server that records request headers
+Chromium viewer reloads and live iframe refreshes each use their preload
+once (#8060), failed frames keep their normal navigation failure, and only
+the app window gets the offline page
+A worker execution check covers browsers without navigation preload
+
 `agent-details-ready.test.cjs` holds the first settings read and the lazy
 Long conversations module on the main window's Agents → Details path. It
 checks a complete first and warm opening without a final height jump in all
