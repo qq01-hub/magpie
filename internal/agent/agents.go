@@ -1041,6 +1041,13 @@ func piModelOn(m catalog.Model, gw string, native bool, on string) map[string]an
 	if m.Price != nil {
 		e["cost"] = map[string]any{"input": m.Price.Input, "output": m.Price.Output, "cacheRead": m.Price.CacheRead, "cacheWrite": m.Price.CacheWrite}
 	}
+	// agy-cli keeps a live ACP/MCP turn: Pi's stateless warm replay can
+	// abandon it while its tools are running (#7164, iamhucong). The plugin's
+	// identity survives a renamed provider, and any such group member can
+	// receive the replay, whatever API Pi asks on.
+	if piStatefulRoute(m.ID) {
+		return e
+	}
 	if c := piPromptCache(api, m.ID); c != nil {
 		e["promptCache"] = c
 	} else if native && (api == nil || api == "openai-completions") {
@@ -1057,6 +1064,14 @@ func piModelOn(m catalog.Model, gw string, native bool, on string) map[string]an
 		}
 	}
 	return e
+}
+
+func piStatefulRoute(id string) bool {
+	if provider.IsGroupRef(id) {
+		return provider.GroupHasPlugin(id, "agy-cli")
+	}
+	p, _, ok := provider.Resolve(id)
+	return ok && p.PluginProvider() == "agy-cli"
 }
 
 // piPromptCache is how long, in seconds, the vendor keeps a model's prompt
