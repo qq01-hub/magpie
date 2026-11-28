@@ -24,6 +24,7 @@ import (
 	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/gateway"
+	"github.com/yetone/magpie/internal/provider"
 )
 
 // billion-context's own settings file (billion-context.json): the few of
@@ -484,16 +485,27 @@ func setBiliSettings(p string, c BiliChange) (string, error) {
 		if rp.Exists() && !biliOurs(r) {
 			return "", errors.New(`billion-context.json has a provider of yours named "magpie", so magpie can't add its own there`)
 		}
+		entry := rp.Get("models." + gjson.Escape(m))
+		model := map[string]any{}
+		if !entry.Exists() || entry.IsObject() && !entry.Get("contextWindow").Exists() {
+			// The summary must fit the same window the gateway advertises;
+			// an explicit window in bili's recipe stays the user's (#8110).
+			if known, ok := provider.EntryOf(m); ok && known.Context > 0 {
+				model["contextWindow"] = known.Context
+			}
+		}
 		if !rp.Exists() {
 			set = append(set, edit.KV{Path: "providers." + biliRecipe, Value: map[string]any{
 				"baseUrl": biliGatewayURL(), "api": "openai", "credentialRef": biliRecipe,
-				"models": map[string]any{m: map[string]any{}}}})
+				"models": map[string]any{m: model}}})
 		} else {
 			if rp.Get("baseUrl").String() != biliGatewayURL() {
 				set = append(set, edit.KV{Path: "providers." + biliRecipe + ".baseUrl", Value: biliGatewayURL()})
 			}
-			if !rp.Get("models." + gjson.Escape(m)).Exists() {
-				set = append(set, edit.KV{Path: "providers." + biliRecipe + ".models." + gjson.Escape(m), Value: map[string]any{}})
+			if !entry.Exists() {
+				set = append(set, edit.KV{Path: "providers." + biliRecipe + ".models." + gjson.Escape(m), Value: model})
+			} else if window, ok := model["contextWindow"]; ok {
+				set = append(set, edit.KV{Path: "providers." + biliRecipe + ".models." + gjson.Escape(m) + ".contextWindow", Value: window})
 			}
 		}
 		key = true
