@@ -1,5 +1,13 @@
 # Dropdown browser regression
 
+`update-served-anew.test.cjs` checks reloads after another window updates
+magpie, in both engines, every language and wide/narrow pages. Its WebKit
+case holds the first update read while another fixture takes the foreground:
+the badge can be logically ready with its entrance still at zero width, even
+when `document.hidden` says false. The opener waits for that ready state,
+brings its page to the foreground, then checks visibility with the unchanged
+timeout before exercising the focus-triggered reload
+
 `agent-details-ready.test.cjs` holds the first settings read and the lazy
 Long conversations module on the main window's Agents → Details path. It
 checks a complete first and warm opening without a final height jump in all
