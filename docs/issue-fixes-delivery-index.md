@@ -1,6 +1,6 @@
 # 已回复 issue 的修复索引
 
-已修复并回复 115 个独立 issue，发布前逐条确认仍然开放且无人回复，评论发布后读回核对作者和正文
+已修复并回复 120 个独立 issue，发布前逐条确认仍然开放且无人回复，评论发布后读回核对作者和正文
 
 所有独立分支均在 [qq01-hub/magpie](https://github.com/qq01-hub/magpie)，每项保留自己的提交和验证记录
 
@@ -121,6 +121,11 @@
 | [#6833](https://github.com/yetone/magpie/issues/6833#issuecomment-7246092891) | Recognize a resumed Claude input prompt before acting on quoted onboarding and sign-in text | [fix/r4-6833-quoted-ready-history](https://github.com/qq01-hub/magpie/tree/fix/r4-6833-quoted-ready-history) | `4a868f5fa47cc80c3d9a1e71a01ac2de717ea020` |
 | [#8110](https://github.com/yetone/magpie/issues/8110#issuecomment-7246093799) | Save the selected summary model's known context window without overwriting explicit billion-context settings | [fix/r4-8110-summary-context-window](https://github.com/qq01-hub/magpie/tree/fix/r4-8110-summary-context-window) | `1549153ba3e2ac2055cad92eb292a07246786cb3` |
 | [#7425](https://github.com/yetone/magpie/issues/7425#issuecomment-7246094660) | Keep Codex Session routing and saved rule decisions scoped to each thread through transcript replacement and gateway restart | [fix/r4-7425-codex-thread-affinity](https://github.com/qq01-hub/magpie/tree/fix/r4-7425-codex-thread-affinity) | `ef38b9b1b06e330c79948fafcffb66350718d390` |
+| [#7667](https://github.com/yetone/magpie/issues/7667#issuecomment-7246505298) | Share clicked update and download progress across the panel and full window | [fix/r4-7667-update-window-state](https://github.com/qq01-hub/magpie/tree/fix/r4-7667-update-window-state) | `d5da833cb0fcc42bc8eb27d7faacd20ac3fead0f` |
+| [#6943](https://github.com/yetone/magpie/issues/6943#issuecomment-7246506261) | Write explicit API-key authentication for keyed OMP providers and repair existing generated configurations on sync | [fix/r4-6943-omp-key-auth](https://github.com/qq01-hub/magpie/tree/fix/r4-6943-omp-key-auth) | `e0002543d9845367480579505cd7674c1ed45625` |
+| [#8118](https://github.com/yetone/magpie/issues/8118#issuecomment-7246507175) | Offer GMI Cloud in all three site import builders and show its name and icon in the import preview | [fix/r4-8118-gmi-import](https://github.com/qq01-hub/magpie/tree/fix/r4-8118-gmi-import) | `51f59b87c8b4cdbfdc662e01c28ee62bb237df3c` |
+| [#6737](https://github.com/yetone/magpie/issues/6737#issuecomment-7246508071) | Lowercase generated skill alias suffixes so source names with capitals do not hide imported skills from DSH | [fix/r4-6737-lowercase-skill-alias](https://github.com/qq01-hub/magpie/tree/fix/r4-6737-lowercase-skill-alias) | `47881fc579007468bfd882aea622c3779d79c87d` |
+| [#7571](https://github.com/yetone/magpie/issues/7571#issuecomment-7246508966) | Read existing plan regions' own model metadata while retaining documented models, paid prices and user catalog overrides | [fix/r4-7571-plan-catalog-regions](https://github.com/qq01-hub/magpie/tree/fix/r4-7571-plan-catalog-regions) | `dad5694013f894d3808027a82ed40d68a3894daa` |
 
 ## 整合分支与验证记录
 

@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 150,
-  "completed": 115,
+  "completed": 120,
   "issues": [
     {
       "issue": 7901,
@@ -921,6 +921,46 @@
       "branch": "fix/r4-7425-codex-thread-affinity",
       "head": "ef38b9b1b06e330c79948fafcffb66350718d390",
       "comment": "https://github.com/yetone/magpie/issues/7425#issuecomment-7246094660",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 7667,
+      "branch": "fix/r4-7667-update-window-state",
+      "head": "d5da833cb0fcc42bc8eb27d7faacd20ac3fead0f",
+      "comment": "https://github.com/yetone/magpie/issues/7667#issuecomment-7246505298",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6943,
+      "branch": "fix/r4-6943-omp-key-auth",
+      "head": "e0002543d9845367480579505cd7674c1ed45625",
+      "comment": "https://github.com/yetone/magpie/issues/6943#issuecomment-7246506261",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 8118,
+      "branch": "fix/r4-8118-gmi-import",
+      "head": "51f59b87c8b4cdbfdc662e01c28ee62bb237df3c",
+      "comment": "https://github.com/yetone/magpie/issues/8118#issuecomment-7246507175",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6737,
+      "branch": "fix/r4-6737-lowercase-skill-alias",
+      "head": "47881fc579007468bfd882aea622c3779d79c87d",
+      "comment": "https://github.com/yetone/magpie/issues/6737#issuecomment-7246508071",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 7571,
+      "branch": "fix/r4-7571-plan-catalog-regions",
+      "head": "dad5694013f894d3808027a82ed40d68a3894daa",
+      "comment": "https://github.com/yetone/magpie/issues/7571#issuecomment-7246508966",
       "verified": true,
       "round": 4
     }
