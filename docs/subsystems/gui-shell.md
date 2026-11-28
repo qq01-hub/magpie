@@ -83,6 +83,9 @@ That line names the deadline ("Resets 14:26"), so no bare `↻` stands for
 it; `renderPanelQuota` puts the focus back on the button after the redraw.
 `panel-quota-refresh.test.cjs` covers it in both engines, all five
 languages, at 440 and 360px.
+`panelQuotaCard` keeps up to five allowance rings beside the account name;
+with more, the rings move below the text and wrap inside the card
+(`panel-rings-wrap.test.cjs`, both engines, all five languages, 440 and 360px).
 Redrawing the cards preserves their refresh controls and any running turn.
 A read of every card (`loadQuotas`) draws the cards again in one go, as
 their reset countdowns need, but keeps each card's logo node

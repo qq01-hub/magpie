@@ -18220,11 +18220,9 @@ function panelQuotaCard(q, first = false) {
   if (ws.length > 5) card.classList.add("pq-wrap");
   const rings = el("span", "pq-rings" + (ws.length > 4 ? " many" : ""));
   for (const w of ws) {
-    const used = to100(w.used);
-    const r = el("span", "pq-ring" + (used >= 90 ? " full" : ""));
-    const dial = el("span", "pq-dial");
+    const r = el("span", "pq-ring" + (to100(w.used) >= 90 ? " full" : ""));
+    const dial = el("span", "pq-dial", el("b", "", quotaFill(w) + "%"));
     dial.style.setProperty("--p", quotaFill(w));
-    dial.append(el("b", "", quotaFill(w) + "%"));
     // a pool's ring: its first word over its span, too long for one line
     const two = ringParts(w), rn = el("span", "pq-rn" + (two ? " pq-rn2" : ""), two ? void 0 : ringName(w));
     two?.forEach((x) => rn.append(el("span", "", x)));
@@ -18247,8 +18245,7 @@ function panelQuotaCard(q, first = false) {
   if (spark) card.append(spark);
   if (q.asOf) card.append(el("span", "pq-sub pq-asof", asOfText(q, true)));
   if (q.resets?.count) {
-    const r = el("div", "pq-resets");
-    r.append(resetsWords(q.resets, q));
+    const r = el("div", "pq-resets", resetsWords(q.resets, q));
     if (codexResetCard(q)) { // as on the Usage page
       const use = el("button", "pq-use", t("Use one…"));
       use.title = resetUseTitle(q);
