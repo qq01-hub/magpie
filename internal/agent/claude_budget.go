@@ -49,10 +49,19 @@ const claudeLong = 1000000
 // 1000000 (above_maximum), and tune refuses one past it already.
 const claudeCompactMax = 1000000
 
-// claudeCompactCap is n as magpie writes it for Claude Code: no more than
-// claudeCompactMax. The user's own threshold in magpie stays as they
-// typed it; only what goes into Claude Code's settings is held.
-func claudeCompactCap(n int) int { return min(n, claudeCompactMax) }
+// claudeCompactMin is the least positive window the same schema accepts
+// A smaller entry reads as none and falls back to the larger default (#7040)
+const claudeCompactMin = 100000
+
+// claudeCompactCap is n as magpie writes it for Claude Code, within its
+// accepted bounds when positive. Zero and negative sentinels stay unset
+// The user's own threshold in magpie stays as they typed it
+func claudeCompactCap(n int) int {
+	if n <= 0 {
+		return n
+	}
+	return min(max(n, claudeCompactMin), claudeCompactMax)
+}
 
 // budgetKey is a modelSettings key as Claude Code matches it.
 func budgetKey(id string) string { return strings.ToLower(strings.TrimSuffix(id, "[1m]")) }
