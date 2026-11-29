@@ -47,3 +47,11 @@ Remote Magpie 现在能在高级设置里单独打开 HTTP/1.1，默认仍按原
 提交里保留了 Ander456 对根因的贡献
 
 [独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-7312-remote-http1) · `5be7fd63276bfc56dd7e4ef3deafb34735b38881`
+
+### [#8073 Provider 和 Gateway Key 看不到语音模型](https://github.com/yetone/magpie/issues/8073)
+
+转写和语音模型现在会在 Provider 编辑页单独列出来，也能在 Gateway Key 的模型选择器里直接勾选，保存后的权限仍按原来的 provider/model ID 判断，聊天模型和被禁用的模型不会混进来
+
+旧代码下 Provider API、插件音频目录和预览字段都能复现缺失，修复后 Chromium 和 WebKit 各 11 个案例通过，覆盖五种语言和 1000/420 宽度，Go 8 个精确测试及脚本体积、翻译和资产检查通过，核心预算没有提高
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8073-audio-model-visibility) · `fb9d6fd8c508f8434e5e6652d0df77c1eee46f08`
