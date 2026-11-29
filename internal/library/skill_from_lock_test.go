@@ -69,7 +69,7 @@ func TestSkillLockAdoptionRejectsUnconfirmedSource(t *testing.T) {
 // Both confirmation and apply recheck the ownership they rely on: the lock
 // or the folder can change while the caller confirms or the fetch runs
 func TestSkillLockAdoptionRevalidates(t *testing.T) {
-	for _, drift := range []string{"lock before fetch", "folder during fetch"} {
+	for _, drift := range []string{"lock before fetch", "lock during fetch", "folder during fetch"} {
 		t.Run(drift, func(t *testing.T) {
 			h := sandbox(t)
 			noGoose(t, h)
@@ -91,6 +91,9 @@ func TestSkillLockAdoptionRevalidates(t *testing.T) {
 			old := tarballURL
 			var saveErr error
 			tarballURL = func(repo, ref string) string {
+				if drift == "lock during fetch" {
+					write(t, lock, body("new/skills"))
+				}
 				if drift == "folder during fetch" {
 					mu.Lock()
 					l, err := load()
