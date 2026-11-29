@@ -1,11 +1,9 @@
 package usage
 
 import (
+	"github.com/yetone/magpie/internal/provider"
 	"testing"
 	"time"
-
-	"github.com/yetone/magpie/internal/catalog"
-	"github.com/yetone/magpie/internal/provider"
 )
 
 // listedAs gives ListedAs these lists, provider by model id, for the
@@ -86,7 +84,7 @@ func TestKeptRowListedNameNotSwapped(t *testing.T) {
 // for, as the row does.
 func TestBlockPricerListedNameNotSwapped(t *testing.T) {
 	listedAs(t, map[string]map[string]string{"qoder": {"qfmodel": "Qwen3.8-Flash"}})
-	b := newBlockPricer(provider.Renames{}, nil, func(Record) *catalog.Price { return nil })
+	b := newBlockPricer(provider.Renames{}, nil, noPrice)
 	if a := b.as("qoder", "qfmodel", "Qwen3.8-Flash", ""); a.flags&2 != 0 {
 		t.Fatalf("listed name priced as a swap: %b", a.flags)
 	}

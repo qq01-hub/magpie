@@ -2,14 +2,12 @@ package usage
 
 import (
 	"encoding/csv"
+	"github.com/yetone/magpie/internal/provider"
 	"math"
 	"slices"
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/yetone/magpie/internal/catalog"
-	"github.com/yetone/magpie/internal/provider"
 )
 
 // What a request said it cost in its plan's credits (#2512) is summed by
@@ -109,7 +107,7 @@ func TestPlanCreditsPacked(t *testing.T) {
 		}
 		chunk.add(Row{Record: r}, "", int64(i), false)
 	}
-	b := newBlockPricer(provider.Renames{}, nil, func(Record) *catalog.Price { return nil })
+	b := newBlockPricer(provider.Renames{}, nil, noPrice)
 	defer b.release()
 	packed := chunk.pack()
 	if len(packed.Archive) == 0 {

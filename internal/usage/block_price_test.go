@@ -9,6 +9,8 @@ import (
 	"github.com/yetone/magpie/internal/provider"
 )
 
+func noPrice(Record) *catalog.Price { return nil }
+
 // Queries reading at once hold one priced copy of a gateway block between
 // them, kept until the last is done: the GUI's requests at a cold start
 // each held the whole history's, and the app doubled (#2278). A query of
@@ -24,7 +26,7 @@ func TestPricedBlocksSharedWhileHeld(t *testing.T) {
 		t.Fatal("the block was not packed")
 	}
 	pricer := func(meta string) *blockPricer {
-		b := newBlockPricer(provider.Renames{}, nil, func(Record) *catalog.Price { return nil })
+		b := newBlockPricer(provider.Renames{}, nil, noPrice)
 		b.share(sha256.Sum256([]byte(meta)))
 		return b
 	}
@@ -94,7 +96,7 @@ func TestPricedBlocksGoWithTheScratch(t *testing.T) {
 	}
 	packed, other := raw.pack(), (&raw).pack()
 	pricer := func() *blockPricer {
-		b := newBlockPricer(provider.Renames{}, nil, func(Record) *catalog.Price { return nil })
+		b := newBlockPricer(provider.Renames{}, nil, noPrice)
 		b.share(sha256.Sum256([]byte("scratch")))
 		return b
 	}
@@ -136,7 +138,7 @@ func TestMatchScratchGoesPricedBlocksStay(t *testing.T) {
 	}
 	packed := raw.pack()
 	meta := sha256.Sum256([]byte("turn"))
-	b := newBlockPricer(provider.Renames{}, nil, func(Record) *catalog.Price { return nil })
+	b := newBlockPricer(provider.Renames{}, nil, noPrice)
 	b.share(meta)
 	c := b.block(packed)
 	b.release()
@@ -149,7 +151,7 @@ func TestMatchScratchGoesPricedBlocksStay(t *testing.T) {
 			t.Fatal("a row buffer was kept")
 		}
 	}
-	next := newBlockPricer(provider.Renames{}, nil, func(Record) *catalog.Price { return nil })
+	next := newBlockPricer(provider.Renames{}, nil, noPrice)
 	next.share(meta)
 	defer next.release()
 	if next.block(packed) != c {
