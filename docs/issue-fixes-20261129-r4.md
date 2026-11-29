@@ -47,7 +47,7 @@ Issue state is checked at selection and immediately before replying, and each po
 | [#6739](https://github.com/yetone/magpie/issues/6739) | Keep the scrolled mirror settings row steady when editing | [fix/r4-6739-mirror-scroll-anchor](https://github.com/qq01-hub/magpie/tree/fix/r4-6739-mirror-scroll-anchor) | `e9df5dc06e9efd5ee4b407da6f46300818c00d31` |
 | [#5172](https://github.com/yetone/magpie/issues/5172) | Explain dsh root lookup and prevent unreachable project additions | [fix/r4-5172-dsh-project-root](https://github.com/qq01-hub/magpie/tree/fix/r4-5172-dsh-project-root) | `0844870ac13ecf0da5e6809dfc45023d890edd00` |
 | [#6970](https://github.com/yetone/magpie/issues/6970) | Keep manual nonchat models on their own APIs, including aliases | [fix/r4-6970-nonchat-model-listing](https://github.com/qq01-hub/magpie/tree/fix/r4-6970-nonchat-model-listing) | `995112cdc531f91d12e46d4cb2c601b81cb6f5e9` |
-| [#4484](https://github.com/yetone/magpie/issues/4484) | Keep the last provider row clickable through the sticky footer | [fix/r4-4484-provider-footer-click](https://github.com/qq01-hub/magpie/tree/fix/r4-4484-provider-footer-click) | `79a600872bfc4fbff373fe43c7d060ca71772af1` |
+| [#4484](https://github.com/yetone/magpie/issues/4484) | Keep the last provider row clickable through the sticky footer | [fix/r4-4484-provider-footer-click](https://github.com/qq01-hub/magpie/tree/fix/r4-4484-provider-footer-click) | `508412e47e01394a7df291d6b6e49d176b49f3e2` |
 | [#4591](https://github.com/yetone/magpie/issues/4591) | Price native session token shares with their recorded provider | [fix/r4-4591-session-provider-prices](https://github.com/qq01-hub/magpie/tree/fix/r4-4591-session-provider-prices) | `008f3493f545192def43432b7967ea00d64ddf88` |
 | [#6750](https://github.com/yetone/magpie/issues/6750) | Explicitly adopt rewritten shared skills from their lock with ownership checks | [fix/r4-6750-explicit-lock-origin](https://github.com/qq01-hub/magpie/tree/fix/r4-6750-explicit-lock-origin) | `ebe9c791b8415f1d3cccde0c26ba2113b686b261` |
 
@@ -548,6 +548,7 @@ The old CSS failed a real last-row click in WebKit at 440px; the existing remote
 A delayed endpoint-module callback now checks the editor draft identity before creating its fields, fixing a separately reproduced page error after closing the editor
 The independent integrated browser run passed 25 exact checks without failures or skips (`4484-main-review.log`): Chromium/WebKit, five footer languages, delayed modules, remote-magpie saves, discovery and navigation deadlines
 Combining the batch exposed a six-byte core-script overrun; the delayed fields now use an inert template placeholder instead of a hidden element, retaining the identity guard, and all 25 integrated browser checks passed again (`4484-budget-integrated-ui.log`)
+The final test-only follow-up explicitly reopened the editor and verified Models URL, media URL and media format controls replace that placeholder; both independent engine cases passed (`4484-final-fields-review.log`)
 All new interaction waits retain the standard five-second deadline; the worker's script budget, Windows/Linux GUI vet, syntax and diff checks passed, and narrow screenshots were inspected
 This used Windows headless browser fixtures, not native Linux WebKitGTK or real provider accounts
 
