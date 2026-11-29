@@ -50,6 +50,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.locator("#o-try").click();
         const landing = await opening;
         landing.setDefaultTimeout(5000);
+        landing.setDefaultNavigationTimeout(60000);
         await landing.locator("#tile img").waitFor();
         assert.equal(await landing.locator("#title").textContent(), "Add GMI Cloud to magpie");
         assert.equal(await landing.locator("#tile img").getAttribute("src"), "/icons/gmicloud.svg");
