@@ -44,7 +44,7 @@ func sessionsHome(t *testing.T) time.Time {
 	// put back after the Reset below, whose index write reads the zone
 	testenv.Zone(t, time.UTC)
 	oldPrice := sessions.PriceOf
-	sessions.PriceOf = func(_ settings.Settings, m string) (catalog.Price, bool) {
+	sessions.PriceOf = func(_ settings.Settings, m string, _ ...string) (catalog.Price, bool) {
 		switch m {
 		case "claude-opus-5-5":
 			return catalog.Price{Input: 4, Output: 20, CacheRead: 0.2, CacheWrite: 5}, true

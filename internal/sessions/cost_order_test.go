@@ -23,7 +23,7 @@ func TestSessionCostSummedInOneOrder(t *testing.T) {
 	}
 	cache = map[string]*state{f.path: &s}
 	t.Cleanup(func() { cache = nil })
-	price := func(string) *catalog.Price { return &catalog.Price{Input: 0.1} }
+	price := func(string, ...string) *catalog.Price { return &catalog.Price{Input: 0.1} }
 	costs := map[uint64]bool{}
 	for range 200 {
 		got, ok := assembleListed([]file{f}, price, func(string) string { return "" })
@@ -43,7 +43,9 @@ func TestSummaryCostSummedInOneOrder(t *testing.T) {
 	inZone(t, 0)
 	claude, _ := setup(t)
 	was := PriceOf
-	PriceOf = func(settings.Settings, string) (catalog.Price, bool) { return catalog.Price{Input: 0.1}, true }
+	PriceOf = func(settings.Settings, string, ...string) (catalog.Price, bool) {
+		return catalog.Price{Input: 0.1}, true
+	}
 	t.Cleanup(func() { PriceOf = was })
 	dir := filepath.Join(claude, "projects", "-work-alias")
 	if err := os.MkdirAll(dir, 0o755); err != nil {

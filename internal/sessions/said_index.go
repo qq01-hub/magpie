@@ -652,7 +652,7 @@ func saidSessions() []saidSession {
 	groups := byKey(files, nil)
 	copies, branches := ccFamily(files)
 	titles := codexTitleOf()
-	price := func(string) *catalog.Price { return nil }
+	price := func(string, ...string) *catalog.Price { return nil }
 	out := make([]saidSession, 0, len(groups))
 	for k, fs := range groups {
 		if copies[k] != "" || len(fs) == 0 || !HasTranscript(fs[0].agent) || !Reads(fs[0].agent) {

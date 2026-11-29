@@ -36,8 +36,9 @@ func richCache(t *testing.T) cacheFile {
 			{"2026-10-25", &day{}},
 		},
 		Entry: "claude-desktop", Msg: "msg_1", MsgModel: "m", MsgUse: tok, MsgDay: "2026-10-24", Model: "gpt-5.5", Total: &Tokens{Input: 8},
-		Provider:  "openai",
-		StateMore: &StateMore{DBRevision: "rev", Named: "n", Convs: []string{"c1"}, Since: at, CodexSpawnNames: map[string]string{"a": "b"}},
+		Provider: "openai",
+		StateMore: &StateMore{DBRevision: "rev", Named: "n", Convs: []string{"c1"}, Since: at, CodexSpawnNames: map[string]string{"a": "b"},
+			ProviderUses: []providerUse{{Date: "2026-10-24", Provider: "p", Model: "a", Tokens: tok}}},
 	}
 	files := map[string]*state{"/full": full, "/nil": nil, "/empty": {}, "/k\x00e\"y": {Agent: "codex", Size: 1}}
 	for i := range 3000 {

@@ -66,7 +66,7 @@ func TestListKeptBetweenPolls(t *testing.T) {
 	}
 
 	cost := keptRow(t, grown, cc).Cost
-	PriceOf = func(_ settings.Settings, m string) (catalog.Price, bool) {
+	PriceOf = func(_ settings.Settings, m string, _ ...string) (catalog.Price, bool) {
 		return catalog.Price{Input: 40, Output: 200, CacheRead: 2, CacheWrite: 50}, true
 	}
 	if c := keptRow(t, List(All), cc).Cost; c <= cost {
