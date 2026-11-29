@@ -3,6 +3,7 @@ package proc
 import (
 	"context"
 	"os/exec"
+	"runtime"
 	"sync"
 	"time"
 )
@@ -19,10 +20,18 @@ import (
 func ProbeContext(ctx context.Context, name string, args ...string) *exec.Cmd {
 	ctx, cancel := context.WithCancel(ctx)
 	p := &probe{cancel: cancel, killing: make(chan struct{}), ended: make(chan struct{})}
+	// CommandContext rewrites a .cmd/.bat's Path to cmd.exe on Windows, so
+	// recognize the known desktop shim before it does and refuse to start it.
+	desktopShim := false
+	if runtime.GOOS == "windows" {
+		if resolved, err := exec.LookPath(name); err == nil {
+			desktopShim = isDshDesktopShim(resolved)
+		}
+	}
 	cmd := CommandContext(ctx, name, args...)
 	// a probe never opens an app: asked its version, an app's own program
 	// puts its window up instead (appMain on a Mac, guiExe on Windows)
-	if cmd.Err == nil && (appMain(cmd.Path) || guiExe(cmd.Path)) {
+	if cmd.Err == nil && (desktopShim || appMain(cmd.Path) || guiExe(cmd.Path)) {
 		cmd.Err = errAppMain
 	}
 	probeGroup(cmd, p)

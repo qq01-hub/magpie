@@ -7,9 +7,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/yetone/magpie/internal/appdir"
 )
 
 // Version is what the CLI at bin says its version is: the version in the
@@ -30,6 +33,9 @@ func Version(bin string) string {
 		return ""
 	}
 	if v := npmVersion(real); v != "" {
+		return v
+	}
+	if v, desktop := dshDesktopShimVersion(real); desktop {
 		return v
 	}
 	if v := shimVersion(real); v != "" {
@@ -143,6 +149,56 @@ func shimVersion(real string) string {
 	return p.Version
 }
 
+// dshDesktopShimVersion is the CLI version the DeepSeek Harness desktop
+// shim's --version would report, read from its separately installed package.
+// The shim starts the GUI-subsystem app despite ELECTRON_RUN_AS_NODE=1, so a
+// recognized desktop shim is never run, even if its package is missing.
+func dshDesktopShimVersion(real string) (version string, desktop bool) {
+	if !isDshDesktopShim(real) {
+		return "", false
+	}
+	appData := appdir.Getenv("APPDATA")
+	if appData == "" {
+		return "", true
+	}
+	path := filepath.Join(appData, "dsh-tauri", "dependencies", "dsh", "node_modules", "@deepseek-ai", "dsh", "package.json")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return "", true
+	}
+	var p struct {
+		Name    string `json:"name"`
+		Version string `json:"version"`
+	}
+	if json.Unmarshal(b, &p) != nil || p.Name != "@deepseek-ai/dsh" {
+		return "", true
+	}
+	return p.Version, true
+}
+
+// isDshDesktopShim recognizes the supported DeepSeek Harness Desktop Windows
+// shim signature. It deliberately does not parse arbitrary batch programs.
+func isDshDesktopShim(real string) bool {
+	if runtime.GOOS != "windows" {
+		return false
+	}
+	ext := strings.ToLower(filepath.Ext(real))
+	if ext != ".cmd" && ext != ".bat" {
+		return false
+	}
+	st, err := os.Stat(real)
+	if err != nil || st.IsDir() || st.Size() > 64<<10 {
+		return false
+	}
+	b, err := os.ReadFile(real)
+	if err != nil {
+		return false
+	}
+	text := strings.ToLower(strings.ReplaceAll(string(b), `\`, "/"))
+	const launch = `"%~dp0../../../../deepseek harness.exe" --expose-internals "%~dp0../../../app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js" %*`
+	return strings.Contains(text, `set "electron_run_as_node=1"`) && strings.Contains(text, launch)
+}
+
 // PackageVersion is the version of the npm package the CLI at bin is a
 // file of, or that the npm shim at bin starts, read from its package.json
 // without running anything; "" when bin is in no package.
@@ -152,6 +208,9 @@ func PackageVersion(bin string) string {
 		real = bin
 	}
 	if v := npmVersion(real); v != "" {
+		return v
+	}
+	if v, desktop := dshDesktopShimVersion(real); desktop {
 		return v
 	}
 	return shimVersion(real)
