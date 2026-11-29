@@ -189,3 +189,23 @@ Windows、Linux 的 library 包 vet、gofmt 和 diff 检查通过，测试只读
 补了缓存目录切换、空值及相对路径回退、Windows 的 HOME/USERPROFILE 区别、切回原目录和不同供应商路径，独立分支和整合分支各 6 个精确测试通过，包含模型列表保存和缓存键的相邻行为，Windows/Linux 的 catalog 包 vet、gofmt 与 diff 检查通过，未跑全仓或 race
 
 [独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-7554-live-model-path) · `ec22578b8f593343e426e2beb3457b6c8b13fa05`
+
+### [#7590 Windows 遥测测试写错 Crush 和 Goose 配置位置](https://github.com/yetone/magpie/issues/7590)
+
+采用 miscos330 的原补丁并保留署名，Crush 和 Goose 的测试改用 Windows 实际读取的配置位置，每个测试单独隔离 APPDATA 和 LOCALAPPDATA，另外补齐全局遥测开关的路径，并用临时 `.cmd` 假命令替代 Windows 上原有的跳过
+
+旧代码下，报告中的三个测试各有 Crush、Goose 两项失败，最终独立分支和整合分支都通过 14 个顶层测试，含子项各 39 个，无失败或跳过，覆盖单个 Agent 与全局开关、用户原有配置保留、不可读配置、Claude 和 Codex 的相邻行为
+
+Windows、Linux 的 agent 包 vet、gofmt 和 diff 检查通过，配置和假命令都在测试临时目录内，未启动真实客户端，未跑全仓或 race
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-7590-telemetry-windows) · `6974a7fe3522b9d88f1da259beae10fff1240579`
+
+### [#8149 增加 Qianliu API 聊天预设](https://github.com/yetone/magpie/issues/8149)
+
+按 issue 给出的接口增加 Qianliu API，聊天地址是 `https://www.plusapi.cn/v1`，模型列表用用户自己的 key 获取，不预填静态模型，也不绑定 DeepSeek 价格目录，原有厂商参考价逻辑保留，参考价不代表 Qianliu 实际收费
+
+新增测试在旧代码上先报缺少预设，再通过本地 HTTP 服务检查原始域名、`GET /v1/models`、假 Bearer、返回模型和缓存写入，独立分支与整合分支各 5 个精确测试通过，无失败或跳过，包括重复添加预设、请求头保留和价格来源
+
+Windows、Linux 的 provider 包 vet、gofmt 和 diff 检查通过，没有使用真实 key 或请求供应商，提交保留 xiaodilj-dev 的贡献署名
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8149-qianliu-preset) · `dc63caedf025da5da0de8d003424807bc8a03f8b`
