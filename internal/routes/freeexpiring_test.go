@@ -83,3 +83,26 @@ func TestExpiresIsTheSoonest(t *testing.T) {
 		t.Errorf("nothing told: %v", got)
 	}
 }
+
+// A group whose free accounts are given quota that lapses on one day (a
+// check-in group whose accounts all reset together, e.g. WorkBuddy's daily
+// credits): those renewing in the same hour go by how much of what is left
+// would be lost soon unspent, most first, as Least used first does. So the
+// one with the most to lose is spent first, and the second's own quota
+// isn't left to expire while the first is drained in its listed order. The
+// seat with the biggest Lapsing is listed last, so listed order alone would
+// put it behind the others.
+func TestFreeExpiringSpendsLapsingFirstWhenRenewingTogether(t *testing.T) {
+	now := time.Date(2026, 11, 30, 3, 0, 0, 0, time.UTC)
+	renew := now.Add(21 * time.Hour)
+	seats := []Seat{
+		{Key: "durable", Known: true, FreePlan: true, Used: 5, Soon: []time.Time{renew}, Lapsing: 2},
+		{Key: "small-lapse", Known: true, FreePlan: true, Used: 12, Soon: []time.Time{renew}, Lapsing: 20},
+		{Key: "big-lapse", Known: true, FreePlan: true, Used: 30, Soon: []time.Time{renew}, Lapsing: 60},
+	}
+	got := keys(seats, Apply(FreeExpiring, "group/x", seats))
+	want := []string{"big-lapse", "small-lapse", "durable"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("%v, want %v", got, want)
+	}
+}

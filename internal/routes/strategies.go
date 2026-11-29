@@ -603,8 +603,9 @@ var FreeFirst = Strategy{ByFree: true, Order: func(_ string, seats []Seat) []int
 //
 //   - the free seats with quota left, by when it is lost first, to the
 //     hour (Expires: the soonest of its windows' renewals and of its
-//     credits' lapse); one that tells neither after those that do, those
-//     alike in their listed order;
+//     credits' lapse); those with a known expiry in the same hour by the
+//     share lost soon unspent (Seat.Lapsing), most first; one that tells
+//     neither after those that do, and those alike in their listed order;
 //   - the paid seats with quota left, as Smart orders them;
 //   - the used up, free or paid (a known window all but used up, or
 //     resting out of quota or credit), as Smart orders its used up.
@@ -640,8 +641,10 @@ var FreeCheapest = Strategy{ByFree: true, ByPlan: true, ByPrice: true, Order: fu
 
 // freeAhead orders seats as FreeExpiring does, the paid with quota left
 // as paid orders them: the free with quota left by when it is lost
-// (soonerLost), those alike in their listed order; then the paid; then
-// the used up, free or paid, as Smart orders its used up (spentBefore).
+// (soonerLost), and of those with a known expiry in the same hour by the
+// share lost soon unspent (Seat.Lapsing), most first; those alike and those
+// with no known expiry keep their listed order. Then the paid; then the
+// used up, free or paid, as Smart orders its used up (spentBefore).
 func freeAhead(pool string, seats []Seat, paid func(pool string, seats []Seat) []int) []int {
 	var free, pay, spent []int
 	for i, s := range seats {
@@ -654,7 +657,16 @@ func freeAhead(pool string, seats []Seat, paid func(pool string, seats []Seat) [
 			pay = append(pay, i)
 		}
 	}
-	sort.SliceStable(free, func(i, j int) bool { return soonerLost(seats[free[i]], seats[free[j]]) < 0 })
+	sort.SliceStable(free, func(i, j int) bool {
+		a, b := seats[free[i]], seats[free[j]]
+		if c := soonerLost(a, b); c != 0 {
+			return c < 0
+		}
+		if Expires(a).IsZero() {
+			return false
+		}
+		return a.Lapsing > b.Lapsing
+	})
 	if len(pay) > 1 {
 		sub := make([]Seat, len(pay))
 		for k, i := range pay {

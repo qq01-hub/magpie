@@ -60,7 +60,10 @@ const (
 	// FreeExpiring spends free quota before paid, the free quota that is
 	// lost soonest first: a free account (FreePlan, or a model that costs
 	// nothing there, FreeModel) at its next reset or its credits' expiry,
-	// then the paid ones as Smart orders them, and the used up last
+	// then the paid ones as Smart orders them, and the used up last. Those
+	// renewing in the same hour go by how much of the free quota would be
+	// lost soon unspent, most first, so accounts given quota that lapses on
+	// one day aren't spent one by one in their listed order
 	// (routes.FreeExpiring; wowbbs on Discord: five check-in accounts of
 	// WorkBuddy, MiniMax, Trae and Qoder in one group). A group's only.
 	FreeExpiring = "expiring"
