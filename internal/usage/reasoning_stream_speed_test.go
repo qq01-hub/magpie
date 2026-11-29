@@ -1,11 +1,9 @@
 package usage
 
 import (
+	"github.com/yetone/magpie/internal/provider"
 	"testing"
 	"time"
-
-	"github.com/yetone/magpie/internal/catalog"
-	"github.com/yetone/magpie/internal/provider"
 )
 
 func TestVisibleReasoningSpeed(t *testing.T) {
@@ -103,7 +101,7 @@ func TestPricedRowKeepsReasoningEvidence(t *testing.T) {
 			for i := 0; i < 80; i++ {
 				chunk.add(Row{Record: c.r}, "", int64(i), false)
 			}
-			b := newBlockPricer(provider.Renames{}, nil, func(Record) *catalog.Price { return nil })
+			b := newBlockPricer(provider.Renames{}, nil, noPrice)
 			defer b.release()
 			for _, from := range []*rowChunk{&chunk, chunk.pack()} {
 				priced := b.block(from)
@@ -145,7 +143,7 @@ func TestRowFlagsApart(t *testing.T) {
 				}
 				return &chunk
 			}
-			b := newBlockPricer(provider.Renames{}, nil, func(Record) *catalog.Price { return nil })
+			b := newBlockPricer(provider.Renames{}, nil, noPrice)
 			defer b.release()
 			raw := made()
 			for _, row := range []Row{raw.row(0), b.block(raw).row(0), b.block(made().pack()).row(0)} {
@@ -177,7 +175,7 @@ func TestRowKeepsSocket(t *testing.T) {
 			}
 			return &chunk
 		}
-		b := newBlockPricer(provider.Renames{}, nil, func(Record) *catalog.Price { return nil })
+		b := newBlockPricer(provider.Renames{}, nil, noPrice)
 		raw := made()
 		for _, row := range []Row{raw.row(0), b.block(raw).row(0), b.block(made().pack()).row(0)} {
 			if row.Socket != ws || row.UpBytes != 300 {
