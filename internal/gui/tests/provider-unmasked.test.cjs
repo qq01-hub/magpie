@@ -86,7 +86,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
   test(`${engine}: closing a provider before its endpoint fields load leaves no stale editor callback`, async (t) => {
     const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
     const page = await browser.newPage({ viewport: { width: 900, height: 760 }, reducedMotion: "reduce" });
-    page.setDefaultTimeout(15000);
+    page.setDefaultTimeout(5000);
+    page.setDefaultNavigationTimeout(60000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     let release, requested;
@@ -100,6 +101,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     });
     t.after(async () => { release?.(); await browser.close(); });
     await page.goto("http://magpie.test/?view=providers");
+    await page.waitForFunction(() => load.done);
     await page.locator('#providers .row.provider[data-id="local"]').click();
     await page.locator(".editor .bar").waitFor();
     await waiting;
@@ -116,7 +118,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
       t.after(() => browser.close());
       const page = await (await browser.newContext({ viewport: { width: 440, height: 760 }, reducedMotion: "reduce" })).newPage();
-      page.setDefaultTimeout(15000);
+      page.setDefaultTimeout(5000);
       page.setDefaultNavigationTimeout(60000);
       const errors = [], posts = [];
       page.on("pageerror", (e) => errors.push(e.message));
