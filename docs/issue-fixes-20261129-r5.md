@@ -179,3 +179,13 @@ Chromium 五语先复现了原来的空坐标失败，改用菜单后通过，We
 Windows、Linux 的 library 包 vet、gofmt 和 diff 检查通过，测试只读写隔离的本地 fixture，没有启动真实 Claude、Codex、插件 Host 或执行 Hook，未跑全仓或 race
 
 [独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-7591-native-claude-json) · `5588cae2583c825bff34f345894ba1ffb2e133d2`
+
+### [#7554 Windows 模型列表路径重复分配内存](https://github.com/yetone/magpie/issues/7554)
+
+`LivePath` 直接在缓存根目录后拼 `models/<provider>.json`，不再先生成 `models.json` 再用 `filepath.Dir` 去掉文件名，路径含义保持一致，每次仍读取当前环境配置
+
+本机原测试每次测出 4 次分配，拆开测量后确认 Windows 的 `os.Getenv` 本身有 3 次，`filepath.Dir` 多出 1 次，测试改为比较路径构造和读取根目录的差值，旧代码仍明确报 `4 vs 3`，修复后不再增加分配，没有写死 Windows 阈值，也没有把环境变量永久缓存
+
+补了缓存目录切换、空值及相对路径回退、Windows 的 HOME/USERPROFILE 区别、切回原目录和不同供应商路径，独立分支和整合分支各 6 个精确测试通过，包含模型列表保存和缓存键的相邻行为，Windows/Linux 的 catalog 包 vet、gofmt 与 diff 检查通过，未跑全仓或 race
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-7554-live-model-path) · `ec22578b8f593343e426e2beb3457b6c8b13fa05`
