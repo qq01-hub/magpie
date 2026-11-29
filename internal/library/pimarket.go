@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/lazyre"
 	"github.com/yetone/magpie/internal/plugin"
@@ -343,6 +344,9 @@ func InstallPiPackage(pi, source string) (*PiInstalled, error) {
 			return nil, fmt.Errorf("%s has %s already", piLabel(p), name)
 		}
 	}
+	if err := appdir.MkdirAll(p.dir, 0o755); err != nil {
+		return nil, err
+	}
 	if err := newBackups().keep(p.a.ID, p.settingsPath()); err != nil {
 		return nil, err
 	}
@@ -359,9 +363,6 @@ func InstallPiPackage(pi, source string) (*PiInstalled, error) {
 	}
 	b, _ := json.Marshal(source)
 	next := append(slices.Clone(s.pkgs), b)
-	if err := os.MkdirAll(p.dir, 0o755); err != nil {
-		return nil, err
-	}
 	if err := edit.SetJSON(p.settingsPath(), edit.KV{Path: "packages", Value: next}); err != nil {
 		return nil, err
 	}

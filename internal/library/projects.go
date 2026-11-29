@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 )
 
@@ -399,7 +400,7 @@ func (p *Project) mkdirs(dir string) error {
 		}
 		made = append(made, d)
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := appdir.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 	for _, d := range made {

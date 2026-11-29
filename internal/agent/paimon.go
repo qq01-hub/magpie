@@ -37,6 +37,7 @@ import (
 
 	"github.com/tidwall/gjson"
 
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 )
 
@@ -201,7 +202,7 @@ func paimonAt(at place) *Agent {
 					}
 					if !isFile(path) {
 						// Paimon keeps keys in it: private, as Paimon makes it
-						if err := os.MkdirAll(dir, 0o755); err != nil {
+						if err := appdir.MkdirAll(dir, 0o755); err != nil {
 							return err
 						}
 						if f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600); err == nil {

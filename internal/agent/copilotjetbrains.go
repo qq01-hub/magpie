@@ -183,7 +183,7 @@ func copilotJetBrainsAt(path string, installed func() bool) *Agent {
 // user hid in the IDE's Manage Models stays hidden.
 func copilotJBWrite(path string) error {
 	if _, err := os.Stat(path); os.IsNotExist(err) {
-		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		if err := appdir.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			return err
 		}
 		if err := os.WriteFile(path, []byte("{}\n"), 0o600); err != nil {

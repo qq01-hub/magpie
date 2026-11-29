@@ -61,6 +61,7 @@ import (
 
 	"github.com/tidwall/jsonc"
 	"github.com/yetone/magpie/internal/agent"
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/settings"
 )
@@ -271,7 +272,7 @@ func (l *Library) putRouter(t *Target, routed map[string]bool, a *Applied, res *
 				return nil
 			}
 		}
-		if err := os.MkdirAll(t.Skills, 0o755); err != nil {
+		if err := appdir.MkdirAll(t.Skills, 0o755); err != nil {
 			res.fail(id, "skill:"+RouterSkill, err)
 			return nil
 		}
@@ -453,7 +454,7 @@ func (l *Library) routerAllow(t *Target, want []string, a *Applied, res *Result)
 func writeRouter(t *Target, dir string, routed map[string]bool) (bool, map[string]string, int, error) {
 	names := slices.Sorted(maps.Keys(routed))
 	links := filepath.Join(dir, ".skills")
-	if err := os.MkdirAll(links, 0o755); err != nil {
+	if err := appdir.MkdirAll(links, 0o755); err != nil {
 		return false, nil, 0, err
 	}
 	entryDir := filepath.Join(realDir(t.Skills), RouterSkill, ".skills")
@@ -813,7 +814,7 @@ func writeIfNot(p, s string) (bool, error) {
 	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return false, err
 	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+	if err := appdir.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return false, err
 	}
 	tmp := p + ".tmp"

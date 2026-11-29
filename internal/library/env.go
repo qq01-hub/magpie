@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"github.com/pelletier/go-toml/v2"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/jsonc"
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/lazyre"
 )
@@ -182,7 +182,7 @@ func writeEnv(id, path string, set map[string]string, del []string) error {
 	if id == "pi" {
 		return writePiEnv(path, set, del)
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := appdir.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
 	if id == "claude" {

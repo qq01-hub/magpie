@@ -575,7 +575,7 @@ func ombWire(path, dir, gw string) error {
 		return err
 	}
 	fleet[magpieID] = b
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := appdir.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
 	if err := edit.SetJSON(path, edit.KV{Path: "instances", Value: fleet}); err != nil {

@@ -39,6 +39,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/tidwall/gjson"
 
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 )
 
@@ -177,7 +178,7 @@ func miniqAt(at place) *Agent {
 	// where there is none: it holds keys, and miniQ writes it 0600
 	write := func(v any) error {
 		if !isFile(path) {
-			if err := os.MkdirAll(dir, 0o755); err != nil {
+			if err := appdir.MkdirAll(dir, 0o755); err != nil {
 				return err
 			}
 			if f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600); err == nil {

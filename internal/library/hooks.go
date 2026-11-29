@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -17,6 +16,7 @@ import (
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/jsonc"
 	"github.com/yetone/magpie/internal/agent"
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/lazyre"
 )
@@ -979,7 +979,7 @@ func (w *hookWrite) run() (recs []HookEntry, changed, ok bool) {
 			failAll(err)
 			return nil, false, false
 		}
-		err := os.MkdirAll(filepath.Dir(sp.path), 0o755)
+		err := appdir.MkdirAll(filepath.Dir(sp.path), 0o755)
 		if err == nil {
 			var drops, adds [][]byte
 			// the dropped blocks: the entry text each index in lists holds
@@ -1084,7 +1084,7 @@ func (w *hookWrite) run() (recs []HookEntry, changed, ok bool) {
 		}
 	}
 	if err == nil {
-		err = os.MkdirAll(filepath.Dir(sp.path), 0o755)
+		err = appdir.MkdirAll(filepath.Dir(sp.path), 0o755)
 	}
 	if err == nil {
 		err = edit.WriteAtomic(sp.path, out)

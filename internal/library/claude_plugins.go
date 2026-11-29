@@ -13,6 +13,7 @@ import (
 
 	"github.com/tidwall/gjson"
 
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/lazyre"
 )
@@ -225,7 +226,7 @@ func putClaudePlugins(cp *ClaudePlugins, kept *backups) error {
 	if err := kept.keep("claude", p); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+	if err := appdir.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return err
 	}
 	return edit.WriteAtomic(p, out)

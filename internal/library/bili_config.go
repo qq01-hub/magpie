@@ -185,7 +185,7 @@ func putBili(text string, kept *backups) (bool, error) {
 		if err := kept.keep("billion-context", p); err != nil {
 			return false, err
 		}
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		if err := appdir.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			return false, err
 		}
 		if err := edit.WriteAtomic(p, []byte(text)); err != nil {
@@ -215,7 +215,7 @@ func biliKey() error {
 	if have[biliRecipe] == want {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+	if err := appdir.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return err
 	}
 	lock, err := os.OpenFile(p+".lock", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
@@ -559,7 +559,7 @@ func setBiliSettings(p string, c BiliChange) (string, error) {
 		}
 	}
 	if !bytes.Equal(out, []byte(text)) {
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		if err := appdir.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			return "", err
 		}
 		if err := edit.WriteAtomic(p, out); err != nil {

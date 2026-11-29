@@ -458,7 +458,7 @@ func dshMakeDesktop(dir string) error { return dshMakeProfile(dshDesktopFile(dir
 // dsh's template; dsh's initProfile adds the profile's other files beside
 // it on its first boot and keeps it.
 func dshMakeProfile(f string) error {
-	if err := os.MkdirAll(filepath.Dir(f), 0o700); err != nil {
+	if err := appdir.MkdirAll(filepath.Dir(f), 0o700); err != nil {
 		return err
 	}
 	if _, err := os.Stat(f); err == nil {
@@ -1557,7 +1557,7 @@ func dshCredsPut(creds, dir, gw string, take bool, raw []byte) error {
 		stash(map[string]string{dshStashKey(creds, dshKeyRef): v})
 	}
 	if len(bytes.TrimSpace(raw)) == 0 {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
+		if err := appdir.MkdirAll(dir, 0o755); err != nil {
 			return err
 		}
 		if err := os.WriteFile(creds, []byte("version: 1\n"), 0o600); err != nil {
@@ -1623,7 +1623,7 @@ func dshSettingsRoute(dir string, on bool, models []catalog.Model, gw string) er
 		if err := dshKeepImported(dir); err != nil {
 			return err
 		}
-		if err := os.MkdirAll(dir, 0o755); err != nil {
+		if err := appdir.MkdirAll(dir, 0o755); err != nil {
 			return err
 		}
 		if raw == nil { // dsh keeps its settings owner-only too

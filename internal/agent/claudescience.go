@@ -257,7 +257,7 @@ func (h *scienceHost) wired() bool { _, ok := h.readMark(); return ok }
 
 func (h *scienceHost) writeMark(m scienceMark) error {
 	b, _ := json.Marshal(m)
-	if err := os.MkdirAll(filepath.Dir(h.mark()), 0o700); err != nil {
+	if err := appdir.MkdirAll(filepath.Dir(h.mark()), 0o700); err != nil {
 		return err
 	}
 	return os.WriteFile(h.mark(), b, 0o600)

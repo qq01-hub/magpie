@@ -12,6 +12,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/lazyre"
 )
@@ -184,7 +185,7 @@ func writeGooseProvider(path string, at place) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := appdir.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
 	return edit.WriteAtomic(path, append(b, '\n'))

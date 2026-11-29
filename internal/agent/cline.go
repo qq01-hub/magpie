@@ -46,6 +46,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 )
 
@@ -444,7 +445,7 @@ const providersEmpty = `{"version":1,"modes":{},"providers":{}}`
 // private, made from empty when there is none.
 func clineWrite(path, empty string, kvs ...edit.KV) error {
 	if _, err := os.Stat(path); os.IsNotExist(err) {
-		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		if err := appdir.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			return err
 		}
 		if err := os.WriteFile(path, []byte(empty+"\n"), 0o600); err != nil {

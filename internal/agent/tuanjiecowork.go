@@ -38,6 +38,7 @@ import (
 
 	"github.com/tidwall/gjson"
 
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 )
 
@@ -144,7 +145,7 @@ func tuanjieCoworkAt(at place) *Agent {
 		ps := append(rest(c, coworkProviders, "id"), merged(p, pv))
 		ms := append(rest(c, coworkModels, "providerId"), merged(m, mv))
 		if !isFile(path) {
-			if err := os.MkdirAll(dir, 0o755); err != nil {
+			if err := appdir.MkdirAll(dir, 0o755); err != nil {
 				return err
 			}
 			// it holds keys, as Cowork's own does

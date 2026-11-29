@@ -370,7 +370,7 @@ func syncOwnFiles(t *Target, noun string, had []SubagentFile, want []ownFile, b 
 			res.fail(id, noun+":"+name, err)
 			return false
 		}
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		if err := appdir.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			res.fail(id, noun+":"+name, err)
 			return false
 		}

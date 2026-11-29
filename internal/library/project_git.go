@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 )
 
@@ -192,7 +193,7 @@ func (p *Project) writeExclude(g gitWhere, entries []string) error {
 	if out == string(b) {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+	if err := appdir.MkdirAll(filepath.Dir(f), 0o755); err != nil {
 		return err
 	}
 	return edit.WriteAtomic(f, []byte(out))

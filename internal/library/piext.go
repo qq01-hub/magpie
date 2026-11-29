@@ -18,6 +18,7 @@ import (
 	"github.com/tidwall/jsonc"
 
 	"github.com/yetone/magpie/internal/agent"
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 )
 
@@ -934,7 +935,7 @@ func CopyPi(from, to, ext, pkg string) (*PiCopied, error) {
 	if _, err := os.Lstat(at); err == nil {
 		return nil, fmt.Errorf("%s has an extension named %s already", piLabel(dst), name)
 	}
-	if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
+	if err := appdir.MkdirAll(filepath.Dir(at), 0o755); err != nil {
 		return nil, err
 	}
 	if err := piCopyTree(src.open(x.src), at); err != nil {
@@ -973,7 +974,7 @@ func piCopyPackage(src, dst piPlace, ss, ds piConf, source string) (*PiCopied, e
 	if err := newBackups().keep(dst.a.ID, dst.settingsPath()); err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(dst.dir, 0o755); err != nil {
+	if err := appdir.MkdirAll(dst.dir, 0o755); err != nil {
 		return nil, err
 	}
 	if err := edit.SetJSON(dst.settingsPath(), edit.KV{Path: "packages", Value: next}); err != nil {
@@ -1016,13 +1017,13 @@ func piCopyTree(from, to string) error {
 		rel, _ := filepath.Rel(from, p)
 		dst := filepath.Join(to, rel)
 		if p == from {
-			return os.MkdirAll(dst, 0o755)
+			return appdir.MkdirAll(dst, 0o755)
 		}
 		if d.IsDir() {
 			if d.Name() == "node_modules" || d.Name() == ".git" {
 				return filepath.SkipDir
 			}
-			return os.MkdirAll(dst, 0o755)
+			return appdir.MkdirAll(dst, 0o755)
 		}
 		if !d.Type().IsRegular() {
 			return nil

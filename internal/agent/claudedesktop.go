@@ -44,6 +44,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/desktopdir"
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/gateway"
@@ -693,7 +694,7 @@ func desktopOn(p desktopPaths) error {
 	// settings in it (the user's, from its window) kept, and those it had
 	// when switched off put back (#2035)
 	if b, _ := edit.Read(p.prof); len(bytes.TrimSpace(b)) == 0 {
-		if err := os.MkdirAll(p.library, 0o755); err != nil {
+		if err := appdir.MkdirAll(p.library, 0o755); err != nil {
 			return err
 		}
 		was := []byte("{}\n")
@@ -1016,7 +1017,7 @@ func desktopCarryLocale(p desktopPaths) {
 	if _, has := edit.GetJSON(p.app3p, "locale"); has {
 		return
 	}
-	if err := os.MkdirAll(p.dir3p, 0o755); err != nil {
+	if err := appdir.MkdirAll(p.dir3p, 0o755); err != nil {
 		return
 	}
 	if edit.SetJSON(p.app3p, edit.KV{Path: "locale", Value: loc}) == nil {

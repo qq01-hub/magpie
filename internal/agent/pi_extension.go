@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/provider"
@@ -116,7 +117,7 @@ func piExtensionSynced(dir, modelsPath, baseURL, key string) error {
 	if string(cur) == want {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := appdir.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
 	return edit.WriteAtomic(path, []byte(want))

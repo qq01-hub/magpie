@@ -55,7 +55,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -545,7 +544,7 @@ func obsCopilotPatch(path string, raw []byte, set []edit.KV, del []string) error
 	if err != nil {
 		return fmt.Errorf("%s: %w", path, err)
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := appdir.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
 	return edit.WriteAtomic(path, out)
