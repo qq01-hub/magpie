@@ -260,7 +260,7 @@ func (s *Server) serveRetrieval(w http.ResponseWriter, r *http.Request, path, op
 		// (Gemini's speech, speech_gemini.go)
 		var nat *vendorAsk
 		if nr, ok := req.(nativeRetrieval); ok {
-			nat, msg = nr.nativeAt(c.p, c.model)
+			nat, msg = nr.nativeAt(c.p, c.p.OwnModelID(c.model))
 		}
 		if msg == "" && nat == nil {
 			if base == "" {
@@ -282,7 +282,7 @@ func (s *Server) serveRetrieval(w http.ResponseWriter, r *http.Request, path, op
 			s.record(call)
 			return
 		}
-		out, ctype, err := req.forModel(c.model)
+		out, ctype, err := req.forModel(c.p.OwnModelID(c.model))
 		if nat != nil {
 			out, ctype = nat.body, "application/json"
 		}
