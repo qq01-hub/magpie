@@ -13,6 +13,21 @@ Plugin ownership of the deprecated built-in subscriptions is in
 [Provider and plugin ownership](provider-plugins.md). How the gateway orders
 keys and accounts per request is in [Gateway routing and fallback](gateway-routing.md).
 
+The local CLI's `provider account-concurrency`, `account-cap` (including
+per-window shares and amounts) and `account-models` list plugin accounts
+with their existing non-secret `AccountIDs` ID beside the old display name
+and accept that ID without case. The old names and aliases still work;
+a selector matching different accounts' IDs, names or aliases is refused
+before any settings are written. Unknown plugin selectors are refused
+without echoing the input. The CLI resolves the selection to the
+existing canonical account reference, so the persisted settings and
+gateway account authorization keep their existing meaning. Key suffixes
+and a plugin's raw credentials are not additional selectors
+([`account_settings_cli.go`](../../internal/cli/account_settings_cli.go),
+`TestPluginAccountSettingsListIDs`, `TestPluginAccountSettingsByID`,
+`TestPluginAccountSettingsAmbiguousID`, `TestPluginAccountSettingsAmbiguousAliasID`,
+`TestPluginAccountSettingsUnknownSelectorHidesCredential`)
+
 ## Responsibilities and sources of truth
 
 | Part | Responsibility | Source |
