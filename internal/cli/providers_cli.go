@@ -2001,28 +2001,34 @@ func accountModelsCmd(rest []string) error {
 	if err != nil {
 		return err
 	}
+	ref := ""
+	if len(rest) > 1 {
+		if ref, err = pluginAccountSettingRef(*p, rest[1]); err != nil {
+			return err
+		}
+	}
 	if len(rest) > 2 {
 		ms := rest[2:]
 		if len(ms) == 1 && (ms[0] == "all" || ms[0] == "-") {
 			ms = nil
 		}
-		if err := provider.SetAccountModels(p.ID, rest[1], ms); err != nil {
+		if err := provider.SetAccountModels(p.ID, ref, ms); err != nil {
 			return err
 		}
 	}
 	refs := p.AccountRefs()
 	if len(rest) > 1 {
-		ref, _, err := provider.AccountModelsOf(p.ID, rest[1])
+		r, _, err := provider.AccountModelsOf(p.ID, ref)
 		if err != nil {
 			return err
 		}
-		refs = []string{ref}
+		refs = []string{r}
 	}
 	if len(refs) == 0 {
 		fmt.Println(muted.Render(p.Name + " has no account or key"))
 		return nil
 	}
-	label := map[string]string{}
+	label := pluginAccountSettingLabels(*p)
 	for _, k := range p.KeyList() {
 		if k.Name != "" {
 			label[k.ID] = k.Name + " " + muted.Render(k.Masked+" · "+k.ID)
@@ -2088,12 +2094,18 @@ func accountCapCmd(rest []string) error {
 	if !p.TakesUsageCap() {
 		return fmt.Errorf("%s has keys with no usage windows magpie reads, not subscription accounts with windows to cap", p.Name)
 	}
+	ref := ""
+	if len(rest) > 1 {
+		if ref, err = pluginAccountSettingRef(*p, rest[1]); err != nil {
+			return err
+		}
+	}
 	if amountSet {
 		n, err := parseWindowAmount(amount)
 		if err != nil {
 			return err
 		}
-		if err := provider.SetWindowAmount(p.ID, rest[1], []string{window}, n); err != nil {
+		if err := provider.SetWindowAmount(p.ID, ref, []string{window}, n); err != nil {
 			return err
 		}
 		if p, err = provider.Find(p.ID); err != nil {
@@ -2106,7 +2118,7 @@ func accountCapCmd(rest []string) error {
 			if err != nil {
 				return err
 			}
-			err = provider.SetWindowCap(p.ID, rest[1], window, cap)
+			err = provider.SetWindowCap(p.ID, ref, window, cap)
 			if err != nil {
 				return err
 			}
@@ -2115,7 +2127,7 @@ func accountCapCmd(rest []string) error {
 			if err != nil {
 				return err
 			}
-			if err := provider.SetAccountCap(p.ID, rest[1], cap); err != nil {
+			if err := provider.SetAccountCap(p.ID, ref, cap); err != nil {
 				return err
 			}
 		}
@@ -2126,7 +2138,7 @@ func accountCapCmd(rest []string) error {
 	refs := p.AccountRefs()
 	if len(rest) > 1 {
 		// by its name or the name the user gave it, as the caps are set
-		r, ok := p.AccountRefOf(rest[1])
+		r, ok := p.AccountRefOf(ref)
 		if !ok {
 			return fmt.Errorf("%s has no account %q", p.Name, rest[1])
 		}
@@ -2136,14 +2148,19 @@ func accountCapCmd(rest []string) error {
 		fmt.Println(muted.Render(p.Name + " has no account"))
 		return nil
 	}
+	label := pluginAccountSettingLabels(*p)
 	for _, r := range refs {
+		name := r
+		if l, ok := label[r]; ok {
+			name = l
+		}
 		caps := p.CapsOf(r)
 		if caps.All > 0 {
-			fmt.Printf("%s · capped at %d%% of each usage window\n", r, caps.All)
+			fmt.Printf("%s · capped at %d%% of each usage window\n", name, caps.All)
 		} else if len(caps.Windows) > 0 || len(caps.Amounts) > 0 {
-			fmt.Println(r, muted.Render("· no cap on its other windows: used to 100%"))
+			fmt.Println(name, muted.Render("· no cap on its other windows: used to 100%"))
 		} else {
-			fmt.Println(r, muted.Render("· no cap: used to 100%"))
+			fmt.Println(name, muted.Render("· no cap: used to 100%"))
 		}
 		for _, w := range slices.Sorted(maps.Keys(caps.Windows)) {
 			if c := caps.Windows[w]; c >= 100 {
@@ -2202,12 +2219,18 @@ func accountConcurrencyCmd(rest []string) error {
 	if err != nil {
 		return err
 	}
+	ref := ""
+	if len(rest) > 1 {
+		if ref, err = pluginAccountSettingRef(*p, rest[1]); err != nil {
+			return err
+		}
+	}
 	if len(rest) > 2 {
 		limit, err := provider.ParseLimit(rest[2])
 		if err != nil {
 			return err
 		}
-		if err := provider.SetAccountConcurrency(p.ID, rest[1], limit); err != nil {
+		if err := provider.SetAccountConcurrency(p.ID, ref, limit); err != nil {
 			return err
 		}
 		if p, err = provider.Find(p.ID); err != nil {
@@ -2216,17 +2239,17 @@ func accountConcurrencyCmd(rest []string) error {
 	}
 	refs := p.AccountRefs()
 	if len(rest) > 1 {
-		ref, ok := p.AccountRefOf(rest[1])
+		r, ok := p.AccountRefOf(ref)
 		if !ok {
 			return fmt.Errorf("%s has no account or key %q", p.Name, rest[1])
 		}
-		refs = []string{ref}
+		refs = []string{r}
 	}
 	if len(refs) == 0 {
 		fmt.Println(muted.Render(p.Name + " has no account or key"))
 		return nil
 	}
-	label := map[string]string{}
+	label := pluginAccountSettingLabels(*p)
 	for _, k := range p.KeyList() {
 		if k.Name != "" {
 			label[k.ID] = k.Name + " " + muted.Render(k.Masked+" · "+k.ID)
