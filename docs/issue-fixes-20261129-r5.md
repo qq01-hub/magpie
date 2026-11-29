@@ -125,3 +125,15 @@ Usage 的 Allowances 标题行现在会随内容换行，高度跟着增加，Ca
 独立分支 12 个测试、含子项 56 个通过，Windows、Linux 的 gateway 包 vet 通过，整合后复跑 11 个测试、含子项 39 个通过，无失败或跳过，未运行全仓测试或真实供应商、插件 Host
 
 [独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8184-provider-error-prefix) · `96f0b2cea03c0e72086d88a1d0f7723c46d7618c`
+
+### [#8181 Windows 测试误认出本机安装的 DeepSeek Harness](https://github.com/yetone/magpie/issues/8181)
+
+Windows 桌面应用的注册表发现现在遵守测试隔离标记，测试里删掉假的 dsh 后，不会再从真实注册表找到本机安装，正常运行时仍沿用原来的发现方式
+
+新增测试提供假的注册表安装目录和版本，旧代码会把两者读出来，修复后返回空且根本不调用读取器，本机原来的 Library 测试也确实在 `dsh is still an agent here` 处失败，修复后能继续执行
+
+继续验证时还查出第二个独立问题：Go 1.26 的 `t.TempDir` 读取 `GOTMPDIR`，Library 测试只改了另外三个临时目录变量，导致假 MCP 子进程被严格的 HOME 检查拒绝，已另作一笔提交把四个变量指向同一个 D 盘临时目录，隔离检查未放宽
+
+独立分支和整合分支各跑了 5 个测试、含子项 11 个，注册表隔离、三个远端 Agent 场景和 stdio 子进程全部通过，无失败或跳过，Windows、Linux 的 agent/library 包 vet 通过，未跑全仓、race 或真实客户端，也未写真实注册表
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8181-windows-app-sandbox) · `323b5d5f903cce44741b87423a68f14c5b760a3a`
