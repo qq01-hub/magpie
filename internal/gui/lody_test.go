@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/yetone/magpie/internal/agent"
+	"github.com/yetone/magpie/internal/provider"
 )
 
 // installedApp puts app, with bundle id id, in home's Applications: on a
@@ -57,6 +58,7 @@ func TestImportLinkNothingOpens(t *testing.T) {
 		{agent.CindyLink("http://127.0.0.1:3425"), "Cindy", `C:\gone\Cindy.exe`},
 		{agent.AionUiScheme + "a=1", "AionUi", ""},
 		{agent.CherryStudioLink("http://127.0.0.1:3425"), "Cherry Studio", ""},
+		{agent.PiBotLinkFor("http://127.0.0.1:3425", []string{"a/m"}), "Pi Bot", ""},
 		{agent.LodyLink("http://127.0.0.1:3425"), "Lody", ""},
 	} {
 		appLink = func(link string, open func(string) error) error {
@@ -358,6 +360,72 @@ func TestCherryStudioImportRow(t *testing.T) {
 		if link == row.Import {
 			if w.opened != link {
 				t.Fatal("Cherry Studio's link was not handed to the desktop")
+			}
+		} else if w.opened != "" {
+			t.Fatalf("opened unrelated URL %s", w.opened)
+		}
+	}
+}
+
+// Pi Bot's row is its provider import link, opened as it is and no other
+// pibot:// link; with Pi Bot's data folder and no database yet it says not
+// added, and with an unreadable database it says nothing.
+func TestPiBotImportRow(t *testing.T) {
+	home := sandboxHome(t)
+	installedApp(t, home, "Pi Bot.app", "app.pibot.desktop")
+	if err := provider.Save(provider.Provider{
+		ID: "p", Name: "P", Key: "kp", Models: []string{"m1"}, Chat: "http://127.0.0.1:1/v1",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var dir string
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+		cfg, err := os.UserConfigDir()
+		if err != nil {
+			t.Fatal(err)
+		}
+		dir = filepath.Join(cfg, "Pi Bot")
+	} else {
+		data := filepath.Join(home, ".local", "share")
+		t.Setenv("XDG_DATA_HOME", data)
+		dir = filepath.Join(data, "pi-bot")
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "gui-instance"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	find := func() *agentJSON {
+		s := state()
+		for i := range s.Agents {
+			if s.Agents[i].ID == "pibot" {
+				return &s.Agents[i]
+			}
+		}
+		return nil
+	}
+	row := find()
+	if row == nil || !strings.HasPrefix(row.Import, agent.PiBotScheme) || !strings.Contains(row.Import, "name=Magpie") || !strings.Contains(row.Import, "model=p%2Fm1") {
+		t.Fatalf("Pi Bot's row: %+v", row)
+	}
+	if row.Added == nil || *row.Added {
+		t.Fatalf("Pi Bot with no database: %+v, want added false", row.Added)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "pibot.db"), []byte("not a database"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := json.Marshal(find()); strings.Contains(string(b), `"added"`) {
+		t.Fatalf("an unreadable database says added: %s", b)
+	}
+	linksOpen(t)
+	w := &importWindows{}
+	mux := http.NewServeMux()
+	providerRoutes(mux, w)
+	for _, link := range []string{row.Import, "pibot://other?x=1", "pibot://provider/import-x?a=1", "pibot:provider/import?a=1"} {
+		w.opened = ""
+		body, _ := json.Marshal(map[string]string{"url": link})
+		mux.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/api/open", strings.NewReader(string(body))))
+		if link == row.Import {
+			if w.opened != link {
+				t.Fatal("Pi Bot's link was not handed to the desktop")
 			}
 		} else if w.opened != "" {
 			t.Fatalf("opened unrelated URL %s", w.opened)

@@ -44,6 +44,7 @@ var noLibrary = map[string]string{
 	"snow":              "not looked at (#5897)",
 	"aionui":            "not looked at (#5897)",
 	"cherrystudio":      "not looked at (#5897)",
+	"pibot":             "keeps its skills and MCP servers in its own SQLite database (pibot.db), never written by magpie",
 	"lody":              "not looked at (#5897)",
 	"miniq":             "not looked at (#5897)",
 	"avibe":             "not looked at (#5897)",

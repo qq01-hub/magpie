@@ -232,6 +232,7 @@ func TestPinnedGatewayKeyForEveryWriter(t *testing.T) {
 			"openpencil":   openPencilEntry(gw).APIKey,
 			"pencil":       pencilProviderJSON(gw)["apiKey"].(string),
 			"pi-desktop":   piDesktopRowFor(gw).Key,
+			"pibot":        piBotKey(PiBotLinkFor(gw, []string{"fake/m1"})),
 			"vscode":       vscodeStable.token(),
 			"vscodium":     vscodiumKind.token(),
 			"workbuddy":    buddyModel("codebuddy", "m", "m", 0, 0, false, nil)["apiKey"].(string),
@@ -272,4 +273,10 @@ func cherryKey(link string) string {
 func aionuiKey(link string) string {
 	v, _ := url.ParseQuery(strings.TrimPrefix(link, AionUiScheme))
 	return v.Get("api_key")
+}
+
+// piBotKey is the key Pi Bot's link hands it.
+func piBotKey(link string) string {
+	v, _ := url.ParseQuery(strings.TrimPrefix(link, PiBotScheme))
+	return v.Get("key")
 }

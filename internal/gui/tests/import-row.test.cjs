@@ -24,6 +24,9 @@ const aionui = (added) => ({ id: "aionui", name: "AionUi", path: "", icon: "aion
 // Cherry Studio's link as magpie makes it (agent.CherryStudioLink)
 const CHERRY_LINK = "cherrystudio://providers/api-keys?v=1&data=eyJpZCI6Im1hZ3BpZSIsImJhc2VVcmwiOiJodHRwOi8vMTI3LjAuMC4xOjM0MjUvdjEiLCJhcGlLZXkiOiJtYWdwaWUtY2hlcnJ5c3R1ZGlvIiwibmFtZSI6Im1hZ3BpZSIsInR5cGUiOiJvcGVuYWkifQ%3D%3D";
 const cherry = (added) => ({ id: "cherrystudio", name: "Cherry Studio", path: "", icon: "cherrystudio-color", import: CHERRY_LINK, added, fields: [] });
+// Pi Bot's link as magpie makes it (agent.PiBotLink)
+const PIBOT_LINK = "pibot://provider/import?chat=http%3A%2F%2F127.0.0.1%3A3425%2Fv1&model=deepseek%2Fdeepseek-v4-pro&models=deepseek%2Fdeepseek-v4-pro&name=Magpie";
+const pibot = (added) => ({ id: "pibot", name: "Pi Bot", path: "", icon: "pibot-color", import: PIBOT_LINK, added, fields: [] });
 
 async function serve(route, lang, added, ctl = {}) {
   const url = new URL(route.request().url());
@@ -32,7 +35,7 @@ async function serve(route, lang, added, ctl = {}) {
     return route.fulfill({ contentType: "text/javascript", body: `window.bootPrefs = {lang:"${lang}",theme:"light",web:false,textSize:100};` });
   }
   if (url.pathname === "/wails/runtime.js") return route.fulfill({ contentType: "text/javascript", body: "export const Window = {};" });
-  if (url.pathname === "/api/state") return json({ agents: [crush(added), cindy(added), aionui(!added), cherry(added), { id: "lody", name: "Lody", path: "", icon: "lody", import: "lody://provider/import?v=1&data=fixture", fields: [] }], profiles: [], settings: { lang, theme: "light", textSize: 100 } });
+  if (url.pathname === "/api/state") return json({ agents: [crush(added), cindy(added), aionui(!added), cherry(added), pibot(!added), { id: "lody", name: "Lody", path: "", icon: "lody", import: "lody://provider/import?v=1&data=fixture", fields: [] }], profiles: [], settings: { lang, theme: "light", textSize: 100 } });
   if (url.pathname === "/api/providers") return json({ providers: [], gateway: { running: true, window: true } });
   if (url.pathname === "/api/plugins") return json({ plugins: [] });
   // nothing here opens the app's links (agent.NoLinkHandlerError)
@@ -156,6 +159,16 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const cherryOpened = page.waitForRequest((r) => r.url().includes("/api/open"));
         await cherryRow.locator(".ag-start").click();
         assert.equal(JSON.parse((await cherryOpened).postData()).url, CHERRY_LINK);
+        // Pi Bot: the same, with its own icon and link
+        const pibotRow = page.locator('.row.agent[data-id="pibot"]');
+        await pibotRow.locator(".ag-st").waitFor();
+        assert.match(await pibotRow.locator(".ag-st-t").innerText(), new RegExp(SAID[lang][added ? 0 : 1].source.replace("Cindy", "Pi Bot")));
+        assert.equal(await pibotRow.locator(".ag-st").evaluate((e) => e.classList.contains("on")), !added);
+        assert.equal(await pibotRow.locator('.ic[data-icon="pibot-color"]').count() > 0, true, "Pi Bot's row has its icon");
+        assert.equal(await page.evaluate(async () => (await fetch("/icons/pibot-color.svg")).status), 200);
+        const pibotOpened = page.waitForRequest((r) => r.url().includes("/api/open"));
+        await pibotRow.locator(".ag-start").click();
+        assert.equal(JSON.parse((await pibotOpened).postData()).url, PIBOT_LINK);
 
         // narrow: no page scroll sideways, and every import row keeps its
         // line and button inside the window
@@ -165,7 +178,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.waitForFunction(() => document.documentElement.scrollWidth <= window.innerWidth, null, { timeout: 3000 }).catch(async () => {
           assert.fail(`sideways scroll at 420px: ${await page.evaluate(() => document.documentElement.scrollWidth)}`);
         });
-        for (const id of ["lody", "cindy", "aionui", "cherrystudio"]) {
+        for (const id of ["lody", "cindy", "aionui", "cherrystudio", "pibot"]) {
           const r = page.locator(`.row.agent[data-id="${id}"]`);
           for (const sel of [".ag-start", ".ag-st-t"]) {
             const b = await r.locator(sel).evaluate((e) => { const x = e.getBoundingClientRect(); return { left: x.left, right: x.right, width: x.width }; });
