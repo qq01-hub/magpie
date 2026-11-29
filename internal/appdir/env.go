@@ -185,3 +185,15 @@ func Gone(dir string) error {
 	}
 	return nil
 }
+
+// MkdirAll makes a folder for an agent's files, unless Gone says its
+// configured home was moved or deleted. Existing folders, default homes
+// and a named home whose parent exists keep os.MkdirAll's behavior
+func MkdirAll(dir string, perm fs.FileMode) error {
+	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
+		if err := Gone(dir); err != nil {
+			return err
+		}
+	}
+	return os.MkdirAll(dir, perm)
+}

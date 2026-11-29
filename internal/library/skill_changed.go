@@ -27,6 +27,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/yetone/magpie/internal/appdir"
 )
 
 // installedDirs are the folders installing a skill's dependencies, or
@@ -228,7 +230,7 @@ func carryInstalled(old, dir string) {
 			}
 			return nil
 		}
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err == nil {
+		if err := appdir.MkdirAll(filepath.Dir(dst), 0o755); err == nil {
 			if err := os.Rename(p, dst); err != nil {
 				log.Printf("library: %s stays with the version replaced: %v", rel, err)
 			}

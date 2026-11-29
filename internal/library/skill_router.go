@@ -58,6 +58,7 @@ import (
 	"strings"
 
 	"github.com/tidwall/jsonc"
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/settings"
 )
@@ -239,7 +240,7 @@ func (l *Library) placeRouter(t *Target, routed, slash map[string]bool, a *Appli
 	placeStubs(t, slash, at, res)
 	if !routerOurs(p) || realDir(p) != realDir(dir) {
 		unlink(p) // magpie's, to an old folder: routerWhy left a user's alone
-		if err := os.MkdirAll(t.Skills, 0o755); err != nil {
+		if err := appdir.MkdirAll(t.Skills, 0o755); err != nil {
 			res.fail(id, "skill:"+RouterSkill, err)
 			return
 		}
@@ -375,7 +376,7 @@ func writeRouter(dir, skills string, routed map[string]bool) (bool, map[string]s
 		}
 	})
 	links := filepath.Join(dir, ".skills")
-	if err := os.MkdirAll(links, 0o755); err != nil {
+	if err := appdir.MkdirAll(links, 0o755); err != nil {
 		return false, nil, 0, err
 	}
 	changed := false
@@ -715,7 +716,7 @@ func writeIfNot(p, s string) (bool, error) {
 	if old, err := os.ReadFile(p); err == nil && string(old) == s {
 		return false, nil
 	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+	if err := appdir.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return false, err
 	}
 	tmp := p + ".tmp"

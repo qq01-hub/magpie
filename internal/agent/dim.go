@@ -288,7 +288,7 @@ func writeDimState(file string, st dimState) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+	if err := appdir.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		return err
 	}
 	return edit.WriteAtomic(file, append(b, '\n'))

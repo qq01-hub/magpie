@@ -2209,7 +2209,7 @@ func crushAt(at place, path, data string) *Agent {
 		// Crush keeps API keys in its data file, so one magpie is first to
 		// make is made readable by its owner only
 		if _, err := os.Lstat(data); errors.Is(err, fs.ErrNotExist) {
-			if err := os.MkdirAll(filepath.Dir(data), 0o755); err != nil {
+			if err := appdir.MkdirAll(filepath.Dir(data), 0o755); err != nil {
 				return err
 			}
 			if err := os.WriteFile(data, []byte("{}\n"), 0o600); err != nil {

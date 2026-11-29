@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"slices"
 	"time"
+
+	"github.com/yetone/magpie/internal/appdir"
 )
 
 // HandOverSkills gives skills kept in ~/.agents/skills to the library to
@@ -273,7 +275,7 @@ func HandBackSkill(name string) (*Result, error) {
 		} else if !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
-		if err := os.MkdirAll(sharedSkillsDir(), 0o755); err != nil {
+		if err := appdir.MkdirAll(sharedSkillsDir(), 0o755); err != nil {
 			return err
 		}
 		if err := os.Rename(lib, p); err != nil {

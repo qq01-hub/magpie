@@ -20,6 +20,8 @@ import (
 	"path/filepath"
 	"slices"
 	"time"
+
+	"github.com/yetone/magpie/internal/appdir"
 )
 
 // blocked is whether the copy at p is one takeEdits couldn't scan. With
@@ -258,7 +260,7 @@ func mirrorDir(from, to string) error {
 			if fi, err := os.Lstat(dst); err == nil && !fi.IsDir() {
 				os.Remove(dst)
 			}
-			return os.MkdirAll(dst, 0o755)
+			return appdir.MkdirAll(dst, 0o755)
 		case d.Type()&fs.ModeSymlink != 0:
 			t, err := os.Readlink(p)
 			if err != nil {

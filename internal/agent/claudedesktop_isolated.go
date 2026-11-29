@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/desktopdir"
 	"github.com/yetone/magpie/internal/desktopiso"
 	"github.com/yetone/magpie/internal/proc"
@@ -175,7 +176,7 @@ func desktopClaudeSync(home string) {
 // is left as it is.
 func desktopIsoClaudeMake(home string) error {
 	dir := desktopIsolatedClaudeDir(home)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := appdir.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
 	f := filepath.Join(dir, "settings.json")
@@ -295,7 +296,7 @@ func SetDesktopIsolated(home string, on bool) (string, error) {
 		if err := desktopIsoClaudeDefault(iso); err != nil {
 			return "", err
 		}
-		if err := os.MkdirAll(iso.dir3p, 0o755); err != nil {
+		if err := appdir.MkdirAll(iso.dir3p, 0o755); err != nil {
 			return "", err
 		}
 		if desktopIsolatedClaudeOn() {

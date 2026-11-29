@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 )
 
@@ -183,7 +184,7 @@ func (l *Library) writeSubagentFiles() {
 			}
 		}
 		body := ownSubagentFile(s)
-		if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+		if err := appdir.MkdirAll(filepath.Dir(f), 0o755); err != nil {
 			log.Printf("library: subagent %s's file: %v", s.Name, err)
 			continue
 		}

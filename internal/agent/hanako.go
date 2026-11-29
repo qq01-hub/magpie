@@ -341,7 +341,7 @@ func hanakoSave(dir string, p hanakoProviderEntry) error {
 	if len(bytes.TrimSpace(raw)) == 0 {
 		// it holds keys: only its owner reads it, and a catalog without
 		// its version is one OpenHanako refuses
-		if err := os.MkdirAll(dir, 0o700); err != nil {
+		if err := appdir.MkdirAll(dir, 0o700); err != nil {
 			return err
 		}
 		if err := os.WriteFile(path, []byte("{\n  \"catalogVersion\": 2,\n  \"providers\": {}\n}\n"), 0o600); err != nil {

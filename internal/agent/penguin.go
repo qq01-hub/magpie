@@ -49,6 +49,7 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/edit"
 )
@@ -132,7 +133,7 @@ func penguinIn(at place) *Agent {
 		// Penguin keeps its config private (it holds API keys), so a file
 		// magpie starts is made the same way.
 		if _, err := os.Stat(path); os.IsNotExist(err) {
-			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			if err := appdir.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 				return err
 			}
 			if err := os.WriteFile(path, nil, 0o600); err != nil {

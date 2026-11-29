@@ -25,6 +25,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/yetone/magpie/internal/agent"
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/lazyre"
 	"github.com/yetone/magpie/internal/source"
 	"gopkg.in/yaml.v3"
@@ -313,7 +314,7 @@ func ours(p, name string) bool {
 }
 
 func link(p, name string) error {
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+	if err := appdir.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return err
 	}
 	err := dirLink(skillDir(name), p)
@@ -358,7 +359,7 @@ func markedHash(p string) (string, bool) {
 // so the agent never finds half of one.
 func copyIn(p, name string) error {
 	lib := skillDir(name)
-	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+	if err := appdir.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return err
 	}
 	// an old copy a previous swap couldn't remove is tried again
@@ -2933,7 +2934,7 @@ func putBack(s *Skill) (bool, error) {
 		if err != nil || !free {
 			return false, err
 		}
-		if err := os.MkdirAll(filepath.Dir(h.Dir), 0o755); err != nil {
+		if err := appdir.MkdirAll(filepath.Dir(h.Dir), 0o755); err != nil {
 			return false, err
 		}
 		var left *leftBehind
@@ -2951,7 +2952,9 @@ func putBack(s *Skill) (bool, error) {
 		if free, err := clear(e.Path); err != nil || !free {
 			continue // the user's own there now: left as it is
 		}
-		os.MkdirAll(filepath.Dir(e.Path), 0o755)
+		if err := appdir.MkdirAll(filepath.Dir(e.Path), 0o755); err != nil {
+			continue
+		}
 		switch {
 		case e.Link != "":
 			to := e.Link
@@ -3103,7 +3106,7 @@ func copyDir(from, to string) error {
 			if d.Name() == ".git" && p != from {
 				return filepath.SkipDir
 			}
-			return os.MkdirAll(dst, 0o755)
+			return appdir.MkdirAll(dst, 0o755)
 		}
 		if d.Type()&fs.ModeSymlink != 0 {
 			if t, err := os.Readlink(p); err == nil {

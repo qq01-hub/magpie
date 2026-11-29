@@ -8,6 +8,34 @@ supported agent: where its config lives, which fields matter and which
 values to offer. It also records what magpie set, so a later change made by
 something else shows up as drift.
 
+## Missing configured folders
+
+An agent home named by a path variable in `agentenv.Vars` is not recreated
+when both that home and its parent have disappeared (`appdir.Gone`, #4634)
+This protects a moved or deleted data tree while allowing first use of a
+named home whose parent exists, and creation of default homes as before
+
+Writers that prepare a private config file, a profile or another agent
+folder use [`appdir.MkdirAll`](../../internal/appdir/env.go), as does
+[`edit.writeFile`](../../internal/edit/file.go), so preparing the directory
+before the atomic write cannot bypass the check
+The returned `GoneError` names the variable and the folder the user must
+create or correct
+Library writers use the same helper for skill links and copies, hooks,
+subagents, command stubs, environment files and project directories
+Pi package installation checks its agent directory before either writing
+the pending package entry or invoking Pi's CLI
+Magpie's own caches, download staging folders and backups keep their own
+directory creation paths
+
+`TestPrivateWritersLeaveGoneAgentFolders` and
+`TestLibraryWritersLeaveGoneAgentFolders` exercise local file consumers
+with deleted configured roots and with their parents present
+`TestPiPackageInstallLeavesGoneAgentFolders` checks both package install
+paths, with a local fake standing for Pi's CLI
+`TestWriteNeverMakesANamedFolderAgain` retains the atomic writer's default
+folder boundary
+
 ## Responsibilities and sources of truth
 
 | Part | Responsibility | Source |

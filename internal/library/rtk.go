@@ -1081,7 +1081,7 @@ func rtkInstall(bin string, a *agent.Agent) error {
 	if _, err := agent.WSLOpen(a, sp.dir(a)); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(sp.dir(a), 0o755); err != nil {
+	if err := appdir.MkdirAll(sp.dir(a), 0o755); err != nil {
 		return err
 	}
 	if a.WSL != "" {

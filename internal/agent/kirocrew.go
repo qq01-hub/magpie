@@ -431,7 +431,7 @@ func kiroCrew(home string) *Agent {
 			kvs = append(kvs, edit.KV{Path: kiroCrewMember, Value: h.id})
 			w.Member = h.id
 		}
-		if err := os.MkdirAll(dir, 0o700); err != nil {
+		if err := appdir.MkdirAll(dir, 0o700); err != nil {
 			return err
 		}
 		if err := edit.SetJSON(path, kvs...); err != nil {

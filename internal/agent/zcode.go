@@ -693,7 +693,7 @@ func zcodeRules(path string, on, keep bool) error {
 	}
 	if b == nil {
 		// ZCode keeps it private
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		if err := appdir.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			return err
 		}
 		if err := os.WriteFile(path, nil, 0o600); err != nil {

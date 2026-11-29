@@ -63,6 +63,7 @@ import (
 
 	"github.com/tidwall/gjson"
 
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/edit"
 )
@@ -338,7 +339,7 @@ func qwenpawAt(at place, work string, p qwenpawProfile) *Agent {
 		if out == nil {
 			return nil
 		}
-		if err := os.MkdirAll(filepath.Dir(prov), 0o700); err != nil {
+		if err := appdir.MkdirAll(filepath.Dir(prov), 0o700); err != nil {
 			return err
 		}
 		if err := edit.WriteAtomic(prov, out); err != nil {

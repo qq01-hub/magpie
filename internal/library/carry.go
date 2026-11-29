@@ -13,6 +13,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/yetone/magpie/internal/appdir"
 )
 
 // Bundle is the library as a backup carries it to another computer: the
@@ -939,12 +941,12 @@ func sameFiles(have, c *CarriedSkill) bool {
 
 // writeSkill writes a carried skill's files into a new folder.
 func writeSkill(dir string, s *CarriedSkill) error {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := appdir.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 	for _, rel := range slices.Sorted(maps.Keys(s.Files)) {
 		p := filepath.Join(dir, filepath.FromSlash(rel))
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		if err := appdir.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			return err
 		}
 		mode := fs.FileMode(0o644)
@@ -972,7 +974,7 @@ func keepLeft(dir, here string, s *CarriedSkill) error {
 			continue
 		}
 		to := filepath.Join(dir, filepath.FromSlash(rel))
-		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+		if err := appdir.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 			return err
 		}
 		in, err := os.Open(from)

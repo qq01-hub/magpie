@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 )
 
@@ -106,7 +107,7 @@ func writePiEnv(path string, set map[string]string, del []string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := appdir.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
 	return edit.WriteAtomic(path, []byte(piEnvHead+piEnvLine+string(data)+";\n"+piEnvBody))

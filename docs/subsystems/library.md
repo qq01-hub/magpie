@@ -13,6 +13,11 @@ and billion-context's plugin, which folds a long session's older turns into
 summaries the model can open again, and lists, switches and copies each
 Pi's extensions and packages.
 
+Library directory creation follows the same
+[missing configured folder rule](agent-wiring.md#missing-configured-folders)
+as agent config writes, including links and copies made before an atomic
+file write (#4634)
+
 ## Responsibilities and sources of truth
 
 | Part | Responsibility | Source |

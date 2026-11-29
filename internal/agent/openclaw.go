@@ -54,6 +54,7 @@ import (
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/jsonc"
 
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/capre"
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/filememo"
@@ -261,7 +262,7 @@ func openClawAt(at place) *Agent {
 		if raw == nil {
 			// OpenClaw keeps its folder to its user (io.write.ts), and the
 			// file holds keys
-			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			if err := appdir.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 				return err
 			}
 			if err := os.WriteFile(path, nil, 0o600); err != nil {
