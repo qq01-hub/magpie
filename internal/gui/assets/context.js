@@ -1169,6 +1169,7 @@
 
   // ---------- tuned for you: the settings that would have spent the fewest tokens ----------
 
+  const FEW = "Not enough calls in this range to tune on";
   let tuneData = null, tuneJSON = "", tuneRead = 0, tuneBusy = "";
   // whether the last draw showed the history and the advice: what was on
   // the pane already doesn't play its entrance again when the pane is
@@ -1324,7 +1325,7 @@
 
     const why = el("p", "ctx-tune-why");
     const f = r.facts || {};
-    if (a.few) why.textContent = t("Not enough calls in this range to tune on");
+    if (a.few) why.textContent = t(FEW);
     else if (a.compact) {
       why.textContent = f.compacts
         ? t("Your conversations grow {growth} a call; a compaction leaves {after}, and reading back what it dropped costs {rework}. {n} compactions in the range.", { growth: fmtK(f.growth), after: fmtK(f.after), rework: fmtK(f.rework), n: f.compacts })
@@ -1470,15 +1471,19 @@
     const who = el("div", "ctx-who");
     who.append(agentIcon(ag.agent), el("b", "", agentLabel(ag.agent)));
     const name = el("div", "ctx-who-box");
-    name.append(who, el("div", "ctx-who-sub", count(ag.calls, "1 call", "{n} calls")));
+    name.append(who);
+    if (ag.calls) name.append(el("div", "ctx-who-sub", count(ag.calls, "1 call", "{n} calls")));
     head.append(name, el("span", "grow"));
-    const total = ag.advice.reduce((s, a) => { const r = a.compact || a.ttl || {}; return s + Math.max(0, r.cost - r.low || 0); }, 0);
-    const all = ag.advice.reduce((s, a) => s + ((a.compact || a.ttl)?.cost || 0), 0);
+    let total = 0, all = 0;
+    card.append(head);
+    for (const a of ag.advice) {
+      const r = a.compact || a.ttl || {};
+      total += Math.max(0, r.cost - r.low || 0), all += r.cost || 0;
+      card.append(adviceRow(ag.agent, a));
+    }
     // a share that rounds to nothing is no promise
     if (all > 0 && total / all >= 0.01) head.append(el("span", "ctx-tune-total", t("Up to {pct} fewer", { pct: pct(total / all) })));
-    card.append(head);
-    for (const a of ag.advice) card.append(adviceRow(ag.agent, a));
-    if (!ag.advice.length) card.append(el("p", "usage-note", t("Not enough calls in this range to tune on")));
+    if (!ag.advice.length) card.append(el("p", "usage-note", t(FEW)));
     return card;
   }
 
@@ -1493,14 +1498,13 @@
       pane.append(el("p", "usage-note", t("Working it out from your sessions…")));
       return;
     }
-    const shown = tuneData.agents.filter((a) => a.advice.length);
-    if (!shown.length) {
-      pane.append(el("p", "usage-note", t("Not enough calls in this range to tune on")));
-      return;
-    }
+    // The state lists detected agents; calls and a leftover config folder
+    // cannot say whether an agent is still available here (#8114)
+    const shown = state.agents.flatMap(({ id: agent }) => /^(claude|codex)$/.test(agent)
+      ? [tuneData.agents.find((a) => a.agent === agent) || { agent, advice: [] }] : []);
     const grid = el("div", "ctx-agents ctx-tunes");
     for (const a of shown) grid.append(tuneCard(a));
-    pane.append(grid);
+    pane.append(shown.length ? grid : el("p", "usage-note", t(FEW)));
   }
 
   // what this page can draw: another version's reply can hold other rows
@@ -1531,8 +1535,9 @@
     pane.replaceChildren();
     pane.classList.toggle("still", ctxDrawn && !!ctxData);
     pane.classList.toggle("tune-still", tuneDrawn && !!tuneData);
-    ctxDrawn = !!ctxData, tuneDrawn = !!tuneData;
+    ctxDrawn = !!ctxData;
     renderTune(pane);
+    tuneDrawn = !!pane.querySelector(".ctx-tune-chart");
     if (!ctxData) {
       pane.append(el("p", "usage-note", t("Reading the routing history…")));
       return;

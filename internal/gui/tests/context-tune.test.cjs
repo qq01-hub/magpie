@@ -16,7 +16,7 @@ const path = require("node:path");
 const { test } = require("node:test");
 const { chromium, webkit } = require("playwright");
 
-const assets = path.resolve(__dirname, "../assets");
+const assets = path.resolve(process.env.MAGPIE_ASSETS || path.resolve(__dirname, "../assets"));
 const curve = (lo, hi, best) => {
   const pts = [];
   for (let v = lo; v <= hi; v += 10000) pts.push({ value: v, cost: 1e9 + Math.abs(v - best) * 3000, compacts: Math.round(9e6 / v) });
@@ -89,6 +89,67 @@ const caveat = {
 const heading = { en: "Tuned for you", zh: "为你调优", "zh-TW": "為你調校", ja: "あなた向けの調整", de: "Für dich abgestimmt" };
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
+  test(`${engine}: tuning cards belong to locally detected agents, not old calls`, async (t) => {
+    const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
+    t.after(() => browser.close());
+    for (const lang of Object.keys(heading)) {
+      await t.test(lang, async () => {
+        const ctx = await browser.newContext({ viewport: { width: 420, height: 760 }, reducedMotion: "reduce" });
+        t.after(() => ctx.close());
+        await ctx.addInitScript(() => { localStorage.setItem("magpie.usageTab", "context"); });
+        const page = await ctx.newPage();
+        const base = serve(lang, []), errors = [];
+        let installed = [{ id: "codex", name: "Codex", fields: [] }, { id: "gemini", name: "Gemini CLI", fields: [] }];
+        let advice = tune({}), detectionFails = false;
+        page.on("pageerror", (e) => errors.push(e.message));
+        await page.route("**/*", (r) => {
+          const u = new URL(r.request().url());
+          if (u.pathname === "/api/state") {
+            if (detectionFails) return r.fulfill({ status: 503, body: "Local agents could not be read" });
+            return r.fulfill({ json: { agents: installed, profiles: [], settings: { lang, theme: "light" } } });
+          }
+          if (u.pathname === "/api/tune") return r.fulfill({ json: advice });
+          return base(r);
+        });
+        await page.goto("http://magpie.test/?view=usage");
+        await page.getByText(heading[lang], { exact: true }).waitFor();
+        await page.waitForFunction(() => typeof load === "function" && load.done);
+        const cards = page.locator(".ctx-tune");
+        assert.deepEqual(await cards.locator(".ctx-who b").allTextContents(), ["Codex"], "old Claude calls cannot make an uninstalled agent's card; Gemini has no optimizer setting");
+        assert.equal(await cards.locator(".usage-note").count(), 1, "an installed agent with insufficient calls remains visible");
+
+        // No readable history is not evidence that an installed agent is gone
+        installed = [{ id: "claude", name: "Claude Code", fields: [] }, { id: "codex", name: "Codex", fields: [] }];
+        advice = { days: 7, agents: [] };
+        await page.evaluate(async () => { await load(true); });
+        assert.deepEqual(await cards.locator(".ctx-who b").allTextContents(), ["Claude Code", "Codex"]);
+        assert.equal(await cards.locator(".usage-note").count(), 2, "no calls read leaves both installed agents visible");
+        assert.equal(await cards.locator(".ctx-who-sub").count(), 0, "missing history is not claimed to be zero actual calls");
+        assert.equal(await cards.locator("button").count(), 0, "no advice offers no speculative write");
+        if (process.env.ARTIFACT_DIR && lang === "zh") await page.screenshot({ path: path.join(process.env.ARTIFACT_DIR, `${engine}-8114-tuning.png`) });
+
+        detectionFails = true;
+        await page.evaluate(async () => { await load(true); });
+        assert.deepEqual(await cards.locator(".ctx-who b").allTextContents(), ["Claude Code", "Codex"], "a failed detection read keeps the last known installed agents");
+
+        detectionFails = false;
+        installed = [{ id: "gemini", name: "Gemini CLI", fields: [] }];
+        await page.evaluate(async () => { await load(); });
+        assert.equal(await cards.count(), 0, "a fresh installed-agent list is used even when tuning data is unchanged");
+        assert.equal(await page.locator(".ctx-tunes").count(), 0, "an agent without tuning settings gets no empty card");
+
+        detectionFails = true;
+        await page.reload();
+        await page.getByText(heading[lang], { exact: true }).waitFor();
+        assert.equal(await cards.count(), 0, "unknown initial detection offers no setting writes");
+        assert.deepEqual(errors, []);
+        await ctx.close();
+      });
+    }
+  });
+}
+
+for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
   test(`${engine}: the Context tab advises each agent's settings and puts one in`, async (t) => {
     const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
     const errors = [];
@@ -110,8 +171,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const rows = page.locator(".ctx-tune-row");
         await rows.first().waitFor();
         assert.equal(await page.getByText(heading[lang], { exact: true }).count(), 1, "the heading in " + lang);
-        // Codex had too few calls: no card for it
-        assert.equal(await page.locator(".ctx-tune").count(), 1);
+        // Codex has too few calls for advice, but is installed here
+        assert.equal(await page.locator(".ctx-tune").count(), 2);
         assert.equal(await rows.count(), 4);
         // only the window a change saves on has a Use button; the locked one
         // says why; each window has a picker of its own (#1860), the cache

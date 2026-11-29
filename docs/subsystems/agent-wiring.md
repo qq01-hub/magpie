@@ -267,6 +267,21 @@ local Claude Code, but cannot see a WSL shell's environment. A stopped distro
 must be running before these controls can read or write its settings.
 `TestClaudeSettingsWSL` verifies the distro boundary and the local settings.
 
+### Local tuning cards
+
+Usage › Context draws tuning cards only for the locally detected agents in
+`/api/state` that the optimizer supports (Claude Code and Codex), rather than
+inferring installation from the historical calls `/api/tune` returns
+([`renderTune`](../../internal/gui/assets/context.js), #8114)
+An installed agent remains visible without advice or calls read in the range,
+with the existing insufficient-data explanation and no zero-call count:
+its history may be missing or unreadable, rather than absent
+An agent without supported tuning settings gets no card
+Until a state read succeeds the section gives the neutral insufficient-data
+explanation, and a failed refresh keeps the last successfully read
+local-agent state, as the Agents page does
+This is a display filter and starts no agent or setting writes
+
 ## Verification
 
 ```sh
