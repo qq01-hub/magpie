@@ -55,6 +55,11 @@ Issue state is checked at selection and immediately before replying, and each po
 | [#5206](https://github.com/yetone/magpie/issues/5206) | Prefer the selected GitHub release or tag date with bounded fallback queries | [fix/r4-5206-github-release-date](https://github.com/qq01-hub/magpie/tree/fix/r4-5206-github-release-date) | `0d0386d6cff290d6d172f9f29cc92d853860745f` |
 | [#4187](https://github.com/yetone/magpie/issues/4187) | Disclose a page plugin's hooks and local service alongside its API reads | [fix/r4-4187-page-plugin-disclosure](https://github.com/qq01-hub/magpie/tree/fix/r4-4187-page-plugin-disclosure) | `eb23022686941b341c2ee4763ae75486cb321a76` |
 | [#4311](https://github.com/yetone/magpie/issues/4311) | Retry a held stream's off-effort refusal without learning account or unrelated errors | [fix/r4-4311-stream-effort-refusal](https://github.com/qq01-hub/magpie/tree/fix/r4-4311-stream-effort-refusal) | `b904e87569d62fd294da375197675d38a30221ff` |
+| [#3536](https://github.com/yetone/magpie/issues/3536) | Write independent MCP startup timeouts for supported agents while preserving user values | [fix/r4-3536-mcp-startup-timeouts](https://github.com/qq01-hub/magpie/tree/fix/r4-3536-mcp-startup-timeouts) | `f47c88859db7d6cff535a9e3870224e0f4c1ed23` |
+| [#4634](https://github.com/yetone/magpie/issues/4634) | Keep disappeared configured agent homes from being recreated by direct writers | [fix/r4-4634-agent-folder-gone](https://github.com/qq01-hub/magpie/tree/fix/r4-4634-agent-folder-gone) | `007475b8cb2b6a051684443ec2817505cae2e9c1` |
+| [#6640](https://github.com/yetone/magpie/issues/6640) | Preserve the last upgrade's notes range after restart without repeating the popup | [fix/r4-6640-persist-notes-range](https://github.com/qq01-hub/magpie/tree/fix/r4-6640-persist-notes-range) | `e0490148e23492da65c40fee4c141f4f7c4e3fab` |
+| [#6982](https://github.com/yetone/magpie/issues/6982) | Name the provider beside routing keys in request details without duplicating headings | [fix/r4-6982-route-provider-labels](https://github.com/qq01-hub/magpie/tree/fix/r4-6982-route-provider-labels) | `b7ffd1e5a405e6fc7d4f556132cb436e005ccc37` |
+| [#6540](https://github.com/yetone/magpie/issues/6540) | Keep opaque Gemini thought signatures readable by strict bytes clients and restore their original value | [fix/r4-6540-gemini-signature-bytes](https://github.com/qq01-hub/magpie/tree/fix/r4-6540-gemini-signature-bytes) | `3a0d7e0372b03dcb3f1aff9e4e0cbecf404468d6` |
 
 ### #7850
 
@@ -654,6 +659,75 @@ Tested production head: `d6018f5c36cf1e479cc37cae8f4063de18fa72b9`
 
 No full repository suite, real vendor, native client, plugin host or real installation was exercised
 Earlier completed batches' rebuildable executables were removed when D: filled; source, validation logs, module cache and build cache were retained
+
+### #3536
+
+Library startup timeouts now reach Grok Build/App and Kigi as startup_timeout_sec, Hermes as connect_timeout and Crush as timeout, all in seconds, in addition to the existing Codex support
+Pinned upstream decoder and lifecycle sources are recorded in [MCP startup timeouts](subsystems/mcp-startup-timeouts.md) and were independently reviewed; Crush also applies this setting to health pings, not RunTool
+Encoding, drift detection, ownership, merge and editor capability use the same field selection, preserving hand-written values, tool-call limits, existing seconds-based ownership records and Codex project behavior
+OpenCode's numeric v1 and object v2 timeout shapes are not rewritten by this change
+The final new tests failed on old production code for all five new agents' missing startup fields and for failing to restore the library value after removal of a hand-written field
+The independent integrated selection passed six exact Go tests, including actual SaveServer/Sync consumers and script budget (`r4-3536-main-review.jsonl`); the worker's five behavior tests also passed with race
+The integrated browser/text run passed thirty tests/subtests (`3536-main-review.log`), including twenty editor interactions across Chromium/WebKit, five languages and 1100/390px with save, reopen, clear and layout checks
+Windows/Linux library/gui vet and formatting checks passed; an earlier race linker failure due to disk space was retained and successfully rerun after space was reclaimed
+Only temporary configuration and headless fixtures were used; no real agent or MCP server was started
+
+### #4634
+
+Direct agent and Library writers use appdir.MkdirAll with the existing Gone semantics, refusing a configured agent root whose parent disappeared while retaining first-run creation, permissions and underlying filesystem errors
+The old atomic writer delegates to the same helper; actual config, profile, skill/link/copy, hooks, subagent and environment paths are covered, while audited staging, internal caches, backups and generated temporary homes retain their original behavior
+The final original consumers failed in eleven child cases; independent source review found the additional Pi package install path, and both no-CLI and fake-CLI cases failed before moving the check ahead of either branch
+Pi first-run installations still write the real package settings, and CLI failure preserves the error and existing packages
+The independent integrated run passed thirteen top-level tests, 26 tests/subtests across agent, Library, edit and appdir (`r4-4634-main-review.jsonl`), including the earlier WSL skill-router behavior and user-owned skill boundaries after resolving the source conflict
+The worker's ten-test selection with thirteen subtests passed normally and with race; Windows/Linux four-package vet and formatting passed
+No real Pi installation, ACL mutation, offline disk or native WSL/client runtime was exercised
+
+### #6640
+
+The previous release for Settings' Since last update range is saved atomically with the current release, before advancing last-version; same-version restarts restore that range without restoring popup state
+The next upgrade replaces it, downgrades show their own release, and source builds leave the release marker alone
+Missing historical information is not guessed: older installations without a range marker show the current version until their next upgrade; malformed, stale, future, source-version and unreadable markers do not overwrite files
+Twelve upgrade/restart combinations lost their range on the old code, and the write-failure test exposed premature advancement of last-version
+The independent integrated run passed thirteen exact tests, thirty tests/subtests (`r4-6640-main-review.jsonl`), including actual API routes across Latest/Stable/Daily, in-app/external and quiet settings, multiple restarts, source-build return, next upgrade, downgrade and read/write failures
+The same final worker selection passed with race, and Windows/Linux GUI vet and formatting passed
+Only temporary files and a loopback notes feed were used, without calling restartToUpdate, an installer or a real client
+
+### #6982
+
+Request rows, decisions, failure and skipped-key captions, pending requests and previous-turn stories name a key with its provider, falling back to the provider id when its name is absent
+Stage cards, Accounts and keys, and folds with an existing provider heading retain the key-only name; account identities are unchanged
+The old page failed the masked-key/provider assertion in both engines, and an intermediate version failed ten fold assertions before removing repeated provider text
+The final independent integrated browser run passed all 156 tests/subtests across routing-key-labels, routing-key-provider, routing-group-fold and routing-keys-fold, with no failures, skips or cancellations (`6982-main-review.log`, exit 0)
+Coverage includes Chromium/WebKit, five languages and wide/narrow layouts, with live fixture events, failure/switching, prior turns, opening and preserving folds, and readable Chinese narrow-width screenshots
+Six related worker browser files passed all 172 tests, and the script budget, changed JavaScript syntax and Windows/Linux GUI package vet passed
+The provider fixture now closes contexts per child and waits for the initial visible frames before sending its synthetic flight; the default five-second assertions remain unchanged, and production polling was not modified to accommodate test timing
+Only static assets and local API fixtures were used, not real vendors, native WebView or clients
+
+### #6540
+
+Noncanonical relay signatures are wrapped as marked standard base64 for Gemini's JSON bytes field and restored exactly one layer before provider ownership checks on the next request
+Canonical signatures remain unchanged unless their decoded bytes collide with the mark, in which case one layer escapes them; ordinary text and same-named tool arguments are left alone
+Native whole JSON keeps forwarding ordinary content incrementally, and native SSE keeps scanner context across data lines within an event, preserving comments, LF/CRLF and event boundaries without repairing malformed strings
+Old production failed the strict-client round trip in four protocol/stream combinations; final original-code checks recorded forty failing test events, and all four multiline-SSE write/newline combinations failed before the follow-up repair
+The root's independent run passed thirteen exact tests, 79 tests/subtests (`r4-6540-main-review.jsonl`); the worker's same final normal and race selections also passed all 79, including 36 strict-client leaves and no skips
+Integration with #7293 preserved both direct camel/snake signature checks for Chat while isolating the native scanner; the independent integrated run passed twenty exact tests, 138 tests/subtests including seven IdeaLab and mixed-ownership compatibility tests (`r4-6540-integration-review.jsonl`)
+Two read-only reviews checked the final implementation and conflict resolution, with no confirmed blocking findings; Windows/Linux gateway vet and formatting checks passed
+An earlier race link attempt exhausted D: before running tests; the final race run completed after reclaiming rebuildable artifacts, with the failed attempt retained in the logs
+All requests used temporary homes, local handlers and loopback fixtures, without a live provider, agy CLI, plugin host or real client
+
+### Batch 10: #3536, #4634, #6640, #6982, #6540
+
+Tested production head: `2649ba40b4b1d35938298d55a35fce6d3ff01178`
+
+- Final selected integrated Go regressions: 51 top-level tests, 199 tests and subtests, zero failed or skipped across Library, GUI, agent, edit, appdir and gateway (`r4-batch10-final-regressions.jsonl`)
+- Browser/text review: all 30 MCP timeout checks and 156 routing identity/fold tests passed, including the language and width cases recorded above
+- Windows full-repository vet and GUI-enabled build: exit 0 (`r4-batch10-windows-vet.log`, `r4-batch10-windows-build.log`)
+- Linux full-repository nogui vet and build: exit 0 (`r4-batch10-linux-vet.log`, `r4-batch10-linux-build.log`)
+- All changed Go files passed gofmt, base-to-head and working-tree diff checks passed, and the existing script budget was retained
+
+The selection includes #7137's WSL skill-router regressions after integrating the directory guard and #7293's IdeaLab/mixed-signature regressions after resolving the signature conflict
+Each of the four Go behavior changes also has completed worker race checks as recorded above
+No whole-repository runtime suite, live vendor/client, real installation, elevation or Linux runtime was exercised
 
 ## Environment and limits
 
