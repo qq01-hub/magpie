@@ -7,6 +7,17 @@ import "github.com/yetone/magpie/internal/catalog"
 // ids and display names. Like Available it keeps models visible while the
 // provider is off; callers offering them for use apply the serving filters
 func (p Provider) AudioModels() []catalog.Model {
+	var available []catalog.Model
+	if !p.ListsOff() {
+		available = p.Available()
+	}
+	return p.AudioModelsWithAvailable(available)
+}
+
+// AudioModelsWithAvailable lists the audio models from available along with
+// the provider's other audio sources. Use it when the provider listing is
+// already in hand, so drawing the editor does not build Available twice.
+func (p Provider) AudioModelsWithAvailable(available []catalog.Model) []catalog.Model {
 	var out []catalog.Model
 	seen, names := map[string]bool{}, p.ModelNames()
 	add := func(m catalog.Model) {
@@ -38,7 +49,7 @@ func (p Provider) AudioModels() []catalog.Model {
 				add(m)
 			}
 		}
-		for _, m := range p.Available() {
+		for _, m := range available {
 			add(m)
 		}
 		// A plugin's chat catalog drops audio-only output and empty output

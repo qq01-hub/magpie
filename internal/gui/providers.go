@@ -1507,7 +1507,7 @@ func providerInfoWith(p provider.Provider, ls provider.Listing, agents []agentUs
 	for _, m := range gateway.RetrievalModels(p, catalog.ServesRerank) {
 		out.RerankIDs = append(out.RerankIDs, m.ID)
 	}
-	for _, m := range p.AudioModels() {
+	for _, m := range p.AudioModelsWithAvailable(ls.Available) {
 		if m.Serves == catalog.ServesTranscription {
 			out.TranscribeIDs = append(out.TranscribeIDs, m.ID)
 		} else {
