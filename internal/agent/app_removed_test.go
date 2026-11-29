@@ -31,17 +31,19 @@ func TestImportAppRemovedFromTheMac(t *testing.T) {
 	for _, c := range []struct {
 		id, app, bundle string
 		agent           func(home string) *Agent
-		data            func(cfg string) string
+		data            func(home, cfg string) string
 	}{
-		{"cindy", "Cindy.app", "com.xd.cindycn", func(string) *Agent { return cindy() }, func(cfg string) string { return filepath.Join(cfg, "Cindy") }},
-		{"cindy", "Cindy.app", "com.xd.cindy", func(string) *Agent { return cindy() }, func(cfg string) string { return filepath.Join(cfg, "CindyGlobal") }},
-		{"aionui", "AionUi.app", "com.aionui.app", func(string) *Agent { return aionui() }, func(cfg string) string { return filepath.Join(cfg, "AionUi", "aionui") }},
-		{"cherrystudio", "Cherry Studio.app", "com.kangfenmao.CherryStudio", cherryStudio, func(cfg string) string { return filepath.Join(cfg, "CherryStudio", "Data") }},
+		{"cindy", "Cindy.app", "com.xd.cindycn", func(string) *Agent { return cindy() }, func(_, cfg string) string { return filepath.Join(cfg, "Cindy") }},
+		{"cindy", "Cindy.app", "com.xd.cindy", func(string) *Agent { return cindy() }, func(_, cfg string) string { return filepath.Join(cfg, "CindyGlobal") }},
+		{"aionui", "AionUi.app", "com.aionui.app", func(string) *Agent { return aionui() }, func(_, cfg string) string { return filepath.Join(cfg, "AionUi", "aionui") }},
+		{"cherrystudio", "Cherry Studio.app", "com.kangfenmao.CherryStudio", cherryStudio, func(_, cfg string) string { return filepath.Join(cfg, "CherryStudio", "Data") }},
+		{"pibot", "Pi Bot.app", "app.pibot.desktop", pibot, func(home, _ string) string { return filepath.Join(piBotDir(piBotOS, home), "gui-instance") }},
 	} {
 		t.Run(c.bundle, func(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("HOME", home)
 			t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+			t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
 			t.Setenv("APPDATA", filepath.Join(home, "AppData", "Roaming"))
 			apps := filepath.Join(home, "Applications")
 			wasFolders, wasSpot, wasOS := appFolders, spotlightApps, removedOS
@@ -52,7 +54,7 @@ func TestImportAppRemovedFromTheMac(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := os.MkdirAll(c.data(cfg), 0o700); err != nil {
+			if err := os.MkdirAll(c.data(home, cfg), 0o700); err != nil {
 				t.Fatal(err)
 			}
 			removedOS = "darwin"
