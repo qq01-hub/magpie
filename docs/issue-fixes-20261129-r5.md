@@ -69,3 +69,15 @@ Qoder 和 Qoder CN 接入 Magpie 的 BYOK 模型后，可以在资源库打开 b
 已推送独立分支，工作树已经清掉，等本批凑齐 5 项就回复 issue，这项没有运行真实 Qoder 或 bili，支持范围限于 BYOK 配置接入，不涉及 Qoder 订阅流量，也没有测实际压缩效果
 
 [独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-7884-qoder-bili) · `e8844dfae325803b83b9d0f143c83091c0054c28`
+
+### [#7861 时段倍率可只作用于指定模型](https://github.com/yetone/magpie/issues/7861)
+
+同一供应商里的固定价模型原先也会被乘上时段倍率，现在每条规则可填模型 ID，留空沿用对全部模型生效的行为，编辑页可查看和修改，模型改名会迁移对应引用
+
+复查账单时还发现，请求模型和实际服务模型不同时，请求明细会按请求模型选时段，汇总却按实际计费模型选时段，两边现在共用价格与时段规则的选择结果
+
+回退到错误选择方式后，新增用例能抓到两种方向的误计价：应为 6 的费用变成 2，应为 4 的费用变成 12，恢复修复后通过，独立分支 5 个 Go 测试和 Windows、Linux 的 provider/usage 包 vet 通过，界面 Chromium、WebKit 五语两种宽度共 80 个用例全过
+
+合入固定上游 `eb98cfe6c` 后又核了改名、模型替换、固定价格、块缓存和界面守卫，17 个测试、含子项 22 个全过，无失败或跳过，未跑全仓测试、race 或真实供应商请求
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-7861-model-rate-windows) · `92762d511179c2e10358992c1107bda02e9c6d99`
