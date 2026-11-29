@@ -2,7 +2,9 @@ package proc
 
 import (
 	"context"
+	"encoding/binary"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -101,6 +103,188 @@ func TestVersionReadsAnNpmShim(t *testing.T) {
 		if v := Version(bin); v != c.want || asked != 0 {
 			t.Fatalf("%s: %q, run %d times", c.name, v, asked)
 		}
+	}
+}
+
+// dshDesktopShimFixture lays out the Windows desktop shim and its GUI target
+// in a temporary install, with the CLI package at the desktop app's APPDATA path.
+func dshDesktopShimFixture(t *testing.T, packageJSON string) (shim, gui string) {
+	t.Helper()
+	root := t.TempDir()
+	install := filepath.Join(root, "Programs", "DeepSeek Harness")
+	shimDir := filepath.Join(install, "resources", "runtime", "cli", "bin")
+	if err := os.MkdirAll(shimDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	shim = filepath.Join(shimDir, "dsh.cmd")
+	body := strings.Join([]string{
+		`@echo off`,
+		`setlocal DisableDelayedExpansion`,
+		`set "ELECTRON_RUN_AS_NODE=1"`,
+		`"%~dp0..\..\..\..\DeepSeek Harness.exe" --expose-internals "%~dp0..\..\..\app.asar\dsh\node_modules\@deepseek-ai\dsh-desktop-host\lib\cli.js" %*`,
+		`exit /b %errorlevel%`,
+	}, "\r\n")
+	if err := os.WriteFile(shim, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gui = filepath.Join(install, "DeepSeek Harness.exe")
+	pe := make([]byte, 0x100)
+	pe[0], pe[1] = 'M', 'Z'
+	binary.LittleEndian.PutUint32(pe[0x3c:], 0x40)
+	copy(pe[0x40:], []byte{'P', 'E', 0, 0})
+	opt := 0x40 + 4 + 20
+	binary.LittleEndian.PutUint16(pe[opt:], 0x20b)
+	binary.LittleEndian.PutUint16(pe[opt+68:], peSubsystemGUI)
+	if err := os.WriteFile(gui, pe, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !guiExe(gui) {
+		t.Fatal("test fixture is not a GUI executable")
+	}
+
+	appData := t.TempDir()
+	t.Setenv("APPDATA", appData)
+	if packageJSON != "" {
+		pkg := filepath.Join(appData, "dsh-tauri", "dependencies", "dsh", "node_modules", "@deepseek-ai", "dsh")
+		if err := os.MkdirAll(pkg, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(pkg, "package.json"), []byte(packageJSON), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return shim, gui
+}
+
+func copyDshDesktopShimAs(t *testing.T, source, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(filepath.Dir(source), name)
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// A desktop shim's --version starts a GUI application rather than answering.
+// Read its installed CLI package without launching that shim, even when the
+// package is missing and so its version cannot be learned.
+func TestVersionReadsDeepSeekHarnessDesktopShim(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("DeepSeek Harness desktop shim is Windows-only")
+	}
+	for _, tc := range []struct {
+		name, packageJSON, want string
+	}{
+		{"valid package", `{"name":"@deepseek-ai/dsh","version":"0.2.1-rc.4"}`, "0.2.1-rc.4"},
+		{"missing package", "", ""},
+		{"wrong package name", `{"name":"@deepseek-ai/other","version":"0.2.1-rc.4"}`, ""},
+		{"invalid JSON", `{`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			old := runVersion
+			asked := 0
+			runVersion = func(string) (string, error) { asked++; return "unsafe fallback", nil }
+			t.Cleanup(func() { runVersion = old })
+
+			shim, _ := dshDesktopShimFixture(t, tc.packageJSON)
+			if got := Version(shim); got != tc.want {
+				t.Fatalf("Version: %q, want %q", got, tc.want)
+			}
+			if got := PackageVersion(shim); got != tc.want {
+				t.Fatalf("PackageVersion: %q, want %q", got, tc.want)
+			}
+			if asked != 0 {
+				t.Fatalf("ran the desktop shim %d times", asked)
+			}
+		})
+	}
+}
+
+// ProbeContext can be called directly without going through Version, so it
+// refuses the known desktop shim before CommandContext rewrites .cmd to cmd.exe.
+func TestProbeRejectsDeepSeekHarnessDesktopShim(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("DeepSeek Harness desktop shim is Windows-only")
+	}
+	shim, _ := dshDesktopShimFixture(t, `{"name":"@deepseek-ai/dsh","version":"0.2.1-rc.4"}`)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	cmd := ProbeContext(ctx, shim, "--version")
+	if cmd.Err != errAppMain {
+		t.Fatalf("ProbeContext command error: %v, want %v", cmd.Err, errAppMain)
+	}
+}
+
+func TestProbeRejectsDeepSeekHarnessDesktopShimNames(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("DeepSeek Harness desktop shim is Windows-only")
+	}
+	for _, name := range []string{"dsh.bat", "DSH.CMD"} {
+		t.Run(name, func(t *testing.T) {
+			shim, _ := dshDesktopShimFixture(t, "")
+			shim = copyDshDesktopShimAs(t, shim, name)
+			ctx, cancel := context.WithCancel(context.Background())
+			t.Cleanup(cancel)
+			cmd := ProbeContext(ctx, shim, "--version")
+			if cmd.Err != errAppMain {
+				t.Fatalf("ProbeContext command error: %v, want %v", cmd.Err, errAppMain)
+			}
+		})
+	}
+}
+
+func TestProbeRejectsDeepSeekHarnessDesktopShimFoundOnPath(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("DeepSeek Harness desktop shim is Windows-only")
+	}
+	shim, _ := dshDesktopShimFixture(t, "")
+	shimDir := filepath.Dir(shim)
+	t.Setenv("PATH", shimDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	resolved, err := exec.LookPath("dsh")
+	if err != nil || !strings.EqualFold(filepath.Clean(resolved), filepath.Clean(shim)) {
+		t.Fatalf("PATH resolved dsh to %q, %v; want temporary shim %q", resolved, err, shim)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	cmd := ProbeContext(ctx, "dsh", "--version")
+	if cmd.Err != errAppMain {
+		t.Fatalf("ProbeContext command error: %v, want %v", cmd.Err, errAppMain)
+	}
+}
+
+func TestProbeLeavesOrdinaryCLIShimCommandUnset(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("batch shim command is Windows-only")
+	}
+	shim := filepath.Join(t.TempDir(), "cli.cmd")
+	if err := os.WriteFile(shim, []byte("@echo off\r\necho CLI version\r\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	cmd := ProbeContext(ctx, shim, "--version")
+	if cmd.Err != nil {
+		t.Fatalf("ordinary CLI shim was refused: %v", cmd.Err)
+	}
+}
+
+// Similar wording alone does not classify a console shim as the desktop
+// shim; ordinary CLI fallbacks stay available.
+func TestVersionDoesNotRejectUnrelatedHarnessShim(t *testing.T) {
+	old := runVersion
+	asked := 0
+	runVersion = func(string) (string, error) { asked++; return "console CLI", nil }
+	t.Cleanup(func() { runVersion = old })
+	shim := filepath.Join(t.TempDir(), "other.cmd")
+	if err := os.WriteFile(shim, []byte("@echo off\r\nrem DeepSeek Harness.exe\r\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := Version(shim); got != "console CLI" || asked != 1 {
+		t.Fatalf("Version: %q, run %d times; want console CLI from one fallback", got, asked)
 	}
 }
 
