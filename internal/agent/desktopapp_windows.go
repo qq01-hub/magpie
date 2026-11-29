@@ -2,7 +2,10 @@
 
 package agent
 
-import "golang.org/x/sys/windows/registry"
+import (
+	"github.com/yetone/magpie/internal/proc"
+	"golang.org/x/sys/windows/registry"
+)
 
 const appxPackagesKey = `Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages`
 
@@ -23,11 +26,17 @@ func installedWindowsStorePackageRoot(pkg string) string {
 	return readRegistry("HKCU", appxPackagesKey+`\`+pkg, "PackageRootFolder")
 }
 
+// registeredAppReader reads a registry value for a registered app.
+var registeredAppReader = readRegistry
+
 // registeredWindowsApp reads what an electron-builder installer
 // registered for the app with guid (registeredIn), for the current user
 // or for all users, in the 64-bit view and then the 32-bit one.
 func registeredWindowsApp(guid string) (dir, version string) {
-	return registeredIn(guid, readRegistry)
+	if proc.Isolated() {
+		return "", ""
+	}
+	return registeredIn(guid, registeredAppReader)
 }
 
 func readRegistry(hive, path, name string) string {
