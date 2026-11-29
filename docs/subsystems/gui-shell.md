@@ -43,6 +43,15 @@ three.
 
 ## Constraints and failure behavior
 
+### Download source field keeps its row in place
+
+`renderUpdateMirror` in [`updatesource.js`](../../internal/gui/assets/updatesource.js)
+marks its value `data-unrolls`, so the click hold keeps the Download
+source row in place when Use a mirror, Change or Cancel draws its value
+again. The value is centred in the row and moves inside it as the field
+opens, so holding the value itself scrolled a Settings page that was
+already scrolled (#6739; `update-mirror.test.cjs`).
+
 ### First opening of an agent's Details
 
 In the main window, `expandLink` in
@@ -291,7 +300,11 @@ put together by quotaall.js's `mergeQuotas`, the same as the Usage page's
 "All N accounts" strip, its tightest window that says a share as the figure
 and the bar, then when that window first starts again, the soonest of the
 accounts' ("renews in 2h", as an account's row says it; Sdsi134a on X),
-every window and when the first of them resets on hover. Only
+every window and when the first of them resets on hover. With that figure
+used up, each other window that says a share and has some left follows it
+in the line: Kiro's accounts whose month is spent go on on their trial
+credits, which the line said only on hover ("Credits 300 / 300 · 100% used
+· Trial credits 300 / 600"; `routing-fold-trial-credits.test.cjs`). Only
 when every account in it was read, none is free, and all are on one plan;
 otherwise, and while the fold is open or a kept day is shown, it says
 nothing of it and each account's row has its own. The groups page's Hide
@@ -346,6 +359,16 @@ missing or over a minute old), never `?asked=1`. A kept day's list shows
 none, since those requests were weighed by readings long gone. See
 `routing-account-windows.test.cjs`.
 
+A live key or provider row shows the balance already read for its Usage
+card (#7466, WangHunter). The row takes the card of its provider whose
+key name is the same, exactly and once, or the provider's only balance
+card when that one names no key. Duplicate names, another key's card,
+remote cards and plan cards are never taken as a key's balance. The
+line's tooltip has the balance's parts, when it was read and any error
+reading it, and the heading's refresh reads these balances with the
+subscription windows, in the same allowance read. See `routing-
+balances.test.cjs`.
+
 A Claude (or Codex) joined over the network, a Remote magpie provider's
 row, shows the windows of the accounts signed in on that computer the same
 way (`remoteWinsOf` in `client.js`): the Usage page's cards with `from`
@@ -359,10 +382,11 @@ with the reason on hover, never a figure and never nothing; a remote that
 holds this computer's key tells why the same way (`errRemoteHeld`). See `routing-remote-windows.test.cjs`.
 
 The refresh beside the Accounts and keys heading (`#rtReadAllowances`,
-#1834) reads them again by hand: `loadQuotas(true)`, the asked read the
+#1834) reads them again by hand: `loadQuotas("all")`, the asked read the
 Usage page's Refresh now makes. It turns while the read is on its way,
 and a click then asks nothing more. Nothing on the page reads again by
-itself. It shows only live, with a subscription account listed. See
+itself. It shows only live, with a subscription account or a matched key
+or provider balance listed. See
 `routing-read-allowances.test.cjs`.
 
 On the stage, an account's seat tells the same windows in its tooltip,
@@ -847,6 +871,7 @@ covers it in both engines, every language and a narrow window.
 
 - Settings → General is laid out as macOS System Settings is (1ooogle on X): a row says its name alone when that says enough (Appearance, Colorblind mode, Language, Text size, the fonts, the tray click, Open at login, Show in Dock), and keeps one short line where the setting isn't clear from its name or has a consequence (Lightweight mode, Prevent sleep, Session terminal). Codex's, Claude Code's and Grok Build's own settings (Codex subagents, Long conversations, which is all of Grok Build's, background compaction, thread titles and descriptions, composer predictions, the auto-review and memories models) aren't here: they are in the agent's opened row on the Agents page (`AGENT_PREFS`, `connectPanel`), the panel's row has a Settings line that opens them in a sheet (`openAgentPrefs`), as does the agent's menu, and Settings' search finds them with a row that opens that sheet (`#agentPrefLinks`). Each row is one element moved between its places, so its handlers and state go with it (the owner, 10-20; `agent-prefs.test.cjs`). Long conversations is the exception with no Codex, Claude Code or Grok Build here, in gateway mode or a magpie in Docker: it sets the windows the gateway serves, which agents on other computers read, so it stays in General (`renderAgentPrefLinks`, Linka on Discord). A font row's line shows only while its fonts load or fail; the text size keys are the choices' tooltip, and Colorblind mode's note is its Off/On control's (`#colorblindSegs`). Colorblind mode (`settings.Colorblind`, `data-colorblind="1"` on `:root`, #2073) switches the chart series (`--c1`…`--c7`) in both light and dark themes to an Okabe–Ito palette where adjacent series differ in hue and lightness. On a quota curve each window (`data-series`, its index mod 7, set by `drawQuotaPlot` and `quotaCurve`'s legend only) gets a dash of its own on `path.qc-line`, its legend key shows a sample of that line (`.qc-sample`) for the dot, and the even paces (`line.qc-even`) are dotted; the curve's tooltip says so. The balance curve sets no `data-series` and keeps its solid line, dashed fit and dot. The Context tab's "good" grade, which takes `--c2` as a colour rather than a series, keeps a blue (`--c1`). Language is one menu button showing the language picked, opened in the app's menu (`renderLangPick`). See `settings-general.test.cjs` and `quota-curve.test.cjs`. Open at login reads `autostart.Enabled`, which on macOS 13 and later also asks Background Task Management about magpie's launch agent (`SMAppService.statusForLegacyURL:`, matched by the plist's Label, not its path); a record the user switched off in System Settings › General › Login Items reads as needing allowing, and the row keeps On with one line saying so and a button that opens Login Items (`/api/open` allows that one `x-apple.systempreferences` URL). The status read again when the window comes back to the front clears the line. On macOS 12, in a build without cgo, or when the system can't be asked, the plist alone decides, as before (#2120, `login-allow.test.cjs`, `login_allow_test.go`). On Linux it reads the autostart entry the desktop starts: the user's own over a package's in `$XDG_CONFIG_DIRS` (/etc/xdg when unset), as the XDG Autostart spec has it. Off over a package's entry that starts magpie writes a Hidden entry of the user's over it, and on takes that away rather than writing this copy's path (#3372, `autostart_other.go`).
 - A setting row's line under its name (`.row.pref .sub`, in Settings, Plugins › Built-in and an agent's own settings) wraps whole beside its control, never cut to one line with an ellipsis (arculongus on Discord, `settings-lines-wrap.test.cjs`).
+- In a provider editor's Advanced, a field's name stays on one line in its column, but a tick's words (`label.tick`) wrap beside its box, and a preference's name (`.prov-prefs .row.pref .name`) wraps anywhere in its column: a German tick or a wide interface font pushed the editor's body sideways, and a long name ran past its column (#8121, `provider-editor-overflow.test.cjs`).
 - Settings' search-provider picker offers **Off**, saved as `searcher: "off"`. Its help explains API-only search and suppresses provider fallback/own-search hints while off; the search priority row is hidden because no provider competes with the APIs. See [gateway search behavior](gateway-routing.md#turning-provider-search-off), [`renderSearcher`](../../internal/gui/assets/plugins/search/settings.js), `TestSettingsSearchProviderOff` and `searcher-pick.test.cjs`.
 - A searcher named there gets an "If it fails" row right under it (`renderSearcherThen`). The row holds numbered chips for `searcherThen`, the providers that search in its place, in order. Add offers every searcher but the one named and the ones already listed. A chip's picker changes it or removes it. The row isn't shown for Automatic or Off. The failure line names the one that searched instead (`searchFailed.instead`), or says the ones after it failed too. See `searcher-then.test.cjs`. A picker's item is pressed through `pickItem` in `reader.cjs`, which waits for the list drawn again after `/api/model-speeds` answers (#4274).
 - Settings' search APIs are asked in their listed order: each API's row (with its keys' row) is dragged as one, or moved with Alt+↑/↓, and has a switch that turns it off without removing its key (#2286). See [the search APIs' order](gateway-routing.md#the-search-apis-order-and-one-switched-off), `searchArrange` in [`plugins/search/settings.js`](../../internal/gui/assets/plugins/search/settings.js) and `search-order.test.cjs`.
@@ -869,6 +894,7 @@ covers it in both engines, every language and a narrow window.
 - What the window shows can be selected and copied, its controls can't, as in a Mac app (Outvi V on Discord: nothing could be copied into a bug report). The page is `user-select: none`, and two `:where()` rules after `body` in `app.css` make text content selectable (paragraphs, `pre` and `code`, a detail's values, hints and notes, every error class, a conversation, a request's story on Routing) and keep every control unselectable with what is in it (buttons, labels, tabs, menus, the navigation, grips). Both have no specificity, so a view's own rule still decides, as a list being sorted does; a field stays selectable. See `user-select.test.cjs`.
 - The tray panel is as tall as the tab showing, from `panelMin` to `panelMax` and the screen's room (`panelFrame` in [`textsize.go`](../../internal/gui/textsize.go)), and shrinks as well as grows: `fit` in [`app.js`](../../internal/gui/assets/app.js) lays every tab out to measure the one showing and asks `/api/window/fit` for its height. A tab picked glides the panel's edge there (`TAB_GLIDE`, 240ms on app.css's `--ease-out`; a jump under reduced motion), which `glidePanel` carries out by the tray icon: on the Mac the system animates the frame with its top edge under the menu bar, elsewhere `stepGlide` sets the size a frame at a time through `sizeOpenPanel` ([`panelrefit.go`](../../internal/gui/panelrefit.go)), which on Linux places the panel by the icon again. On Windows every refit of the open panel (the fit, each glide step, a text size) keeps the place the tray gave it as it opened, its centre and the edge by the taskbar held inside the work area (`panelRefit`, `TestPanelRefitKeepsItsPlace`, `TestOpenPanelRefitsInPlaceOnWindows`): asking the tray for the icon's place again moved it, since an icon in the taskbar's overflow flyout is put flush right as it opens and over the flyout's arrow once the flyout closes (jiangshangmuyun on X). It was held at the tallest tab's height (#124) until a short tab sat over empty room once a tall one had been opened (refeccd on Discord). See `panel-fit-tabs.test.cjs`.
 - The Usage page's cards and the tray panel's Allowances tab share one order, `settings.UsageOrder` (`byUsageOrder`). In the panel a balance-only card stands where that order puts it, and balances next to each other share one *Balances* grid (`panelBalances`, #1510); none is gathered after the plans. The panel's *Arrange* (`panelArrange`) moves rows in it and hides subscriptions from that tab alone (`settings.PanelUsageHidden`); both save through `POST /api/usage/arrange`, which changes only the field it is sent, and the Settings save keeps both. Hiding is display only: a menu bar cell's card shows though hidden (`panelPeek`). The panel also leaves out what Usage › Overview hides (onkashiko on X: a card hidden in the main window still showed in the panel): a card whose `cardHideKey` is in `settings.UsageCardsHidden`, left out before `keyCards` puts a key's balance on its plan's card as on the Overview (a balance hidden leaves the plan's card without it, a plan hidden leaves its balance on its own), and the rows in `settings.UsageWindowsHidden` (`withoutHiddenRows`). A subscription whose every card the page hides counts as hidden in the foot and in *Arrange* (both from `panelPageCut`, in the Usage plugin's page.js, which every window loads), and *Show* there drops its cards from `UsageCardsHidden` too, since the panel follows the page. The panel reads settings again each time it is shown (`loadBack`), so a hide in the main window reaches it with no restart. See `TestUsageArrangePanelHidden`, `panel-arrange.test.cjs`, `panel-page-hidden.test.cjs`, `panel-hidden-balance.test.cjs` and `panel-balance-order.test.cjs`.
+- A balance card in the panel names its account under the provider's name, by the name the user gave it before the account itself (`panelWho`, which `panelQuotaCard` uses too), so two balances under one provider can be told apart (#2805, broven). A balance with no account is its provider's name alone. Hide accounts masks the account there as on an account's card, and a name the user gave it keeps its words (`.own-name`). See `panel-balance-user.test.cjs`.
 - An allowance card can be hidden from Usage › Overview (whqtian_07012 on Discord: StepFun's plan wanted, its balance not). The card's "…" button at its head's end (`quotaCardMore`; jen_celeus on X looked for a way to hide OpenCode Zen's card, which has no usage to show, and found none), a right-click, or a long press on a touch screen (`quotaCardMenus` in `plugins/usage/page.js`) opens the app menu with *Hide from Overview*. The button shows as the card is hovered, at the head's end, with room kept for it either way (drawn over the end, it hid "Show the other accounts in brief", normalcoder_ on X; `usage-card-menu-room.test.cjs`); where nothing hovers it is always shown, drawn at 22px and taken at 44 on a phone; an account of a card with several says *Hide this account from Overview*, and a plan card carrying its key's balance (`keyCards`) also offers *Hide its balance from Overview*, which keeps the plan. Each is kept by its tray card id and kind (`cardHideKey`: `stepfun|balance`, `kimi|me@x|plan`) in `settings.UsageCardsHidden` through the same `POST /api/usage/arrange` (`cardsHidden`), and kept by the Settings save. `overviewCards` leaves them out before `keyCards`, so routing, caps, the counting and the Accounts list never hear of it; the tray panel's Allowances tab, the menu bar's cells, tooltip and Windows' tray figure (`trayShown`), and `magpie tui`'s Usage page leave it out too (above, and `provider.ShownQuotas`). A cell naming an account takes its card the Overview still shows (its balance with its plan hidden); a cell following the account in use is left empty while that account's card is hidden, rather than moving to another. `settings.TrayUsages` keeps the cell, so it comes back with the card, and `POST /api/usage/arrange` wakes the menu bar (`onTrayUsage`) when `cardsHidden` or `windowsHidden` is sent, with no restart. See `TestTrayLeavesOutWhatTheOverviewHides` and `TestUsageArrangeWakesTheMenuBar`. Such a card's menu offers *Show in Overview*, not Hide again, since the "{n} hidden" line leaves it out while it shows. A "{n} hidden" line under the cards (`#quotaHid`, `renderQuotaHid`) opens them, each with *Unhide*, and *Show all* from two. The line is drawn in `--muted`, not `--faint`, so it can be read and found (3:1 or more), and while any are hidden every card's menu ends with *Show {n} Hidden*, which opens the line with the keyboard on it and brings it into sight on the menu's click (`openHidden`; yuu003348 on Discord found no way back). See `TestUsageArrangeCardsHidden`, `usage-cards-hide.test.cjs`, `usage-card-more.test.cjs` and `usage-hidden-way-back.test.cjs`.
 - A card's quota rows can be hidden one group at a time from Overview (wangshaowei39 on X: Antigravity's Claude & GPT rows unwanted). A row's right-click or long press (`quotaRowMenuItems` in `plugins/usage/page.js`) adds *Hide {group} from Overview* to the card's menu, and the card's "…" lists each group. The group is a pool's or model family's name, else the window's (`windowGroup`), so a pool's 5-hour and weekly rows go together. Kept as `provider|group` in `settings.UsageWindowsHidden` through `POST /api/usage/arrange` (`windowsHidden`), every account of the provider alike, and kept by the Settings save. `overviewCards` hands the page a copy without them (`withoutHiddenRows`); caps, routing and counting read the full card; the tray panel, the menu bar and `magpie tui`'s Usage page leave the rows out as the page does. A card is never left with no row: a card with one group offers no Hide, and one whose every group is named shows all. The "{n} hidden" line counts the rows with the cards, each with *Unhide* (`hideQuotaRows`). See `TestUsageArrangeWindowsHidden` and `usage-rows-hide.test.cjs`.
 - A client in the Usage page's Agents list can be hidden from that list (ikunbots on X): its row's "…" button or right-click opens the row menu with *Hide from this list*, saved by client id in `settings.UsageAgentsHidden` through the same `POST /api/usage/arrange` (`agentsHidden`), and kept by the Settings save. The ledger, the totals and the chart still count a hidden client. A "{n} hidden" line under the list opens them, each with *Unhide* (`hideUsageAgent`), and while any are hidden the row menu ends with *Show {n} Hidden*, which opens it as the cards' does (`openHidden`). See `TestUsageArrangeAgentsHidden`, `usage-agents-hide.test.cjs` and `usage-hidden-way-back.test.cjs`.
@@ -1063,7 +1089,8 @@ that one keeps serving the agents and the Quit goes on).
   keeps magpie as it quits, which is what this page's question names. On
   (`settings.RestoreOnQuit`, `restoreOnQuit`), `OnShutdown` runs
   `agent.RestoreOnQuit` over the agents with magpie in their config
-  (`restoreAgentsOnQuit`), only when this process serves the gateway: each
+  (`restoreAgentsOnQuit`), only when this process serves the gateway and
+  has not arranged a replacement process for a restart: each
   agent's own `Disconnect`, so its files come back as they were before
   magpie, `*.before-magpie` byte for byte. Unlike the Disconnect button it
   leaves no `.disconnected` mark, and it records the ids it put back in the
@@ -1076,6 +1103,13 @@ that one keeps serving the agents and the Quit goes on).
   nothing is left to cut off. `TestRestoreOnQuitAndRewireOnStart`,
   `TestRestoreOnQuitLeavesUserDisconnected`, `TestRestoreAgentsOnQuit`,
   `TestRestoreOnQuitKeptUnlessSent` and `restore-on-quit.test.cjs`.
+  A successful relaunch keeps the agents connected across ordinary,
+  manual-update and automatic-update restarts, including a failed Unix
+  handover's fallback (`restartArranged`). A relaunch that fails leaves
+  this process running, so a later normal quit still restores the agents
+  (`TestRestartKeepsConnectedAgents`,
+  `TestRestartFailureStillRestoresOnLaterQuit`). An explicit Disconnect
+  and quit still restores them (`TestRestartKeepsExplicitDisconnect`).
 - Not asked: a restart to update, Uninstall, a browser's page (`magpie
   web`), logging out or shutting down, and the Dock's Quit (AppKit's
   `terminate:`).
@@ -1148,6 +1182,40 @@ for a plugin that does not update by itself. See
 `TestPillLightsWhenANewerVersionIsOut`, `TestUrgentLightsThePillAtOnce`,
 `TestDismissalHoldsForTheQuiet`, `TestUpdateQuietUntilBehindAWhile`,
 `update-quiet.test.cjs` and `update-hide.test.cjs`.
+
+An install click belongs to the app, so another panel or window sees it
+too (#7667, TTAWDTT): `/api/update` says `updating` while any install
+request is running (`installRequests`, counted down when each handler
+returns), the feed check and the platform's update prompt included. It
+stays true through a click's own check and download after the handler
+returns (`fetch` with `checking` or `downloading`). The pill follows that
+state with Updating, the check or the download's progress, and asks for
+no second update meanwhile. A restart still waiting on a check or
+download (`waiting`) carries the pill through those steps too; an
+ordinary background download doesn't light it. A failed or cancelled
+request lets every window offer the update again. See
+`TestUpdateRequestIsSharedBetweenWindows`,
+`TestUpdateClickedDownloadStaysSharedBetweenWindows` and
+`update-window-state.test.cjs`.
+
+### What's new since the last update
+
+Settings' Since last update range starts at the release run before the
+last upgrade, after a restart too (#6640). `whatsNew.start` in
+[`whatsnew.go`](../../internal/gui/whatsnew.go) writes the range
+(`whatsnew-last-update.json`: this release and the one before) before it
+moves `last-version` on; when the range can't be written, `last-version`
+stays as it was, so the next start works it out again. A start of the
+same release takes the range back for Settings and opens no popup. The
+next upgrade writes a new range, a downgrade shows its own notes only,
+and a build from source leaves the file alone. A marker that can't be
+read, names another release or has a lower bound that isn't an older
+release is not guessed from. An install from before this change has no
+marker and shows the current release's notes until its next upgrade.
+See `TestWhatsNewSinceLastUpdateSurvivesRestart`,
+`TestWhatsNewRangeMarkerDoesNotGuess`,
+`TestWhatsNewUnreadableRangeMarkerKeepsFiles` and
+`TestWhatsNewRangeWriteFailureKeepsLastVersion`.
 
 ### When an update downloads
 
@@ -1505,6 +1573,16 @@ process. See `TestAnotherMagpiesUpdateRestartsThisOne`,
 `TestBootNamesTheVersionThatServedThePage` in
 [`update_follow_test.go`](../../internal/gui/update_follow_test.go), and
 `update-served-anew.test.cjs`.
+
+The page names the generated boot script `boot.js?v=<version>` (#7494,
+MRQC-st), so a reload after an update asks for the new version's address
+instead of reusing the previous version's file from the browser's memory
+cache, which kept `pageVersion` old and reloaded the page every few
+seconds. Its response stays `no-store`, with or without a version in the
+address, and the page's own scripts and styles keep their content hashes.
+`TestBootJSAddressFollowsVersion`,
+`TestBootJSAddressKeepsVersionAsOneQueryValue` and
+`TestVersionedBootJSKeepsNoStore` cover the address and the response.
 
 A Remote magpie follows this one's version too (nnlrl_75403 on Discord).
 `provider.KeepRemotesUpdated` (started with the updater, and by `magpie

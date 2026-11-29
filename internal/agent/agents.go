@@ -1037,6 +1037,13 @@ func piModelOn(m catalog.Model, gw string, native bool, on string) map[string]an
 	if m.Price != nil {
 		e["cost"] = map[string]any{"input": m.Price.Input, "output": m.Price.Output, "cacheRead": m.Price.CacheRead, "cacheWrite": m.Price.CacheWrite}
 	}
+	// agy-cli keeps a live ACP/MCP turn: Pi's stateless warm replay can
+	// abandon it while its tools are running (#7164, iamhucong). The plugin's
+	// identity survives a renamed provider, and any such group member can
+	// receive the replay, whatever API Pi asks on.
+	if piStatefulRoute(m.ID) {
+		return e
+	}
 	if c := piPromptCache(api, m.ID); c != nil {
 		e["promptCache"] = c
 	} else if native && (api == nil || api == "openai-completions") {
@@ -1053,6 +1060,16 @@ func piModelOn(m catalog.Model, gw string, native bool, on string) map[string]an
 		}
 	}
 	return e
+}
+
+// piStatefulRoute is a model, or a group with a member, served by agy-cli,
+// whose turns hold a live session that a warm replay can abandon.
+func piStatefulRoute(id string) bool {
+	if provider.IsGroupRef(id) {
+		return provider.GroupHasPlugin(id, agyCLI)
+	}
+	p, _, ok := provider.Resolve(id)
+	return ok && p.PluginProvider() == agyCLI
 }
 
 // piPromptCache is how long, in seconds, the vendor keeps a model's prompt
@@ -1338,10 +1355,15 @@ func openCodeLike(at place, id, name, icon, bin, dir, auth string, ua []string, 
 			},
 		})
 	}
+	var readDirs []string
+	if id == "opencode" {
+		readDirs = []string{"browser"}
+	}
 	return &Agent{
 		ID: id, Name: name, Icon: icon, Aliases: aliases, Spelled: openCodeSpelled(path, at.v1),
 		UA:  ua,
 		Bin: bin, Dir: dir, Path: path,
+		readDirs: readDirs,
 		Check: func() string {
 			if !usesMagpie(get("model"), file().small()) {
 				return ""
@@ -1722,6 +1744,18 @@ func piLikeKeyed(at place, id, name, dir string, key func() string) *Agent {
 	if id == "pi" {
 		telemetry = piTelemetry(at, path)
 	}
+	// pi-subagents' model, Pi's only (pi_subagents.go): on one of magpie's,
+	// providers.magpie stays while the main model leaves it
+	subOnMagpie := func() bool {
+		if id != "pi" {
+			return false
+		}
+		v, _ := get(piSubagentKey)
+		return piOnMagpie(v)
+	}
+	options := func(cur string) []Option {
+		return withVia(ownOptionsFrom(piRegistry(id), auth, cur), id, magpieID+"/")
+	}
 	a := &Agent{
 		Telemetry: telemetry,
 		ID:        id, Name: name, Icon: id, Bin: id, Dir: dir, Path: path, Spelled: prefixed,
@@ -1773,8 +1807,12 @@ func piLikeKeyed(at place, id, name, dir string, key func() string) *Agent {
 						if err := edit.DelJSON(path, "defaultProvider", "defaultModel"); err != nil {
 							return err
 						}
-						if err := edit.DelJSON(modelsPath, "providers."+magpieID); err != nil {
-							return err
+						// the subagents still on one of magpie's keep its
+						// provider (pi_subagents.go)
+						if !subOnMagpie() {
+							if err := edit.DelJSON(modelsPath, "providers."+magpieID); err != nil {
+								return err
+							}
 						}
 						if err := extension(); err != nil {
 							return err
@@ -1798,9 +1836,7 @@ func piLikeKeyed(at place, id, name, dir string, key func() string) *Agent {
 					// a model outside the user's Ctrl+P list would never start
 					return piScopeWith(path, v)
 				},
-				Options: func(cur map[string]string) []Option {
-					return withVia(ownOptionsFrom(piRegistry(id), auth, cur["model"]), id, magpieID+"/")
-				},
+				Options: func(cur map[string]string) []Option { return options(cur["model"]) },
 			},
 			{
 				// Pi's startup thinking level, the same list its /thinking offers;
@@ -1842,8 +1878,29 @@ func piLikeKeyed(at place, id, name, dir string, key func() string) *Agent {
 			},
 		},
 	}
-	// the protocol it asks magpie's models on (pi_protocol.go)
 	if id == "pi" {
+		// the model pi-subagents runs subagents on (pi_subagents.go): one of
+		// magpie's needs providers.magpie, as the main model's does, which
+		// goes again with the last of them
+		writeSub := func() error {
+			if _, has := edit.GetJSON(modelsPath, "providers."+magpieID); !has && !viaExt() {
+				if p, _ := get("defaultProvider"); p != magpieID {
+					before.take()
+				}
+			}
+			return writeMagpie()
+		}
+		dropSub := func() error {
+			if p, _ := get("defaultProvider"); p == magpieID {
+				return nil
+			}
+			if err := edit.DelJSON(modelsPath, "providers."+magpieID); err != nil {
+				return err
+			}
+			return extension()
+		}
+		a.Fields = append(a.Fields, piSubagentField(at, id, dir, path, writeSub, dropSub, options))
+		// the protocol it asks magpie's models on (pi_protocol.go)
 		a.Fields = append(a.Fields, piProtocolField(at, modelsPath, writeMagpie, viaExt))
 	}
 	return a

@@ -5180,6 +5180,29 @@ function routingPage(part) {
     const q = cardFor(w);
     return q && !cardOf(w) && q.error ? String(q.error) : "";
   }
+  function keyBalanceCard(entry, byProvider) {
+    if (entry.kind !== "key" && entry.kind !== "provider") return null;
+    const cards = byProvider.get(entry.provider);
+    if (!cards) return null;
+    // Both names come from the provider's key label or masked key as saved
+    // Case and punctuation distinguish keys, unlike subscription emails
+    const same = cards.filter((card) => (card.user || "") === (entry.who || ""));
+    if (same.length === 1) return same[0];
+    return cards.length === 1 && !cards[0].user ? cards[0] : null;
+  }
+  function keyBalanceLine(card) {
+    if (!card.balance && !card.balanceParts?.length && card.error) {
+      const line = el("div", "st left", t("Allowance unavailable — hover for why"));
+      line.title = card.error;
+      return line;
+    }
+    const parts = balanceShown(card) || [{ text: card.balance }];
+    const amounts = parts.map((part) => [part.label || t("Balance"), balanceText(part)].filter(Boolean).join(" "));
+    const line = el("div", "st left", [amounts[0], card.asOf && asOfText(card, true)].filter(Boolean).join(" · "));
+    line.title = tipLines(...parts.map((part, index) => tipLines(amounts[index], part.error)), card.error,
+      card.asOf ? asOfText(card) : card.readAt && t("as of {time}", { time: clock(at(card.readAt)) }));
+    return line;
+  }
   // plansHidden: the groups page's Hide plans was clicked (kept in
   // localStorage, so the groups page opens as it was left)
   function plansHidden() {
@@ -5211,8 +5234,11 @@ function routingPage(part) {
     // when the figure's window starts again, the soonest of the accounts',
     // as an account's own row says it
     const back = top.firstReset ? Date.parse(top.firstReset) - now() : 0;
+    // the figure used up, a window with some left is said beside it: Kiro's
+    // trial credits after its month, which the accounts go on on
+    const more = to100(top.used) >= 100 ? shares.filter((w) => w !== top && to100(w.used) < 100) : [];
     return {
-      text: line(top) + (back > 0 ? " · " + t("renews in {d}", { d: dur(back) }) : ""), bar,
+      text: [line(top) + (back > 0 ? " · " + t("renews in {d}", { d: dur(back) }) : ""), ...more.map(line)].join(" · "), bar,
       tip: tipLines(...ws.map(line),
         t(top.how === "p" ? "The mean of {n} accounts on one plan" : top.how === "u" ? "Unlimited on each of {n} accounts" : "Added up over {n} accounts", { n: top.accounts }),
         soon && t("The first of them starts again {when}", { when: resetClock(new Date(soon)) })),
@@ -5351,9 +5377,16 @@ function routingPage(part) {
     }).sort((x, y) => (x.w.name || "").localeCompare(y.w.name || "") || x.w.provider.localeCompare(y.w.provider) || rankOf(x.w) - rankOf(y.w) || x.pos - y.pos);
     setText(actLabel, t("Accounts and keys"));
     setText(actNote, t(!day && tallies && Object.keys(tallies).length ? "over today's requests" : "over those requests"));
-    // live, with a subscription account listed: a kept day's were weighed
-    // by readings long gone, and a key has no allowance to read
-    actRead.hidden = !!day || !list.some((a) => a.w.kind === "account");
+    const balanceCards = new Map();
+    if (!day && Array.isArray(quotas)) {
+      for (const card of quotas) {
+        if (card.from || (card.kind && card.kind !== "balance")) continue;
+        if (!(card.balance || card.balanceParts?.length || (card.error && !card.plan && !card.windows?.length))) continue;
+        if (!balanceCards.has(card.provider)) balanceCards.set(card.provider, []);
+        balanceCards.get(card.provider).push(card);
+      }
+    }
+    actRead.hidden = !!day || !list.some(({ w: entry }) => entry.kind === "account" || keyBalanceCard(entry, balanceCards));
     if (actRead.title !== t("Read the accounts' allowances again")) {
       actRead.title = t("Read the accounts' allowances again");
       actRead.setAttribute("aria-label", t("Refresh now"));
@@ -5510,6 +5543,8 @@ function routingPage(part) {
       else if (figure && (ws.length || asOf)) stEl.title = [...ws.map((x) => x.text), asOf].filter(Boolean).join("\n");
       else if (readError) stEl.title = readError;
       row.append(name, stEl);
+      const balance = keyBalanceCard(w, balanceCards);
+      if (balance) row.append(keyBalanceLine(balance));
       if (grid) {
         // one line a window: its short name, a bar, what is used or left,
         // when it resets; each as wide as the widest down the list, so

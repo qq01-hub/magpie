@@ -1,5 +1,12 @@
 # Dropdown browser regression
 
+`plugin-page-disclosure.test.cjs` checks a page's same-line disclosure of
+hooks and local services alongside API reads, before enabling and after
+the real switch request, in all five languages at 980px and 420px on
+Chromium and WebKit. It covers hooks, service, both and pure pages, with
+and without reads, in the sidebar and replacing a built-in page. All APIs
+are fixtures; no plugin host or local service runs.
+
 `agent-details-ready.test.cjs` holds the first settings read and the lazy
 Long conversations module on the main window's Agents → Details path. It
 checks a complete first and warm opening without a final height jump in all
@@ -2702,6 +2709,19 @@ every string has zh, ja and de. English and Chinese, Chromium and WebKit.
 node --test internal/gui/tests/ledger-protocol.test.cjs
 ```
 
+`ledger-badge-narrow.test.cjs` checks the badges under Usage › Requests'
+provider and account at 1400, 900, 700 and 420 wide (@moonnoon94237 on X,
+magpie web in Firefox): a long one too wide for the capped cell ends in an
+ellipsis inside it, with a letter left, and its tooltip starts with it
+whole; a short one stays whole; every badge keeps its height and nothing
+runs past the cell. magpie web and the app, every language, Chromium and
+WebKit, and Firefox with `BROWSER=firefox`. `MAGPIE_ASSETS` points it at
+older assets; `ARTIFACT_DIR` keeps a screenshot of each.
+
+```sh
+node --test internal/gui/tests/ledger-badge-narrow.test.cjs
+```
+
 `library-rtk-nohook.test.cjs` checks that an agent RTK has no hook for
 (DeepSeek Harness) is listed in Library › RTK with a No RTK hook tag saying
 why, and that its switch can't be turned on, while Pi's can. Grok Build's
@@ -2974,3 +2994,32 @@ controls a pointer can reach cross, opacity 0 included, or when a control's
 middle is under something else (`control-room.cjs`). `MAGPIE_ASSETS`
 selects older assets for the failing comparison; `BTN_LOG=1` prints every
 measurement. The API is faked.
+
+`panel-balance-user.test.cjs` puts two balances under one provider
+(sub2api's accounts WaWa and YunDou, broven/magpie-sub2api#4) and DeepSeek's
+in the menu bar panel's Usage tab: each sub2api card names its account under
+the provider's logo and name, uncut, by the name the user gave it before the
+account itself, as an account's card does; the balance without a user is its
+provider's name alone. With Hide accounts on, account names and tooltips
+are masked, while the user's own named label keeps its words even when
+one is also another account's name. Alias-only cards and cards without
+accounts are covered. Every language, Chromium and WebKit.
+
+```sh
+node --test internal/gui/tests/panel-balance-user.test.cjs
+```
+
+`routing-balances.test.cjs` covers #7466: live Routing accounts and keys
+show the already-read API balance beside their success and failure tallies,
+match the exact provider and unique key name, and keep zero, stale amounts,
+reading times, expired-window warnings and part/read errors visible.
+Names containing punctuation are literal, case-distinct names stay distinct,
+duplicates never pick an arbitrary card, and a provider's sole unnamed card
+can serve its key row. Remote/plan/empty cards are not balances for that row.
+Manual refresh reuses the allowance query and historical dates show none of
+today's balances. Chromium and WebKit, five languages, plus 420px identity
+boundaries, with every API served by the local fixture.
+
+```sh
+node --test internal/gui/tests/routing-balances.test.cjs
+```
