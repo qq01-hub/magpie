@@ -137,3 +137,25 @@ Windows 桌面应用的注册表发现现在遵守测试隔离标记，测试里
 独立分支和整合分支各跑了 5 个测试、含子项 11 个，注册表隔离、三个远端 Agent 场景和 stdio 子进程全部通过，无失败或跳过，Windows、Linux 的 agent/library 包 vet 通过，未跑全仓、race 或真实客户端，也未写真实注册表
 
 [独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8181-windows-app-sandbox) · `323b5d5f903cce44741b87423a68f14c5b760a3a`
+
+### [#8186 Claude Code 首次启动改写模型别名后请求 404](https://github.com/yetone/magpie/issues/8186)
+
+Claude Code 把 `sonnet[1m]` 迁移为 `sonnet-4-5-20250929[1m]` 后，Magpie 原先会把它当成主模型原名，回退也得到同一个名字，最终找不到模型，现在按对应档位读回，已有的网关回退就能找到用户选定的模型，不需要改网关的家族匹配规则
+
+只识别档位加数字版本和八位日期的形式，供应商前缀、畸形名字和用户后来改选的模型保持原来的含义，同步和断开时也沿用已有所有权检查，没有写 Claude 的迁移标记
+
+旧代码的配置读回测试和使用真实 Agent 回调的网关请求都明确失败，后者返回 404，修复后到达本地上游，覆盖四档位、带或不带 `[1m]`、显式供应商模型、其他 Agent 及用户改选后的保留，独立及整合分支各 9 个测试、含子项 19 个通过，无失败或跳过，Windows、Linux 的 agent/gateway 包 vet 通过，未跑全仓、race 或真实 Claude 客户端
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8186-claude-tier-migration) · `ad49bc15d3a18353596352b3fd4edbfa3fc310a6`
+
+### [#8179 路由入口冲突时仍能勾选实际不可达的 MCP 服务器](https://github.com/yetone/magpie/issues/8179)
+
+可达性判断现在和路由入口创建共用冲突检查，资源库已有名为 `magpie` 的服务器、Agent 有自己的同名入口或 MCP 配置无法读取时，依赖路由的服务器不会被误选，直接连接已受支持的服务器仍然可用，用户原有入口保留
+
+未分配任何服务器时也会显示冲突原因，Turn all on 和界面使用相同状态，停止的 WSL 根据已缓存能力和已知名称冲突判断，不会读取或启动该发行版
+
+旧代码下两种冲突都会错误选中带环境变量的 HTTP 服务器，最终独立分支 10 个 Go 测试、含子项 22 个通过，界面 Chromium/WebKit 五语共 40 个新增及相邻案例通过，三项界面守卫和 Windows/Linux 的 library/gui 包 vet 通过
+
+整合后重新跑了上述 10 个 Go 测试和三个守卫，13 个测试、含子项 25 个全过，双引擎 20 个新增浏览器案例也全过，无失败或跳过，未跑全仓、race、真实 WSL 或真实 MCP 服务
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8179-router-reachability) · `6659745ec28a5de99a5ea8351b8e2ee14a4093b6`
