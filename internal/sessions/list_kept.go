@@ -20,7 +20,7 @@ var keptList struct {
 	out   []Session
 	// the answers the listing got from the prices, Codex's names and
 	// Claude Desktop's, asked again before it is given out
-	prices  map[string]*catalog.Price
+	prices  map[priceKey]*catalog.Price
 	titles  titleAnswers
 	desktop map[string]string
 	// the command an agy row resumes with (AgyStart), when one is listed:
@@ -40,7 +40,7 @@ var listKeptFor = time.Minute
 // now, at limit, with the prices and names it got still the same. It is
 // the kept slice itself: a caller copies it before writing rows of it
 // (List puts the aliases in).
-func keptListing(files []file, limit int, price func(string) *catalog.Price, titles func(string) string) ([]Session, bool) {
+func keptListing(files []file, limit int, price func(string, ...string) *catalog.Price, titles func(string) string) ([]Session, bool) {
 	k := &keptList
 	if k.out == nil || k.gen != cacheGeneration || k.limit != limit || time.Since(k.at) >= listKeptFor ||
 		!keptStill(k.files, files, k.prices, &k.titles, k.desktop, price, titles) || k.agy && agyStart() != k.agyStart {
@@ -52,17 +52,17 @@ func keptListing(files []file, limit int, price func(string) *catalog.Price, tit
 
 // keepListing starts what keepList keeps: price and titles answer as they
 // did, and note the answers.
-func keepListing(files []file, limit int, price func(string) *catalog.Price, titles func(string) string) (func(string) *catalog.Price, func(string) string) {
+func keepListing(files []file, limit int, price func(string, ...string) *catalog.Price, titles func(string) string) (func(string, ...string) *catalog.Price, func(string) string) {
 	k := &keptList
 	k.made++
 	k.files, k.gen, k.limit, k.at = make([]keptFile, len(files)), cacheGeneration, limit, time.Now()
 	for i, f := range files {
 		k.files[i] = keptFileOf(f)
 	}
-	k.prices, k.titles, k.desktop = map[string]*catalog.Price{}, titleAnswers{}, map[string]string{}
-	return func(model string) *catalog.Price {
-			p := price(model)
-			k.prices[model] = p
+	k.prices, k.titles, k.desktop = map[priceKey]*catalog.Price{}, titleAnswers{}, map[string]string{}
+	return func(model string, upstream ...string) *catalog.Price {
+			p := price(model, upstream...)
+			k.prices[priceKeyOf(model, upstream)] = p
 			return p
 		}, func(id string) string {
 			t := titles(id)

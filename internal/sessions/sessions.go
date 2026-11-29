@@ -194,8 +194,9 @@ type Session struct {
 	BranchOf string `json:"-"`
 }
 
-// PriceOf is the effective price of a model as a session names it, at the
-// settings given. Tests swap it; the settings are the ones the listing read,
+// PriceOf is the effective price of a model as a session names it, with an
+// optional provider from the session file, at the settings given. Tests
+// swap it; the settings are the ones the listing read,
 // so a swapped one prices against the same copy as the default does.
 var PriceOf = priceOf
 
@@ -252,7 +253,7 @@ type state struct {
 	// Codex: the model in use, and its running total (input with cache) last seen
 	Model string  `json:"model,omitempty"`
 	Total *Tokens `json:"total,omitempty"`
-	// Codex: the model_provider its session_meta names (codex_provider.go)
+	// Codex's model_provider (codex_provider.go), or Pi/omp's provider in use
 	Provider string `json:"provider,omitempty"`
 	// what few files have, nil for a file with none of it (StateMore)
 	*StateMore
@@ -264,6 +265,9 @@ type state struct {
 // embedded so the cache's JSON keeps its keys; a read through a state goes
 // through more() and a write through own(), as a nil one has no fields.
 type StateMore struct {
+	// Pi and omp can use the same model through several providers in one
+	// file, at different prices, so the provider belongs to each token share
+	ProviderUses          []providerUse     `json:"provider_uses,omitempty"`
 	DBRevision            string            `json:"db_revision,omitempty"`
 	CodexIdentityConflict bool              `json:"codex_identity_conflict,omitempty"`
 	CodexNickname         string            `json:"codex_nickname,omitempty"`
@@ -354,7 +358,7 @@ func moreOf(m StateMore) *StateMore {
 
 // zero: m holds nothing a state would keep (TestStateMoreZeroKnowsEveryField).
 func (m *StateMore) zero() bool {
-	return m == nil || m.DBRevision == "" && !m.CodexIdentityConflict && m.CodexNickname == "" &&
+	return m == nil || len(m.ProviderUses) == 0 && m.DBRevision == "" && !m.CodexIdentityConflict && m.CodexNickname == "" &&
 		len(m.CodexSpawnNames) == 0 && len(m.CodexSpawnConflicts) == 0 && len(m.CodexAgentIDs) == 0 &&
 		len(m.CodexAgentConflicts) == 0 && m.Named == "" && m.Custom == "" && m.First == "" && m.Task == "" && !m.TaskRead && m.SubMeta == nil &&
 		len(m.Convs) == 0 && len(m.ResponseIDs) == 0 && len(m.SeedConvs) == 0 && len(m.TurnConvs) == 0 &&
@@ -527,6 +531,7 @@ func (s *state) clone() *state {
 	if m := s.StateMore; m != nil {
 		cm := *m
 		cm.Compacts = slices.Clone(m.Compacts)
+		cm.ProviderUses = slices.Clone(m.ProviderUses)
 		cm.Convs = slices.Clone(m.Convs)
 		cm.ResponseIDs = slices.Clone(m.ResponseIDs)
 		cm.SeedConvs = slices.Clone(m.SeedConvs)
@@ -1536,10 +1541,12 @@ const cacheVersion = 29
 // app's tool calls, from its transcript.
 // pi 1, raft 1, cindy 1: a pi-subagents tool result's model work is its
 // subagents', counted from their own files (piSubagentsRead).
+// pi 2, raft 2, cindy 2, omp 1: keep the provider of each model's token
+// share for listing and statistics prices, including the provider in use
 // workbuddy 1, workbuddy-ai 1, codebuddy 1: a session's first prompt is
 // its <user_query> when WorkBuddy wrote it in one block with its context
 // (wbTyped).
-var parseVersions = map[string]int{"codex": 3, "zcode": 1, "dsh": 3, "antigravity": 3, "agy": 2, "pi": 1, "raft": 1, "cindy": 1, "workbuddy": 1, "workbuddy-ai": 1, "codebuddy": 1}
+var parseVersions = map[string]int{"codex": 3, "zcode": 1, "dsh": 3, "antigravity": 3, "agy": 2, "pi": 2, "raft": 2, "cindy": 2, "omp": 1, "workbuddy": 1, "workbuddy-ai": 1, "codebuddy": 1}
 
 type cacheFile struct {
 	Version int    `json:"version"`
@@ -2038,11 +2045,12 @@ func offOf(f file) int64 {
 // prices rather than a reading per row, and a price changed while it is
 // read takes effect in the next listing rather than halfway through this
 // one.
-func pricer() func(string) *catalog.Price {
-	prices := map[string]*catalog.Price{}
+func pricer() func(string, ...string) *catalog.Price {
+	prices := map[priceKey]*catalog.Price{}
 	s := settings.Load()
-	return func(model string) *catalog.Price {
-		if p, ok := prices[model]; ok {
+	return func(model string, upstream ...string) *catalog.Price {
+		key := priceKeyOf(model, upstream)
+		if p, ok := prices[key]; ok {
 			return p
 		}
 		// held: a model's price looks its provider up among every
@@ -2051,10 +2059,10 @@ func pricer() func(string) *catalog.Price {
 		// kept price on each 10 s refresh); held, a pass builds them once
 		defer provider.Hold()()
 		var pp *catalog.Price
-		if p, ok := PriceOf(s, model); ok {
+		if p, ok := PriceOf(s, model, key.provider); ok {
 			pp = &p
 		}
-		prices[model] = pp
+		prices[key] = pp
 		return pp
 	}
 }
@@ -2235,7 +2243,7 @@ func subIDs(fs []file, id string) []string {
 }
 
 // assemble puts a session together from its files' parses.
-func assemble(fs []file, price func(string) *catalog.Price, codexTitle func(string) string) (Session, bool) {
+func assemble(fs []file, price func(string, ...string) *catalog.Price, codexTitle func(string) string) (Session, bool) {
 	s, ok := assembleListed(fs, price, codexTitle)
 	if !ok {
 		return s, false
@@ -2255,7 +2263,7 @@ func assemble(fs []file, price func(string) *catalog.Price, codexTitle func(stri
 // agent, id, title and usage. The stats ask it of every session on each
 // poll, and building every session's subagents there read each Claude Code
 // subagent's file again (3.5 GB of a live magpie's 6.3 GB of scans).
-func assembleListed(fs []file, price func(string) *catalog.Price, codexTitle func(string) string) (Session, bool) {
+func assembleListed(fs []file, price func(string, ...string) *catalog.Price, codexTitle func(string) string) (Session, bool) {
 	sortSessionFiles(fs)
 	s := Session{Agent: fs[0].agent, Path: fs[0].path, Models: []Model{}, WSL: fs[0].m().wsl}
 	for _, f := range fs {
@@ -2306,14 +2314,19 @@ func assembleListed(fs []file, price func(string) *catalog.Price, codexTitle fun
 		if st.Last.After(s.Last) {
 			s.Last = st.Last
 		}
-		for name, t := range st.Models.all() {
-			m := models[name]
+		st.eachModelUse("", func(key priceKey, t Tokens) {
+			m := models[key.model]
 			if m == nil {
-				m = &Model{Model: name}
-				models[name] = m
+				m = &Model{Model: key.model, Priced: true}
+				models[key.model] = m
 			}
 			m.add(t)
-		}
+			if p := price(key.model, key.provider); p != nil {
+				m.Cost += p.At(0).CostSplit(t.Input, t.Output, t.CacheRead, t.CacheWrite, t.CacheWrite1h)
+			} else {
+				m.Priced = false
+			}
+		})
 	}
 	// the name the session goes by in its agent: one the user gave it, else
 	// Codex's thread name (session_index.jsonl), else the title the agent
@@ -2329,12 +2342,8 @@ func assembleListed(fs []file, price func(string) *catalog.Price, codexTitle fun
 	// digit apart from read to read, and the session's row read as changed
 	for _, name := range slices.Sorted(maps.Keys(models)) {
 		m := models[name]
-		if p := price(m.Model); p != nil {
-			// a sum of the session's calls of the model, at its base price:
-			// which call went over a long-context tier isn't known here
-			m.Cost, m.Priced = p.At(0).CostSplit(m.Input, m.Output, m.CacheRead, m.CacheWrite, m.CacheWrite1h), true
-			s.Cost += m.Cost
-		} else {
+		s.Cost += m.Cost
+		if !m.Priced {
 			s.Unpriced++
 		}
 		s.Tokens.add(m.Tokens)
@@ -3007,15 +3016,26 @@ var dated = lazyre.New(`-\d{8}$`)
 // set for that provider and model, else that provider's own list price, else
 // its maker's on models.dev — and a bare id only ever at its maker's, which is
 // a different question from what one provider charges.
+// A separate provider named by a native file follows the Usage ledger's
+// local-call pricing instead: full-model user and maker prices, then the
+// exact catalog pair, with Kimi Code's membership pricing kept first
 //
 // The settings are the ones passed in rather than read here: a listing reads
 // them once and prices every model of it against that same copy, so a
 // listing is one snapshot of the prices and reads the file once, not once
 // per model.
-func priceOf(s settings.Settings, model string) (catalog.Price, bool) {
+func priceOf(s settings.Settings, model string, upstream ...string) (catalog.Price, bool) {
 	m := strings.TrimSpace(model)
 	if m == "" {
 		return catalog.Price{}, false
+	}
+	native := len(upstream) > 0 && upstream[0] != "" && !piGateway("", upstream[0])
+	if native {
+		if _, kimi := provider.KimiCodeSessionModel(m); kimi {
+			if pr, ok, _ := provider.UserBasePriceIn(s, "session-unknown", m); ok {
+				return pr, true
+			}
+		}
 	}
 	// Kimi Code's own sign-in names its models "kimi-code/<model>", and
 	// "kimi-code" there is Kimi Code's name, not magpie's provider: the
@@ -3023,6 +3043,15 @@ func priceOf(s settings.Settings, model string) (catalog.Price, bool) {
 	// as the ledger prices it
 	if pr, ok, _ := provider.KimiCodeSessionPrice(s, m); ok {
 		return pr, true
+	}
+	if native {
+		// As Usage prices a session-unknown call: the user's full model
+		// price and its maker's price stand before an exact catalog pair
+		// The file's provider is never treated as a configured account
+		if pr, ok, _ := provider.BasePriceIn(s, "session-unknown", m); ok {
+			return pr, true
+		}
+		return catalog.PriceOf(upstream[0], m)
 	}
 	if pid, rest, ok := strings.Cut(m, "/"); ok {
 		// without a rate window's rate (#2463): a session sums its calls by

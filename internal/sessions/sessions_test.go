@@ -59,7 +59,7 @@ func setup(t *testing.T) (claude, codex string) {
 	t.Setenv("USERPROFILE", filepath.Join(dir, "home"))
 	// Alma keeps its chats in the user's config folder: %APPDATA% on Windows
 	t.Setenv("APPDATA", filepath.Join(dir, "appdata"))
-	PriceOf = func(_ settings.Settings, m string) (catalog.Price, bool) {
+	PriceOf = func(_ settings.Settings, m string, _ ...string) (catalog.Price, bool) {
 		switch m {
 		case "claude-opus-5-5":
 			return catalog.Price{Input: 4, Output: 20, CacheRead: 0.2, CacheWrite: 5}, true

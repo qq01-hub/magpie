@@ -1169,7 +1169,28 @@ too ("usage" and omp's "model_usage" entries, a compaction's, a branch
 summary's and a tool result's usage, on the model and provider in use);
 the provider `magpie` (or `dial`) is magpie's entry, a failed call has no
 usage, and a fork's copy of its parent's entries (written before its
-header) is the parent's. A Codex fork (/fork, a spawn_agent with the
+header) is the parent's.
+
+Sessions keeps those provider names with each date/model token share too
+(`state.ProviderUses` in
+[`provider_usage.go`](../../internal/sessions/provider_usage.go)), so one
+session can price the same model through several providers without folding
+their rates together. Its list, range summaries and daily usage follow the
+Usage ledger's local-call price order: the user's full-model price and the
+maker's price first, then the exact model at the provider named by the file
+(`priceOf`). A provider unknown to the catalog, an unlisted model/provider
+pair, or a pair listed without a price adds no catalog fallback. Price
+answers kept between polls are keyed by model and provider, and checked
+again before reusing a list or range. The provider shares and provider/model
+carry survive the parsed-file cache; Pi, Raft, Cindy and omp parser versions
+invalidate parses made before those shares were kept. Verification:
+`TestSessionProviderPricesMatchSessionsAndUsage`,
+`TestPiProviderSharesSurviveCacheAndAppend`. Kimi Code's own model names
+still use its membership pricing before this catalog fallback, including
+when a Pi/omp entry also names a provider
+(`TestSessionProviderKeepsKimiMembershipPrice`).
+
+A Codex fork (/fork, a spawn_agent with the
 parent's context) writes every line of its parent's rollout into its own
 first, token_count events included, stamped at the fork's time; its
 session_meta names the parent (`forked_from_id`), and a checkpoint the

@@ -55,7 +55,7 @@ func TestStatsKeptBetweenPolls(t *testing.T) {
 	}
 
 	_, cost := statsOutput(grown[0])
-	PriceOf = func(_ settings.Settings, m string) (catalog.Price, bool) {
+	PriceOf = func(_ settings.Settings, m string, _ ...string) (catalog.Price, bool) {
 		return catalog.Price{Input: 40, Output: 200, CacheRead: 2, CacheWrite: 50}, true
 	}
 	repriced, _ := StatsAndNativeAll(ranges)

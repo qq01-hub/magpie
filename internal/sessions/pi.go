@@ -325,11 +325,13 @@ type piLine struct {
 	Name          string   `json:"name"`    // session_info
 	Title         string   `json:"title"`   // omp's header, title_change
 	ModelID       string   `json:"modelId"` // model_change
-	Model         string   `json:"model"`   // usage; omp's model_change, as provider/model
-	Usage         *piUsage `json:"usage"`   // usage, compaction, branch_summary
+	Provider      string   `json:"provider"`
+	Model         string   `json:"model"` // usage; omp's model_change, as provider/model
+	Usage         *piUsage `json:"usage"` // usage, compaction, branch_summary
 	Message       *struct {
 		Role        string          `json:"role"`
 		Model       string          `json:"model"`
+		Provider    string          `json:"provider"`
 		Content     json.RawMessage `json:"content"`
 		Usage       *piUsage        `json:"usage"`
 		NestedCalls *struct {
@@ -399,18 +401,20 @@ func piParse(s *state, b []byte, main bool) {
 			s.own().Named = title(l.Title)
 		}
 	case "model_change":
-		if l.ModelID != "" {
-			s.Model = l.ModelID
-		} else if _, id, ok := strings.Cut(l.Model, "/"); ok && id != "" {
-			s.Model = id
+		prov, id := l.Provider, l.ModelID
+		if id == "" {
+			prov, id, _ = strings.Cut(l.Model, "/")
+		}
+		if id != "" {
+			s.Provider, s.Model = prov, id
 		}
 	case "usage", "model_usage":
 		if !copied && l.Model != "" {
-			s.use(dateOf(at), l.Model, l.Usage.tokens())
+			s.useProvider(dateOf(at), l.Model, l.Provider, l.Usage.tokens())
 		}
 	case "compaction", "branch_summary":
 		if !copied && s.Model != "" {
-			s.use(dateOf(at), s.Model, l.Usage.tokens())
+			s.useProvider(dateOf(at), s.Model, s.Provider, l.Usage.tokens())
 		}
 	case "message":
 		m := l.Message
@@ -434,7 +438,7 @@ func piParse(s *state, b []byte, main bool) {
 			}
 		case "assistant":
 			if m.Model != "" {
-				s.Model = m.Model
+				s.Provider, s.Model = m.Provider, m.Model
 			}
 			if copied {
 				return
@@ -451,7 +455,7 @@ func piParse(s *state, b []byte, main bool) {
 				}
 			}
 			if m.Model != "" {
-				s.use(dateOf(at), m.Model, m.Usage.tokens())
+				s.useProvider(dateOf(at), m.Model, m.Provider, m.Usage.tokens())
 			}
 		default:
 			if !copied && m.NestedCalls != nil {
@@ -461,7 +465,7 @@ func piParse(s *state, b []byte, main bool) {
 			}
 			// a tool that did model work of its own, on the model in use
 			if !copied && m.Usage != nil && s.Model != "" && !piSubagentsRead(s.Agent, piLeadID(s.parsePath), m.Details) {
-				s.use(dateOf(at), s.Model, m.Usage.tokens())
+				s.useProvider(dateOf(at), s.Model, s.Provider, m.Usage.tokens())
 			}
 		}
 	}

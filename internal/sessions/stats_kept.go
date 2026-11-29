@@ -27,7 +27,7 @@ var keptStats struct {
 	native map[string]bool
 	// the answers the reads got from the prices, Codex's names and Claude
 	// Desktop's, asked again before the ranges are given out
-	prices  map[string]*catalog.Price
+	prices  map[priceKey]*catalog.Price
 	titles  titleAnswers
 	desktop map[string]string
 }
@@ -92,7 +92,7 @@ func keptFileOf(f file) keptFile {
 // keptFor reports whether the kept ranges were read from files as they
 // are now, today, with the prices and names they got still the same. When
 // they weren't, what was kept is let go.
-func keptFor(files []file, today time.Time, names string, price func(string) *catalog.Price, titles func(string) string) bool {
+func keptFor(files []file, today time.Time, names string, price func(string, ...string) *catalog.Price, titles func(string) string) bool {
 	k := &keptStats
 	same := k.ranges != nil && k.gen == cacheGeneration && k.today.Equal(today) && k.names == names &&
 		keptStill(k.files, files, k.prices, &k.titles, k.desktop, price, titles)
@@ -102,7 +102,7 @@ func keptFor(files []file, today time.Time, names string, price func(string) *ca
 		for i, f := range files {
 			k.files[i] = keptFileOf(f)
 		}
-		k.ranges, k.prices, k.titles, k.desktop = map[int]Stats{}, map[string]*catalog.Price{}, titleAnswers{}, map[string]string{}
+		k.ranges, k.prices, k.titles, k.desktop = map[int]Stats{}, map[priceKey]*catalog.Price{}, titleAnswers{}, map[string]string{}
 	}
 	return same
 }
@@ -110,8 +110,8 @@ func keptFor(files []file, today time.Time, names string, price func(string) *ca
 // keptStill reports whether kept was taken of files as they are now, and
 // prices, titles and desktop, the answers what was made from them got, are
 // still what price, titles and Claude Desktop's names answer.
-func keptStill(kept []keptFile, files []file, prices map[string]*catalog.Price, names *titleAnswers, desktop map[string]string,
-	price func(string) *catalog.Price, titles func(string) string) bool {
+func keptStill(kept []keptFile, files []file, prices map[priceKey]*catalog.Price, names *titleAnswers, desktop map[string]string,
+	price func(string, ...string) *catalog.Price, titles func(string) string) bool {
 	if len(kept) != len(files) {
 		return false
 	}
@@ -120,8 +120,8 @@ func keptStill(kept []keptFile, files []file, prices map[string]*catalog.Price, 
 			return false
 		}
 	}
-	for model, p := range prices {
-		if !reflect.DeepEqual(price(model), p) {
+	for key, p := range prices {
+		if !reflect.DeepEqual(price(key.model, key.provider), p) {
 			return false
 		}
 	}
@@ -170,10 +170,10 @@ func desktopKnown(names map[string]string) map[string]string {
 
 // keptPrice and keptTitle answer as price and titles do, and note the
 // answer for keptFor.
-func keptPrice(price func(string) *catalog.Price) func(string) *catalog.Price {
-	return func(model string) *catalog.Price {
-		p := price(model)
-		keptStats.prices[model] = p
+func keptPrice(price func(string, ...string) *catalog.Price) func(string, ...string) *catalog.Price {
+	return func(model string, upstream ...string) *catalog.Price {
+		p := price(model, upstream...)
+		keptStats.prices[priceKeyOf(model, upstream)] = p
 		return p
 	}
 }

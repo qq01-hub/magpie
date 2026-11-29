@@ -340,7 +340,7 @@ func appsOf(files []file) map[string]string {
 // assemble the range's own.
 func statsOfRange(days int, today time.Time, files []file, copies map[string]string, copied map[string]*state,
 	folder map[string]string, listed map[string]Session, identities map[string]CodexIdentity, taskTitles map[codexTaskTitle]string,
-	price func(string) *catalog.Price, titles func(string) string) Stats {
+	price func(string, ...string) *catalog.Price, titles func(string) string) Stats {
 	var since time.Time
 	from := ""
 	if days > 0 {
@@ -355,7 +355,12 @@ func statsOfRange(days int, today time.Time, files []file, copies map[string]str
 		ms    int64
 		hours hours
 	}
-	use := map[uk]Tokens{}
+	type used struct {
+		Tokens
+		cost     float64
+		unpriced bool
+	}
+	use := map[uk]used{}
 	act := map[ak]*act0{}
 	dates := map[string]bool{}
 	// each session's share: its files' models and dates in range. A
@@ -368,8 +373,8 @@ func statsOfRange(days int, today time.Time, files []file, copies map[string]str
 		tools            map[string]int
 	}
 	type modelShare struct {
-		model string
-		t     Tokens
+		model, provider string
+		t               Tokens
 	}
 	type share struct {
 		models           []modelShare
@@ -404,16 +409,21 @@ func statsOfRange(days int, today time.Time, files []file, copies map[string]str
 			if date == "" || date < from || date > out.To {
 				continue
 			}
-			for model, t := range d.Models.all() {
+			st.eachModelUse(date, func(key priceKey, t Tokens) {
 				if t.zero() {
-					continue
+					return
 				}
-				k := uk{date, agent, cwd, model}
+				k := uk{date, agent, cwd, key.model}
 				u := use[k]
 				u.add(t)
+				if p := price(key.model, key.provider); p != nil {
+					u.cost += p.At(0).CostSplit(t.Input, t.Output, t.CacheRead, t.CacheWrite, t.CacheWrite1h)
+				} else {
+					u.unpriced = true
+				}
 				use[k] = u
 				dates[date] = true
-			}
+			})
 			if d.Active > 0 {
 				k := ak{date, agent, cwd}
 				a := act[k]
@@ -446,18 +456,18 @@ func statsOfRange(days int, today time.Time, files []file, copies map[string]str
 				pi = len(sh.perDate) - 1
 			}
 			pd := &sh.perDate[pi]
-			for model, t := range d.Models.all() {
+			st.eachModelUse(date, func(key priceKey, t Tokens) {
 				if !t.zero() {
-					mi := slices.IndexFunc(sh.models, func(m modelShare) bool { return m.model == model })
+					mi := slices.IndexFunc(sh.models, func(m modelShare) bool { return m.model == key.model && m.provider == key.provider })
 					if mi < 0 {
-						sh.models = append(sh.models, modelShare{model: model})
+						sh.models = append(sh.models, modelShare{model: key.model, provider: key.provider})
 						mi = len(sh.models) - 1
 					}
 					sh.models[mi].t.add(t)
 					pd.counted = true
 					pd.output += t.Output
 				}
-			}
+			})
 			sh.prompts += d.Prompts
 			sh.replies += d.Replies
 			if d.Prompts+d.Replies > 0 {
@@ -505,10 +515,7 @@ func statsOfRange(days int, today time.Time, files []file, copies map[string]str
 		byDate[date] = &Day{Date: date, Usage: make([]Usage, 0, nUse[date]), Active: make([]Active, 0, nAct[date])}
 	}
 	for k, t := range use {
-		u := Usage{Agent: k.agent, Cwd: k.cwd, Model: k.model, Tokens: t}
-		if p := price(k.model); p != nil {
-			u.Cost, u.Priced = p.At(0).CostSplit(t.Input, t.Output, t.CacheRead, t.CacheWrite, t.CacheWrite1h), true
-		}
+		u := Usage{Agent: k.agent, Cwd: k.cwd, Model: k.model, Tokens: t.Tokens, Cost: t.cost, Priced: !t.unpriced}
 		byDate[k.date].Usage = append(byDate[k.date].Usage, u)
 	}
 	for k, a := range act {
@@ -595,20 +602,27 @@ func statsOfRange(days int, today time.Time, files []file, copies map[string]str
 		}
 		slices.SortFunc(sum.perDay, func(a, b summaryDay) int { return cmp.Compare(a.day, b.day) })
 		// in the models' order, as assembleListed sums a session's cost
-		slices.SortFunc(sh.models, func(a, b modelShare) int { return cmp.Compare(a.model, b.model) })
+		slices.SortFunc(sh.models, func(a, b modelShare) int {
+			return cmp.Or(cmp.Compare(a.model, b.model), cmp.Compare(a.provider, b.provider))
+		})
+		var modelTotals []modelShare
 		for _, m := range sh.models {
 			sum.Tokens.add(m.t)
-			if p := price(m.model); p != nil {
+			if len(modelTotals) == 0 || modelTotals[len(modelTotals)-1].model != m.model {
+				modelTotals = append(modelTotals, modelShare{model: m.model})
+			}
+			modelTotals[len(modelTotals)-1].t.add(m.t)
+			if p := price(m.model, m.provider); p != nil {
 				sum.Cost += p.At(0).CostSplit(m.t.Input, m.t.Output, m.t.CacheRead, m.t.CacheWrite, m.t.CacheWrite1h)
 			} else {
 				sum.Priced = false
 			}
 		}
-		slices.SortStableFunc(sh.models, func(a, b modelShare) int {
+		slices.SortStableFunc(modelTotals, func(a, b modelShare) int {
 			return cmp.Compare(b.t.Input+b.t.Output, a.t.Input+a.t.Output)
 		})
-		sum.Models = make([]string, 0, len(sh.models))
-		for _, m := range sh.models {
+		sum.Models = make([]string, 0, len(modelTotals))
+		for _, m := range modelTotals {
 			sum.Models = append(sum.Models, m.model)
 		}
 		sort.Ints(sum.Days)
