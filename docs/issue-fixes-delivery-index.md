@@ -1,8 +1,6 @@
-# 已回复 issue 的修复索引
+#issue 的修复索引
 
-已修复并回复 150 个独立 issue，发布前逐条确认仍然开放且无人回复，评论发布后读回核对作者和正文
-
-所有独立分支均在 [qq01-hub/magpie](https://github.com/qq01-hub/magpie)，每项保留自己的提交和验证记录
+独立分支均在 [qq01-hub/magpie](https://github.com/qq01-hub/magpie)
 
 | Issue 与回复 | 改动 | 独立分支 | 已核对提交 |
 | --- | --- | --- | --- |
