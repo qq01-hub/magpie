@@ -101,10 +101,10 @@ func gitSource(s string) (src Source, ok bool, err error) {
 		if !gitSchemes[strings.ToLower(u.Scheme)] {
 			return Source{}, true, fmt.Errorf("magpie doesn't install from a %s:// address: give the repository's https or SSH address", u.Scheme)
 		}
-		if _, set := u.User.Password(); set {
-			// it would be kept in library.json, shown on the page and
-			// carried to a backup
-			return Source{}, true, fmt.Errorf("leave the password or token out of the address: magpie runs your own git, which signs in with its credential helper or your SSH key")
+		if _, set := u.User.Password(); set || ((strings.EqualFold(u.Scheme, "http") || strings.EqualFold(u.Scheme, "https")) && u.User != nil) {
+			// Any HTTP(S) userinfo can be a token and would be kept in
+			// library.json, shown on the page and carried to a backup
+			return Source{}, true, errors.New("leave the username, password or token out of the address: magpie runs your own git, which signs in with its credential helper or SSH key")
 		}
 		if strings.ToLower(u.Scheme) != "file" && (u.Host == "" || strings.HasPrefix(u.Host, "-")) {
 			return Source{}, true, fmt.Errorf("%s names no host", repo)
