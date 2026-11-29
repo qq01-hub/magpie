@@ -41,6 +41,7 @@ This changes display only: balance fields do not create routing windows.
 `TestBalanceTimeRejectsOverflow` cover parsing, display and boundaries;
 [`balance-time.test.cjs`](../../internal/gui/tests/balance-time.test.cjs)
 covers the editor's help and keeping the suffix through Check balance and Save.
+Audio transcription and speech models stay outside the chat model list. Provider information exposes their local IDs and display names for the Provider page, while the gateway-key model endpoint offers the same IDs through the existing allowlist and authorization path. Disabled providers and unavailable models are left out
 
 ## Responsibilities and sources of truth
 
