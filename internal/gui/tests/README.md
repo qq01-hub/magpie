@@ -1277,6 +1277,12 @@ opened again with the heights known, no card in sight may move. All five
 languages, 1100px and 420px, Chromium and WebKit; the API is faked.
 `MAGPIE_ASSETS` selects older assets for the failing comparison.
 
+`usage-spend-card.test.cjs` checks Usage's Allowances head at 900px and
+420px on desktop, in all five languages and both engines, with a single
+DeepSeek balance card and with Used/Left present. The Cards/Table switch,
+Mask and other controls remain visible and respond, and the page, view and
+head do not scroll sideways.
+
 `usage-sessions-agents-fit.test.cjs` checks Usage › Sessions with 15 agents
 (#929): the agent filter is a menu button like the model and folder ones, no
 segment per agent; at 860 and 560 wide nothing scrolls sideways and the three
