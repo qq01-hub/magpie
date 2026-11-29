@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-目前已经提交并回复 160 条，这一轮新增 10 条，剩下的还在继续做
+目前已经提交并回复 165 条，这一轮新增 15 条，剩下的还在继续做
 
 [前 150 条的记录](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r4/docs/issue-fixes-delivery-index.md) · [这一轮的改动和验证](issue-fixes-20261129-r5.md)
 
@@ -16,3 +16,8 @@
 | [#8073](https://github.com/yetone/magpie/issues/8073#issuecomment-7254093410) | 供应商编辑器和 Gateway Key 可以查看、选择语音模型 | [fix/r5-8073-audio-model-visibility](https://github.com/qq01-hub/magpie/tree/fix/r5-8073-audio-model-visibility) | `a4d70f07dcac889d9560123a330a034b3c077f0a` |
 | [#8178](https://github.com/yetone/magpie/issues/8178#issuecomment-7254094166) | 拒绝 Git 地址用户名位置的 token，避免写进配置 | [fix/r5-8178-git-source-credentials](https://github.com/qq01-hub/magpie/tree/fix/r5-8178-git-source-credentials) | `2a0751465d4dc8877791eb15d8b8c52537e3c742` |
 | [#8175](https://github.com/yetone/magpie/issues/8175#issuecomment-7254094915) | 窄窗口的 Allowances 按钮换行后仍可见、可点 | [fix/r5-8175-allowances-header](https://github.com/qq01-hub/magpie/tree/fix/r5-8175-allowances-header) | `dfc441b9aa3964b7436c1d883b7bc6fc12da3c79` |
+| [#8165](https://github.com/yetone/magpie/issues/8165#issuecomment-7255274965) | 隐藏账号时遮住全部 API key 的显示值 | [fix/r5-8165-key-masking](https://github.com/qq01-hub/magpie/tree/fix/r5-8165-key-masking) | `8162965bdcb456097f7cdc53e2b6ce0069d2f6a7` |
+| [#8184](https://github.com/yetone/magpie/issues/8184#issuecomment-7255276052) | 供应商错误前缀保留一次，错误字段不丢 | [fix/r5-8184-provider-error-prefix](https://github.com/qq01-hub/magpie/tree/fix/r5-8184-provider-error-prefix) | `96f0b2cea03c0e72086d88a1d0f7723c46d7618c` |
+| [#8181](https://github.com/yetone/magpie/issues/8181#issuecomment-7255277169) | 隔离 Windows 注册表发现及 Go 1.26 测试临时目录 | [fix/r5-8181-windows-app-sandbox](https://github.com/qq01-hub/magpie/tree/fix/r5-8181-windows-app-sandbox) | `323b5d5f903cce44741b87423a68f14c5b760a3a` |
+| [#8186](https://github.com/yetone/magpie/issues/8186#issuecomment-7255278546) | Claude 迁移后的带日期别名仍走选定档位 | [fix/r5-8186-claude-tier-migration](https://github.com/qq01-hub/magpie/tree/fix/r5-8186-claude-tier-migration) | `ad49bc15d3a18353596352b3fd4edbfa3fc310a6` |
+| [#8179](https://github.com/yetone/magpie/issues/8179#issuecomment-7255279706) | MCP 路由入口冲突时不再误选不可达服务器 | [fix/r5-8179-router-reachability](https://github.com/qq01-hub/magpie/tree/fix/r5-8179-router-reachability) | `6659745ec28a5de99a5ea8351b8e2ee14a4093b6` |

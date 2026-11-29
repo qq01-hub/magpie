@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 250,
-  "completed": 160,
+  "completed": 165,
   "issues": [
     {
       "issue": 7901,
@@ -1281,6 +1281,46 @@
       "branch": "fix/r5-8175-allowances-header",
       "head": "dfc441b9aa3964b7436c1d883b7bc6fc12da3c79",
       "comment": "https://github.com/yetone/magpie/issues/8175#issuecomment-7254094915",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 8165,
+      "branch": "fix/r5-8165-key-masking",
+      "head": "8162965bdcb456097f7cdc53e2b6ce0069d2f6a7",
+      "comment": "https://github.com/yetone/magpie/issues/8165#issuecomment-7255274965",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 8184,
+      "branch": "fix/r5-8184-provider-error-prefix",
+      "head": "96f0b2cea03c0e72086d88a1d0f7723c46d7618c",
+      "comment": "https://github.com/yetone/magpie/issues/8184#issuecomment-7255276052",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 8181,
+      "branch": "fix/r5-8181-windows-app-sandbox",
+      "head": "323b5d5f903cce44741b87423a68f14c5b760a3a",
+      "comment": "https://github.com/yetone/magpie/issues/8181#issuecomment-7255277169",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 8186,
+      "branch": "fix/r5-8186-claude-tier-migration",
+      "head": "ad49bc15d3a18353596352b3fd4edbfa3fc310a6",
+      "comment": "https://github.com/yetone/magpie/issues/8186#issuecomment-7255278546",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 8179,
+      "branch": "fix/r5-8179-router-reachability",
+      "head": "6659745ec28a5de99a5ea8351b8e2ee14a4093b6",
+      "comment": "https://github.com/yetone/magpie/issues/8179#issuecomment-7255279706",
       "verified": true,
       "round": 5
     }
