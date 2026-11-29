@@ -2,6 +2,7 @@
 // kernel adds them to i18n.js's (magpie.strings).
 magpie.strings({
   zh: {
+    "DeepSeek Harness reads project skills at {root}, not in this subfolder": "DeepSeek Harness 从 {root} 读取项目技能，不读取这个子文件夹",
     "Set in {project}'s .codex/config.toml. Whether a session loaded it is unknown.": "在 {project} 的 .codex/config.toml 中设置。会话是否加载了它未知。",
     "{project}'s .codex/config.toml turns it on, used once Codex trusts the project.": "{project} 的 .codex/config.toml 打开了它，Codex 信任该项目后生效。",
     "{project}'s .codex/config.toml turns it off, used once Codex trusts the project.": "{project} 的 .codex/config.toml 关闭了它，Codex 信任该项目后生效。",
@@ -1305,6 +1306,7 @@ magpie.strings({
     "new / day": "条/天",
   },
   "zh-TW": {
+    "DeepSeek Harness reads project skills at {root}, not in this subfolder": "DeepSeek Harness 從 {root} 讀取專案技能，不讀取這個子資料夾",
     "Set in {project}'s .codex/config.toml. Whether a session loaded it is unknown.": "在 {project} 的 .codex/config.toml 中設定。工作階段是否載入了它未知。",
     "{project}'s .codex/config.toml turns it on, used once Codex trusts the project.": "{project} 的 .codex/config.toml 開啟了它，Codex 信任該專案後生效。",
     "{project}'s .codex/config.toml turns it off, used once Codex trusts the project.": "{project} 的 .codex/config.toml 關閉了它，Codex 信任該專案後生效。",
@@ -2608,6 +2610,7 @@ magpie.strings({
     "new / day": "則/天",
   },
   ja: {
+    "DeepSeek Harness reads project skills at {root}, not in this subfolder": "DeepSeek Harness はこのサブフォルダーではなく {root} からプロジェクトのスキルを読み込みます",
     "Set in {project}'s .codex/config.toml. Whether a session loaded it is unknown.": "{project} の .codex/config.toml で設定されています。セッションで読み込まれたかは不明です。",
     "{project}'s .codex/config.toml turns it on, used once Codex trusts the project.": "{project} の .codex/config.toml でオンになっています。Codex がプロジェクトを信頼すると適用されます。",
     "{project}'s .codex/config.toml turns it off, used once Codex trusts the project.": "{project} の .codex/config.toml でオフになっています。Codex がプロジェクトを信頼すると適用されます。",
@@ -3911,6 +3914,7 @@ magpie.strings({
     "new / day": "件/日",
   },
   de: {
+    "DeepSeek Harness reads project skills at {root}, not in this subfolder": "DeepSeek Harness liest Projekt-Skills unter {root}, nicht in diesem Unterordner",
     "Set in {project}'s .codex/config.toml. Whether a session loaded it is unknown.": "In der .codex/config.toml von {project} gesetzt. Ob eine Sitzung es geladen hat, ist unbekannt.",
     "{project}'s .codex/config.toml turns it on, used once Codex trusts the project.": "Die .codex/config.toml von {project} schaltet es ein, wirksam sobald Codex dem Projekt vertraut.",
     "{project}'s .codex/config.toml turns it off, used once Codex trusts the project.": "Die .codex/config.toml von {project} schaltet es aus, wirksam sobald Codex dem Projekt vertraut.",
