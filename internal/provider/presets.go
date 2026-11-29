@@ -690,6 +690,10 @@ var presets = []PresetDef{
 	{ID: "commandcode", Name: "Command Code", Icon: "commandcode", Kind: KindRelay,
 		Chat: "https://api.commandcode.ai/provider/v1", Responses: "https://api.commandcode.ai/provider/v1", Anthropic: "https://api.commandcode.ai/provider",
 		Website: "https://commandcode.ai/docs/provider", KeysURL: "https://commandcode.ai/settings/keys"},
+	// Qianliu's model list follows the key's token group; leave its preset
+	// catalog unset because the group can change what the key can reach.
+	{ID: "qianliu", Name: "Qianliu API", Icon: "generic", Kind: KindRelay,
+		Chat: "https://www.plusapi.cn/v1", Website: "https://www.plusapi.cn/"},
 	{ID: "together", Name: "Together AI", Icon: "together-color", Kind: KindRelay, Catalog: "togetherai",
 		Chat:    "https://api.together.xyz/v1",
 		Website: "https://api.together.ai", KeysURL: "https://api.together.ai/settings/api-keys"},
