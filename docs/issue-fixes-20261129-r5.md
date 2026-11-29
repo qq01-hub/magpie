@@ -228,4 +228,4 @@ Windows 的桌面安装 shim 会经 `cmd.exe` 启动 GUI，绕过原有的 exe �
 
 Windows、Linux 的 proc 包 vet、gofmt 和 diff 检查通过，早期选入的 Unix shell 测试在 Windows 跳过，未计入上面的通过数，未跑全仓或 race
 
-[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8197-dsh-desktop-probe) · `d04c5ca244a7bbd018f95ccb6bee2bd88347b065`
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8197-dsh-desktop-probe) · `260704d9c3d60b7f7bebd5993929f27bb4ac59c0`
