@@ -17,6 +17,7 @@ function server(lang, events) {
     const url = new URL(route.request().url());
     if (url.pathname === "/api/providers") return route.fulfill({ json: { providers: [relay], presets: [], excluded: [], gateway: { running: true, window: true, mine: true, url: "http://127.0.0.1:3999", lan: true, lanURLs: [], calls: [], groups: [] } } });
     if (url.pathname === "/api/autobackup" || url.pathname === "/api/datafolder") return route.fulfill({ json: {} });
+    if (url.pathname === "/api/provider/list") return route.fulfill({ json: { models: [{ id: "chat" }], transcribeIds: ["whisper-1"], speechIds: ["read-aloud"] } });
     if (url.pathname === "/api/caller-keys/models") return route.fulfill({ json: { models: [
       { id: "relay/chat", name: "Chat", provider: "relay", providerName: "Audio relay" },
       { id: "relay/whisper-1", name: "whisper-1", provider: "relay", providerName: "Audio relay" },
@@ -43,6 +44,19 @@ for (const engine of process.env.BROWSER ? [process.env.BROWSER] : ["chromium", 
         const events = [], errors = [];
         page.on("pageerror", (e) => errors.push(e.message));
         await page.route("**/*", server(lang, events));
+        await page.goto("http://magpie.test/?view=providers");
+        await page.locator("#addProvider").click();
+        await page.locator("#addSheet .row-head .custom").click();
+        const add = page.locator(".editor.new");
+        await add.locator(".add-models").waitFor();
+        await add.locator('input[type="url"][placeholder="https://…/v1"]').first().fill("http://relay.test/v1");
+        await add.locator(".add-models .detect-row button").click();
+        const preview = add.locator(".add-models-list");
+        await preview.locator(".rgroup").nth(1).waitFor();
+        assert.deepEqual(await preview.locator(".rgroup").evaluateAll((groups) => groups.map((group) => [group.querySelector(".rkind").textContent, [...group.querySelectorAll(".mchip")].map((chip) => chip.textContent)])), [
+          [say(lang, "Speech to text"), ["whisper-1"]],
+          [say(lang, "Text to speech"), ["read-aloud"]],
+        ]);
         await page.goto("http://magpie.test/?view=providers");
         await page.locator(".row.provider", { hasText: "Audio relay" }).first().click();
         for (const [label, name, id, api] of [["Speech to text", "whisper-1", "whisper-1", "/v1/audio/transcriptions"], ["Text to speech", "My voice", "read-aloud", "/v1/audio/speech"]]) {
