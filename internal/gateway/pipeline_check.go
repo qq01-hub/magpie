@@ -72,7 +72,7 @@ func FirstServing(kind string) string {
 		}
 		var ids []string
 		for _, id := range p.Models {
-			if catalog.ServesOf(id) == kind {
+			if catalog.ServesOf(p.OwnModelID(id)) == kind {
 				ids = append(ids, id)
 			}
 		}

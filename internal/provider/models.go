@@ -1919,7 +1919,13 @@ func (p Provider) ExposedOf(avail []catalog.Model) []catalog.Model {
 			byID[m.ID] = m
 		}
 		out := make([]catalog.Model, 0, len(ids))
+		ownIDs := p.ids()
 		for _, id := range ids {
+			// A hand-added model of another API is no chat pick (#6970)
+			// Plugins tell their models' outputs themselves (pluginTalks)
+			if !p.IsPlugin() && catalog.ServesOf(ownIDs.ownOf(id)) != "" {
+				continue
+			}
 			out = append(out, byID[id])
 		}
 		return out

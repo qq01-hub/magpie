@@ -57,8 +57,8 @@ func bareRef(ref string) bool {
 // servesKind says whether a provider serves a model of kind's under that
 // id: its fetched list says so (catalog.LiveServing; Videomakers for
 // videos), its chat list has an id that says so (another magpie's list,
-// which keeps them as it lists them), or, for embeddings and rerank, its
-// preset names it (PlanRetrieval).
+// which keeps them as it lists them), a built-in's saved pick names that
+// API by its original id, or its preset names it (PlanRetrieval)
 func servesKind(kind string) func(p provider.Provider, model string) bool {
 	is := func(m catalog.Model, model string) bool { return m.ID == model }
 	if kind == kindDecision {
@@ -70,6 +70,9 @@ func servesKind(kind string) func(p provider.Provider, model string) bool {
 		}
 	}
 	return func(p provider.Provider, model string) bool {
+		if !p.IsPlugin() && slices.Contains(p.Models, model) && catalog.ServesOf(p.OwnModelID(model)) == kind {
+			return true
+		}
 		if slices.ContainsFunc(catalog.LiveServing(p.ID, kind), func(m catalog.Model) bool { return is(m, model) }) {
 			return true
 		}
