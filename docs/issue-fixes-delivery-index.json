@@ -1,0 +1,1248 @@
+{
+  "repository": "yetone/magpie",
+  "account": "qq01-hub",
+  "target": 250,
+  "completed": 155,
+  "issues": [
+    {
+      "issue": 7901,
+      "branch": "fix/7901-tolerant-model-modalities",
+      "head": "b1c99801ed7638c40c9e6baefbdbf1172e241362",
+      "comment": "https://github.com/yetone/magpie/issues/7901#issuecomment-7216276983",
+      "verified": true,
+      "round": 1
+    },
+    {
+      "issue": 7958,
+      "branch": "fix/7958-codex-store-cli-version",
+      "head": "9f0ad522a2c38fbc270bdd9e31154ee7355b5443",
+      "comment": "https://github.com/yetone/magpie/issues/7958#issuecomment-7216278870",
+      "verified": true,
+      "round": 1
+    },
+    {
+      "issue": 7952,
+      "branch": "fix/7952-skill-sync-installed-files",
+      "head": "a083953c88410c62d23cfec233c425634749aa01",
+      "comment": "https://github.com/yetone/magpie/issues/7952#issuecomment-7216280993",
+      "verified": true,
+      "round": 1
+    },
+    {
+      "issue": 7954,
+      "branch": "fix/7954-gemini-json-arrays",
+      "head": "55e7e4142c6213c6b97db26fd350f98c6fc9b5d4",
+      "comment": "https://github.com/yetone/magpie/issues/7954#issuecomment-7216285219",
+      "verified": true,
+      "round": 1
+    },
+    {
+      "issue": 7955,
+      "branch": "fix/7955-gemini-error-status",
+      "head": "ee055fbf982d37c805b2de90b7769135afecb6ed",
+      "comment": "https://github.com/yetone/magpie/issues/7955#issuecomment-7216287624",
+      "verified": true,
+      "round": 1
+    },
+    {
+      "issue": 7957,
+      "branch": "fix/7957-gemini-schema-properties",
+      "head": "3fc1ae43bb2071e2160f246b887967704414d0d7",
+      "comment": "https://github.com/yetone/magpie/issues/7957#issuecomment-7216289643",
+      "verified": true,
+      "round": 1
+    },
+    {
+      "issue": 7961,
+      "branch": "fix/7961-codex-other-input-items",
+      "head": "60549826713bd1a85a7899db04891c4765656f43",
+      "comment": "https://github.com/yetone/magpie/issues/7961#issuecomment-7216291653",
+      "verified": true,
+      "round": 1
+    },
+    {
+      "issue": 7842,
+      "branch": "fix/7842-stream-repeated-tool-header",
+      "head": "a12b82a321f781939a2c420b7e98599d9ecfc756",
+      "comment": "https://github.com/yetone/magpie/issues/7842#issuecomment-7216293544",
+      "verified": true,
+      "round": 1
+    },
+    {
+      "issue": 7843,
+      "branch": "fix/7843-custom-tool-numbers",
+      "head": "a23e093c8862c417f167e0558c5730b9301d4f27",
+      "comment": "https://github.com/yetone/magpie/issues/7843#issuecomment-7216295706",
+      "verified": true,
+      "round": 1
+    },
+    {
+      "issue": 7945,
+      "branch": "fix/7945-serve-new-account-models",
+      "head": "12673f5dd98d166ce225a025a04a65346ef41e30",
+      "comment": "https://github.com/yetone/magpie/issues/7945#issuecomment-7216297673",
+      "verified": true,
+      "round": 1
+    },
+    {
+      "issue": 7949,
+      "branch": "fix/7949-gemini-include-thoughts",
+      "head": "60c760256ffef6df50b88b54fac0f48a5a922c66",
+      "comment": "https://github.com/yetone/magpie/issues/7949#issuecomment-7234148746",
+      "verified": true,
+      "round": 2
+    },
+    {
+      "issue": 7956,
+      "branch": "fix/7956-audio-author",
+      "head": "f84126c75375e005cc9357855771e3ce28641198",
+      "comment": "https://github.com/yetone/magpie/issues/7956#issuecomment-7234149901",
+      "verified": true,
+      "round": 2
+    },
+    {
+      "issue": 7777,
+      "branch": "fix/7777-dsh-hook-ownership",
+      "head": "08c50d19e45ca9746f4211bb7f017c3d77b51462",
+      "comment": "https://github.com/yetone/magpie/issues/7777#issuecomment-7234150886",
+      "verified": true,
+      "round": 2
+    },
+    {
+      "issue": 7965,
+      "branch": "fix/7965-opencode-seals-ultra",
+      "head": "148a4735bb760c1dd44bc4b501f23a54147dfea4",
+      "comment": "https://github.com/yetone/magpie/issues/7965#issuecomment-7234151828",
+      "verified": true,
+      "round": 2
+    },
+    {
+      "issue": 7633,
+      "branch": "fix/7633-claude-unread-keychain",
+      "head": "6017b1eda78fa6b9e0bb4633541e0f5e6b2eed7d",
+      "comment": "https://github.com/yetone/magpie/issues/7633#issuecomment-7234152940",
+      "verified": true,
+      "round": 2
+    },
+    {
+      "issue": 7584,
+      "branch": "fix/7584-managed-agent-versions",
+      "head": "d3a1f3efbb6f2563ead6bd26e2d3897d64d5be94",
+      "comment": "https://github.com/yetone/magpie/issues/7584#issuecomment-7234154083",
+      "verified": true,
+      "round": 2
+    },
+    {
+      "issue": 7960,
+      "branch": "fix/7960-copilot-gemini-opaque-family",
+      "head": "8684801341a4aba8e0f0c3962db3ac715e19f347",
+      "comment": "https://github.com/yetone/magpie/issues/7960#issuecomment-7234155045",
+      "verified": true,
+      "round": 2
+    },
+    {
+      "issue": 7939,
+      "branch": "fix/7939-responses-websocket-body",
+      "head": "8e158cc05fcb56f4be73c0b401bb69e7c6888392",
+      "comment": "https://github.com/yetone/magpie/issues/7939#issuecomment-7234155934",
+      "verified": true,
+      "round": 2
+    },
+    {
+      "issue": 8019,
+      "branch": "fix/8019-site-entry-paths",
+      "head": "2120148bedb0d7cfdffaee9e424465a260ea094b",
+      "comment": "https://github.com/yetone/magpie/issues/8019#issuecomment-7234173824",
+      "verified": true,
+      "round": 2
+    },
+    {
+      "issue": 7992,
+      "branch": "fix/7992-skill-description-budget",
+      "head": "feed84b98918cea133aa03684c63cd6e29a3bf51",
+      "comment": "https://github.com/yetone/magpie/issues/7992#issuecomment-7234222527",
+      "verified": true,
+      "round": 2
+    },
+    {
+      "issue": 7870,
+      "branch": "fix/7870-image-size-group-failover",
+      "head": "99930ace8900c72e56a8c699296b28e036692d97",
+      "comment": "https://github.com/yetone/magpie/issues/7870#issuecomment-7234590024",
+      "verified": true,
+      "round": 2
+    },
+    {
+      "issue": 7969,
+      "branch": "fix/7969-plugin-speech-discovery",
+      "head": "cc7d131bd5c0b547f1987e0ce1cb0dcd5a138717",
+      "comment": "https://github.com/yetone/magpie/issues/7969#issuecomment-7234626191",
+      "verified": true,
+      "round": 2
+    },
+    {
+      "issue": 7816,
+      "branch": "fix/7816-plugin-delisted-picks",
+      "head": "07c609ae5da16b0892e48aa5b3485bad9e78a4b8",
+      "comment": "https://github.com/yetone/magpie/issues/7816#issuecomment-7234886358",
+      "verified": true,
+      "round": 2
+    },
+    {
+      "issue": 7938,
+      "branch": "fix/7938-oversized-agy-compaction",
+      "head": "59c12f9cca2ea0ee2432587e6dca1005079a6093",
+      "comment": "https://github.com/yetone/magpie/issues/7938#issuecomment-7234959341",
+      "verified": true,
+      "round": 2
+    },
+    {
+      "issue": 7988,
+      "branch": "fix/7988-skill-frontmatter-parse",
+      "head": "5af7e9a49d11ed3bb6511a5aa07f77f4fb42a259",
+      "comment": "https://github.com/yetone/magpie/issues/7988#issuecomment-7235047494",
+      "verified": true,
+      "round": 2
+    },
+    {
+      "issue": 7799,
+      "branch": "fix/7799-interactive-bidi-paste",
+      "head": "38728eb8e52c9a9b6c01054560449f7ba6aaf756",
+      "comment": "https://github.com/yetone/magpie/issues/7799#issuecomment-7235149044",
+      "verified": true,
+      "round": 2
+    },
+    {
+      "issue": 7888,
+      "branch": "fix/7888-balance-refresh-429",
+      "head": "eff2ed3148b16970a28ffd8de6f664c4cd68df1e",
+      "comment": "https://github.com/yetone/magpie/issues/7888#issuecomment-7235236481",
+      "verified": true,
+      "round": 2
+    },
+    {
+      "issue": 7894,
+      "branch": "fix/7894-plugin-checkin-budget",
+      "head": "03afc7e401b74565fc7e252b3e30db775e44b699",
+      "comment": "https://github.com/yetone/magpie/issues/7894#issuecomment-7235700723",
+      "verified": true,
+      "round": 2
+    },
+    {
+      "issue": 7574,
+      "branch": "fix/7574-windows-volta-updates",
+      "head": "c1f8056bd1e26e01b07e51f79b08f918b264e227",
+      "comment": "https://github.com/yetone/magpie/issues/7574#issuecomment-7235732237",
+      "verified": true,
+      "round": 2
+    },
+    {
+      "issue": 7959,
+      "branch": "fix/7959-copilot-gemini-reasoning",
+      "head": "a164e25315a163b30e6656eee812f66645dadefc",
+      "comment": "https://github.com/yetone/magpie/issues/7959#issuecomment-7236087811",
+      "verified": true,
+      "round": 2
+    },
+    {
+      "issue": 8068,
+      "branch": "fix/8068-opencode-browser-detection",
+      "head": "00e4d12856ece501f9a01787e0ae2e8214b2d099",
+      "comment": "https://github.com/yetone/magpie/issues/8068#issuecomment-7238064181",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7165,
+      "branch": "fix/7165-azure-foreign-seal",
+      "head": "d58a42524673df8be0767ce68972d9f6c4018621",
+      "comment": "https://github.com/yetone/magpie/issues/7165#issuecomment-7238065054",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7432,
+      "branch": "fix/7432-grok-session-headers",
+      "head": "d211934fd6a177b906e8fad99e90b1a68adb2b39",
+      "comment": "https://github.com/yetone/magpie/issues/7432#issuecomment-7238066117",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 6456,
+      "branch": "fix/6456-glm-search-tool-name",
+      "head": "2ad2e263141c4af33c152e794c1f9092d3103ae3",
+      "comment": "https://github.com/yetone/magpie/issues/6456#issuecomment-7238066953",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7385,
+      "branch": "fix/7385-oauth-fragment-callback",
+      "head": "47caa25b0d18c2b9844aff99e94ecbf9a10f1957",
+      "comment": "https://github.com/yetone/magpie/issues/7385#issuecomment-7238067767",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 6614,
+      "branch": "fix/6614-hermes-custom-magpie",
+      "head": "23306813e28de0c4f386c025697607f78b0a637d",
+      "comment": "https://github.com/yetone/magpie/issues/6614#issuecomment-7238921432",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7434,
+      "branch": "fix/7434-aihubmix-unlimited-quota",
+      "head": "578672a3d582f133f419539d0864a3bb513c42d9",
+      "comment": "https://github.com/yetone/magpie/issues/7434#issuecomment-7238922309",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 5330,
+      "branch": "fix/5330-plugin-served-id",
+      "head": "1537f03e5195906d6dbfcadfc5fe48f4e8f8a481",
+      "comment": "https://github.com/yetone/magpie/issues/5330#issuecomment-7238923274",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7072,
+      "branch": "fix/7072-plugin-empty-reply-kind",
+      "head": "eb3a87c20c8a131aea6c88d7d2ce2d778b9fae9c",
+      "comment": "https://github.com/yetone/magpie/issues/7072#issuecomment-7238924280",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7091,
+      "branch": "fix/7091-mcp-oauth-metadata-path",
+      "head": "90a1fc583ec34b5762068e9480015a1a8a24da2d",
+      "comment": "https://github.com/yetone/magpie/issues/7091#issuecomment-7238925338",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 3057,
+      "branch": "fix/3057-drawer-output-modalities",
+      "head": "79ec3f010ae415443a7f79fb0d1e99acd564296a",
+      "comment": "https://github.com/yetone/magpie/issues/3057#issuecomment-7239592911",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 5229,
+      "branch": "fix/5229-dsh-last-effective",
+      "head": "be82702568901091e39013dcd2a7c02deb0d162a",
+      "comment": "https://github.com/yetone/magpie/issues/5229#issuecomment-7239593885",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 4028,
+      "branch": "fix/4028-lan-host-url",
+      "head": "04d9c78e649e849afa926c6edd6558ce63f512b3",
+      "comment": "https://github.com/yetone/magpie/issues/4028#issuecomment-7239595081",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 2690,
+      "branch": "fix/2690-codex-title-labels",
+      "head": "9baab8957866d611b6c490a7d4e8b213168d468a",
+      "comment": "https://github.com/yetone/magpie/issues/2690#issuecomment-7239596441",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 6148,
+      "branch": "fix/6148-custom-tool-grammar",
+      "head": "2b8a1ea8e295d57fd7cfe62fae7c57c491d9b1ea",
+      "comment": "https://github.com/yetone/magpie/issues/6148#issuecomment-7239597762",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 4312,
+      "branch": "fix/4312-dsh-configured-profile",
+      "head": "8df2ebf618aac72e5309a38397ce74dc88672f1f",
+      "comment": "https://github.com/yetone/magpie/issues/4312#issuecomment-7240110181",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7564,
+      "branch": "fix/7564-omp-profile-target",
+      "head": "5546f31dbc34149c533c2ce0f3dba185849cf310",
+      "comment": "https://github.com/yetone/magpie/issues/7564#issuecomment-7240111186",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7019,
+      "branch": "fix/7019-tool-search-float-args",
+      "head": "4cf37fe9668a96b93715f1e8856043a16257e9e7",
+      "comment": "https://github.com/yetone/magpie/issues/7019#issuecomment-7240112282",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 2815,
+      "branch": "fix/2815-claude-brew-latest",
+      "head": "b2b8ba80cf8a3406668f501c692b84a2f2b7a07e",
+      "comment": "https://github.com/yetone/magpie/issues/2815#issuecomment-7240113264",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7431,
+      "branch": "fix/7431-qwen-library-target",
+      "head": "75c2e408c2fc7d8d32ac3807e7d5f409cb13e19c",
+      "comment": "https://github.com/yetone/magpie/issues/7431#issuecomment-7240114313",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 3735,
+      "branch": "fix/3735-claude-fork-count",
+      "head": "85e996ea6bda4ec077942c14dd8764b472883f35",
+      "comment": "https://github.com/yetone/magpie/issues/3735#issuecomment-7240508385",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 6696,
+      "branch": "fix/6696-remote-delta-content",
+      "head": "2202e65de5d66070fd018a86f2602f48a30f7e97",
+      "comment": "https://github.com/yetone/magpie/issues/6696#issuecomment-7240509652",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 5221,
+      "branch": "fix/5221-internlm-safety-refusal",
+      "head": "29a39f55ebe78daa3fbdbd3950c7526bc8ef94b8",
+      "comment": "https://github.com/yetone/magpie/issues/5221#issuecomment-7240511159",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7563,
+      "branch": "fix/7563-omp-project-targets",
+      "head": "b314126c7447fbdf7235832d2ce7fd77b4a32ac8",
+      "comment": "https://github.com/yetone/magpie/issues/7563#issuecomment-7240512238",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 2835,
+      "branch": "fix/2835-agent-host-sdk",
+      "head": "1418ec294bf055b40dbac5855f7ad8d571078696",
+      "comment": "https://github.com/yetone/magpie/issues/2835#issuecomment-7240513546",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 2609,
+      "branch": "fix/2609-windows-moved-executable",
+      "head": "1b7ec71e3cdc059940c5b35415cf4cebc1821b39",
+      "comment": "https://github.com/yetone/magpie/issues/2609#issuecomment-7241170635",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 6064,
+      "branch": "fix/6064-plugin-nonsecret-prompts",
+      "head": "0a3675b2982b00826a2174c701cabd98ba1ebde0",
+      "comment": "https://github.com/yetone/magpie/issues/6064#issuecomment-7241172274",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 6710,
+      "branch": "fix/6710-git-skill-grouping",
+      "head": "a54aed801e7b38c55d06f3f5608c24f1d5502230",
+      "comment": "https://github.com/yetone/magpie/issues/6710#issuecomment-7241173736",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 3604,
+      "branch": "fix/3604-lobehub-client",
+      "head": "2604c2d62db54a0aa0a46218b3f01d01e0da641e",
+      "comment": "https://github.com/yetone/magpie/issues/3604#issuecomment-7241175538",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7134,
+      "branch": "fix/7134-kettu-client",
+      "head": "5ac4ae5e76909fdb8e6bb5fdba8d9aa6057daea0",
+      "comment": "https://github.com/yetone/magpie/issues/7134#issuecomment-7241176969",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7430,
+      "branch": "fix/7430-synthetic-live-models",
+      "head": "c12f672a94aa646b0d68ccd6be6c39d5385c5a60",
+      "comment": "https://github.com/yetone/magpie/issues/7430#issuecomment-7241684145",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 6576,
+      "branch": "fix/6576-desktop-advisor-alias",
+      "head": "1d8000afe69a00a64147d77f0c916c6ca499d990",
+      "comment": "https://github.com/yetone/magpie/issues/6576#issuecomment-7241685163",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 6377,
+      "branch": "fix/6377-library-plugin-icons",
+      "head": "dd038edada1ad91f0565a394b2f4315c527cac09",
+      "comment": "https://github.com/yetone/magpie/issues/6377#issuecomment-7241686390",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 6565,
+      "branch": "fix/6565-workbuddy-incremental-calls",
+      "head": "45b6cfb32b783ee84ff2edd38966b7fda1a38eb5",
+      "comment": "https://github.com/yetone/magpie/issues/6565#issuecomment-7241687539",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7221,
+      "branch": "fix/7221-nested-group-trace",
+      "head": "cb43fe135b1b3f9562c9ca4e2b29fc5c48947aad",
+      "comment": "https://github.com/yetone/magpie/issues/7221#issuecomment-7241688833",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 5308,
+      "branch": "fix/5308-nogui-autostart",
+      "head": "04cd02e40700209a318f87c9ec94afd45aaf24df",
+      "comment": "https://github.com/yetone/magpie/issues/5308#issuecomment-7242139191",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 5227,
+      "branch": "fix/5227-mcp-router-env-refs",
+      "head": "c2fead65b5c9f130ad6422d9f05abe469ef56f25",
+      "comment": "https://github.com/yetone/magpie/issues/5227#issuecomment-7242140565",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7069,
+      "branch": "fix/7069-restart-keeps-agent-wiring",
+      "head": "31b7a332eca2f1b2e7aee3a7a702a858a6bb6920",
+      "comment": "https://github.com/yetone/magpie/issues/7069#issuecomment-7242141771",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7547,
+      "branch": "fix/7547-codex-backend-failure-records",
+      "head": "825768ceaeca3192f5a79724af1c440d4cea356c",
+      "comment": "https://github.com/yetone/magpie/issues/7547#issuecomment-7242143258",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 6420,
+      "branch": "fix/6420-balance-time",
+      "head": "2ed20f92be9b8738f8830e036ffad128427603e1",
+      "comment": "https://github.com/yetone/magpie/issues/6420#issuecomment-7242144578",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 6725,
+      "branch": "fix/6725-dotted-window-price",
+      "head": "7df880ae23b047951109de92d9924886baec6268",
+      "comment": "https://github.com/yetone/magpie/issues/6725#issuecomment-7242728885",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7317,
+      "branch": "fix/7317-preserve-first-visible-text",
+      "head": "3b3a08cc2291383483656da2f47ba9aee6be7bb9",
+      "comment": "https://github.com/yetone/magpie/issues/7317#issuecomment-7242729992",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7539,
+      "branch": "fix/7539-fold-trial-credits",
+      "head": "5cb53fefcf081184250d300e21fb7e64aa6b89ce",
+      "comment": "https://github.com/yetone/magpie/issues/7539#issuecomment-7242731187",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 4651,
+      "branch": "fix/4651-cindy-codex-sessions",
+      "head": "e0bae827795b5ccc2b9514296a3570bb739fd0ec",
+      "comment": "https://github.com/yetone/magpie/issues/4651#issuecomment-7242732366",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 6674,
+      "branch": "fix/6674-panel-rings-wrap",
+      "head": "8f49d8964d037c30b74094cce14ed00417eec870",
+      "comment": "https://github.com/yetone/magpie/issues/6674#issuecomment-7242733698",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7129,
+      "branch": "fix/7129-refresh-codex-model-metadata",
+      "head": "0ae40b52fa9054c9eaa2612b7d3e442763871f64",
+      "comment": "https://github.com/yetone/magpie/issues/7129#issuecomment-7243323208",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 6935,
+      "branch": "fix/6935-memory-search-ime",
+      "head": "0d69dfe7343fdb82d9ef97ebbd48a68f53da6311",
+      "comment": "https://github.com/yetone/magpie/issues/6935#issuecomment-7243324327",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 5592,
+      "branch": "fix/5592-panel-aggregate",
+      "head": "62ca0139f1988fde6f0ebf273520f94784198c3b",
+      "comment": "https://github.com/yetone/magpie/issues/5592#issuecomment-7243325395",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 6854,
+      "branch": "fix/6854-bili-path-identity",
+      "head": "fe67d4379e79ad7d6ece5048153b64de526eed46",
+      "comment": "https://github.com/yetone/magpie/issues/6854#issuecomment-7243326441",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 4677,
+      "branch": "fix/4677-panel-tooltip-mask",
+      "head": "f9bcfee4260fb98f7687997529223c488771e755",
+      "comment": "https://github.com/yetone/magpie/issues/4677#issuecomment-7243327538",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 6537,
+      "branch": "fix/6537-detect-tool-loops-with-system-reminders",
+      "head": "2985f99192993cb4342f34538888977e2cadd494",
+      "comment": "https://github.com/yetone/magpie/issues/6537#issuecomment-7243520042",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 8060,
+      "branch": "fix/8060-iframe-navigation-preload",
+      "head": "794c938646a6b6d987730124a7d2e1157cc1c6e6",
+      "comment": "https://github.com/yetone/magpie/issues/8060#issuecomment-7243521540",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 6544,
+      "branch": "fix/6544-detect-exact-stream-cycles",
+      "head": "cd5f5393420b9858774850e081689057480dc47b",
+      "comment": "https://github.com/yetone/magpie/issues/6544#issuecomment-7243522683",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 4549,
+      "branch": "fix/4549-routing-member-icon-slot",
+      "head": "f6ba1881931b1b05dd26b666bdede91e5594ef6b",
+      "comment": "https://github.com/yetone/magpie/issues/4549#issuecomment-7243523672",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7946,
+      "branch": "fix/7946-panel-account-counts",
+      "head": "56b03717d6bb6091222173f6fb025e4772d22dfa",
+      "comment": "https://github.com/yetone/magpie/issues/7946#issuecomment-7243524771",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 6443,
+      "branch": "fix/6443-keep-accepted-interrupt-context",
+      "head": "fe396571940272618f65a1faf01a0e67b45dfb1b",
+      "comment": "https://github.com/yetone/magpie/issues/6443#issuecomment-7244164110",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 3987,
+      "branch": "fix/3987-library-agent-write-warning",
+      "head": "0228f98bebbd30b63e7c41bf91a1e049a0d06404",
+      "comment": "https://github.com/yetone/magpie/issues/3987#issuecomment-7244164997",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7712,
+      "branch": "fix/7712-claude-resume-dialog",
+      "head": "ba7aa284c62364662220647dd7d7aa6612ca2704",
+      "comment": "https://github.com/yetone/magpie/issues/7712#issuecomment-7244165838",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 6639,
+      "branch": "fix/6639-keep-lite-found-tools",
+      "head": "95c6b84fd8808628832b75010b85109e62347fa2",
+      "comment": "https://github.com/yetone/magpie/issues/6639#issuecomment-7244166703",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7819,
+      "branch": "fix/r3-7819-plugin-key-copy",
+      "head": "c09366043e6997ffce90481fc065d659c406d31a",
+      "comment": "https://github.com/yetone/magpie/issues/7819#issuecomment-7244167609",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7551,
+      "branch": "fix/7551-hermes-instructions",
+      "head": "8d36b24bb9cfb42c231c3998ef1ce6fd9742dc54",
+      "comment": "https://github.com/yetone/magpie/issues/7551#issuecomment-7244331988",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 6731,
+      "branch": "fix/6731-memory-default-reasoning-room",
+      "head": "b56b8f0d74969dc9c947028295be1f5365e1bb94",
+      "comment": "https://github.com/yetone/magpie/issues/6731#issuecomment-7244332982",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7494,
+      "branch": "fix/r3-7494-web-boot-version",
+      "head": "702a10bd1f4c934dd6e3a7ca8b5d188d14d70fca",
+      "comment": "https://github.com/yetone/magpie/issues/7494#issuecomment-7244334432",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7635,
+      "branch": "fix/r3-7635-icon-request-owner",
+      "head": "04ac5987d0f28b19c71a131000bce6d293cdb599",
+      "comment": "https://github.com/yetone/magpie/issues/7635#issuecomment-7244335905",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7485,
+      "branch": "fix/7485-hub-reads-saved-library",
+      "head": "c553b43c0b4b0fbaa5a9272c41401ebadaef0aee",
+      "comment": "https://github.com/yetone/magpie/issues/7485#issuecomment-7244336784",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7471,
+      "branch": "fix/7471-live-codex-relay-instructions",
+      "head": "38b0789733c369840d1023a1719b0f600ef12b07",
+      "comment": "https://github.com/yetone/magpie/issues/7471#issuecomment-7244638033",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 2805,
+      "branch": "fix/r3-2805-panel-balance-account",
+      "head": "39adf58cd9f62db85847b9e25a505aeef4694b20",
+      "comment": "https://github.com/yetone/magpie/issues/2805#issuecomment-7244639010",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 5377,
+      "branch": "fix/5377-copilot-image-probe",
+      "head": "b9495b8e6c245211afda6ae7926c735fe838c844",
+      "comment": "https://github.com/yetone/magpie/issues/5377#issuecomment-7244639925",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7681,
+      "branch": "fix/7681-middleware-options-keep-host",
+      "head": "0d04dba48a8410cbc7dc64450b3bec40c57e26d5",
+      "comment": "https://github.com/yetone/magpie/issues/7681#issuecomment-7244640914",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7466,
+      "branch": "fix/r3-7466-routing-api-balances",
+      "head": "dce118463815c5a5d244fd6955cb6f569277527d",
+      "comment": "https://github.com/yetone/magpie/issues/7466#issuecomment-7244641926",
+      "verified": true,
+      "round": 3
+    },
+    {
+      "issue": 7850,
+      "branch": "fix/r4-7850-openai-image-pings",
+      "head": "8c98da10ada6a653d1a4da3ec0d3c45f0998cca0",
+      "comment": "https://github.com/yetone/magpie/issues/7850#issuecomment-7245347260",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 8115,
+      "branch": "fix/r4-8115-model-error-scroll",
+      "head": "a1c2912ad86a68bc10161ee0cb2bb82227376323",
+      "comment": "https://github.com/yetone/magpie/issues/8115#issuecomment-7245348350",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 7937,
+      "branch": "fix/r4-7937-agy-search-history",
+      "head": "b007327219980c5b766d55c8adba52c2e27b7c2c",
+      "comment": "https://github.com/yetone/magpie/issues/7937#issuecomment-7245349333",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6822,
+      "branch": "fix/r4-6822-router-sentence-boundaries",
+      "head": "5b6b7b078b94330c1a5e0be2022bf6ef1b73d483",
+      "comment": "https://github.com/yetone/magpie/issues/6822#issuecomment-7245350359",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 8121,
+      "branch": "fix/r4-8121-provider-editor-overflow",
+      "head": "f9571f58f81ea9acbd47fd231610549722b72711",
+      "comment": "https://github.com/yetone/magpie/issues/8121#issuecomment-7245351409",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 8122,
+      "branch": "fix/r4-8122-project-plugin-skills",
+      "head": "3605dad411eb5a80ecca67e11aa4d4b3ff40fc62",
+      "comment": "https://github.com/yetone/magpie/issues/8122#issuecomment-7245838597",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 7293,
+      "branch": "fix/r4-7293-idealab-gemini-tools",
+      "head": "63f488b28419dc1ec3bb1a853eeb20493e673e64",
+      "comment": "https://github.com/yetone/magpie/issues/7293#issuecomment-7245839426",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 5375,
+      "branch": "fix/r4-5375-codex-code-mode-catalog",
+      "head": "54137753c58c3544828efe90a2f03c715a9172b4",
+      "comment": "https://github.com/yetone/magpie/issues/5375#issuecomment-7245840300",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6069,
+      "branch": "fix/r4-6069-inclusive-token-floor",
+      "head": "55c349337a5a8a7a4c74c658c2173acf78983745",
+      "comment": "https://github.com/yetone/magpie/issues/6069#issuecomment-7245841215",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 5302,
+      "branch": "fix/r4-5302-integration-only-detection",
+      "head": "26f62097dcc5180eb3d3810c23c34ce2a5b7a411",
+      "comment": "https://github.com/yetone/magpie/issues/5302#issuecomment-7245842115",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6132,
+      "branch": "fix/r4-6132-nim-unsupported-parameters",
+      "head": "ed605ff2cc0d91ace7b210677c6e92620e8f0565",
+      "comment": "https://github.com/yetone/magpie/issues/6132#issuecomment-7246091070",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 8112,
+      "branch": "fix/r4-8112-request-key-cost",
+      "head": "c0287ed0e40d37ebc553ede8c31e3d4555a74fb2",
+      "comment": "https://github.com/yetone/magpie/issues/8112#issuecomment-7246091940",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6833,
+      "branch": "fix/r4-6833-quoted-ready-history",
+      "head": "4a868f5fa47cc80c3d9a1e71a01ac2de717ea020",
+      "comment": "https://github.com/yetone/magpie/issues/6833#issuecomment-7246092891",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 8110,
+      "branch": "fix/r4-8110-summary-context-window",
+      "head": "1549153ba3e2ac2055cad92eb292a07246786cb3",
+      "comment": "https://github.com/yetone/magpie/issues/8110#issuecomment-7246093799",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 7425,
+      "branch": "fix/r4-7425-codex-thread-affinity",
+      "head": "ef38b9b1b06e330c79948fafcffb66350718d390",
+      "comment": "https://github.com/yetone/magpie/issues/7425#issuecomment-7246094660",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 7667,
+      "branch": "fix/r4-7667-update-window-state",
+      "head": "d5da833cb0fcc42bc8eb27d7faacd20ac3fead0f",
+      "comment": "https://github.com/yetone/magpie/issues/7667#issuecomment-7246505298",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6943,
+      "branch": "fix/r4-6943-omp-key-auth",
+      "head": "e0002543d9845367480579505cd7674c1ed45625",
+      "comment": "https://github.com/yetone/magpie/issues/6943#issuecomment-7246506261",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 8118,
+      "branch": "fix/r4-8118-gmi-import",
+      "head": "51f59b87c8b4cdbfdc662e01c28ee62bb237df3c",
+      "comment": "https://github.com/yetone/magpie/issues/8118#issuecomment-7246507175",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6737,
+      "branch": "fix/r4-6737-lowercase-skill-alias",
+      "head": "47881fc579007468bfd882aea622c3779d79c87d",
+      "comment": "https://github.com/yetone/magpie/issues/6737#issuecomment-7246508071",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 7571,
+      "branch": "fix/r4-7571-plan-catalog-regions",
+      "head": "dad5694013f894d3808027a82ed40d68a3894daa",
+      "comment": "https://github.com/yetone/magpie/issues/7571#issuecomment-7246508966",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 7570,
+      "branch": "fix/r4-7570-provider-panel-advanced",
+      "head": "5890cff119e50729d2e1f4ce3ec4566329efbd96",
+      "comment": "https://github.com/yetone/magpie/issues/7570#issuecomment-7246885759",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 7040,
+      "branch": "fix/r4-7040-small-claude-window",
+      "head": "21a34d369b680499a6e95f06a2fd592ffa72a765",
+      "comment": "https://github.com/yetone/magpie/issues/7040#issuecomment-7246886672",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6595,
+      "branch": "fix/r4-6595-buffered-stop-sequence",
+      "head": "e132862c3385806012156abbcd2641f7ba16b9e8",
+      "comment": "https://github.com/yetone/magpie/issues/6595#issuecomment-7246887471",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 7137,
+      "branch": "fix/r4-7137-wsl-skill-router",
+      "head": "0b0eacd0458e982e36c6a1d06132cf50764a8a56",
+      "comment": "https://github.com/yetone/magpie/issues/7137#issuecomment-7246888285",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 5144,
+      "branch": "fix/r4-5144-codex-switch-sizes",
+      "head": "750f97ba9666d04da3c6a7a99d5fdfb2c0d2923f",
+      "comment": "https://github.com/yetone/magpie/issues/5144#issuecomment-7246889149",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6105,
+      "branch": "fix/r4-6105-secondary-codex-catalogs",
+      "head": "1cf9352d932a10b22d532a326451c5b3e5eef95a",
+      "comment": "https://github.com/yetone/magpie/issues/6105#issuecomment-7247432654",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 4211,
+      "branch": "fix/r4-4211-media-reply-headers",
+      "head": "2c2ffe4ae991df51932d1a93eae4d000454f6302",
+      "comment": "https://github.com/yetone/magpie/issues/4211#issuecomment-7247433376",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 7164,
+      "branch": "fix/r4-7164-pi-stateful-prompt-cache",
+      "head": "f1315716f38d2291d8da92b054e545643ed26b9b",
+      "comment": "https://github.com/yetone/magpie/issues/7164#issuecomment-7247434114",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 7104,
+      "branch": "fix/r4-7104-codex-group-fast-tier",
+      "head": "4fc1fc251f332116109bd309e8c5b58f03b16ca3",
+      "comment": "https://github.com/yetone/magpie/issues/7104#issuecomment-7247434891",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 5512,
+      "branch": "fix/r4-5512-library-row-tags",
+      "head": "64c7714a2caa8e9a9aa8250ef113abc4bd7c488e",
+      "comment": "https://github.com/yetone/magpie/issues/5512#issuecomment-7247435693",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 5736,
+      "branch": "fix/r4-5736-relayed-probe-cap-end",
+      "head": "7a16f7b7de8c49eda5b45145e6e37e580cf86d7c",
+      "comment": "https://github.com/yetone/magpie/issues/5736#issuecomment-7247766479",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 4045,
+      "branch": "fix/r4-4045-mask-unavailable-reason",
+      "head": "626e40fe2c0cdf77062e9d88302e204b6028148f",
+      "comment": "https://github.com/yetone/magpie/issues/4045#issuecomment-7247767401",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 4774,
+      "branch": "fix/r4-4774-commandcode-balance-units",
+      "head": "95d403512ff933c79ca4e73a9f013b1b141d916c",
+      "comment": "https://github.com/yetone/magpie/issues/4774#issuecomment-7247768234",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 4789,
+      "branch": "fix/r4-4789-claude-import-token-warning",
+      "head": "4466ba4dc8a3cf3f86826a665d3f6582c73b7c73",
+      "comment": "https://github.com/yetone/magpie/issues/4789#issuecomment-7247769095",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6739,
+      "branch": "fix/r4-6739-mirror-scroll-anchor",
+      "head": "e9df5dc06e9efd5ee4b407da6f46300818c00d31",
+      "comment": "https://github.com/yetone/magpie/issues/6739#issuecomment-7247769913",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 5172,
+      "branch": "fix/r4-5172-dsh-project-root",
+      "head": "0844870ac13ecf0da5e6809dfc45023d890edd00",
+      "comment": "https://github.com/yetone/magpie/issues/5172#issuecomment-7248476275",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6970,
+      "branch": "fix/r4-6970-nonchat-model-listing",
+      "head": "995112cdc531f91d12e46d4cb2c601b81cb6f5e9",
+      "comment": "https://github.com/yetone/magpie/issues/6970#issuecomment-7248476983",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 4484,
+      "branch": "fix/r4-4484-provider-footer-click",
+      "head": "508412e47e01394a7df291d6b6e49d176b49f3e2",
+      "comment": "https://github.com/yetone/magpie/issues/4484#issuecomment-7248507523",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 4591,
+      "branch": "fix/r4-4591-session-provider-prices",
+      "head": "008f3493f545192def43432b7967ea00d64ddf88",
+      "comment": "https://github.com/yetone/magpie/issues/4591#issuecomment-7248508295",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6750,
+      "branch": "fix/r4-6750-explicit-lock-origin",
+      "head": "ebe9c791b8415f1d3cccde0c26ba2113b686b261",
+      "comment": "https://github.com/yetone/magpie/issues/6750#issuecomment-7248509065",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 5352,
+      "branch": "fix/r4-5352-media-group-model-picker",
+      "head": "485c3b7d2a021838a6ab8af831829a3497fe9eab",
+      "comment": "https://github.com/yetone/magpie/issues/5352#issuecomment-7248930814",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 5206,
+      "branch": "fix/r4-5206-github-release-date",
+      "head": "0d0386d6cff290d6d172f9f29cc92d853860745f",
+      "comment": "https://github.com/yetone/magpie/issues/5206#issuecomment-7248931884",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 5764,
+      "branch": "fix/r4-5764-reply-loop-language",
+      "head": "e758d28d4f86dab535277185890c1b67b32130f7",
+      "comment": "https://github.com/yetone/magpie/issues/5764#issuecomment-7248932887",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 4187,
+      "branch": "fix/r4-4187-page-plugin-disclosure",
+      "head": "eb23022686941b341c2ee4763ae75486cb321a76",
+      "comment": "https://github.com/yetone/magpie/issues/4187#issuecomment-7248933808",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 4311,
+      "branch": "fix/r4-4311-stream-effort-refusal",
+      "head": "b904e87569d62fd294da375197675d38a30221ff",
+      "comment": "https://github.com/yetone/magpie/issues/4311#issuecomment-7248934655",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 3536,
+      "branch": "fix/r4-3536-mcp-startup-timeouts",
+      "head": "f47c88859db7d6cff535a9e3870224e0f4c1ed23",
+      "comment": "https://github.com/yetone/magpie/issues/3536#issuecomment-7249451686",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 4634,
+      "branch": "fix/r4-4634-agent-folder-gone",
+      "head": "007475b8cb2b6a051684443ec2817505cae2e9c1",
+      "comment": "https://github.com/yetone/magpie/issues/4634#issuecomment-7249452538",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6640,
+      "branch": "fix/r4-6640-persist-notes-range",
+      "head": "e0490148e23492da65c40fee4c141f4f7c4e3fab",
+      "comment": "https://github.com/yetone/magpie/issues/6640#issuecomment-7249453506",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6982,
+      "branch": "fix/r4-6982-route-provider-labels",
+      "head": "b7ffd1e5a405e6fc7d4f556132cb436e005ccc37",
+      "comment": "https://github.com/yetone/magpie/issues/6982#issuecomment-7249454286",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6540,
+      "branch": "fix/r4-6540-gemini-signature-bytes",
+      "head": "3a0d7e0372b03dcb3f1aff9e4e0cbecf404468d6",
+      "comment": "https://github.com/yetone/magpie/issues/6540#issuecomment-7249455217",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 7834,
+      "branch": "fix/r5-7834-z-image-dashscope",
+      "head": "1235f7ca9f61f6ea159853a48b45b7a699649e93",
+      "comment": "https://github.com/yetone/magpie/issues/7834#issuecomment-7251132459",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 7851,
+      "branch": "fix/r5-7851-cursor-project-hooks",
+      "head": "7aafbbd7f0bb092200dd17f630b10260e6d6bd03",
+      "comment": "https://github.com/yetone/magpie/issues/7851#issuecomment-7251133442",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 8114,
+      "branch": "fix/r5-8114-tuning-installed-agents",
+      "head": "6e35b3c151f82f67d64f0f01bf1d782b7927638e",
+      "comment": "https://github.com/yetone/magpie/issues/8114#issuecomment-7251134228",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 7312,
+      "branch": "fix/r5-7312-remote-http1",
+      "head": "5be7fd63276bfc56dd7e4ef3deafb34735b38881",
+      "comment": "https://github.com/yetone/magpie/issues/7312#issuecomment-7251162828",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 8143,
+      "branch": "fix/r5-8143-plugin-account-selector",
+      "head": "5c8a5d01aebb3c620598c7258df6c197ed9957bc",
+      "comment": "https://github.com/yetone/magpie/issues/8143#issuecomment-7251163727",
+      "verified": true,
+      "round": 5
+    }
+  ]
+}

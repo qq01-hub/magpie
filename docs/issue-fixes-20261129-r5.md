@@ -1,6 +1,6 @@
 # Magpie issue 修复记录
 
-这页记的是前 150 条之后这一轮做的修复，独立分支适合逐项查看，回复贴出前会再确认 issue 仍然开放且没有评论
+这页记的是前 150 条之后这一轮做的修复，独立分支适合逐项查看，回复贴出前会再确认 issue 仍然开放且没有评论，已经发出的回复见[完整索引](issue-fixes-delivery-index.md)
 
 ### [#7834 Z-Image 在达摩院误走聊天接口](https://github.com/yetone/magpie/issues/7834)
 
@@ -50,8 +50,8 @@ Remote Magpie 现在能在高级设置里单独打开 HTTP/1.1，默认仍按原
 
 ### [#8073 Provider 和 Gateway Key 看不到语音模型](https://github.com/yetone/magpie/issues/8073)
 
-转写和语音模型现在会在 Provider 编辑页单独列出来，也能在 Gateway Key 的模型选择器里直接勾选，保存后的权限仍按原来的 provider/model ID 判断，聊天模型和被禁用的模型不会混进来
+这项还在复核，尚未回复 issue，目标是让转写和语音模型出现在 Provider 编辑页与 Gateway Key 的模型选择器里
 
-旧代码下 Provider API、插件音频目录和预览字段都能复现缺失，修复后 Chromium 和 WebKit 各 11 个案例通过，覆盖五种语言和 1000/420 宽度，Go 8 个精确测试及脚本体积、翻译和资产检查通过，核心预算没有提高
+初次验证覆盖了音频字段和权限，但复查发现取模型列表后的预览及原有向量模型列表没有覆盖完整，正在补回这些路径的测试并修正，上一版的通过数不能代表整项已经验收
 
-[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8073-audio-model-visibility) · `fb9d6fd8c508f8434e5e6652d0df77c1eee46f08`
+独立分支准备好后会连同最终验证记录补在这里
