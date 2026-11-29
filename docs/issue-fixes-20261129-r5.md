@@ -209,3 +209,23 @@ Windows、Linux 的 agent 包 vet、gofmt 和 diff 检查通过，配置和假�
 Windows、Linux 的 provider 包 vet、gofmt 和 diff 检查通过，没有使用真实 key 或请求供应商，提交保留 xiaodilj-dev 的贡献署名
 
 [独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8149-qianliu-preset) · `dc63caedf025da5da0de8d003424807bc8a03f8b`
+
+### [#7587 Hermes 测试在 Windows 共用同一个配置目录](https://github.com/yetone/magpie/issues/7587)
+
+保留 miscos330 的原补丁，每个 Hermes 测试同时设置自己的 HOME 和 LOCALAPPDATA，另外把后加的 Anthropic 测试也接到同一个隔离方法，避免前一项留下的 profile 混进后一项，生产代码未改
+
+先在原代码复现了 profile 列表混入其他测试数据，再把六个相关 profile 测试和四个 Anthropic 测试放在一起，打乱顺序连跑三轮，30 次顶层测试、含子项 39 次全过，整合后重新打乱顺序跑一轮，10 个顶层测试、含子项 13 个全过，无失败或跳过
+
+Windows、Linux 的 agent 包 vet、gofmt 和 diff 检查通过，没有启动真实 Hermes、WSL 或其他客户端，未跑全仓或 race
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-7587-hermes-test-home) · `84c6ca929ad69b7f0d362993925bec06d8157ae5`
+
+### [#8197 读取 dsh 版本时意外启动 DeepSeek Harness 桌面程序](https://github.com/yetone/magpie/issues/8197)
+
+Windows 的桌面安装 shim 会经 `cmd.exe` 启动 GUI，绕过原有的 exe 检查，现在先识别报告中的桌面 shim，再从 APPDATA 下单独安装的 CLI 包读取版本，缺包、坏 JSON 或包名不符时返回未知版本，不退回执行桌面程序，直接调用 ProbeContext 也会拒绝该 shim
+
+原代码下，新测试能抓到版本读取进入执行分支，以及直接探测没有拒绝桌面 shim，修复后的独立分支和整合分支各有 7 个精确测试、含子项 13 个通过，覆盖 `.cmd`、`.bat`、大小写、PATH 查找和普通命令仍可探测，所有 shim、包文件和 PE 文件都是临时 fixture，没有执行真实桌面程序
+
+Windows、Linux 的 proc 包 vet、gofmt 和 diff 检查通过，早期选入的 Unix shell 测试在 Windows 跳过，未计入上面的通过数，未跑全仓或 race
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8197-dsh-desktop-probe) · `d04c5ca244a7bbd018f95ccb6bee2bd88347b065`
