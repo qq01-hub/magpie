@@ -105,3 +105,13 @@ Usage 的 Allowances 标题行现在会随内容换行，高度跟着增加，Ca
 独立分支在 Chromium、WebKit、五种语言、900/420 宽度下，余额卡与带 Used/Left 两种状态共 40 个用例通过，相邻间距回归 20 个通过，整合后双引擎又复验了全部 40 个用例，无失败或跳过，德语 420 截图已检查，按钮清晰可见，未运行全 GUI 或全仓 Go 套件
 
 [独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8175-allowances-header) · `dfc441b9aa3964b7436c1d883b7bc6fc12da3c79`
+
+### [#8165 隐藏账号没有遮住多把 API key](https://github.com/yetone/magpie/issues/8165)
+
+隐藏账号现在会收集供应商全部 key 的显示值，有名字的 key 后缀也会遮住，供应商行、编辑器和提示文字一起变化，用户给 key 起的名字保留，关闭隐藏后能恢复，复制仍通过接口取所选 key 的完整值
+
+旧代码下新测试找不到供应商行的遮罩，修复后可通过，最初的改动超了脚本体积预算，合并重复的收集逻辑后解决，未提高预算，最终 Chromium、WebKit 各 20 个新增及相邻用例通过，覆盖五种语言、1000/420 宽度和跨页面隐藏状态
+
+独立分支及整合分支的类型、翻译、脚本体积三个守卫都通过，最终整合后又跑了双引擎全部 20 个新增用例，无失败或跳过，测试使用模拟 key，没有真实凭据，未跑全 GUI 或全仓 Go 套件
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8165-key-masking) · `8162965bdcb456097f7cdc53e2b6ce0069d2f6a7`
