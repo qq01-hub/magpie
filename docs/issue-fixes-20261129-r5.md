@@ -36,6 +36,8 @@
 
 用隔离配置和两把假 key 验了三条命令的查找和写盘，核了同后缀、ID 与显示名或别名冲突、别名空格兼容、误贴完整 key 及另外一个账号的值保持不变，11 个精确测试和 Windows、Linux 两包 vet 通过
 
+复核时在整合分支又跑了这次新增的 7 个 CLI 测试，含子项 10 个全过
+
 [独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8143-plugin-account-selector) · `5c8a5d01aebb3c620598c7258df6c197ed9957bc`
 
 ### [#7312 Remote Magpie 可单独选择 HTTP/1.1](https://github.com/yetone/magpie/issues/7312)
@@ -46,6 +48,8 @@ Remote Magpie 现在能在高级设置里单独打开 HTTP/1.1，默认仍按原
 
 提交里保留了 Ander456 对根因的贡献
 
+复核时在整合分支又跑了 TLS 协商及两条界面保存测试，3 个全过
+
 [独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-7312-remote-http1) · `5be7fd63276bfc56dd7e4ef3deafb34735b38881`
 
 ### [#8073 Provider 和 Gateway Key 看不到语音模型](https://github.com/yetone/magpie/issues/8073)
@@ -55,3 +59,13 @@ Remote Magpie 现在能在高级设置里单独打开 HTTP/1.1，默认仍按原
 初次验证覆盖了音频字段和权限，但复查发现取模型列表后的预览及原有向量模型列表没有覆盖完整，正在补回这些路径的测试并修正，上一版的通过数不能代表整项已经验收
 
 独立分支准备好后会连同最终验证记录补在这里
+
+### [#7884 Qoder 可以接入 billion-context](https://github.com/yetone/magpie/issues/7884)
+
+Qoder 和 Qoder CN 接入 Magpie 的 BYOK 模型后，可以在资源库打开 billion-context，换模型、同步和网关换端口都会保留本地代理前缀，关闭后恢复当前网关地址，只改 Magpie 自己的供应商配置
+
+旧代码下，两种 Qoder 都会在同步时丢掉前缀，资源库也没有对应入口，新增测试能复现这两处问题，独立分支复核及合入上游 `eb98cfe6c` 后的整合检查各有 10 个测试、含子项 22 个通过，覆盖其他供应商配置保留、重复开关、未连接时拒绝写入、Windows 文件被锁时保留原字节及解锁重试
+
+已推送独立分支，工作树已经清掉，等本批凑齐 5 项就回复 issue，这项没有运行真实 Qoder 或 bili，支持范围限于 BYOK 配置接入，不涉及 Qoder 订阅流量，也没有测实际压缩效果
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-7884-qoder-bili) · `e8844dfae325803b83b9d0f143c83091c0054c28`
