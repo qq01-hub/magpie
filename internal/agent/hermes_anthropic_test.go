@@ -19,7 +19,7 @@ import (
 func hermesAnthropicHome(t *testing.T) (home, path string) {
 	t.Helper()
 	home = t.TempDir()
-	t.Setenv("HOME", home)
+	setHermesTestHome(t, home)
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("HERMES_HOME", "")
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
