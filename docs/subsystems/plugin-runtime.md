@@ -392,8 +392,17 @@ starts a Bun host.
   page is still there, and comes back when the plugin is off.
 - **The Plugins page** says, on the row, where a plugin's panels go and
   what they read, and which page it takes the place of (`panelsLine`,
-  `pageLine` in [`plugins.js`](../../internal/gui/assets/plugins.js)),
-  with a Panels chip.
+  in [`plugins.js`](../../internal/gui/assets/plugins.js), and `pmPageLine`
+  in the lazily loaded [`plugininstalled.js`](../../internal/gui/assets/plugininstalled.js)),
+  with a Panels chip. A page's API reads do not bound its package's local
+  access: `plugin.Window` also reads `magpie.hooks` from the manifest, and
+  retains a valid host-backed `magpie.page.service`. The CLI's page line
+  and the Plugins row disclose hooks, a local service or both on the same
+  line, including their ability to read local files such as agents'
+  sessions, for enabled and disabled plugins. Only a page without either
+  says it reads nothing when its API reads are empty. This is static
+  metadata: displaying it starts neither the host nor a service, and a
+  manifest that cannot be read or parsed supplies no page permission claim.
 
 Tests: `TestWindowPanels`, `TestPluginPanelsServedShutIn`,
 `TestPluginPanelsReadWhatTheyDeclared`, `TestPluginPageReplacesFirstWins`,

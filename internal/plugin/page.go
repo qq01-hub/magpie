@@ -27,6 +27,9 @@ type WindowSpec struct {
 	// Reads are the reads it asked for that magpie has (PageReads), in
 	// the order asked.
 	Reads []string
+	// Hooks runs outside the page's sandbox, with access to local files
+	// independent of the page's API reads
+	Hooks bool
 }
 
 // PageSpec is a plugin's own page in magpie's window.
@@ -168,6 +171,7 @@ func Window(target string) (w *WindowSpec, only bool) {
 		Exports json.RawMessage `json:"exports"`
 		Magpie  struct {
 			Page        *part    `json:"page"`
+			Hooks       string   `json:"hooks"`
 			Panels      []part   `json:"panels"`
 			Actions     []part   `json:"actions"`
 			Permissions []string `json:"permissions"`
@@ -176,7 +180,7 @@ func Window(target string) (w *WindowSpec, only bool) {
 	if json.Unmarshal(b, &pkg) != nil {
 		return nil, false
 	}
-	w = &WindowSpec{}
+	w = &WindowSpec{Hooks: strings.TrimSpace(pkg.Magpie.Hooks) != ""}
 	if pg := pkg.Magpie.Page; pg != nil {
 		if file, ok := htmlInside(target, pg.File); ok {
 			p := &PageSpec{Title: strings.TrimSpace(pg.Title), Titles: titles(pg.Titles), File: file, Dir: filepath.Dir(file), KeepAlive: string(pg.KeepAlive) == "true"}
