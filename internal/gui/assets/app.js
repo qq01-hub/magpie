@@ -15378,7 +15378,7 @@ function renderKeyAccounts(p) {
     name.title = t("Rename");
     name.onclick = () => renameIn(name, k.name || "", t("Name, e.g. Personal or Team"), (n) => accountAction("keys/rename", { id: p.id, ref: k.id, name: n }));
     row.append(dot, name);
-    if (k.name) row.append(el("span", "plan mono", k.masked));
+    if (k.name) row.append(el("span", "plan mono key-mask", k.masked));
     // a key rotated at the vendor (#1869): its new value pasted in place
     const edit = el("button", "key-edit");
     edit.title = t("Paste a new value for this key; its name, place and settings stay");
@@ -24820,6 +24820,11 @@ window.noteAccounts = noteAccounts;
       if (p.account) { all.add((p.account.user || "").trim()); for (const l of p.account.logins || []) all.add((l.user || "").trim()); }
       // a plugin's name for one (#4416), not the user's (#3656)
       for (const n of Object.values(p.accountUsers || {})) all.add(String(n).trim());
+      // provider keys are account values too: the masked suffix is shown on
+      // each key row and in the provider header, so it must be a hide target
+      // while a user's optional key name stays readable
+      for (const k of p.keyList || []) if (k.masked) all.add(String(k.masked).trim());
+      if (p.key?.masked) all.add(String(p.key.masked).trim());
     }
     // a plugin's provider, signed in or not, is a provider too: its name
     // on the Plugins page and the add sheet is no account (lileo0668)
@@ -24904,7 +24909,7 @@ window.noteAccounts = noteAccounts;
   const page = (() => {
     const view = document.body;
     function mask(root = view) {
-      const all = finder(), reOf = (e) => e?.closest(NAMELESS) || e?.closest?.(LABELS) ? EMAIL : all;
+      const all = finder(), reOf = (e) => e?.closest(NAMELESS) ? EMAIL : e?.closest?.(".key-mask") ? all : e?.closest?.(LABELS) ? EMAIL : all;
       const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), found = [];
       for (let n; (n = walk.nextNode());) {
         if (!n.data || SKIP.has(n.parentElement?.tagName) || n.parentElement?.closest(".pii, " + KEEP)) continue;
