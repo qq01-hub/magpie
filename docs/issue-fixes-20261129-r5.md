@@ -18,4 +18,6 @@
 
 用临时项目先复现了 Cursor 无法分配和插件不写 Hook，再核了项目与全局隔离、重复分配、插件撤回、坏 JSON 和用户改动，关联的 12 个测试通过，最后补查仅增加注释时的撤回行为，相关 4 个测试及 5 个子项通过，包 vet 通过，没启动 Cursor 或执行 Hook
 
+整合分支复跑了 5 个新增测试，含子项 10 个通过，无失败或跳过
+
 [独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-7851-cursor-project-hooks) · `7aafbbd7f0bb092200dd17f630b10260e6d6bd03`
