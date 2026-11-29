@@ -190,16 +190,6 @@ func callerKeyRoutes(mux *http.ServeMux) {
 			var media []catalog.Model
 			media = append(media, gateway.Drawers(p)...)
 			media = append(media, gateway.Videomakers(p)...)
-			// Audio APIs use the same exact model allowlist as chat and
-			// images, but their models are not in the chat catalog (#8073)
-			if !p.DecideOnly() && !p.ServesNone() {
-				disabled := provider.DisabledPattern()
-				for _, m := range p.AudioModels() {
-					if disabled(p.ID, m.ID) == "" {
-						media = append(media, m)
-					}
-				}
-			}
 			for _, e := range media {
 				id := p.ID + "/" + e.ID
 				if slices.ContainsFunc(out, func(m keyModelJSON) bool { return strings.EqualFold(m.ID, id) }) {
