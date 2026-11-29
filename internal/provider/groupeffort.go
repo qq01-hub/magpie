@@ -130,6 +130,14 @@ func providersHave(id string) bool {
 		if slices.Contains(p.Models, model) || slices.ContainsFunc(p.Available(), func(m catalog.Model) bool { return m.ID == model }) {
 			return true
 		}
+		// Other APIs' listed ids are not chat models in Available, but a
+		// literal suffix such as rerank:high is still part of their id
+		for _, kind := range []string{catalog.ServesEmbedding, catalog.ServesRerank, catalog.ServesSpeech, catalog.ServesTranscription} {
+			listed := func(m catalog.Model) bool { return p.ListedModelID(p.OwnModelID(m.ID)) == model }
+			if slices.ContainsFunc(catalog.LiveServing(p.ID, kind), listed) || slices.ContainsFunc(p.PlanRetrieval(kind), listed) {
+				return true
+			}
+		}
 	}
 	return false
 }
