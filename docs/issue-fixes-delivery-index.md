@@ -1,6 +1,6 @@
 # 已回复 issue 的修复索引
 
-已修复并回复 140 个独立 issue，发布前逐条确认仍然开放且无人回复，评论发布后读回核对作者和正文
+已修复并回复 145 个独立 issue，发布前逐条确认仍然开放且无人回复，评论发布后读回核对作者和正文
 
 所有独立分支均在 [qq01-hub/magpie](https://github.com/qq01-hub/magpie)，每项保留自己的提交和验证记录
 
@@ -146,6 +146,11 @@
 | [#4484](https://github.com/yetone/magpie/issues/4484#issuecomment-7248507523) | Keep the last provider row clickable through the sticky footer and discard stale endpoint-editor callbacks | [fix/r4-4484-provider-footer-click](https://github.com/qq01-hub/magpie/tree/fix/r4-4484-provider-footer-click) | `508412e47e01394a7df291d6b6e49d176b49f3e2` |
 | [#4591](https://github.com/yetone/magpie/issues/4591#issuecomment-7248508295) | Price native session token shares with their recorded provider while retaining user, maker and membership price rules | [fix/r4-4591-session-provider-prices](https://github.com/qq01-hub/magpie/tree/fix/r4-4591-session-provider-prices) | `008f3493f545192def43432b7967ea00d64ddf88` |
 | [#6750](https://github.com/yetone/magpie/issues/6750#issuecomment-7248509065) | Allow explicit lock-based skill adoption after timestamp rewrites while checking ownership before and after fetching | [fix/r4-6750-explicit-lock-origin](https://github.com/qq01-hub/magpie/tree/fix/r4-6750-explicit-lock-origin) | `ebe9c791b8415f1d3cccde0c26ba2113b686b261` |
+| [#5352](https://github.com/yetone/magpie/issues/5352#issuecomment-7248930814) | Offer available nonchat models in handmade routing groups and preserve literal model ids through selection and fallback | [fix/r4-5352-media-group-model-picker](https://github.com/qq01-hub/magpie/tree/fix/r4-5352-media-group-model-picker) | `485c3b7d2a021838a6ab8af831829a3497fe9eab` |
+| [#5206](https://github.com/yetone/magpie/issues/5206#issuecomment-7248931884) | Prefer the selected GitHub release or tag date while retaining README fallbacks and one total metadata deadline | [fix/r4-5206-github-release-date](https://github.com/qq01-hub/magpie/tree/fix/r4-5206-github-release-date) | `0d0386d6cff290d6d172f9f29cc92d853860745f` |
+| [#5764](https://github.com/yetone/magpie/issues/5764#issuecomment-7248932887) | Use the conversation language for streamed loop errors without adding assistant text or hiding vendor quota errors | [fix/r4-5764-reply-loop-language](https://github.com/qq01-hub/magpie/tree/fix/r4-5764-reply-loop-language) | `e758d28d4f86dab535277185890c1b67b32130f7` |
+| [#4187](https://github.com/yetone/magpie/issues/4187#issuecomment-7248933808) | Disclose a page plugin's hooks and local service alongside its API reads before and after enabling | [fix/r4-4187-page-plugin-disclosure](https://github.com/qq01-hub/magpie/tree/fix/r4-4187-page-plugin-disclosure) | `eb23022686941b341c2ee4763ae75486cb321a76` |
+| [#4311](https://github.com/yetone/magpie/issues/4311#issuecomment-7248934655) | Retry held stream off-effort refusals without misclassifying account or business failures and retain the actual sent level | [fix/r4-4311-stream-effort-refusal](https://github.com/qq01-hub/magpie/tree/fix/r4-4311-stream-effort-refusal) | `b904e87569d62fd294da375197675d38a30221ff` |
 
 ## 整合分支与验证记录
 

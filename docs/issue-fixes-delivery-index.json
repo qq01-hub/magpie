@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 150,
-  "completed": 140,
+  "completed": 145,
   "issues": [
     {
       "issue": 7901,
@@ -1121,6 +1121,46 @@
       "branch": "fix/r4-6750-explicit-lock-origin",
       "head": "ebe9c791b8415f1d3cccde0c26ba2113b686b261",
       "comment": "https://github.com/yetone/magpie/issues/6750#issuecomment-7248509065",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 5352,
+      "branch": "fix/r4-5352-media-group-model-picker",
+      "head": "485c3b7d2a021838a6ab8af831829a3497fe9eab",
+      "comment": "https://github.com/yetone/magpie/issues/5352#issuecomment-7248930814",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 5206,
+      "branch": "fix/r4-5206-github-release-date",
+      "head": "0d0386d6cff290d6d172f9f29cc92d853860745f",
+      "comment": "https://github.com/yetone/magpie/issues/5206#issuecomment-7248931884",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 5764,
+      "branch": "fix/r4-5764-reply-loop-language",
+      "head": "e758d28d4f86dab535277185890c1b67b32130f7",
+      "comment": "https://github.com/yetone/magpie/issues/5764#issuecomment-7248932887",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 4187,
+      "branch": "fix/r4-4187-page-plugin-disclosure",
+      "head": "eb23022686941b341c2ee4763ae75486cb321a76",
+      "comment": "https://github.com/yetone/magpie/issues/4187#issuecomment-7248933808",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 4311,
+      "branch": "fix/r4-4311-stream-effort-refusal",
+      "head": "b904e87569d62fd294da375197675d38a30221ff",
+      "comment": "https://github.com/yetone/magpie/issues/4311#issuecomment-7248934655",
       "verified": true,
       "round": 4
     }
