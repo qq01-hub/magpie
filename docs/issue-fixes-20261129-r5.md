@@ -159,3 +159,23 @@ Claude Code 把 `sonnet[1m]` 迁移为 `sonnet-4-5-20250929[1m]` 后，Magpie �
 整合后重新跑了上述 10 个 Go 测试和三个守卫，13 个测试、含子项 25 个全过，双引擎 20 个新增浏览器案例也全过，无失败或跳过，未跑全仓、race、真实 WSL 或真实 MCP 服务
 
 [独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8179-router-reachability) · `6659745ec28a5de99a5ea8351b8e2ee14a4093b6`
+
+### [#8191 子代理测试点击了手机布局里隐藏的标签栏](https://github.com/yetone/magpie/issues/8191)
+
+420 宽度时原标签按钮还在 DOM 里，但已经隐藏，页面实际用顶部菜单切换，原测试按位置取按钮后得到空坐标，现在打开可见菜单，按翻译后的名称切换 Environment variables 和 Subagents，刷新前后都走真实点击，从 Hooks 到 RTK 的七项顺序及原有行为断言保留
+
+Chromium 五语先复现了原来的空坐标失败，改用菜单后通过，WebKit 又查出样式尚未就绪时行高读成 `normal`，现在等到有效计算行高再测换行，没有放宽裁切或至少两行的断言
+
+最终独立分支及整合分支都跑完 Chromium、WebKit 五语、420/1100 两种宽度，每次 10 个语言案例全部通过，TAP 含两个父项共 12 项，无失败或跳过，diff 检查通过，只修改浏览器测试，未运行全 GUI 或全仓 Go 套件
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8191-subagents-tabs) · `6ea50f2983bd23d0e380a1e57a04c27a28b4c93c`
+
+### [#7591 原生 Claude 插件测试没有转义 Windows 路径](https://github.com/yetone/magpie/issues/7591)
+
+采用 miscos330 已贴出的原补丁，保留作者及协作署名，测试中三个 JSON 行的四个路径值交给现有 `mustJSON` 编码，Windows 的反斜杠不再把 `installed_plugins.json` 变成无效 JSON，应用代码没有改动
+
+在本机先复现了 `want the user and the project record, got []`，补丁合入独立分支后，Claude 用户与项目记录、Codex 插件内容、路径边界、版本去重、项目设置和空列表共 6 个精确测试通过，整合分支重新跑这 6 个也全部通过，无失败或跳过
+
+Windows、Linux 的 library 包 vet、gofmt 和 diff 检查通过，测试只读写隔离的本地 fixture，没有启动真实 Claude、Codex、插件 Host 或执行 Hook，未跑全仓或 race
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-7591-native-claude-json) · `5588cae2583c825bff34f345894ba1ffb2e133d2`
