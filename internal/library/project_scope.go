@@ -446,7 +446,14 @@ func (p *Project) dropMadeFile(rel string) {
 	if strings.HasSuffix(rel, ".toml") {
 		format = fmtCodex
 	}
-	if blankFile(abs, format) {
+	blank := blankFile(abs, format)
+	if !blank && rel == ".cursor/hooks.json" {
+		// Cursor's generated version alone is not a setting of the user's
+		doc, err := edit.Read(abs)
+		doc = edit.TrimBOM(doc)
+		blank = err == nil && json.Valid(doc) && canonical(doc) == `{"version":1}`
+	}
+	if blank {
 		if err := os.Remove(abs); err != nil && !os.IsNotExist(err) {
 			return
 		}
