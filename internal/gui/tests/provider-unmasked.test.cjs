@@ -111,6 +111,11 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     await page.waitForFunction(() => typeof window.moreURLFields === "function");
     assert.deepEqual(errors, [], "a late endpoint module must not render a closed provider editor");
     assert.equal(await page.locator(".editor").count(), 0);
+    await page.locator('#providers .row.provider[data-id="local"]').click();
+    await page.locator('.editor input[placeholder="https://…/v1/models"]').waitFor({ state: "attached" });
+    assert.equal(await page.locator(".editor .media-url").count(), 1, "the placeholder is replaced with the media endpoint field");
+    assert.equal(await page.locator(".editor .media-api").count(), 1, "the replacement keeps the media format controls");
+    assert.deepEqual(errors, []);
   });
 
   for (const lang of ["en", "zh", "zh-TW", "ja", "de"]) {
