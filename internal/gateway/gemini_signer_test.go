@@ -303,7 +303,8 @@ func TestSignatureGoesOnlyToItsSignerTranslated(t *testing.T) {
 func TestGeminiBodyKeepsOnlyItsOwn(t *testing.T) {
 	fresh(t)
 	const vsig, other = "dmVydGV4LXNpZ25lZA==", "dW5rbm93bi1zaWduZWQ="
-	noteGeminiSigners([]byte("data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"hm\",\"thoughtSignature\":\""+vsig+"\"}]}}]}\r\n\r\n"), "google-vertex")
+	tidy := &sigTidy{sse: true, native: true, by: "google-vertex"}
+	tidy.write([]byte("data: {\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"hm\",\"thoughtSignature\":\"" + vsig + "\"}]}}]}\r\n\r\n"))
 	if got := signerOf(vsig); got != "google-vertex" {
 		t.Fatalf("signer noted as %q", got)
 	}

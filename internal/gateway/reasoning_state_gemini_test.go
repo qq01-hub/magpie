@@ -122,15 +122,24 @@ func TestGeminiReplyKeepsSignatures(t *testing.T) {
 				texts = append(texts, p)
 			}
 		}
-		if len(calls) != 2 || calls[0]["thoughtSignature"] != gSigCall || calls[1]["thoughtSignature"] != nil {
+		read := func(parts []map[string]any) []Part {
+			t.Helper()
+			body, _ := json.Marshal(map[string]any{"contents": []any{map[string]any{"role": "model", "parts": parts}}})
+			req, err := parseGemini(body)
+			if err != nil || len(req.Messages) != 1 {
+				t.Fatalf("whole=%v: Gemini client could not return its parts: %v", whole, err)
+			}
+			return req.Messages[0].Parts
+		}
+		if len(calls) != 2 || read(calls)[0].Signature != gSigCall || calls[1]["thoughtSignature"] != nil {
 			t.Fatalf("whole=%v: calls %v", whole, calls)
 		}
 		if id, _ := calls[0]["functionCall"].(map[string]any)["id"].(string); strings.Contains(id, sigMark) {
 			t.Fatalf("whole=%v: the signature left in the call's id %q", whole, id)
 		}
 		signed := false
-		for _, p := range texts {
-			if p["thoughtSignature"] == gSigText {
+		for _, p := range read(texts) {
+			if p.Signature == gSigText {
 				signed = true
 			}
 		}
