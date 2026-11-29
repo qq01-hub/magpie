@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 250,
-  "completed": 165,
+  "completed": 170,
   "issues": [
     {
       "issue": 7901,
@@ -1321,6 +1321,46 @@
       "branch": "fix/r5-8179-router-reachability",
       "head": "6659745ec28a5de99a5ea8351b8e2ee14a4093b6",
       "comment": "https://github.com/yetone/magpie/issues/8179#issuecomment-7255279706",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 8191,
+      "branch": "fix/r5-8191-subagents-tabs",
+      "head": "6ea50f2983bd23d0e380a1e57a04c27a28b4c93c",
+      "comment": "https://github.com/yetone/magpie/issues/8191#issuecomment-7256737429",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 7591,
+      "branch": "fix/r5-7591-native-claude-json",
+      "head": "5588cae2583c825bff34f345894ba1ffb2e133d2",
+      "comment": "https://github.com/yetone/magpie/issues/7591#issuecomment-7256739654",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 7554,
+      "branch": "fix/r5-7554-live-model-path",
+      "head": "ec22578b8f593343e426e2beb3457b6c8b13fa05",
+      "comment": "https://github.com/yetone/magpie/issues/7554#issuecomment-7256760347",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 7590,
+      "branch": "fix/r5-7590-telemetry-windows",
+      "head": "6974a7fe3522b9d88f1da259beae10fff1240579",
+      "comment": "https://github.com/yetone/magpie/issues/7590#issuecomment-7256762304",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 8149,
+      "branch": "fix/r5-8149-qianliu-preset",
+      "head": "dc63caedf025da5da0de8d003424807bc8a03f8b",
+      "comment": "https://github.com/yetone/magpie/issues/8149#issuecomment-7256765001",
       "verified": true,
       "round": 5
     }
