@@ -97,6 +97,38 @@ const BUILTINS = [
   { name: "Promise.try", re: /\bPromise\.try\(/, since: "18.2" },
 ];
 const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:\\"'`])\/\/.*$/gm, "$1");
+const localImports = (src, file) => {
+  const found = new Set();
+  const ast = babelParse(src, file, false);
+  const add = (specifier, documentRoot = false) => {
+    if (typeof specifier !== "string" || !specifier.endsWith(".js")) return;
+    if (specifier.includes("\\") || specifier.includes("?") || specifier.includes("#")) return;
+    if (documentRoot ? specifier.startsWith("/") || /^[a-z][\w+.-]*:/i.test(specifier) : !specifier.startsWith("./") && !specifier.startsWith("../")) return;
+    const resolved = path.posix.normalize(documentRoot ? specifier : path.posix.join(path.posix.dirname(file), specifier));
+    if (resolved !== ".." && !resolved.startsWith("../") && !path.posix.isAbsolute(resolved)) found.add(resolved);
+  };
+  const documentBaseURI = (n) => n?.type === "MemberExpression" && !n.computed && n.object?.type === "Identifier" && n.object.name === "document" && n.property?.type === "Identifier" && n.property.name === "baseURI";
+  const importArg = (arg) => {
+    if (arg?.type === "StringLiteral") add(arg.value);
+    if (arg?.type === "MemberExpression" && !arg.computed && arg.property?.name === "href") {
+      const url = arg.object;
+      if (url?.type === "NewExpression" && url.callee?.type === "Identifier" && url.callee.name === "URL" && documentBaseURI(url.arguments?.[1])) add(url.arguments?.[0]?.value, true);
+    }
+  };
+  const walk = (n) => {
+    if (!n || typeof n.type !== "string") return;
+    if (["ImportDeclaration", "ExportNamedDeclaration", "ExportAllDeclaration"].includes(n.type)) add(n.source?.value);
+    if (n.type === "ImportExpression") importArg(n.source);
+    if (n.type === "CallExpression" && n.callee?.type === "Import") importArg(n.arguments?.[0]);
+    for (const [k, v] of Object.entries(n)) {
+      if (["loc", "extra", "leadingComments", "trailingComments", "start", "end"].includes(k)) continue;
+      if (Array.isArray(v)) v.forEach(walk);
+      else if (v && typeof v === "object") walk(v);
+    }
+  };
+  walk(ast.program);
+  return found;
+};
 
 test("every script parses with no syntax newer than Safari 15.0", async () => {
   const bad = [];
@@ -194,12 +226,13 @@ test("compat.js is the first of the page's own scripts", async () => {
   // tzshim.js inside boot.js, after bootPrefs, when a time zone is set;
   // passkeys.js when Settings draws Network and sharing in a browser;
   // the checks above
-  // still read them. A file some script imports (import("./x.js")) is
-  // loaded on demand too: headerpresets.js, navpages.js and pasteread.js
-  // were each left out of this list and turned it red on main (#6030)
-  const lazy = new Set();
-  for (const f of await scripts()) for (const m of (await read(f)).matchAll(/import\(\s*["']\.\/([\w.-]+\.js)["']\s*\)/g)) lazy.add(m[1]);
-  for (const f of await scripts()) if (!lazy.has(f) && !["webfonts.js", "cfgblocked.js", "signsheets.js", "ruleedit.js", "ratewindows.js", "traywindows.js", "autoresetown.js", "registry.js", "navlamp.js", "whatsnew.js", "claudemode.js", "ctxtext.js", "resetask.js", "quotaall.js", "quotatable.js", "quitask.js", "checkinnow.js", "proxies.js", "autobackup.js", "scrollends.js", "profilerename.js", "settingshints.js", "keyspend.js", "syncfiles.js", "agentcompact.js", "agentwindow.js", "balfound.js", "passerrors.js", "tlscerts.js", "keybalance.js", "modellimits.js", "notices.js", "videogen.js", "provlinks.js", "setfeats.js", "pageshare.js", "panelfirst.js", "panelarrange.js", "modelfind.js", "agentsmanager.js", "agentsuffix.js", "phonetabs.js", "pluginmd.js", "bark.js", "acctexport.js", "plugincounts.js", "navicons.js", "autoswitchtip.js", "codexprojects.js", "pipecheck.js", "relaycheck.js", "addfloat.js", "plugingrid.js", "plugininstalled.js", "rotfig.js", "ompadvisor.js", "kimisub.js", "agentspeed.js", "claudemagpie.js", "keyrates.js", "maximages.js", "qianwenplan.js", "qianfanplan.js", "agymove.js", "updatetrust.js", "currencyprefs.js", "appearance.js", "mirroredit.js", "navorder.js", "instancename.js", "tzshim.js", "passkeys.js"].includes(f)) assert(all.includes(f), f + " is not loaded by index.html, and no script imports it");
+  // still read them. Files imported directly or on demand are part of the
+  // graph too: headerpresets.js, navpages.js and pasteread.js were left out
+  // and turned it red on main (#6030)
+  assert.deepEqual([...localImports('import "./guideback.js"; import("../navorder.js"); import("../../root.js"); export * from "../shared.js"; import(new URL("plugins/library/memstats.js", document.baseURI).href); import(new URL(path, document.baseURI).href); import("bare.js"); import("https://example.test/fake.js"); import("../../../outside.js");', "plugins/library/client.js")], ["plugins/library/guideback.js", "plugins/navorder.js", "root.js", "plugins/shared.js", "plugins/library/memstats.js"], "resolve local imports safely and ignore non-local paths");
+  const imported = new Set();
+  for (const f of await scripts()) for (const dep of localImports(await read(f), f)) imported.add(dep);
+  for (const f of await scripts()) if (!imported.has(f) && !["webfonts.js", "cfgblocked.js", "signsheets.js", "ruleedit.js", "ratewindows.js", "traywindows.js", "autoresetown.js", "registry.js", "navlamp.js", "whatsnew.js", "claudemode.js", "ctxtext.js", "resetask.js", "quotaall.js", "quotatable.js", "quitask.js", "checkinnow.js", "proxies.js", "autobackup.js", "scrollends.js", "profilerename.js", "settingshints.js", "keyspend.js", "syncfiles.js", "agentcompact.js", "agentwindow.js", "balfound.js", "passerrors.js", "tlscerts.js", "keybalance.js", "modellimits.js", "notices.js", "videogen.js", "provlinks.js", "setfeats.js", "pageshare.js", "panelfirst.js", "panelarrange.js", "modelfind.js", "agentsmanager.js", "agentsuffix.js", "phonetabs.js", "pluginmd.js", "bark.js", "acctexport.js", "plugincounts.js", "navicons.js", "autoswitchtip.js", "codexprojects.js", "pipecheck.js", "relaycheck.js", "addfloat.js", "plugingrid.js", "plugininstalled.js", "rotfig.js", "ompadvisor.js", "kimisub.js", "agentspeed.js", "claudemagpie.js", "keyrates.js", "maximages.js", "qianwenplan.js", "qianfanplan.js", "agymove.js", "updatetrust.js", "currencyprefs.js", "appearance.js", "mirroredit.js", "navorder.js", "instancename.js", "tzshim.js", "passkeys.js"].includes(f)) assert(all.includes(f), f + " is not loaded by index.html, and no script imports it");
 });
 
 test("the styles hold up in Safari 15.0", async () => {
