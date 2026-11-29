@@ -29,3 +29,11 @@
 用原版页面资源跑新用例，双浏览器五语都能复现多出来的卡，最终 36 个浏览器案例和 8 个翻译检查全过，覆盖相同调优数据下检测列表变化、刷新失败、无设置的 Agent 和曲线首次绘制，核心脚本体积未提高预算
 
 [独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8114-tuning-installed-agents) · `6e35b3c151f82f67d64f0f01bf1d782b7927638e`
+
+### [#8143 插件账号设置可以按稳定 ID 定位](https://github.com/yetone/magpie/issues/8143)
+
+`account-concurrency`、`account-cap` 和 `account-models` 的列表现在会显示插件账号的稳定 ID，复制这个 ID 或沿用原显示名都可以，多个账号同时匹配会明确报错，报错不会把用户输入的未知选择器再打印出来
+
+用隔离配置和两把假 key 验了三条命令的查找和写盘，核了同后缀、ID 与显示名或别名冲突、别名空格兼容、误贴完整 key 及另外一个账号的值保持不变，11 个精确测试和 Windows、Linux 两包 vet 通过
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8143-plugin-account-selector) · `5c8a5d01aebb3c620598c7258df6c197ed9957bc`
