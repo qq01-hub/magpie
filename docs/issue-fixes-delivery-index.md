@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-目前已经提交并回复 170 条，这一轮新增 20 条，剩下的还在继续做
+目前已经提交并回复 175 条，这一轮新增 25 条，剩下的还在继续做
 
 [前 150 条的记录](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r4/docs/issue-fixes-delivery-index.md) · [这一轮的改动和验证](issue-fixes-20261129-r5.md)
 
@@ -26,3 +26,8 @@
 | [#7554](https://github.com/yetone/magpie/issues/7554#issuecomment-7256760347) | 模型列表路径少一次分配，继续跟随环境变化 | [fix/r5-7554-live-model-path](https://github.com/qq01-hub/magpie/tree/fix/r5-7554-live-model-path) | `ec22578b8f593343e426e2beb3457b6c8b13fa05` |
 | [#7590](https://github.com/yetone/magpie/issues/7590#issuecomment-7256762304) | 隔离 Windows 遥测测试目录，补上全局开关验证 | [fix/r5-7590-telemetry-windows](https://github.com/qq01-hub/magpie/tree/fix/r5-7590-telemetry-windows) | `6974a7fe3522b9d88f1da259beae10fff1240579` |
 | [#8149](https://github.com/yetone/magpie/issues/8149#issuecomment-7256765001) | 新增 Qianliu API 聊天预设，按 key 获取模型 | [fix/r5-8149-qianliu-preset](https://github.com/qq01-hub/magpie/tree/fix/r5-8149-qianliu-preset) | `dc63caedf025da5da0de8d003424807bc8a03f8b` |
+| [#7587](https://github.com/yetone/magpie/issues/7587#issuecomment-7257415404) | Hermes 每项测试使用独立的 Windows 配置目录 | [fix/r5-7587-hermes-test-home](https://github.com/qq01-hub/magpie/tree/fix/r5-7587-hermes-test-home) | `84c6ca929ad69b7f0d362993925bec06d8157ae5` |
+| [#8197](https://github.com/yetone/magpie/issues/8197#issuecomment-7257418134) | 读取 dsh 版本时避开会启动桌面程序的 shim | [fix/r5-8197-dsh-desktop-probe](https://github.com/qq01-hub/magpie/tree/fix/r5-8197-dsh-desktop-probe) | `260704d9c3d60b7f7bebd5993929f27bb4ac59c0` |
+| [#8199](https://github.com/yetone/magpie/issues/8199#issuecomment-7257420206) | 将 GinWU 的两个版本贡献合并到 GinWU05 | [fix/r5-8199-contributor-alias](https://github.com/qq01-hub/magpie/tree/fix/r5-8199-contributor-alias) | `d91feacbfe7fef8af6b877a2f36816a394406411` |
+| [#8203](https://github.com/yetone/magpie/issues/8203#issuecomment-7257422572) | Memory 状态查询不再等待整轮索引完成 | [fix/r5-8203-memory-status-lock](https://github.com/qq01-hub/magpie/tree/fix/r5-8203-memory-status-lock) | `aab2cc3c75e743b9fbcc5f8f060b0ed4c2d374c4` |
+| [#7899](https://github.com/yetone/magpie/issues/7899#issuecomment-7257424377) | 路由测试逐项核对十种策略，保留保存和取消检查 | [fix/r5-7899-routing-options-test](https://github.com/qq01-hub/magpie/tree/fix/r5-7899-routing-options-test) | `39fdaaacd935fa8794e1285b2d9b4aa9ae9e44aa` |

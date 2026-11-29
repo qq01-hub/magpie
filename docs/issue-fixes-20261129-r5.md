@@ -247,3 +247,11 @@ GitHub 的提交记录确认 GinWU 是 GinWU05 使用的 Git 作者名，两个�
 Windows、Linux 的 memembed 包 vet、gofmt 和 diff 检查通过，没有下载模型或运行真实推理，未跑全仓或 race，提交保留 issue 中根因分析的署名
 
 [独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8203-memory-status-lock) · `aab2cc3c75e743b9fbcc5f8f060b0ed4c2d374c4`
+
+### [#7899 路由测试仍按旧的九种策略检查](https://github.com/yetone/magpie/issues/7899)
+
+多出来的是已加入的“到期前逐个用完”，测试现在列出完整十种策略，并逐项核对中英文标签，原有的切换预览、取消、保存和插件开关检查都保留，生产代码未改
+
+固定基线下四个开关测试都报 `10 !== 9`，更新后独立分支和整合分支各 12 个浏览器测试全过，覆盖 Chromium、WebKit、中英文、账号和 API key 两种供应商，以及 900/420 宽度，检查浏览选项时不提前提交、不重画编辑器、不滚动页面，Node 语法和 diff 检查通过
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-7899-routing-options-test) · `39fdaaacd935fa8794e1285b2d9b4aa9ae9e44aa`

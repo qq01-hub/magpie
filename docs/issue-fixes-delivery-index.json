@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 250,
-  "completed": 170,
+  "completed": 175,
   "issues": [
     {
       "issue": 7901,
@@ -1361,6 +1361,46 @@
       "branch": "fix/r5-8149-qianliu-preset",
       "head": "dc63caedf025da5da0de8d003424807bc8a03f8b",
       "comment": "https://github.com/yetone/magpie/issues/8149#issuecomment-7256765001",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 7587,
+      "branch": "fix/r5-7587-hermes-test-home",
+      "head": "84c6ca929ad69b7f0d362993925bec06d8157ae5",
+      "comment": "https://github.com/yetone/magpie/issues/7587#issuecomment-7257415404",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 8197,
+      "branch": "fix/r5-8197-dsh-desktop-probe",
+      "head": "260704d9c3d60b7f7bebd5993929f27bb4ac59c0",
+      "comment": "https://github.com/yetone/magpie/issues/8197#issuecomment-7257418134",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 8199,
+      "branch": "fix/r5-8199-contributor-alias",
+      "head": "d91feacbfe7fef8af6b877a2f36816a394406411",
+      "comment": "https://github.com/yetone/magpie/issues/8199#issuecomment-7257420206",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 8203,
+      "branch": "fix/r5-8203-memory-status-lock",
+      "head": "aab2cc3c75e743b9fbcc5f8f060b0ed4c2d374c4",
+      "comment": "https://github.com/yetone/magpie/issues/8203#issuecomment-7257422572",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 7899,
+      "branch": "fix/r5-7899-routing-options-test",
+      "head": "39fdaaacd935fa8794e1285b2d9b4aa9ae9e44aa",
+      "comment": "https://github.com/yetone/magpie/issues/7899#issuecomment-7257424377",
       "verified": true,
       "round": 5
     }
