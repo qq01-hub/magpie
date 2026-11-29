@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 150,
-  "completed": 135,
+  "completed": 140,
   "issues": [
     {
       "issue": 7901,
@@ -1081,6 +1081,46 @@
       "branch": "fix/r4-6739-mirror-scroll-anchor",
       "head": "e9df5dc06e9efd5ee4b407da6f46300818c00d31",
       "comment": "https://github.com/yetone/magpie/issues/6739#issuecomment-7247769913",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 5172,
+      "branch": "fix/r4-5172-dsh-project-root",
+      "head": "0844870ac13ecf0da5e6809dfc45023d890edd00",
+      "comment": "https://github.com/yetone/magpie/issues/5172#issuecomment-7248476275",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6970,
+      "branch": "fix/r4-6970-nonchat-model-listing",
+      "head": "995112cdc531f91d12e46d4cb2c601b81cb6f5e9",
+      "comment": "https://github.com/yetone/magpie/issues/6970#issuecomment-7248476983",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 4484,
+      "branch": "fix/r4-4484-provider-footer-click",
+      "head": "508412e47e01394a7df291d6b6e49d176b49f3e2",
+      "comment": "https://github.com/yetone/magpie/issues/4484#issuecomment-7248507523",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 4591,
+      "branch": "fix/r4-4591-session-provider-prices",
+      "head": "008f3493f545192def43432b7967ea00d64ddf88",
+      "comment": "https://github.com/yetone/magpie/issues/4591#issuecomment-7248508295",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6750,
+      "branch": "fix/r4-6750-explicit-lock-origin",
+      "head": "ebe9c791b8415f1d3cccde0c26ba2113b686b261",
+      "comment": "https://github.com/yetone/magpie/issues/6750#issuecomment-7248509065",
       "verified": true,
       "round": 4
     }

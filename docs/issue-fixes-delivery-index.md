@@ -1,6 +1,6 @@
 # 已回复 issue 的修复索引
 
-已修复并回复 135 个独立 issue，发布前逐条确认仍然开放且无人回复，评论发布后读回核对作者和正文
+已修复并回复 140 个独立 issue，发布前逐条确认仍然开放且无人回复，评论发布后读回核对作者和正文
 
 所有独立分支均在 [qq01-hub/magpie](https://github.com/qq01-hub/magpie)，每项保留自己的提交和验证记录
 
@@ -141,6 +141,11 @@
 | [#4774](https://github.com/yetone/magpie/issues/4774#issuecomment-7247768234) | Keep Command Code usage-value credits out of a key's dollar balance | [fix/r4-4774-commandcode-balance-units](https://github.com/qq01-hub/magpie/tree/fix/r4-4774-commandcode-balance-units) | `95d403512ff933c79ca4e73a9f013b1b141d916c` |
 | [#4789](https://github.com/yetone/magpie/issues/4789#issuecomment-7247769095) | Explain renewable sign-ins and reusable setup-tokens separately before Claude import | [fix/r4-4789-claude-import-token-warning](https://github.com/qq01-hub/magpie/tree/fix/r4-4789-claude-import-token-warning) | `4466ba4dc8a3cf3f86826a665d3f6582c73b7c73` |
 | [#6739](https://github.com/yetone/magpie/issues/6739#issuecomment-7247769913) | Keep the scrolled Download source row steady when its mirror field opens or closes | [fix/r4-6739-mirror-scroll-anchor](https://github.com/qq01-hub/magpie/tree/fix/r4-6739-mirror-scroll-anchor) | `e9df5dc06e9efd5ee4b407da6f46300818c00d31` |
+| [#5172](https://github.com/yetone/magpie/issues/5172#issuecomment-7248476275) | Explain dsh repository-root skill lookup and prevent unreachable project additions while allowing old choices to be removed | [fix/r4-5172-dsh-project-root](https://github.com/qq01-hub/magpie/tree/fix/r4-5172-dsh-project-root) | `0844870ac13ecf0da5e6809dfc45023d890edd00` |
+| [#6970](https://github.com/yetone/magpie/issues/6970#issuecomment-7248476983) | Keep manually added nonchat models out of chat lists while preserving their native routes, aliases and quick checks | [fix/r4-6970-nonchat-model-listing](https://github.com/qq01-hub/magpie/tree/fix/r4-6970-nonchat-model-listing) | `995112cdc531f91d12e46d4cb2c601b81cb6f5e9` |
+| [#4484](https://github.com/yetone/magpie/issues/4484#issuecomment-7248507523) | Keep the last provider row clickable through the sticky footer and discard stale endpoint-editor callbacks | [fix/r4-4484-provider-footer-click](https://github.com/qq01-hub/magpie/tree/fix/r4-4484-provider-footer-click) | `508412e47e01394a7df291d6b6e49d176b49f3e2` |
+| [#4591](https://github.com/yetone/magpie/issues/4591#issuecomment-7248508295) | Price native session token shares with their recorded provider while retaining user, maker and membership price rules | [fix/r4-4591-session-provider-prices](https://github.com/qq01-hub/magpie/tree/fix/r4-4591-session-provider-prices) | `008f3493f545192def43432b7967ea00d64ddf88` |
+| [#6750](https://github.com/yetone/magpie/issues/6750#issuecomment-7248509065) | Allow explicit lock-based skill adoption after timestamp rewrites while checking ownership before and after fetching | [fix/r4-6750-explicit-lock-origin](https://github.com/qq01-hub/magpie/tree/fix/r4-6750-explicit-lock-origin) | `ebe9c791b8415f1d3cccde0c26ba2113b686b261` |
 
 ## 整合分支与验证记录
 
