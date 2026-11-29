@@ -27,6 +27,7 @@ and a plugin's raw credentials are not additional selectors
 `TestPluginAccountSettingsListIDs`, `TestPluginAccountSettingsByID`,
 `TestPluginAccountSettingsAmbiguousID`, `TestPluginAccountSettingsAmbiguousAliasID`,
 `TestPluginAccountSettingsUnknownSelectorHidesCredential`)
+Audio transcription and speech models stay outside the chat model list. Provider information exposes their local IDs and display names for the Provider page, while the gateway-key model endpoint offers the same IDs through the existing allowlist and authorization path. Disabled providers and unavailable models are left out
 
 ## Responsibilities and sources of truth
 

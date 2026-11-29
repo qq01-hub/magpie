@@ -12538,7 +12538,7 @@ function renderVideomakers(p) {
 // on, drawn by retrievalrows.js; inline in the add form's Fetch models,
 // where a count alone read as no models (solider1394 on X)
 function retrievalRows(p, inline, at = el("span")) {
-  if (!p?.embedIds && !p?.rerankIds) return [];
+  if (!p?.retrievalIds) return [];
   at.hidden = 1;
   import("./retrievalrows.js").then(() => at.isConnected && at.replaceWith(...retrievalField(p, inline)), () => {});
   return [at];
