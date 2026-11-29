@@ -71,7 +71,10 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         });
         assert.deepEqual(over, []);
 
-        await page.goto("http://magpie.test/?view=providers");
+        // Close the first editor before opening the next one so background
+        // provider requests are not cancelled by a second page navigation
+        await page.locator(".editor .bar .ed-cancel").click();
+        await page.locator(".editor").waitFor({ state: "hidden" });
         await page.locator(".row.provider", { hasText: "Plain Relay" }).first().click();
         await page.locator(".editor .ehead b", { hasText: "Plain Relay" }).waitFor();
         assert.equal(await chipsUnder(page, say(lang, EMBED)), null);
