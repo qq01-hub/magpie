@@ -78,7 +78,7 @@ func TestOpenAppLinkSaysNothingOpensIt(t *testing.T) {
 	old := linkHandler
 	t.Cleanup(func() { linkHandler = old })
 	linkHandler = func(string) (string, bool, error) { return "", false, nil }
-	for link, app := range map[string]string{LodyLink("http://127.0.0.1:3425"): "Lody", AionUiScheme + "a=1": "AionUi"} {
+	for link, app := range map[string]string{LodyLink("http://127.0.0.1:3425"): "Lody", AionUiScheme + "a=1": "AionUi", PiBotScheme + "a=1": "Pi Bot"} {
 		var nh *NoLinkHandlerError
 		if err := OpenAppLink(link, func(string) error { return nil }); !errors.As(err, &nh) || nh.App != app {
 			t.Errorf("%s: %v", link, err)

@@ -780,6 +780,12 @@ func run(args []string) error {
 		if len(args) > 1 {
 			link := a.Import()
 			if link == "" {
+				if a.ID == "pibot" {
+					if !agent.PiBotHasModels() {
+						return &agent.NoModelsError{Agent: a.Name}
+					}
+					return fmt.Errorf("%s takes magpie only at a loopback, private or HTTPS address, and the gateway is at %s: nothing was opened", a.Name, gateway.URL())
+				}
 				// Lody takes only a gateway on this computer's loopback
 				return fmt.Errorf("%s takes magpie only at a loopback address, and the gateway is at %s: nothing was opened", a.Name, gateway.URL())
 			}

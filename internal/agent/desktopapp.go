@@ -202,6 +202,7 @@ var desktopApps = map[string]desktopApp{
 		more: []desktopApp{{id: "com.xd.cindy", names: []string{"Cindy.app"}}}},
 	"aionui":       {id: "com.aionui.app", names: []string{"AionUi.app"}},
 	"cherrystudio": {id: "com.kangfenmao.CherryStudio", names: []string{"Cherry Studio.app"}},
+	"pibot":        {id: "app.pibot.desktop", names: []string{"Pi Bot.app"}},
 	// Orca (orca.go; v1.4.281's config/electron-builder.config.cjs: appId
 	// com.stablyai.orca, productName Orca, the orca:// scheme). Its
 	// Windows installer is a one-click per-user NSIS one, so it goes to

@@ -415,6 +415,7 @@ func onMachineAll(home, cfg string) []*Agent {
 		cindy(),
 		aionui(),
 		cherryStudio(home),
+		pibot(home),
 		lody(home),
 	}, append(append(append(ompProfiles(home), qwenpawAgents(home)...), hermesProfileAgents(home)...), claudeDirAgents(home)...)...)
 }

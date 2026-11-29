@@ -18,7 +18,7 @@ func TestImportAddSaysNothingOpensIt(t *testing.T) {
 	t.Cleanup(func() { openInBrowser = old })
 	oldLink := appLink
 	t.Cleanup(func() { appLink = oldLink })
-	for _, id := range []string{"cindy", "aionui", "cherrystudio"} {
+	for _, id := range []string{"cindy", "aionui", "cherrystudio", "pibot"} {
 		appLink = func(string, func(string) error) error {
 			return &agent.NoLinkHandlerError{App: id, Scheme: id}
 		}
@@ -31,7 +31,19 @@ func TestImportAddSaysNothingOpensIt(t *testing.T) {
 			t.Errorf("%s add with a handler: %v", id, err)
 		}
 	}
-	if len(handed) != 3 {
+	if len(handed) != 4 {
 		t.Fatalf("handed to the browser: %q", handed)
+	}
+}
+
+func TestPiBotAddWithoutModelsSaysAddProviderFirst(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	var nm *agent.NoModelsError
+	if err := run([]string{"pibot", "add"}); !errors.As(err, &nm) || nm.Agent != "Pi Bot" {
+		t.Fatalf("pibot add with no models: %v, want NoModelsError for Pi Bot", err)
 	}
 }

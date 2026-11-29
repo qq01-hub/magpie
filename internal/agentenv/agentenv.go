@@ -140,6 +140,8 @@ var Vars = []string{
 	// PI-Desktop's user-wide folder (~/.agents without it), its MCP
 	// servers and skills in it
 	"PI_DESKTOP_AGENTS_DIR",
+	// Pi Bot's data folder (its pibot.db)
+	"PIBOT_DATA_DIR",
 	// Mister Morph's config file
 	"MISTER_MORPH_CONFIG",
 	// T3 Code's base folder (its settings in userdata/)
