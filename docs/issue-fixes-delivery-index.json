@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 150,
-  "completed": 145,
+  "completed": 150,
   "issues": [
     {
       "issue": 7901,
@@ -1161,6 +1161,46 @@
       "branch": "fix/r4-4311-stream-effort-refusal",
       "head": "b904e87569d62fd294da375197675d38a30221ff",
       "comment": "https://github.com/yetone/magpie/issues/4311#issuecomment-7248934655",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 3536,
+      "branch": "fix/r4-3536-mcp-startup-timeouts",
+      "head": "f47c88859db7d6cff535a9e3870224e0f4c1ed23",
+      "comment": "https://github.com/yetone/magpie/issues/3536#issuecomment-7249451686",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 4634,
+      "branch": "fix/r4-4634-agent-folder-gone",
+      "head": "007475b8cb2b6a051684443ec2817505cae2e9c1",
+      "comment": "https://github.com/yetone/magpie/issues/4634#issuecomment-7249452538",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6640,
+      "branch": "fix/r4-6640-persist-notes-range",
+      "head": "e0490148e23492da65c40fee4c141f4f7c4e3fab",
+      "comment": "https://github.com/yetone/magpie/issues/6640#issuecomment-7249453506",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6982,
+      "branch": "fix/r4-6982-route-provider-labels",
+      "head": "b7ffd1e5a405e6fc7d4f556132cb436e005ccc37",
+      "comment": "https://github.com/yetone/magpie/issues/6982#issuecomment-7249454286",
+      "verified": true,
+      "round": 4
+    },
+    {
+      "issue": 6540,
+      "branch": "fix/r4-6540-gemini-signature-bytes",
+      "head": "3a0d7e0372b03dcb3f1aff9e4e0cbecf404468d6",
+      "comment": "https://github.com/yetone/magpie/issues/6540#issuecomment-7249455217",
       "verified": true,
       "round": 4
     }

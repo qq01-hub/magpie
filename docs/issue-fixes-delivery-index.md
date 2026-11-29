@@ -1,6 +1,6 @@
 # 已回复 issue 的修复索引
 
-已修复并回复 145 个独立 issue，发布前逐条确认仍然开放且无人回复，评论发布后读回核对作者和正文
+已修复并回复 150 个独立 issue，发布前逐条确认仍然开放且无人回复，评论发布后读回核对作者和正文
 
 所有独立分支均在 [qq01-hub/magpie](https://github.com/qq01-hub/magpie)，每项保留自己的提交和验证记录
 
@@ -151,6 +151,11 @@
 | [#5764](https://github.com/yetone/magpie/issues/5764#issuecomment-7248932887) | Use the conversation language for streamed loop errors without adding assistant text or hiding vendor quota errors | [fix/r4-5764-reply-loop-language](https://github.com/qq01-hub/magpie/tree/fix/r4-5764-reply-loop-language) | `e758d28d4f86dab535277185890c1b67b32130f7` |
 | [#4187](https://github.com/yetone/magpie/issues/4187#issuecomment-7248933808) | Disclose a page plugin's hooks and local service alongside its API reads before and after enabling | [fix/r4-4187-page-plugin-disclosure](https://github.com/qq01-hub/magpie/tree/fix/r4-4187-page-plugin-disclosure) | `eb23022686941b341c2ee4763ae75486cb321a76` |
 | [#4311](https://github.com/yetone/magpie/issues/4311#issuecomment-7248934655) | Retry held stream off-effort refusals without misclassifying account or business failures and retain the actual sent level | [fix/r4-4311-stream-effort-refusal](https://github.com/qq01-hub/magpie/tree/fix/r4-4311-stream-effort-refusal) | `b904e87569d62fd294da375197675d38a30221ff` |
+| [#3536](https://github.com/yetone/magpie/issues/3536#issuecomment-7249451686) | Write independent MCP startup timeouts for supported agents while preserving user values and tool-call limits | [fix/r4-3536-mcp-startup-timeouts](https://github.com/qq01-hub/magpie/tree/fix/r4-3536-mcp-startup-timeouts) | `f47c88859db7d6cff535a9e3870224e0f4c1ed23` |
+| [#4634](https://github.com/yetone/magpie/issues/4634#issuecomment-7249452538) | Prevent direct config, skill and package writers from recreating disappeared configured agent homes | [fix/r4-4634-agent-folder-gone](https://github.com/qq01-hub/magpie/tree/fix/r4-4634-agent-folder-gone) | `007475b8cb2b6a051684443ec2817505cae2e9c1` |
+| [#6640](https://github.com/yetone/magpie/issues/6640#issuecomment-7249453506) | Persist the last upgrade's release-note range across restarts without repeating the update dialog | [fix/r4-6640-persist-notes-range](https://github.com/qq01-hub/magpie/tree/fix/r4-6640-persist-notes-range) | `e0490148e23492da65c40fee4c141f4f7c4e3fab` |
+| [#6982](https://github.com/yetone/magpie/issues/6982#issuecomment-7249454286) | Identify routing keys by provider in request rows, decisions and stories without repeating existing provider headings | [fix/r4-6982-route-provider-labels](https://github.com/qq01-hub/magpie/tree/fix/r4-6982-route-provider-labels) | `b7ffd1e5a405e6fc7d4f556132cb436e005ccc37` |
+| [#6540](https://github.com/yetone/magpie/issues/6540#issuecomment-7249455217) | Encode opaque Gemini thought signatures as protocol bytes and restore their original values only to their provider | [fix/r4-6540-gemini-signature-bytes](https://github.com/qq01-hub/magpie/tree/fix/r4-6540-gemini-signature-bytes) | `3a0d7e0372b03dcb3f1aff9e4e0cbecf404468d6` |
 
 ## 整合分支与验证记录
 
