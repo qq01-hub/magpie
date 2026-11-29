@@ -842,13 +842,27 @@ func toolsLine(names map[string]string) string {
 }
 
 // pageLine is a plugin's page: its title, the built-in page it takes the
-// place of, and what it may read of magpie's.
+// place of, its API reads and the local readers that run outside its sandbox
 func pageLine(w *plugin.WindowSpec, pg *plugin.PageSpec) string {
 	s := pg.Title
 	if pg.Replaces != "" {
 		s += " " + muted.Render("in place of "+pg.Replaces)
 	}
-	return s + " " + muted.Render("("+readsText(w.Reads)+")")
+	local := ""
+	switch {
+	case w.Hooks && pg.Service != nil:
+		local = "runs hooks and a local service that can read local files, including your agents' sessions"
+	case w.Hooks:
+		local = "runs hooks that can read local files, including your agents' sessions"
+	case pg.Service != nil:
+		local = "runs a local service that can read local files, including your agents' sessions"
+	}
+	if local == "" {
+		local = readsText(w.Reads)
+	} else if len(w.Reads) > 0 {
+		local = readsText(w.Reads) + "; " + local
+	}
+	return s + " " + muted.Render("("+local+")")
 }
 
 // panelsLine is the panels a plugin adds to magpie's own pages: the page

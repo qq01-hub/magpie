@@ -145,7 +145,7 @@
   }
   async function loadMine() {
     try {
-      mine = await api("plugins");
+      [mine] = await Promise.all([api("plugins"), iload()]);
       failed = "";
       // a plugin turned on or off brings its page's tab, or takes it
       window.loadPluginPages?.();
@@ -1491,7 +1491,7 @@
     if (ag && !e.off && !ask) who.append(agentLine(ag));
     if (e.tools?.length && !e.off && !ask) who.append(toolsLine(e.tools, e));
     // off too: what its page may read is said before it is turned on
-    if (e.page && !ask) who.append(pageLine(e.page));
+    if (e.page && !ask) who.append(window.pmPageLine ? pmPageLine(e.page, READS) : el("div", "sub pm-mw pm-page", t("Loading…")));
     if (e.panels?.length && !ask) who.append(panelsLine(e.panels, e.panelReads));
     if (e.actions?.length && !ask) who.append(actionsLine(e.actions));
     if ((mw || e.isGateway || ownOpts) && !e.off && !ask && editing?.pkg === pkg) who.append(optionsEditor(e));
@@ -1733,21 +1733,6 @@
   // what a plugin's page may read of magpie's: what its package.json's
   // magpie.permissions declares, each a read with no secret in it
   const READS = { "usage:summary": "your usage totals, by model", "usage:day": "your usage by day, agent and model", "providers:list": "your providers' names" };
-  const PAGES = { sessions: "Sessions", library: "Library", routing: "Routing", usage: "Usage" };
-  function pageLine(p) {
-    const d = el("div", "sub pm-mw pm-page");
-    const reads = (p.reads || []).map((r) => t(READS[r] || r));
-    const page = p.replaces && t(PAGES[p.replaces] || p.replaces);
-    d.textContent = d.title = page
-      ? reads.length
-        ? t("Takes the place of the {page} page, and can read {reads}", { page, reads: reads.join(t(", ")) })
-        : t("Takes the place of the {page} page, and reads nothing of magpie's", { page })
-      : reads.length
-        ? t("Adds a page to the sidebar, which can read {reads}", { reads: reads.join(t(", ")) })
-        : t("Adds a page to the sidebar, which reads nothing of magpie's");
-    return d;
-  }
-
   // where a plugin's panels go in magpie's own pages (magpie.panels), and
   // the row menus its page adds items to (magpie.actions), titled with
   // their titles; picking an item tells the page the row's name only

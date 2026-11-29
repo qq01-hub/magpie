@@ -38,6 +38,31 @@ window.pmInstalled = function ({ es, st, everything, entryOf, kindOf, srcOf, nam
   };
 };
 
+// The page's API reads do not constrain the hooks or service its package runs
+// Say their local-file access on the same line, before it is enabled too
+window.pmPageLine = function (p, names) {
+  const d = el("div", "sub pm-mw pm-page");
+  const reads = (p.reads || []).map((r) => t(names[r] || r));
+  const pages = { sessions: "Sessions", library: "Library", routing: "Routing", usage: "Usage" };
+  const page = p.replaces && t(pages[p.replaces] || p.replaces);
+  const hosted = p.hooks || p.service;
+  if (hosted) d.classList.add("wraps");
+  const base = page
+    ? reads.length
+      ? t("Takes the place of the {page} page, and can read {reads}", { page, reads: reads.join(t(", ")) })
+      : hosted ? t("Takes the place of the {page} page", { page })
+        : t("Takes the place of the {page} page, and reads nothing of magpie's", { page })
+    : reads.length
+      ? t("Adds a page to the sidebar, which can read {reads}", { reads: reads.join(t(", ")) })
+      : t(hosted ? "Adds a page to the sidebar" : "Adds a page to the sidebar, which reads nothing of magpie's");
+  const access = hosted && t(p.hooks && p.service
+    ? "runs hooks and a local service that can read local files, including your agents' sessions"
+    : p.hooks ? "runs hooks that can read local files, including your agents' sessions"
+      : "runs a local service that can read local files, including your agents' sessions");
+  d.textContent = d.title = access ? t("{page}; {access}", { page: base, access }) : base;
+  return d;
+};
+
 // what a failed install left in plugins/ that no plugin is installed as:
 // Bun installs each again with every plugin, and one it can't install
 // failed them all (agency-agents, CHENGJIAHEGOXIS on X). Each can be
