@@ -37,3 +37,13 @@
 用隔离配置和两把假 key 验了三条命令的查找和写盘，核了同后缀、ID 与显示名或别名冲突、别名空格兼容、误贴完整 key 及另外一个账号的值保持不变，11 个精确测试和 Windows、Linux 两包 vet 通过
 
 [独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8143-plugin-account-selector) · `5c8a5d01aebb3c620598c7258df6c197ed9957bc`
+
+### [#7312 Remote Magpie 可单独选择 HTTP/1.1](https://github.com/yetone/magpie/issues/7312)
+
+Remote Magpie 现在能在高级设置里单独打开 HTTP/1.1，默认仍按原来的 HTTP/2 协商，证书校验开关没有跟着放开，HTTP/1.1 只作用于自己配置的远端地址
+
+本地 TLS 服务验证了默认 HTTP/2、切换后的 HTTP/1.1 和不受信证书仍被拒，界面双引擎五语两种宽度共 80 个主场景通过，Go 精确回归里有 15 个通过，另 1 个证书路径显示失败在固定基线同样存在，两个 WebKit 稳定性超时改串行后基线和当前都通过，没有把中断的邻近套件算成全绿
+
+提交里保留了 Ander456 对根因的贡献
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-7312-remote-http1) · `5be7fd63276bfc56dd7e4ef3deafb34735b38881`
