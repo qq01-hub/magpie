@@ -57,7 +57,15 @@ for (const engine of process.env.BROWSER ? [process.env.BROWSER] : ["chromium", 
           [say(lang, "Speech to text"), ["whisper-1"]],
           [say(lang, "Text to speech"), ["read-aloud"]],
         ]);
-        await page.goto("http://magpie.test/?view=providers");
+        if (process.env.ARTIFACT_DIR && lang === "zh" && width === 420) {
+          await preview.locator(".rgroup").nth(1).scrollIntoViewIfNeeded();
+          await preview.screenshot({ path: path.join(process.env.ARTIFACT_DIR, engine + "-8073-provider-420-audio.png") });
+        }
+        await add.locator(":scope > .bar .ed-cancel").click();
+        const discard = page.locator("dialog.action-confirm[open]");
+        await discard.waitFor({ state: "visible" });
+        await discard.locator("button").last().click();
+        await add.waitFor({ state: "detached" });
         await page.locator(".row.provider", { hasText: "Audio relay" }).first().click();
         for (const [label, name, id, api] of [["Speech to text", "whisper-1", "whisper-1", "/v1/audio/transcriptions"], ["Text to speech", "My voice", "read-aloud", "/v1/audio/speech"]]) {
           const row = page.locator(".editor label", { hasText: say(lang, label) });
@@ -71,8 +79,10 @@ for (const engine of process.env.BROWSER ? [process.env.BROWSER] : ["chromium", 
         assert.equal(await page.locator(".editor .mchips:not(.still) .mchip", { hasText: "whisper-1" }).count(), 0);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
         assert.equal(overflow, false);
-        if (process.env.ARTIFACT_DIR && lang === "zh" && width === 420) await page.screenshot({ path: path.join(process.env.ARTIFACT_DIR, engine + "-8073-provider-420.png"), fullPage: true });
-        await page.goto("http://magpie.test/?view=gateway");
+        await page.locator(".editor:not(.new) > .bar .ed-cancel").click();
+        await page.locator(".editor:not(.new)").waitFor({ state: "detached" });
+        await page.locator('#nav button[data-view="gateway"]').click();
+        await page.locator("#gatewayKeys .acc[data-key=\"work\"] .key-models").waitFor();
         const badge = page.locator('#gatewayKeys .acc[data-key="work"] .key-models');
         await badge.click().catch((e) => assert.fail(e.message + "\nPage errors: " + JSON.stringify(errors)));
         const menu = page.locator(".proto-menu");

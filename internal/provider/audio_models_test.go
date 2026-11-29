@@ -34,6 +34,17 @@ func TestAudioModelsIncludePluginAudioOnlyCatalog(t *testing.T) {
 	}
 }
 
+func TestAudioModelsWithAvailableReusesProviderListing(t *testing.T) {
+	azureHome(t)
+	p := Provider{ID: "listed", Account: &Account{models: func() []catalog.Model {
+		panic("AudioModelsWithAvailable rebuilt the provider listing")
+	}}}
+	got := p.AudioModelsWithAvailable([]catalog.Model{{ID: "read-aloud", Serves: catalog.ServesSpeech}})
+	if !slices.ContainsFunc(got, func(m catalog.Model) bool { return m.ID == "read-aloud" && m.Serves == catalog.ServesSpeech }) {
+		t.Fatalf("preloaded provider listing was not used: %+v", got)
+	}
+}
+
 func TestAudioModelsKeepManualAliasesAndPresetKinds(t *testing.T) {
 	azureHome(t)
 	if err := settings.Save(settings.Settings{ModelIDs: map[string]string{
