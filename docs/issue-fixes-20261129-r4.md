@@ -45,6 +45,11 @@ Issue state is checked at selection and immediately before replying, and each po
 | [#4774](https://github.com/yetone/magpie/issues/4774) | Keep Command Code usage-value credits out of a key's dollar balance | [fix/r4-4774-commandcode-balance-units](https://github.com/qq01-hub/magpie/tree/fix/r4-4774-commandcode-balance-units) | `95d403512ff933c79ca4e73a9f013b1b141d916c` |
 | [#4789](https://github.com/yetone/magpie/issues/4789) | Explain setup-token reuse separately from renewable Claude sign-ins | [fix/r4-4789-claude-import-token-warning](https://github.com/qq01-hub/magpie/tree/fix/r4-4789-claude-import-token-warning) | `4466ba4dc8a3cf3f86826a665d3f6582c73b7c73` |
 | [#6739](https://github.com/yetone/magpie/issues/6739) | Keep the scrolled mirror settings row steady when editing | [fix/r4-6739-mirror-scroll-anchor](https://github.com/qq01-hub/magpie/tree/fix/r4-6739-mirror-scroll-anchor) | `e9df5dc06e9efd5ee4b407da6f46300818c00d31` |
+| [#5172](https://github.com/yetone/magpie/issues/5172) | Explain dsh root lookup and prevent unreachable project additions | [fix/r4-5172-dsh-project-root](https://github.com/qq01-hub/magpie/tree/fix/r4-5172-dsh-project-root) | `0844870ac13ecf0da5e6809dfc45023d890edd00` |
+| [#6970](https://github.com/yetone/magpie/issues/6970) | Keep manual nonchat models on their own APIs, including aliases | [fix/r4-6970-nonchat-model-listing](https://github.com/qq01-hub/magpie/tree/fix/r4-6970-nonchat-model-listing) | `995112cdc531f91d12e46d4cb2c601b81cb6f5e9` |
+| [#4484](https://github.com/yetone/magpie/issues/4484) | Keep the last provider row clickable through the sticky footer | [fix/r4-4484-provider-footer-click](https://github.com/qq01-hub/magpie/tree/fix/r4-4484-provider-footer-click) | `79a600872bfc4fbff373fe43c7d060ca71772af1` |
+| [#4591](https://github.com/yetone/magpie/issues/4591) | Price native session token shares with their recorded provider | [fix/r4-4591-session-provider-prices](https://github.com/qq01-hub/magpie/tree/fix/r4-4591-session-provider-prices) | `008f3493f545192def43432b7967ea00d64ddf88` |
+| [#6750](https://github.com/yetone/magpie/issues/6750) | Explicitly adopt rewritten shared skills from their lock with ownership checks | [fix/r4-6750-explicit-lock-origin](https://github.com/qq01-hub/magpie/tree/fix/r4-6750-explicit-lock-origin) | `ebe9c791b8415f1d3cccde0c26ba2113b686b261` |
 
 ### #7850
 
@@ -514,6 +519,68 @@ Tested production head: `017e30c2cd8ee496e8a8d4c83fab16a93c386fd3`
 - Script budget, formatting and base-to-head/working diff checks passed
 
 No full repository suite, real vendor, native desktop client or real download was exercised
+
+### #5172
+
+Project views report the nearest ancestor with a .git marker, matching dsh's actual lookup, and explain why a repository subfolder cannot receive local dsh skills
+Skill and skill-only plugin chips block new unreachable assignments; old selections remain removable, other agent edits preserve them, and removal blocks re-addition before the pending save answers
+The bulk picker excludes the unreachable agent, while repository roots and globally available dsh skills remain usable
+The old code failed the three child-root cases; review also reproduced locked old choices, the plugin bypass and pending-save re-addition before fixing each
+The independent run passed six top-level Go tests, thirteen tests and subtests (`r4-5172-main-review.jsonl`), and the original pinned dsh 0.2.1-rc.5 lookup passed against all seven resulting project views (`5172-main-consumer-review.log`)
+The integrated browser/text run passed 48 of 49 checks: all new Chromium/WebKit cases across five languages and 1180/420px, plus project plugin/scope/menu neighbors and translation guards
+Its only failure was the navigation-timeout guard finding the earlier #8118 popup missing an explicit navigation timeout, not a dsh behavior failure
+That test configuration was fixed separately in #8118 follow-up `33b9a4e8e04bb94f22ccd08c40fb5f0eafccd173`, without changing its 5-second interaction timeout; the guard and all fourteen GMI preview tests/subtests then passed (`8118-navigation-review.log`)
+The worker's same Go race selection, Windows/Linux library/gui vet and original 49-case UI run passed; no real dsh client or WSL distro was started
+
+### #6970
+
+Built-in manually selected speech, transcription, embedding and rerank models now leave chat exposure based on their original model id, while plugin-declared output behavior, native-audio chat and unknown chat models stay intact
+Their own APIs still resolve bare ids; local aliases are classified by their original id in Quick check and sent to native endpoints and request bodies using that id, retaining local route identity
+The original models-list consumer failed before implementation; review then reproduced lost bare routes, alias misclassification, the wrong native speech endpoint and alias ids sent to embeddings/rerank upstreams
+The independent final run passed twenty top-level tests, 33 tests and subtests with no failures or skips across provider and gateway (`r4-6970-main-review.jsonl`)
+It includes actual /v1/models, Vertex and AI Studio speech, embeddings, rerank, transcription and pipeline-check requests; the worker's eight-top-level race selection passed 21 tests/subtests, and Windows/Linux package vet passed
+All upstreams were local fixtures; no Bun host, vendor account or real client was exercised
+
+### #4484
+
+The sticky provider footer lets clicks pass through its empty space while its buttons remain active, keeping the existing layout
+The old CSS failed a real last-row click in WebKit at 440px; the existing remote-magpie test now also uses an actual click instead of dispatching an event
+A delayed endpoint-module callback now checks the editor draft identity before creating its fields, fixing a separately reproduced page error after closing the editor
+The independent integrated browser run passed 25 exact checks without failures or skips (`4484-main-review.log`): Chromium/WebKit, five footer languages, delayed modules, remote-magpie saves, discovery and navigation deadlines
+Combining the batch exposed a six-byte core-script overrun; the delayed fields now use an inert template placeholder instead of a hidden element, retaining the identity guard, and all 25 integrated browser checks passed again (`4484-budget-integrated-ui.log`)
+All new interaction waits retain the standard five-second deadline; the worker's script budget, Windows/Linux GUI vet, syntax and diff checks passed, and narrow screenshots were inspected
+This used Windows headless browser fixtures, not native Linux WebKitGTK or real provider accounts
+
+### #4591
+
+Pi-family session parses retain per-date/provider/model token shares through clone, disk cache and incremental append, with parser versions raised for Pi, Raft, Cindy and omp
+Sessions listing, session summaries, daily totals and their price caches use those shares, following Usage's explicit full-model user price, maker price and exact provider/catalog fallback order
+The same-file omp consumer failed on the unchanged base; review also reproduced and corrected Kimi membership precedence and Cindy's imported gateway being treated as a native provider
+The independent integrated selection passed 22 top-level tests, 31 tests and subtests without failures or skips (`r4-4591-main-review.jsonl`), covering unknown/unlisted/unpriced entries, mixed providers, user zero/nonzero overrides, cache invalidation, stable summation and zero-token model state
+The final worker race selection passed six tests repeated three times; an earlier run exposed an unnecessary fixture timezone mutation, which was removed before the passing run
+Windows/Linux vet passed for sessions, usage, CLI and TUI; all checks used local session/catalog/settings fixtures, without live clients or vendors
+
+### #6750
+
+Ported EaveLuo's original `0df453ab1be1cb427b3f746d87b7efa30700bfc5` with its Author and date, adding explicit --from-lock and the corresponding RPC while ordinary updates retain timestamp proof and edit protection
+Candidates require a shared-folder source or a recorded hand-over from it; arbitrary sources and library-created names are refused, and lock/source/home/real-folder identity is checked before fetching and again before applying, including with replace-edits
+The real old CLI rejected the new flag, while the ported patch failed ownership, arbitrary-source, drift and CLI-error checks; its neighboring GUI Gone conversion was restored after a real HTTP 400 regression
+The initial independent integrated run passed eleven top-level tests, twenty tests and subtests (`r4-6750-main-review.jsonl`); the final follow-up passed three top-level tests, nine tests and subtests (`r4-6750-main-review-extra.jsonl`)
+Follow-up mutations demonstrated both the apply-time lock check and missing-candidate state assertions: a sibling-only source cannot mark a local skill Gone or add a check record, even if the lock or folder changes during the fetch
+The worker's relevant race selections and Windows/Linux package vet passed; no GUI button was added, and no live GitHub update or real skill folder was touched
+
+### Batch 8: #5172, #6970, #4484, #4591, #6750
+
+Tested production head: `4f6519db7d6801ddfa30d76755f30860db77c2b3`
+
+- Final selected integrated Go regressions: 61 top-level tests, 103 tests and subtests, zero failed or skipped across library, CLI, GUI, provider, gateway, sessions and usage (`r4-batch8-final-regressions.jsonl`)
+- The initial combination passed 102 of 103 checks and exceeded the unchanged core script budget by six bytes; the placeholder follow-up fixed that limit, and the complete same selection then passed, with the first log retained as `r4-batch8-before-budget-regressions.jsonl`
+- Independent integrated browser checks and the pinned dsh consumer are recorded per issue; the final provider placeholder rerun passed all 25 browser checks without skips
+- Windows full-repository vet and GUI-enabled build: exit 0 (`r4-batch8-windows-vet.log`, `r4-batch8-windows-build.log`)
+- Linux full-repository nogui vet and build: exit 0 (`r4-batch8-linux-vet.log`, `r4-batch8-linux-build.log`)
+- Formatting, unchanged script budget and base-to-head/working diff checks passed
+
+No full repository suite, live supplier, real desktop client or real skill update was exercised
 
 ## Environment and limits
 
