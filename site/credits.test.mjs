@@ -344,6 +344,18 @@ test("contributors-same.txt joins the names one Discord account is credited unde
   assert.deepEqual(wall(tree, { same: same() }).map((p) => p.name), ["treeMan"]);
 });
 
+test("contributors-same.txt joins a verified Git author name to its GitHub login", () => {
+  const commits = [
+    { subject: "provider: a released fix (GinWU)", author: "GinWU", email: "private@example.invalid", v: "0.1.569" },
+    { subject: "provider: another released fix", author: "GinWU05", email: "26453811+GinWU05@users.noreply.github.com", v: "0.1.5080" },
+  ];
+  const people = wall(commits, { same: same() });
+  assert.equal(people.length, 1);
+  assert.equal(people[0].name, "GinWU05");
+  assert.equal(people[0].github, "GinWU05");
+  assert.deepEqual(people[0].releases.map((r) => r.v).sort(), ["0.1.5080", "0.1.569"]);
+});
+
 test("the release notes' thanks line, in English and Chinese", () => {
   const people = everyone(credit([
     { subject: "library: an MCP router says which computer it is, so an agent can pick between two (packinggoodsllc_07668 on Discord)" },

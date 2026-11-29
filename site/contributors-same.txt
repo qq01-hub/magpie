@@ -1,11 +1,13 @@
-# Names one Discord account is credited under on the contributors page
-# (usemagpie.ai/docs/contributors), joined into one entry: its display
-# name first (the one listed), then its username. Lines after # are
-# comments; a name has no spaces.
+# Names one contributor is credited under on the contributors page
+# (usemagpie.ai/docs/contributors), joined into one entry: the canonical
+# name first (the one listed), then its aliases. Lines after # are comments;
+# a name has no spaces.
 #
-# A line goes in only when the two are checked to be one account: a
-# Discord search "from: <username>" in magpie's server shows that
-# account's messages under the display name, among them reports credited
-# under each name. Someone's word alone, or a similar spelling, is not
-# enough. Say how it was checked beside the line.
+# A line goes in only when the names are checked to belong to one person.
+# For Discord, a search "from: <username>" in magpie's server shows that
+# account's messages under the display name, among reports credited under
+# each name. For a Git author name, GitHub's commit record must associate it
+# with the canonical login. Someone's word alone, or a similar spelling, is
+# not enough. Say how it was checked beside the line.
+GinWU05 GinWU  # 2026-11-29: GitHub associates author name GinWU with GinWU05 on commits db0a3344f44d0a4e9a70b1e2989fc1e5bbb66e0d (v0.1.569) and 46befda7989da3b3a4aa89afcdaa3aa2116b5b1a (v0.1.5080)
 treeMan treeman_26897  # 11-29: from: treeman_26897 shows "treeMan", incl. the web_search count ask (5666cb049) and the Remote magpie MCP reports (4c8e1cfdf); 8921ef805 names both for one report
