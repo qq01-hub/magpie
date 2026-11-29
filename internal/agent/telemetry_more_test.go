@@ -147,18 +147,19 @@ func TestPiForksHaveNoTelemetry(t *testing.T) {
 
 // Settings › Privacy reaches them too.
 func TestTelemetryAllReachesMoreAgents(t *testing.T) {
-	home, _ := telemetryHome(t, ".config/crush/crush.json", `{}`)
+	crush := moreTelemetry[0]
+	home, _ := telemetryHome(t, moreTelemetryFile(crush.file, crush.winFile), `{}`)
 	onPath(t, "crush", "kimi", "goose", "pi", "cline")
 	for _, c := range moreTelemetry {
 		if c.name != "crush" {
-			writeAt(t, filepath.Join(home, c.file), c.before)
+			writeAt(t, filepath.Join(home, moreTelemetryFile(c.file, c.winFile)), c.before)
 		}
 	}
 	if err := SetTelemetryAll(true); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range moreTelemetry {
-		if got := readFile(filepath.Join(home, c.file)); !has(got, c.off) {
+		if got := readFile(filepath.Join(home, moreTelemetryFile(c.file, c.winFile))); !has(got, c.off) {
 			t.Errorf("%s not turned off:\n%s", c.name, got)
 		}
 	}
@@ -169,7 +170,7 @@ func TestTelemetryAllReachesMoreAgents(t *testing.T) {
 		t.Fatal("still on")
 	}
 	for _, c := range moreTelemetry {
-		if got := readFile(filepath.Join(home, c.file)); has(got, c.off) {
+		if got := readFile(filepath.Join(home, moreTelemetryFile(c.file, c.winFile))); has(got, c.off) {
 			t.Errorf("%s not back on:\n%s", c.name, got)
 		}
 	}

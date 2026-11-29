@@ -15,12 +15,13 @@ import (
 // (Gemini CLI by its binary alone).
 func onPath(t *testing.T, names ...string) {
 	t.Helper()
-	if runtime.GOOS == "windows" {
-		t.Skip("a #! stand-in isn't a command on Windows")
-	}
 	bin := t.TempDir()
 	for _, n := range names {
-		testenv.Program(t, filepath.Join(bin, n), "#!/bin/sh\n")
+		if runtime.GOOS == "windows" {
+			writeAt(t, filepath.Join(bin, n+".cmd"), "@exit /b 0\r\n")
+		} else {
+			testenv.Program(t, filepath.Join(bin, n), "#!/bin/sh\n")
+		}
 	}
 	t.Setenv("PATH", bin)
 }
