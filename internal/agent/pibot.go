@@ -45,9 +45,10 @@ const PiBotScheme = "pibot://provider/import?"
 const (
 	// Pi Bot's PROVIDER_IMPORT_LINK_LIMIT and ProviderImportRequestSchema limits
 	// (packages/protocol-base/src/providers/import-link.ts).
-	piBotLinkLimit = 16384
-	piBotMaxModels = 100
-	piBotMaxKeyLen = 4096
+	piBotLinkLimit     = 16384
+	piBotEndpointLimit = 2048
+	piBotMaxModels     = 100
+	piBotMaxKeyLen     = 4096
 )
 
 var (
@@ -93,7 +94,7 @@ func PiBotLink(gw string) string { return PiBotLinkFor(gw, piBotCatalogModels())
 // capping models at Pi Bot's 100-model and 16,384-byte URL limits.
 func PiBotLinkFor(gw string, models []string) string {
 	origin, magpieLoopback, ok := piBotGatewayOrigin(gw)
-	if !ok {
+	if !ok || len(origin)+len("/v1") > piBotEndpointLimit {
 		return ""
 	}
 	valid := make([]string, 0, min(len(models), piBotMaxModels))
@@ -119,10 +120,12 @@ func PiBotLinkFor(gw string, models []string) string {
 	// leave key out so Pi Bot activates its keyless importedMagpieRoute
 	// (deterministic provider-link-magpie-<sha256> id and Bearer magpie-pibot).
 	// On LAN/HTTPS, localhost, or whenever a real gateway key is needed, pass it.
-	if k := agentKeyAt("pibot", gw); !(magpieLoopback && k == gateway.TokenFor("pibot")) {
-		if k != "" && piBotValidKey(k) {
-			v.Set("key", k)
-		}
+	k := agentKeyAt("pibot", gw)
+	if k != "" && !piBotValidKey(k) {
+		return ""
+	}
+	if k != "" && !(magpieLoopback && k == gateway.TokenFor("pibot")) {
+		v.Set("key", k)
 	}
 	picked := make([]string, 0, len(valid))
 	var link string

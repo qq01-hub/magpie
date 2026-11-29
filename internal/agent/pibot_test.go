@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -67,6 +68,20 @@ func TestPiBotLink(t *testing.T) {
 	if link := PiBotLinkFor("http://127.0.0.1:3425", []string{"", "bad model", "-starts-with-dash", strings.Repeat("a", 201)}); link != "" {
 		t.Fatalf("only invalid model ids produced %s", link)
 	}
+	const httpsPrefix = "https://"
+	endpointAtLimit := httpsPrefix + strings.Repeat("a", piBotEndpointLimit-len(httpsPrefix)-len("/v1"))
+	linkAtLimit := PiBotLinkFor(endpointAtLimit, []string{"a/m1"})
+	if linkAtLimit == "" {
+		t.Fatal("2048-byte chat endpoint was rejected")
+	}
+	values, err := url.ParseQuery(strings.TrimPrefix(linkAtLimit, PiBotScheme))
+	if err != nil || len(values.Get("chat")) != piBotEndpointLimit {
+		t.Fatalf("chat endpoint at limit: len=%d err=%v", len(values.Get("chat")), err)
+	}
+	endpointOverLimit := endpointAtLimit + "a"
+	if link := PiBotLinkFor(endpointOverLimit, []string{"a/m1"}); link != "" {
+		t.Fatalf("2049-byte chat endpoint produced a link of length %d", len(link))
+	}
 
 	// Deduplication, filtering invalid ids, and capping at 100 models.
 	many := make([]string, 0, 125)
@@ -92,6 +107,31 @@ func TestPiBotLink(t *testing.T) {
 	bounded := PiBotLinkFor("http://127.0.0.1:3425", longModels)
 	if bounded == "" || len(bounded) > piBotLinkLimit {
 		t.Fatalf("bounded link length %d (limit %d)", len(bounded), piBotLinkLimit)
+	}
+}
+
+func TestPiBotLinkRejectsInvalidPinnedKey(t *testing.T) {
+	const lan = "http://192.168.1.9:3425"
+	const loopback = "http://127.0.0.1:3425"
+	previous := genActive.Load()
+	t.Cleanup(func() { genActive.Store(previous) })
+	for _, key := range []string{
+		strings.Repeat("k", piBotMaxKeyLen+1),
+		"key with edge space ",
+		"key\nwith-control",
+	} {
+		for _, gw := range []string{lan, loopback} {
+			genActive.Store(&genRun{base: gw, key: key})
+			if link := PiBotLinkFor(gw, []string{"a/m1"}); link != "" {
+				t.Errorf("invalid pinned key of length %d produced a link for %s", len(key), gw)
+			}
+		}
+	}
+	genActive.Store(nil)
+
+	// The public loopback attribution key still uses Pi Bot's keyless route.
+	if link := PiBotLinkFor(loopback, []string{"a/m1"}); link == "" || strings.Contains(link, "key=") {
+		t.Fatalf("public loopback key was not omitted: %q", link)
 	}
 }
 
@@ -151,6 +191,34 @@ func TestPiBotLinkParsedAs0_1_1(t *testing.T) {
 		if req.Name != "Magpie" || req.API != "openai-completions" || req.BaseURL != gw+"/v1" || req.Key != "" || req.Model != "deepseek/deepseek-v4-pro" || len(req.Models) != 2 || req.Scope != "default" {
 			t.Errorf("%s: parsed %+v", gw, req)
 		}
+	}
+
+	// Pi Bot's parser accepts a valid 2048-character endpoint and refuses 2049.
+	// A long path keeps the URL valid while exercising the schema's actual limit.
+	endpointPrefix := "https://x.test/v1/"
+	endpointAtLimit := endpointPrefix + strings.Repeat("p", piBotEndpointLimit-len(endpointPrefix))
+	endpointLink := func(endpoint string) string {
+		v := url.Values{}
+		v.Set("name", "Magpie")
+		v.Set("chat", endpoint)
+		v.Set("model", "a/m1")
+		v.Set("models", "a/m1")
+		return PiBotScheme + v.Encode()
+	}
+	atLimit := runParser(endpointLink(endpointAtLimit))
+	if atLimit.Intent.Status != "review" || atLimit.Intent.Request == nil || len(atLimit.Intent.Request.BaseURL) != piBotEndpointLimit {
+		t.Fatalf("Pi Bot refused 2048-byte endpoint: status=%q request=%+v", atLimit.Intent.Status, atLimit.Intent.Request)
+	}
+	overLimit := runParser(endpointLink(endpointAtLimit + "p"))
+	if overLimit.Intent.Status != "refused" {
+		t.Fatalf("Pi Bot accepted 2049-byte endpoint: %+v", overLimit.Intent)
+	}
+
+	// The generated link counts the appended /v1 inside its endpoint limit too.
+	generatedGW := "https://" + strings.Repeat("a", piBotEndpointLimit-len("https://")-len("/v1"))
+	generated := runParser(PiBotLinkFor(generatedGW, []string{"a/m1"}))
+	if generated.Intent.Status != "review" || generated.Intent.Request == nil || len(generated.Intent.Request.BaseURL) != piBotEndpointLimit {
+		t.Fatalf("Pi Bot refused generated 2048-byte endpoint: status=%q request=%+v", generated.Intent.Status, generated.Intent.Request)
 	}
 
 	// 2. LAN with sharing on: carries the LAN key cleanly.
@@ -301,7 +369,7 @@ func TestPiBotUnreadableIsUnknown(t *testing.T) {
 	}
 }
 
-func TestPiBotDirPerOSAndEnv(t *testing.T) {
+func TestPiBotDirNativeOSAndEnv(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
@@ -313,19 +381,22 @@ func TestPiBotDirPerOSAndEnv(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := piBotDir("darwin", home), filepath.Join(cfg, "Pi Bot"); got != want {
-		t.Errorf("darwin: got %q, want %q", got, want)
-	}
-	if got, want := piBotDir("windows", home), filepath.Join(cfg, "Pi Bot"); got != want {
-		t.Errorf("windows: got %q, want %q", got, want)
-	}
-	if got, want := piBotDir("linux", home), filepath.Join(home, ".local", "share", "pi-bot"); got != want {
-		t.Errorf("linux default: got %q, want %q", got, want)
+	switch runtime.GOOS {
+	case "darwin", "windows":
+		if got, want := piBotDir(runtime.GOOS, home), filepath.Join(cfg, "Pi Bot"); got != want {
+			t.Errorf("%s: got %q, want %q", runtime.GOOS, got, want)
+		}
+	default:
+		if got, want := piBotDir(runtime.GOOS, home), filepath.Join(home, ".local", "share", "pi-bot"); got != want {
+			t.Errorf("native default: got %q, want %q", got, want)
+		}
 	}
 	xdg := filepath.Join(home, "custom-share")
 	t.Setenv("XDG_DATA_HOME", xdg)
-	if got, want := piBotDir("linux", home), filepath.Join(xdg, "pi-bot"); got != want {
-		t.Errorf("linux XDG_DATA_HOME: got %q, want %q", got, want)
+	if runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
+		if got, want := piBotDir(runtime.GOOS, home), filepath.Join(xdg, "pi-bot"); got != want {
+			t.Errorf("native XDG_DATA_HOME: got %q, want %q", got, want)
+		}
 	}
 	override := filepath.Join(home, "my-pibot")
 	t.Setenv("PIBOT_DATA_DIR", override)
