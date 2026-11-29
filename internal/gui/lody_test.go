@@ -372,6 +372,7 @@ func TestCherryStudioImportRow(t *testing.T) {
 // added, and with an unreadable database it says nothing.
 func TestPiBotImportRow(t *testing.T) {
 	home := sandboxHome(t)
+	t.Setenv("APPDATA", filepath.Join(home, "AppData", "Roaming"))
 	installedApp(t, home, "Pi Bot.app", "app.pibot.desktop")
 	if err := provider.Save(provider.Provider{
 		ID: "p", Name: "P", Key: "kp", Models: []string{"m1"}, Chat: "http://127.0.0.1:1/v1",
