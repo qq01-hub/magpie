@@ -3716,6 +3716,9 @@ body.window .ag-sk-icon { width: 22px; height: 22px; border-radius: 6px; }
    in the content box (a negative margin-end was sideways scroll in macOS
    15's WebKit: see .lib-head, #1236) */
 #view-providers .after-list { position: sticky; bottom: -8px; z-index: 2; margin: 0 0 -8px; padding: 14px 4px 12px; transition: opacity .18s ease, visibility 0s; }
+/* Only the foot's controls take clicks; its empty space can cover a row */
+#view-providers .after-list { pointer-events: none; }
+#view-providers .after-list button { pointer-events: auto; }
 #view-providers .after-list::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(var(--bar, 0px) - 12px) 0 -12px; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--bg) 12px); } /* the bar's room is out of the padding */
 /* stepping aside it fades, then goes; back, it is there at once, so the
    focus can go to it as the sheet closes */
