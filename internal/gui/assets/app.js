@@ -10547,8 +10547,7 @@ function drawEditor(p, presetID) {
     fillEndpoints();
     inner.append(eps);
     // Models URL, and Image and video URL with its format, from moreurls.js
-    const mu = el("i");
-    mu.hidden = 1;
+    const mu = el("template");
     inner.append(mu);
     import("./moreurls.js").then(() => draft === certDraft && mu.replaceWith(...moreURLFields(p)), () => {});
     const cat = input(draft.catalog, t("models.dev ids, e.g. openai, deepseek"));
