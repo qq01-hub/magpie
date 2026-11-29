@@ -7,6 +7,24 @@ doesn't speak the agent's API, the gateway translates. When an upstream
 fails before any of the reply is sent, the gateway moves to the next
 candidate.
 
+The streamed reply-loop guard's notice follows the user's conversation
+language (`conversationLang`, `loopNotices` in
+[`loop_notice.go`](../../internal/gateway/loop_notice.go)): English,
+Simplified or Traditional Chinese, Japanese, Korean or German, with English
+for an unknown language. Both a repeating line/sentence loop and an
+unbroken character loop identify the affected reasoning or text, quote the
+repetition, and name the setting in that language. The notice is an error
+event in all four client protocols, never assistant text, and adds no
+product identity or vendor limits if a client keeps it in history. Local
+error classification recognizes each localized observed-loop sentence and
+the old English prefix from a remote peer, so a relayed guard never rests
+its provider as an upstream failure; an ordinary vendor error sharing only
+the notice's opening words keeps its status
+(`TestReplyLoopNoticeInTheConversationsLanguage`,
+`TestReplyLoopNoticeVariantsAndRemoteRecognition`). A reasoning re-ask keeps
+the conversation language when its detector is reset
+(`TestReplyLoopReaskKeepsTheConversationsLanguage`).
+
 This page covers how a request is routed. Plugins that change requests and
 replies are in [Gateway middleware](gateway-middleware.md). Subscriptions
 served by a plugin are in [Provider and plugin ownership](provider-plugins.md).
