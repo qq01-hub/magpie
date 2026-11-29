@@ -1235,6 +1235,30 @@ every window offer the update again. See
 `update-window-state.test.cjs`. The occasional hide and browser-reload
 actions are loaded from `updateactions.js` when used.
 
+### What's new since the last update
+
+Settings' Since last update range uses the release this installation ran
+before its last upgrade, even after the app restarts (`whatsNew.start` and
+`get` in [`whatsnew.go`](../../internal/gui/whatsnew.go)). The lower bound
+is bound to the release running in `whatsnew-last-update.json`, beside
+`last-version` in magpie's data folder. On a new release, that range is
+saved atomically before `last-version` advances; if the range cannot be
+saved, the old version remains available for the next start to derive it
+
+A same-version restart restores the range only, without reopening the
+update dialog. In-app updates and the day's quiet choice keep their popup
+rules. The next upgrade replaces the range, a downgrade starts with only
+its own notes, and a source build leaves the release's saved range alone
+An older installation with no marker cannot recover its old lower bound
+from `last-version`, which already names the current version; it shows
+the current release alone until its next upgrade. An unreadable or damaged marker, one
+for another release or one with an invalid lower bound is not guessed at
+See `TestWhatsNewSinceLastUpdateSurvivesRestart`,
+`TestWhatsNewRangeMarkerDoesNotGuess` and
+`TestWhatsNewRangeWriteFailureKeepsLastVersion`. An unreadable marker and
+`last-version` remain untouched on a same-version restart, covered by
+`TestWhatsNewUnreadableRangeMarkerKeepsFiles`
+
 ### When an update downloads
 
 With downloads automatic (`NoAutoDownload` off, the default), a version
