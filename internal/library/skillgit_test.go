@@ -61,6 +61,64 @@ func TestGitSourceReads(t *testing.T) {
 	}
 }
 
+func TestGitSourceRejectsHTTPSUserinfo(t *testing.T) {
+	for _, in := range []string{
+		"https://ghp_plain-token@gitlab.example.com/team/skills.git",
+		"https://ghp%2Fencoded-token@gitlab.example.com/team/skills.git",
+		"http://user@gitlab.example.com/team/skills.git",
+		"HTTPS://user@gitlab.example.com/team/skills.git",
+	} {
+		_, ok, err := gitSource(in)
+		if !ok || err == nil {
+			t.Fatalf("%q was accepted: ok=%v err=%v", in, ok, err)
+		}
+		message := err.Error()
+		if strings.Contains(message, "ghp_plain-token") || strings.Contains(message, "ghp%2Fencoded-token") || strings.Contains(message, "ghp/encoded-token") {
+			t.Fatalf("%q echoed credential: %s", in, message)
+		}
+		if !strings.Contains(strings.ToLower(message), "credential helper") {
+			t.Fatalf("%q error lacks credential-helper guidance: %s", in, message)
+		}
+	}
+
+	for _, in := range []string{
+		"https://gitlab.example.com/team/skills.git",
+		"ssh://git@gitlab.example.com/team/skills.git",
+		"git@gitlab.example.com:team/skills.git",
+		"file:///srv/git/skills.git",
+	} {
+		if _, ok, err := gitSource(in); !ok || err != nil {
+			t.Fatalf("%q was rejected: ok=%v err=%v", in, ok, err)
+		}
+	}
+	for _, in := range []string{
+		"ssh://git:fake-password@gitlab.example.com/team/skills.git",
+		"file://user:fake-password@localhost/srv/git/skills.git",
+		"HTTPS://user:fake-password@gitlab.example.com/team/skills.git",
+	} {
+		if _, ok, err := gitSource(in); !ok || err == nil {
+			t.Fatalf("%q with a password was accepted: ok=%v err=%v", in, ok, err)
+		}
+	}
+}
+
+func TestInstallRejectsHTTPSUserinfoWithoutWritingLibrary(t *testing.T) {
+	sandbox(t)
+	input := "https://fake-user-token@gitlab.example.com/team/skills.git"
+	if _, err := InstallSkills(input, []string{"skills/a"}, []string{"claude"}); err == nil {
+		t.Fatal("username-only token reached install")
+	} else if strings.Contains(err.Error(), "fake-user-token") {
+		t.Fatalf("install error echoed token: %v", err)
+	}
+	b, err := os.ReadFile(path())
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatalf("couldn't check library.json: %v", err)
+	}
+	if err == nil && strings.Contains(string(b), "fake-user-token") {
+		t.Fatalf("library.json kept token: %s", b)
+	}
+}
+
 // realGit is the machine's git, found before any test's sandbox takes
 // PATH away: looked up after it, every test of a git repository skipped.
 var realGit, _ = exec.LookPath("git")
