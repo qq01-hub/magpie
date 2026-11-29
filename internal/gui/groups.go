@@ -34,6 +34,9 @@ type groupsJSON struct {
 	// among Models, which a group may hold to draw with at the images API
 	// (jzw690 on X); agents are never offered them for a conversation
 	Drawers []modelRef `json:"drawers"`
+	// Media are models for embeddings, rerank, speech and transcription,
+	// kept apart from the chat models offered to agents and gateway keys
+	Media []modelRef `json:"media"`
 	// Found: magpie finds groups on its own (provider.AutoGroupsOn)
 	Found bool `json:"found"`
 	// OfOne: a model one provider alone serves is a found group too
@@ -227,6 +230,7 @@ type modelRef struct {
 	Provider string `json:"provider"`
 	PName    string `json:"providerName"`
 	Icon     string `json:"icon,omitempty"`
+	Serves   string `json:"serves,omitempty"`
 	// Icons: a routing group's providers' icons, stacked in the model
 	// picker as the Agents page stacks them
 	Icons   []string `json:"icons,omitempty"`
@@ -389,7 +393,7 @@ func groupAccounts(gs []provider.Group) map[string][]keyModelJSON {
 
 func groupsState() groupsJSON {
 	_, offset := time.Now().Zone()
-	out := groupsJSON{Groups: []groupJSON{}, Models: []modelRef{}, Pools: []poolJSON{}, Deciders: []modelRef{}, Drawers: []modelRef{}, Found: provider.AutoGroupsOn(), OfOne: provider.AutoGroupsOfOneOn(), Templates: provider.Templates(),
+	out := groupsJSON{Groups: []groupJSON{}, Models: []modelRef{}, Pools: []poolJSON{}, Deciders: []modelRef{}, Drawers: []modelRef{}, Media: []modelRef{}, Found: provider.AutoGroupsOn(), OfOne: provider.AutoGroupsOfOneOn(), Templates: provider.Templates(),
 		Clock: clockJSON{Zone: provider.LocalZone(), Offset: offset}}
 	out.JSRoutings = middleware.Routings()
 	out.Links, out.From = groupshare.Shared(), groupshare.Sources()
@@ -459,6 +463,7 @@ func groupsState() groupsJSON {
 	// already, so its card still reads it. draws: every one, an unticked
 	// one included, which draws all the same
 	draws := map[string]provider.Provider{}
+	mediaRefs := map[string]bool{}
 	for _, p := range provider.All() {
 		if !p.On() || p.DecideOnly() {
 			continue
@@ -471,7 +476,16 @@ func groupsState() groupsJSON {
 			}
 			out.Drawers = append(out.Drawers, modelRef{ID: ref, Name: cmp.Or(m.Name, m.ID), Provider: p.ID, PName: p.Name, Icon: p.Icon, VendorPicks: gateway.VendorPicksDrawer(p), ModelTest: testWhy(p), Released: cmp.Or(m.Released, catalog.ReleasedOf(m.ID))})
 		}
+		for _, m := range groupMediaModels(p) {
+			ref := p.ID + "/" + m.ID
+			draws[ref] = p
+			mediaRefs[ref] = true
+			out.Media = append(out.Media, modelRef{ID: ref, Name: cmp.Or(m.Name, m.ID), Provider: p.ID, PName: p.Name, Icon: p.Icon, Serves: m.Serves, ModelTest: testWhy(p), Released: cmp.Or(m.Released, catalog.ReleasedOf(p.OwnModelID(m.ID)))})
+		}
 	}
+	// A saved pick can name a non-chat model even before the provider's next
+	// list is fetched, but the Routing editor keeps it in Media alone
+	out.Models = slices.DeleteFunc(out.Models, func(m modelRef) bool { return mediaRefs[m.ID] })
 	// every provider's models read once for the groups, not once a group
 	// (#1762)
 	find := provider.GroupFinder()
@@ -560,8 +574,8 @@ func groupsState() groupsJSON {
 				}
 				gj.Ready = true
 			} else if p, ok := draws[of]; ok && effort == "" {
-				// an image model its provider's picks leave out: the group
-				// draws on it (gateway.drawingMembers)
+				// Another API's model its provider's chat picks leave out:
+				// images and media groups route it all the same
 				_, who := onOf(p)
 				_, model, _ := strings.Cut(of, "/")
 				m.Ready, m.Provider, m.Name, m.Icon, m.Model, m.On = true, p.ID, p.Name, p.Icon, model, max(len(who), 1)
@@ -614,6 +628,58 @@ func groupsState() groupsJSON {
 					kp.Protocol = ""
 				}
 				out.Pools = append(out.Pools, kp)
+			}
+		}
+	}
+	return out
+}
+
+// groupMediaModels lists the same models the non-chat routes can resolve:
+// fetched and preset models, remote lists and saved built-in picks, with
+// the user's local ids and display names rather than their upstream ids
+func groupMediaModels(p provider.Provider) []catalog.Model {
+	if p.ServesNone() {
+		return nil
+	}
+	var out []catalog.Model
+	seen, names := map[string]bool{}, p.ModelNames()
+	disabled := provider.DisabledPattern()
+	add := func(m catalog.Model, kind string) {
+		switch kind {
+		case catalog.ServesEmbedding, catalog.ServesRerank, catalog.ServesSpeech, catalog.ServesTranscription:
+		default:
+			return
+		}
+		own := p.OwnModelID(m.ID)
+		m.ID = p.ListedModelID(own)
+		if seen[m.ID] || disabled(p.ID, m.ID) != "" {
+			return
+		}
+		seen[m.ID] = true
+		if name := names[m.ID]; name != "" {
+			m.Name = name
+		} else if m.Name == "" || m.Name == own {
+			m.Name = m.ID
+		}
+		m.Serves = kind
+		out = append(out, m)
+	}
+	for _, kind := range []string{catalog.ServesEmbedding, catalog.ServesRerank, catalog.ServesSpeech, catalog.ServesTranscription} {
+		for _, m := range gateway.RetrievalModels(p, kind) {
+			add(m, kind)
+		}
+	}
+	for _, m := range provider.KeptListing(p).Available {
+		kind := m.Serves
+		if kind == "" && !p.IsPlugin() {
+			kind = catalog.ServesOf(p.OwnModelID(m.ID))
+		}
+		add(m, kind)
+	}
+	if !p.IsPlugin() {
+		for _, id := range p.Models {
+			if kind := catalog.ServesOf(p.OwnModelID(id)); kind != "" {
+				add(catalog.Model{ID: id}, kind)
 			}
 		}
 	}

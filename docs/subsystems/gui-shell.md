@@ -278,6 +278,26 @@ rebuilds them from current data. This changes no saved configuration or
 routing behavior. `group-index.test.cjs` checks lookup work, member semantics,
 data replacement and expiry with a controlled clock.
 
+The Routing group editor's `/api/groups` response keeps embedding, rerank,
+speech and transcription models in `media`, apart from chat `models` and
+image `drawers` (`groupsState`, `groupMediaModels` in
+[`groups.go`](../../internal/gui/groups.go)). Fetched and preset models,
+remote lists and saved manual models use the provider's local IDs and
+display names. Plugins' declared capabilities take precedence over guesses
+from their IDs. Providers switched off or set to Select none, and disabled
+models, are not offered. The picker labels each API and gives these members
+no chat reasoning control. Exact media IDs, including `:high`, survive
+selection, saving and reopening; the backend's member parser also recognises
+listed non-chat IDs before treating a suffix as reasoning. This list adds
+no models to agents' or gateway keys' chat pickers. Covered by
+`TestGroupEditorOffersOtherAPIsApartFromChat`,
+`TestGroupEditorKeepsPluginChatDeclarations`,
+`TestGroupEditorOtherAPIsKeepManualAndPresetModelIDs`,
+`TestGroupEditorOtherAPIsKeepLiteralEffortSuffixes`,
+`TestGroupEditorOtherAPIsRespectAvailability`,
+`TestHandmadeMediaGroupKeepsLiteralModelIDs` and
+`group-pick-media.test.cjs`.
+
 `hayMatches` caches each group's lower-case search text in that same cache.
 Queries retain AND and substring matching over group names, IDs, refs,
 patterns and member labels (including accounts, reasoning and fast/free).

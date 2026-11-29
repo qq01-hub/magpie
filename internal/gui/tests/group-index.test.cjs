@@ -3,7 +3,7 @@ const { test } = require("node:test");
 const { load } = require("./routing-group-source.cjs");
 const model = (id, name = id) => ({ id, name, provider: "p", providerName: "Provider" });
 const data = () => ({ models: [model("p/base"), model("p/literal:high"), model("p/base", "duplicate")],
-  drawers: [model("p/image:high")], deciders: [model("p/judge")], groups: [
+  drawers: [model("p/image:high")], media: [{ ...model("p/vendor/rerank:high"), serves: "rerank" }], deciders: [model("p/judge")], groups: [
     { id: "nested", name: "Nested", members: [] }, { id: "hidden", hidden: true, members: [] },
     { id: "off", members: [], memberInfo: [{ id: "gone/model", providerOff: true, name: "Gone", model: "Model" }] },
   ], accounts: { p: [{ id: "p/acct", name: "Account A" }] } });
@@ -25,9 +25,11 @@ test("indexed members preserve literal IDs, effort order, account names and firs
   assert.deepEqual(Array.from(api.splitMember("p/base:HIGH+low# acct ")), ["p/base", "low+high", "acct"]);
   assert.deepEqual(Array.from(api.splitMember("p/literal:high#acct")), ["p/literal:high", "", "acct"]);
   assert.deepEqual(Array.from(api.splitMember("p/image:high")), ["p/image:high", "", ""]);
+  assert.deepEqual(Array.from(api.splitMember("p/vendor/rerank:high#acct")), ["p/vendor/rerank:high", "", "acct"]);
   assert.equal(api.modelOf("p/base"), state.models[0], "a duplicate must keep find's first match");
   assert.equal(api.modelOf("p/judge:high"), state.deciders[0]);
   assert.equal(api.modelOf("p/image:high"), state.drawers[0]);
+  assert.equal(api.modelOf("p/vendor/rerank:high#acct"), state.media[0]);
   assert.equal(api.memberAccount("p/base:high#acct").name, "Account A");
   assert.equal(api.subOf("group/nested").name, "Nested");
   assert.equal(api.subOf("group/hidden"), undefined);
