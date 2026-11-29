@@ -21,3 +21,11 @@
 整合分支复跑了 5 个新增测试，含子项 10 个通过，无失败或跳过
 
 [独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-7851-cursor-project-hooks) · `7aafbbd7f0bb092200dd17f630b10260e6d6bd03`
+
+### [#8114 调优页只给本机检测到的 Agent 出卡](https://github.com/yetone/magpie/issues/8114)
+
+调优页原先会从旧会话和残留配置里认出 Claude Code，即使本机没有安装也会显示卡片，现在卡片跟着本机检测状态走，装了的 Claude Code 或 Codex 在数据不足时仍可看到自己的卡，页面不会把没读到的数据写成零次调用
+
+用原版页面资源跑新用例，双浏览器五语都能复现多出来的卡，最终 36 个浏览器案例和 8 个翻译检查全过，覆盖相同调优数据下检测列表变化、刷新失败、无设置的 Agent 和曲线首次绘制，核心脚本体积未提高预算
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8114-tuning-installed-agents) · `6e35b3c151f82f67d64f0f01bf1d782b7927638e`
