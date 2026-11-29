@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 250,
-  "completed": 155,
+  "completed": 160,
   "issues": [
     {
       "issue": 7901,
@@ -1241,6 +1241,46 @@
       "branch": "fix/r5-8143-plugin-account-selector",
       "head": "5c8a5d01aebb3c620598c7258df6c197ed9957bc",
       "comment": "https://github.com/yetone/magpie/issues/8143#issuecomment-7251163727",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 7884,
+      "branch": "fix/r5-7884-qoder-bili",
+      "head": "e8844dfae325803b83b9d0f143c83091c0054c28",
+      "comment": "https://github.com/yetone/magpie/issues/7884#issuecomment-7254091855",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 7861,
+      "branch": "fix/r5-7861-model-rate-windows",
+      "head": "92762d511179c2e10358992c1107bda02e9c6d99",
+      "comment": "https://github.com/yetone/magpie/issues/7861#issuecomment-7254092724",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 8073,
+      "branch": "fix/r5-8073-audio-model-visibility",
+      "head": "a4d70f07dcac889d9560123a330a034b3c077f0a",
+      "comment": "https://github.com/yetone/magpie/issues/8073#issuecomment-7254093410",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 8178,
+      "branch": "fix/r5-8178-git-source-credentials",
+      "head": "2a0751465d4dc8877791eb15d8b8c52537e3c742",
+      "comment": "https://github.com/yetone/magpie/issues/8178#issuecomment-7254094166",
+      "verified": true,
+      "round": 5
+    },
+    {
+      "issue": 8175,
+      "branch": "fix/r5-8175-allowances-header",
+      "head": "dfc441b9aa3964b7436c1d883b7bc6fc12da3c79",
+      "comment": "https://github.com/yetone/magpie/issues/8175#issuecomment-7254094915",
       "verified": true,
       "round": 5
     }
