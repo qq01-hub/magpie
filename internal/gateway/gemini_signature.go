@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/tidwall/gjson"
 	"github.com/yetone/magpie/internal/lazyre"
 	"github.com/yetone/magpie/internal/provider"
 )
@@ -304,40 +303,24 @@ func chatCallSignatures(body []byte, gemini bool, by string, keep bool) []byte {
 // Lines, or a whole reply, pass as they came unless one has a signature.
 //
 // Each signature is noted as provider by's (noteSigner). For a Gemini
-// client's reply (native), which carries its signatures where Gemini
-// gives them, the signatures are only noted, and the reply goes as it
-// came.
+// client's reply (native), its signatures are also made safe for the
+// protocol's bytes field without changing what their giver gets back.
 type sigTidy struct {
 	sse    bool
 	by     string
 	native bool
 	buf    []byte
+	wire   *geminiSignatureWire
 }
 
 var thoughtSignatureField = []byte(`"thought_signature"`)
 
-// nativeNoteBytes bounds the copy of a whole Gemini reply kept to note
-// its signatures: one past it has none noted, and its signatures go back
-// as before signers were kept.
-const nativeNoteBytes = 8 << 20
-
 func (t *sigTidy) write(b []byte) []byte {
-	if t.native {
-		// the reply goes on as it comes; what it signed is read off a
-		// copy, by its lines on a stream, whole at the end otherwise
-		if !t.sse && len(t.buf)+len(b) > nativeNoteBytes {
-			t.buf, t.by = nil, ""
+	if t.native && !t.sse {
+		if t.wire == nil {
+			t.wire = &geminiSignatureWire{by: t.by}
 		}
-		if t.by != "" {
-			t.buf = append(t.buf, b...)
-		}
-		if t.sse {
-			if i := bytes.LastIndexByte(t.buf, '\n'); i >= 0 {
-				noteGeminiSigners(t.buf[:i+1], t.by)
-				t.buf = append(t.buf[:0], t.buf[i+1:]...)
-			}
-		}
-		return b
+		return t.wire.write(b)
 	}
 	t.buf = append(t.buf, b...)
 	if !t.sse {
@@ -355,8 +338,10 @@ func (t *sigTidy) write(b []byte) []byte {
 func (t *sigTidy) flush() []byte {
 	b := t.buf
 	t.buf = nil
-	if t.native {
-		noteGeminiSigners(b, t.by)
+	if t.native && !t.sse {
+		if t.wire != nil {
+			return t.wire.flush()
+		}
 		return nil
 	}
 	if !t.sse {
@@ -369,7 +354,7 @@ func (t *sigTidy) flush() []byte {
 }
 
 func (t *sigTidy) lines(b []byte) []byte {
-	if !bodyHasBytes(b, thoughtSignatureField) && !bodyHasBytes(b, geminiSignatureField) {
+	if !t.native && !bodyHasBytes(b, thoughtSignatureField) && !bodyHasBytes(b, geminiSignatureField) {
 		return append([]byte(nil), b...)
 	}
 	var out []byte
@@ -382,6 +367,31 @@ func (t *sigTidy) lines(b []byte) []byte {
 		}
 		body := bytes.TrimRight(line, "\r\n")
 		data, ok := bytes.CutPrefix(body, []byte("data:"))
+		if t.native {
+			if len(body) == 0 {
+				t.wire = nil
+			}
+			if !ok {
+				out = append(out, line...)
+				continue
+			}
+			if t.wire == nil {
+				t.wire = &geminiSignatureWire{by: t.by}
+			}
+			nb := t.wire.write(data)
+			if t.wire.signature {
+				// A JSON string cannot cross a data line's inserted newline
+				// Keep an unfinished token where it came, without repairing it
+				nb = append(nb, t.wire.flush()...)
+				t.wire = nil
+			} else {
+				// readSSE joins data lines with a newline, including inside
+				// malformed keys, which must not become a valid field name
+				t.wire.write([]byte{'\n'})
+			}
+			out = append(append(append(out, "data:"...), nb...), line[len(body):]...)
+			continue
+		}
 		if !ok || !bodyHasBytes(data, thoughtSignatureField) && !bodyHasBytes(data, geminiSignatureField) {
 			out = append(out, line...)
 			continue
@@ -552,55 +562,6 @@ func signsOwn(req *Request, by string) bool {
 
 var geminiSignatureField = []byte(`"thoughtSignature"`)
 
-// noteGeminiSigners notes each thoughtSignature in a Gemini reply, a chunk
-// or a whole one (an object, or streamGenerateContent's array of them),
-// as provider by's.
-func noteGeminiSigners(b []byte, by string) {
-	if !bodyHasBytes(b, geminiSignatureField) {
-		return
-	}
-	note := func(r gjson.Result) {
-		for _, c := range r.Get("candidates").Array() {
-			for _, p := range c.Get("content.parts").Array() {
-				noteSigner(p.Get("thoughtSignature").String(), by)
-			}
-		}
-		for _, c := range r.Get("response.candidates").Array() {
-			for _, p := range c.Get("content.parts").Array() {
-				noteSigner(p.Get("thoughtSignature").String(), by)
-			}
-		}
-	}
-	all := func(r gjson.Result) {
-		if r.IsArray() {
-			r.ForEach(func(_, v gjson.Result) bool { note(v); return true })
-		} else {
-			note(r)
-		}
-	}
-	if gjson.ValidBytes(b) {
-		// a whole reply, however it is laid out
-		all(gjson.ParseBytes(b))
-		return
-	}
-	for len(b) > 0 {
-		line := b
-		if i := bytes.IndexByte(b, '\n'); i >= 0 {
-			line, b = b[:i], b[i+1:]
-		} else {
-			b = nil
-		}
-		line = bytes.TrimSpace(line)
-		if d, ok := bytes.CutPrefix(line, []byte("data:")); ok {
-			line = bytes.TrimSpace(d)
-		}
-		if !bodyHasBytes(line, geminiSignatureField) {
-			continue
-		}
-		all(gjson.ParseBytes(line))
-	}
-}
-
 // geminiBodySignatures is a Gemini client's request relayed as it is to
 // provider by with no signature another provider gave (foreignSignature),
 // nor any when keep is false: a function call that had one goes waved
@@ -623,7 +584,15 @@ func geminiBodySignatures(body []byte, by string, keep bool) []byte {
 		edited := false
 		for _, p := range parts {
 			var sig string
-			if json.Unmarshal(p["thoughtSignature"], &sig) != nil || sig == "" || sig == skipSignature {
+			if json.Unmarshal(p["thoughtSignature"], &sig) != nil {
+				continue
+			}
+			if original := geminiUnwireSignature(sig); original != sig {
+				sig = original
+				p["thoughtSignature"], _ = marshalPlain(sig)
+				edited = true
+			}
+			if sig == "" || sig == skipSignature {
 				continue
 			}
 			if keep && !foreignSignature(sig, by) {

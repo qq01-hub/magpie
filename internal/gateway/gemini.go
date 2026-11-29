@@ -351,6 +351,7 @@ func parseGemini(body []byte) (*Request, error) {
 			}
 		}
 		for _, p := range c.Parts {
+			p.Signature = geminiUnwireSignature(p.Signature)
 			if p.FunctionResponse != nil {
 				turn("user")
 			} else {
@@ -728,7 +729,7 @@ func geminiParts(parts []Part) []map[string]any {
 			if p.Text != "" || p.Signature != "" {
 				part := map[string]any{"text": p.Text}
 				if p.Signature != "" {
-					part["thoughtSignature"] = p.Signature
+					part["thoughtSignature"] = geminiWireSignature(p.Signature)
 				}
 				out = append(out, part)
 			}
@@ -748,7 +749,7 @@ func geminiParts(parts []Part) []map[string]any {
 			}
 			part := map[string]any{"functionCall": map[string]any{"id": id, "name": p.Name, "args": argsOf(p)}}
 			if sig != "" {
-				part["thoughtSignature"] = sig
+				part["thoughtSignature"] = geminiWireSignature(sig)
 			}
 			out = append(out, part)
 		}
@@ -832,7 +833,7 @@ func (e *geminiEncoder) event(ev Event) {
 	case KTextSig:
 		// Gemini's signature on its text, as Gemini streams it (#1445)
 		e.flushTool()
-		e.chunk([]map[string]any{{"text": "", "thoughtSignature": ev.Text}}, "", nil)
+		e.chunk([]map[string]any{{"text": "", "thoughtSignature": geminiWireSignature(ev.Text)}}, "", nil)
 	case KImage:
 		e.flushTool()
 		e.chunk(geminiParts([]Part{{Kind: Image, MediaType: ev.Name, Data: ev.Text}}), "", nil)

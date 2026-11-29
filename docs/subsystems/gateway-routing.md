@@ -803,6 +803,32 @@ both directions, for Gemini and other Chat upstreams, and when signatures were
 refused. `TestChatMixedSignaturesReachOnlyTheirProvider` checks the outgoing
 HTTP body through both IdeaLab and another relay's Chat route.
 
+## Gemini signature bytes
+
+A Gemini client's `thoughtSignature` is a JSON bytes field, so every signature
+the gateway writes there is standard padded base64 (#6540, Cupnfish). A relay's
+opaque noncanonical value, such as `anthropic-thinking-v1:...`, is wrapped with
+`geminiWireSignature` in [`gemini_signature_wire.go`](../../internal/gateway/gemini_signature_wire.go)
+for translated call and text parts and native replies (`sigTidy`). Canonical
+base64 stays byte for byte unless its decoded bytes begin with the wrapper's
+mark; that value is escaped one layer too, avoiding a collision with a real
+signature. `parseGemini` and `geminiBodySignatures` restore exactly one layer
+before the existing provider ownership checks, so a known foreign signature
+still cannot reach another provider. An empty signature stays empty. Native JSON keeps
+forwarding ordinary content incrementally and only holds a part's signature
+string; SSE events keep their event boundaries and one JSON context across
+their data lines, including when comments intervene. An unfinished string at
+a data-line boundary remains malformed, and an event boundary resets its context.
+A same-named field inside tool
+arguments is never a protocol signature and is left alone.
+`TestGeminiForeignSignatureStrictClient`, `TestGeminiNativeSignatureIncremental`
+and `TestGeminiTranslatedTextSignatureStrictClient` exercise strict `[]byte`
+consumers and the next request's restored bytes; no live vendor check is implied.
+`TestGeminiNativeSignatureFrames`, `TestGeminiNativeSignatureMultilineSSE`,
+`TestGeminiNativeSignatureMalformedSSE` and `TestGeminiNativeSignatureMalformed`
+cover SSE CRLF and multiline data, JSON arrays, response envelopes and unfinished
+or malformed tokens.
+
 ## A route group held to chosen accounts
 
 A routing group may be held to some accounts of a provider (`Group.Accounts`,
