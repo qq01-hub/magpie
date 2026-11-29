@@ -50,6 +50,11 @@ Issue state is checked at selection and immediately before replying, and each po
 | [#4484](https://github.com/yetone/magpie/issues/4484) | Keep the last provider row clickable through the sticky footer | [fix/r4-4484-provider-footer-click](https://github.com/qq01-hub/magpie/tree/fix/r4-4484-provider-footer-click) | `508412e47e01394a7df291d6b6e49d176b49f3e2` |
 | [#4591](https://github.com/yetone/magpie/issues/4591) | Price native session token shares with their recorded provider | [fix/r4-4591-session-provider-prices](https://github.com/qq01-hub/magpie/tree/fix/r4-4591-session-provider-prices) | `008f3493f545192def43432b7967ea00d64ddf88` |
 | [#6750](https://github.com/yetone/magpie/issues/6750) | Explicitly adopt rewritten shared skills from their lock with ownership checks | [fix/r4-6750-explicit-lock-origin](https://github.com/qq01-hub/magpie/tree/fix/r4-6750-explicit-lock-origin) | `ebe9c791b8415f1d3cccde0c26ba2113b686b261` |
+| [#5764](https://github.com/yetone/magpie/issues/5764) | Localize streamed loop errors without confusing vendor quota failures | [fix/r4-5764-reply-loop-language](https://github.com/qq01-hub/magpie/tree/fix/r4-5764-reply-loop-language) | `e758d28d4f86dab535277185890c1b67b32130f7` |
+| [#5352](https://github.com/yetone/magpie/issues/5352) | Offer available media models in handmade groups without changing literal ids | [fix/r4-5352-media-group-model-picker](https://github.com/qq01-hub/magpie/tree/fix/r4-5352-media-group-model-picker) | `485c3b7d2a021838a6ab8af831829a3497fe9eab` |
+| [#5206](https://github.com/yetone/magpie/issues/5206) | Prefer the selected GitHub release or tag date with bounded fallback queries | [fix/r4-5206-github-release-date](https://github.com/qq01-hub/magpie/tree/fix/r4-5206-github-release-date) | `0d0386d6cff290d6d172f9f29cc92d853860745f` |
+| [#4187](https://github.com/yetone/magpie/issues/4187) | Disclose a page plugin's hooks and local service alongside its API reads | [fix/r4-4187-page-plugin-disclosure](https://github.com/qq01-hub/magpie/tree/fix/r4-4187-page-plugin-disclosure) | `eb23022686941b341c2ee4763ae75486cb321a76` |
+| [#4311](https://github.com/yetone/magpie/issues/4311) | Retry a held stream's off-effort refusal without learning account or unrelated errors | [fix/r4-4311-stream-effort-refusal](https://github.com/qq01-hub/magpie/tree/fix/r4-4311-stream-effort-refusal) | `b904e87569d62fd294da375197675d38a30221ff` |
 
 ### #7850
 
@@ -582,6 +587,73 @@ Tested production head: `4f6519db7d6801ddfa30d76755f30860db77c2b3`
 - Formatting, unchanged script budget and base-to-head/working diff checks passed
 
 No full repository suite, live supplier, real desktop client or real skill update was exercised
+
+### #5764
+
+Streamed reply-loop notices use the conversation's English, Simplified/Traditional Chinese, Japanese, Korean or German, retaining protocol error events and surviving a reasoning re-ask
+The notice describes observed repetition without naming the product or a vendor's limits; peer recognition accepts the localized loop structure and the old specific English prefix
+All 24 real language/protocol consumers failed on the old notice; review also reproduced eight vendor quota errors misclassified by a generic new prefix before tightening it
+The independent integrated run passed fifteen top-level tests, 55 tests and subtests without failures or skips (`r4-5764-main-review.jsonl`), covering four protocol handlers, Chinese reasoning re-asks, text before the loop, disabled guards, mid-line cuts and ordinary error classification
+The final worker race selection passed seven tests repeated twice, including 80 subtest executions, and Windows/Linux gateway vet passed
+All upstreams were local fixtures, with no live provider, client or plugin host
+
+### #5352
+
+The group editor offers embedding, rerank, speech and transcription models separately from chat, preserving fetched, preset, remote and manually selected names and aliases
+Explicit plugin chat declarations win over name heuristics, while disabled providers, unchecked models and Select none do not become ready candidates
+Literal media ids such as `rerank:high` keep their suffix through save and actual gateway fallback; a joint consumer test additionally verifies alias resolution with the separately delivered #6970 fix
+The original API and UI failed to offer media, and further red tests exposed plugin misclassification, unavailable choices and suffix loss on the wire
+The independent integrated run passed sixteen exact Go tests across gui, provider and gateway (`r4-5352-main-review.jsonl`) and 32 browser/text checks (`5352-main-review.log`), including Chromium/WebKit, five languages, two widths, real select/check/save/reopen actions and neighboring image selection
+The worker's fourteen-test race selection, final boundary race rerun and Windows/Linux package vet passed
+The first integrated run encountered the combined #5206 script-budget overrun; that log remains as `r4-5352-first-review.jsonl`, and the same exact selection passed after #4187 moved page descriptions to the existing lazy module
+No real provider, client or native desktop runtime was used
+
+### #5206
+
+Ported hoomoli's original `354b446bebfaede41364c77bfd6001a2ff465a48`, preserving Author and date, into the current README reader including cache, localization and installed paths
+The selected release's published date precedes annotated-tag or lightweight-tag dates; only an unpinned source uses latest release or the first returned tag, and failures retain existing fallback data
+All optional metadata requests share one four-second context; a deliberate per-request timeout mutation failed the virtual-clock consumer test
+The old reader returned no date, and the old browser displayed the newer listing push date instead of the selected release date
+The independent final integrated selection passed nine top-level Go tests, twenty tests and subtests (`r4-5206-main-review.jsonl`); the first run's 38-byte combined budget failure is retained as `r4-5206-first-review.jsonl` and resolved by #4187's lazy module move without raising the budget
+The integrated browser run passed 22 tests/subtests across Chromium/WebKit, five languages and 980/440px (`5206-main-review.log`), including install requests, reopening, date fallback and no external fetches
+The worker's same Go selection with race and Windows/Linux package vet passed; GitHub responses and installation requests were local fixtures, not live services
+
+### #4187
+
+Plugin page descriptions disclose hooks and valid local services that can read local files, including agent sessions, alongside the page API grants in both CLI output and the Installed page
+The information comes from static manifests without starting a host, remains visible before enabling and after disabling, and does not attribute access to missing or invalid declarations
+Page-only descriptions keep their previous wording; the existing wrapping style makes the complete disclosure readable in a narrow window
+The old CLI printed reads nothing and the old GUI lacked host metadata; removing wrapping also produced a real visibility failure
+The independent integrated Go run passed seven top-level tests, 24 tests/subtests (`r4-4187-main-review.jsonl`), including CLI output, manifest combinations, window behavior and the unchanged script budget
+Eight integrated browser tests passed (`4187-main-review.log`): twenty language/width contexts with sixteen manifest combinations each, actual enable POSTs and six neighboring page, panel and action tests; the narrow Chinese WebKit screenshot was inspected
+The worker's race checks and Windows/Linux package vet passed; its first neighboring browser run timed out before the WebKit panel assertion, with the original log retained and the unchanged six-case selection subsequently passing
+Descriptions now live in the existing lazy plugin-installed module and loading waits for that module; this also resolves the combined script-budget limit without changing it
+No real host, service, installation or desktop client was started
+
+### #4311
+
+A supported-level refusal of none or minimal inside a held HTTP 200 stream records the existing provider/model/upstream-protocol restriction and retries that candidate at its lowest enabled effort before delivering content
+The retry stops when low also fails, preserves another explicitly allowed off value, respects errors=pass and records the actual relayed effort in routing traces
+The initial six actual gateway consumer paths failed on old code; review then reproduced twelve account and business errors incorrectly learned as effort refusals before adding a narrower stream-only classifier
+Explicit 401, 403, 429 and 503 errors do not change effort, while a genuine parameter refusal without status/type can still recover from the decoder's default 502
+The worker's final normal and race selections both passed eight top-level tests and forty subtests, including native Chat/Responses and translated Chat/Responses/Messages paths, subsequent requests, already-delivered text/calls and low refusing too
+The independent integrated run passed the same eight top-level tests and 48 tests/subtests without failures or skips (`r4-4311-main-review.jsonl`)
+Windows/Linux gateway vet and formatting checks passed
+The first race attempt failed in the linker because D: was full before tests executed; it was rerun successfully after reclaiming old rebuildable task binaries, retaining the failed log
+All upstreams were loopback fixtures through the real handler, with no live JoyCode account, plugin host or real client
+
+### Batch 9: #5352, #5206, #5764, #4187, #4311
+
+Tested production head: `d6018f5c36cf1e479cc37cae8f4063de18fa72b9`
+
+- Final selected integrated Go regressions: 53 top-level tests, 161 tests and subtests, zero failed or skipped across gui, gateway, provider, plugin and CLI (`r4-batch9-final-regressions.jsonl`)
+- Integrated browser checks: all 32 media-selection checks, 22 plugin-date tests/subtests and 8 plugin-disclosure/neighboring tests passed, with per-issue language, width and interaction coverage recorded above
+- Windows full-repository vet and GUI-enabled build: exit 0 (`r4-batch9-windows-vet.log`, `r4-batch9-windows-build.log`)
+- Linux full-repository nogui vet and build: exit 0 (`r4-batch9-linux-vet.log`, `r4-batch9-linux-build.log`)
+- Formatting, unchanged script budget and base-to-head/working diff checks passed
+
+No full repository suite, real vendor, native client, plugin host or real installation was exercised
+Earlier completed batches' rebuildable executables were removed when D: filled; source, validation logs, module cache and build cache were retained
 
 ## Environment and limits
 
