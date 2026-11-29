@@ -95,3 +95,13 @@ Qoder 和 Qoder CN 接入 Magpie 的 BYOK 模型后，可以在资源库打开 b
 旧代码下新增测试会明确报出用户名 token 被接受，修复后独立分支和整合分支各 3 个测试通过，Windows、Linux 的 library 包 vet 通过，未运行全仓测试、race、真实远程克隆或凭据助手
 
 [独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8178-git-source-credentials) · `2a0751465d4dc8877791eb15d8b8c52537e3c742`
+
+### [#8175 窄窗口里的 Cards/Table 按钮跑到屏幕外](https://github.com/yetone/magpie/issues/8175)
+
+Usage 的 Allowances 标题行现在会随内容换行，高度跟着增加，Cards/Table、Used/Left、设置和隐藏账号按钮都保留，只改了这一行的布局
+
+桌面模式的旧样式下，德语 420px 窗口会产生 464px 的内容宽度，Table 按钮也点不到，英语切换隐藏账号后同样会溢出，新测试覆盖这两条操作路径，未用网页模式的移动端样式掩盖问题
+
+独立分支在 Chromium、WebKit、五种语言、900/420 宽度下，余额卡与带 Used/Left 两种状态共 40 个用例通过，相邻间距回归 20 个通过，整合后双引擎又复验了全部 40 个用例，无失败或跳过，德语 420 截图已检查，按钮清晰可见，未运行全 GUI 或全仓 Go 套件
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8175-allowances-header) · `dfc441b9aa3964b7436c1d883b7bc6fc12da3c79`
