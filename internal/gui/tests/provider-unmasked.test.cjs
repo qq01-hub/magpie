@@ -83,6 +83,70 @@ const words = {
 };
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
+  test(`${engine}: closing a provider before its endpoint fields load leaves no stale editor callback`, async (t) => {
+    const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
+    const page = await browser.newPage({ viewport: { width: 900, height: 760 }, reducedMotion: "reduce" });
+    page.setDefaultTimeout(15000);
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    let release, requested;
+    const waiting = new Promise((r) => { requested = r; });
+    const handle = serve("en", [], []);
+    await page.route("**/*", async (route) => {
+      if (new URL(route.request().url()).pathname === "/moreurls.js") {
+        await new Promise((r) => { release = r; requested(); });
+      }
+      return handle(route);
+    });
+    t.after(async () => { release?.(); await browser.close(); });
+    await page.goto("http://magpie.test/?view=providers");
+    await page.locator('#providers .row.provider[data-id="local"]').click();
+    await page.locator(".editor .bar").waitFor();
+    await waiting;
+    await page.keyboard.press("Escape");
+    await page.locator(".editor").waitFor({ state: "detached" });
+    release();
+    await page.waitForFunction(() => typeof window.moreURLFields === "function");
+    assert.deepEqual(errors, [], "a late endpoint module must not render a closed provider editor");
+    assert.equal(await page.locator(".editor").count(), 0);
+  });
+
+  for (const lang of ["en", "zh", "zh-TW", "ja", "de"]) {
+    test(`${engine} ${lang}: the last provider and the sticky add button receive real clicks in a narrow window`, async (t) => {
+      const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
+      t.after(() => browser.close());
+      const page = await (await browser.newContext({ viewport: { width: 440, height: 760 }, reducedMotion: "reduce" })).newPage();
+      page.setDefaultTimeout(15000);
+      page.setDefaultNavigationTimeout(60000);
+      const errors = [], posts = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.route("**/*", serve(lang, posts, []));
+      await page.goto("http://magpie.test/?view=providers");
+      const last = page.locator("#providers .row.provider[data-id=home]");
+      await last.waitFor();
+      await page.waitForFunction(() => load.done);
+      await last.click();
+      await page.locator(".editor .bar").waitFor();
+      await page.keyboard.press("Escape");
+      await page.locator(".editor").waitFor({ state: "detached" });
+      await page.locator("#view-providers").hover();
+      await page.mouse.wheel(0, 1500);
+      await page.waitForTimeout(150);
+      assert(await page.locator("#view-providers").evaluate((v) => v.scrollTop) > 0, "the list must be scrolled");
+      if (process.env.ARTIFACT_DIR) {
+        await fs.mkdir(process.env.ARTIFACT_DIR, { recursive: true });
+        await page.screenshot({ path: path.join(process.env.ARTIFACT_DIR, `${engine}-${lang}-provider-foot.png`), fullPage: true });
+      }
+      await page.locator("#addProvider").click();
+      await page.locator("#addSheet").waitFor({ state: "visible" });
+      assert.deepEqual(posts, [], "opening the last provider, cancelling and opening Add save nothing");
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+      assert.deepEqual(errors, []);
+    });
+  }
+}
+
+for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
   for (const lang of ["en", "zh"]) {
     for (const width of [900, 440]) {
       const w = words[lang];
@@ -104,10 +168,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const asked = [];
         await page.route("**/*", serve(lang, posts, asked));
         await page.goto("http://magpie.test/?view=providers");
-        // another magpie's row is the list's last, under its sticky foot
-        // at 440 in Linux WebKit (#4484): it is clicked as an event
+        await page.waitForFunction(() => load.done);
         const pick = page.locator(".row.provider", { hasText: name });
-        await (name === "Home magpie" ? pick.dispatchEvent("click") : pick.click());
+        await pick.click();
         await unfold(page);
         await page.locator(".editor .bar").waitFor();
         return { page, errors, posts, asked };

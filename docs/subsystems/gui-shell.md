@@ -73,6 +73,17 @@ The value is vertically centred and can move inside the row as the field
 and explanation change height, so holding the value itself would scroll
 an already scrolled Settings page (#6739)
 
+### Providers' sticky foot receives clicks on its controls
+
+The Providers page keeps Add provider and discovered-configuration buttons
+at its foot while its list scrolls (`.after-list` in
+[`app.css`](../../internal/gui/assets/app.css))
+Only those buttons take pointer events, so the foot's otherwise empty area
+does not block opening the last provider row in a narrow window (#4484)
+The editor's lazy endpoint module follows the draft identity, as its TLS
+and socket fields do, so closing or replacing the editor before that module
+loads never renders endpoint fields against a cleared or newer draft
+
 ### First opening of an agent's Details
 
 In the main window, `expandLink` in
