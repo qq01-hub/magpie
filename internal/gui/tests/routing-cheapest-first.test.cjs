@@ -80,7 +80,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     test(`${engine} ${lang}: the cheapest now says its price`, async (t) => {
       const { page, errors, say, why } = await open(t, engine, lang, "peakHours");
       const price = await say("{in} in, {out} out a million tokens", { in: "$0.150", out: "$0.600" });
-      assert.equal(await why(), await say("Cheapest first: {model} costs least on {who} now — {price}.", { who: "ollama-cloud", model: "deepseek-v4-flash", price }));
+      assert.equal(await why(), await say("Cheapest first: {model} costs least on {who} now — {price}.", { who: "ollama-cloud · ollama-cloud", model: "deepseek-v4-flash", price }));
       assert.equal((await page.locator(".rt-mode").textContent()).trim(),
         await say("Requests go to the member whose model costs least now, by its price a million tokens in and out at this hour — a vendor's peak hours count double where it bills them so, as DeepSeek and Ollama Cloud do — and the cheaper cache read when two cost the same; those that cost the same keep their listed order, and one with no known price goes last."));
       if (lang !== "en") assert.notEqual(await say("Cheapest first"), "Cheapest first", `${lang} names Cheapest first`);
@@ -90,13 +90,13 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     test(`${engine} ${lang}: cheapest even at its peak price`, async (t) => {
       const { errors, say, why } = await open(t, engine, lang, "stillCheapest");
       const price = await say("{in} in, {out} out a million tokens", { in: "$0.100", out: "$0.200" });
-      assert.equal(await why(), await say("Cheapest first: {model} costs least on {who} now, even at its peak price — {price}.", { who: "deepseek", model: "deepseek-v4-flash", price }));
+      assert.equal(await why(), await say("Cheapest first: {model} costs least on {who} now, even at its peak price — {price}.", { who: "deepseek · deepseek", model: "deepseek-v4-flash", price }));
       assert.deepEqual(errors, []);
     });
 
     test(`${engine} ${lang}: no price known, its listed place`, async (t) => {
       const { errors, say, why } = await open(t, engine, lang, "unpriced");
-      assert.equal(await why(), await say("Cheapest first: no price is known for {model} on {who}, so it goes in its listed place after every one that has a price.", { who: "relay", model: "deepseek-v4-flash" }));
+      assert.equal(await why(), await say("Cheapest first: no price is known for {model} on {who}, so it goes in its listed place after every one that has a price.", { who: "relay · relay", model: "deepseek-v4-flash" }));
       assert.deepEqual(errors, []);
     });
   }

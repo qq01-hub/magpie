@@ -22,6 +22,13 @@ Chromium and WebKit. It covers hooks, service, both and pure pages, with
 and without reads, in the sidebar and replacing a built-in page. All APIs
 are fixtures; no plugin host or local service runs.
 
+`routing-key-labels.test.cjs` keeps a key's provider in the request list,
+decision and request story, including a pending request, failover, a skipped
+key and the previous turn, for unnamed and named keys and a provider without
+a display name. Account and provider identities and the stage's separate
+provider heading stay intact. All five languages, 1100px and 420px,
+Chromium and WebKit, using only local API fixtures
+
 `agent-details-ready.test.cjs` holds the first settings read and the lazy
 Long conversations module on the main window's Agents → Details path. It
 checks a complete first and warm opening without a final height jump in all

@@ -338,6 +338,23 @@ with one on names no routing, and the mode paragraph says how to get one
 (`LONE`). The header is drawn again when the groups come in (`headOf`).
 See `routing-mode-goes.test.cjs`.
 
+### Routing key labels
+
+The request list, decision line and request story identify an API key by
+its provider followed by the key's name or mask (`who`, `where` in
+[`plugins/routing/client.js`](../../internal/gui/assets/plugins/routing/client.js)),
+so two providers serving the same model remain distinguishable when their
+keys have no names. A missing provider name falls back to its id. Pending
+and answered rows, skipped keys, failed tries and the last turn's key use
+the same identity. Subscription accounts keep their own displayed names
+
+The stage and Accounts and keys already name the provider separately, so
+their key labels use `whoOnly` instead: the provider is not repeated on
+each key under its heading or fold. `routing-key-labels.test.cjs` covers the
+list, decisions and stories in all five languages, Chromium and WebKit,
+at wide and narrow widths, beside the stage/fold checks in
+`routing-key-provider.test.cjs`
+
 ### Routing key and account folds
 
 Three or more API keys, or three or more accounts, of one provider standing
