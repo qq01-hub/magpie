@@ -229,3 +229,21 @@ Windows 的桌面安装 shim 会经 `cmd.exe` 启动 GUI，绕过原有的 exe �
 Windows、Linux 的 proc 包 vet、gofmt 和 diff 检查通过，早期选入的 Unix shell 测试在 Windows 跳过，未计入上面的通过数，未跑全仓或 race
 
 [独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8197-dsh-desktop-probe) · `260704d9c3d60b7f7bebd5993929f27bb4ac59c0`
+
+### [#8199 GinWU 的贡献合并到 GinWU05](https://github.com/yetone/magpie/issues/8199)
+
+GitHub 的提交记录确认 GinWU 是 GinWU05 使用的 Git 作者名，两个版本的提交归属及发布历史都已核对，现在通过现有名称映射合并为同一个贡献者，保留 `v0.1.569` 和 `v0.1.5080` 的记录，未增加在线查询或发布流程
+
+旧映射下同样的两笔贡献会生成两行，新回归检查一行中仍保留两个版本，独立分支和整合分支各 5 个 Node 测试通过，包括原 Discord 映射、发布致谢和 X/GitHub 身份关联，diff 检查通过，未构建或发布网站
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8199-contributor-alias) · `d91feacbfe7fef8af6b877a2f36816a394406411`
+
+### [#8203 Memory 状态查询被整轮索引挡住](https://github.com/yetone/magpie/issues/8203)
+
+索引仍按原来的互斥锁逐轮执行，最近一次失败改为独立的原子读取，状态接口不再为了读一条错误信息等待整轮 embedding 完成，成功清理旧向量时也会清掉上次错误
+
+先用本地假模型暂停真实 Keep/Index 路径，原代码下 Now 明确超时，修复后索引还在运行时即可读到 Reading，另用写入失败验证错误可见、Poke 后恢复、取消能退出和归档后清理旧向量，独立分支及整合分支各 5 个精确测试通过，无失败或跳过
+
+Windows、Linux 的 memembed 包 vet、gofmt 和 diff 检查通过，没有下载模型或运行真实推理，未跑全仓或 race，提交保留 issue 中根因分析的署名
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8203-memory-status-lock) · `aab2cc3c75e743b9fbcc5f8f060b0ed4c2d374c4`
