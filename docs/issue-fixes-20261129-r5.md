@@ -85,3 +85,13 @@ Qoder 和 Qoder CN 接入 Magpie 的 BYOK 模型后，可以在资源库打开 b
 合入固定上游 `eb98cfe6c` 后又核了改名、模型替换、固定价格、块缓存和界面守卫，17 个测试、含子项 22 个全过，无失败或跳过，未跑全仓测试、race 或真实供应商请求
 
 [独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-7861-model-rate-windows) · `92762d511179c2e10358992c1107bda02e9c6d99`
+
+### [#8178 Git 仓库地址里的用户名也可能是 token](https://github.com/yetone/magpie/issues/8178)
+
+安装技能时，HTTP/HTTPS 地址只要带用户信息就会被拒绝，放在用户名位置、没有冒号的 token 也不会进资源库配置，报错不回显地址里的凭据，并提示使用 Git credential helper 或 SSH key
+
+原有的密码地址拦截保留，正常 HTTPS、SSH 用户名、scp 格式和本地仓库地址仍可解析，测试覆盖了编码后的 token、大写 HTTPS 和安装入口，检查配置文件时只接受文件不存在或成功读到内容，其他读取错误直接判失败
+
+旧代码下新增测试会明确报出用户名 token 被接受，修复后独立分支和整合分支各 3 个测试通过，Windows、Linux 的 library 包 vet 通过，未运行全仓测试、race、真实远程克隆或凭据助手
+
+[独立分支](https://github.com/qq01-hub/magpie/tree/fix/r5-8178-git-source-credentials) · `2a0751465d4dc8877791eb15d8b8c52537e3c742`
