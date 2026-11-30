@@ -123,6 +123,19 @@ func updateMirrorCmd(args []string) error {
 	return nil
 }
 
+func updateChannelValue(value string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "stable":
+		return settings.UpdateStable, true
+	case "daily":
+		return settings.UpdateDaily, true
+	case "every", "all":
+		return "", true
+	default:
+		return "", false
+	}
+}
+
 // updateChannelCmd is `magpie update channel [stable|daily|every]`: which
 // versions an update is offered (settings.UpdateChannel, ssharpcc and
 // fishmagic80 on X): Stable, one a week and an urgent one at once; Daily,
@@ -134,16 +147,11 @@ func updateChannelCmd(args []string) error {
 		return fmt.Errorf("magpie update channel takes stable, daily or every")
 	}
 	if len(args) == 1 {
-		switch strings.ToLower(strings.TrimSpace(args[0])) {
-		case "stable":
-			s.UpdateChannel = settings.UpdateStable
-		case "daily":
-			s.UpdateChannel = settings.UpdateDaily
-		case "every", "all":
-			s.UpdateChannel = ""
-		default:
+		channel, ok := updateChannelValue(args[0])
+		if !ok {
 			return fmt.Errorf("magpie update channel takes stable, daily or every, not %q", args[0])
 		}
+		s.UpdateChannel = channel
 		if err := settings.Save(s); err != nil {
 			return err
 		}
@@ -163,52 +171,64 @@ func updateChannelCmd(args []string) error {
 // updateFlags takes --proxy and --mirror (each as --flag value or
 // --flag=value) out of args.
 func updateFlags(args []string) (rest []string, proxy, mirror string, err error) {
-	rest, proxy, mirror, _, err = updateFlagsForce(args)
-	return
+	rest, flags, err := updateFlagsForce(args)
+	return rest, flags.proxy, flags.mirror, err
 }
 
-// updateFlagsForce is updateFlags that also takes --force: restart the
-// running magpie now, whatever it has in flight.
-func updateFlagsForce(args []string) (rest []string, proxy, mirror string, force bool, err error) {
+type updateFlagValues struct {
+	proxy, mirror, channel string
+	force, channelSet      bool
+}
+
+// updateFlagsForce is updateFlags that also takes --force and --channel.
+func updateFlagsForce(args []string) (rest []string, flags updateFlagValues, err error) {
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		name, val, eq := strings.Cut(a, "=")
 		if a == "--force" {
-			force = true
+			flags.force = true
 			continue
 		}
-		if name != "--proxy" && name != "--mirror" {
+		if name != "--proxy" && name != "--mirror" && name != "--channel" {
 			rest = append(rest, a)
 			continue
 		}
 		if !eq {
 			if i+1 >= len(args) {
-				return nil, "", "", false, fmt.Errorf("%s needs a value", name)
+				return nil, updateFlagValues{}, fmt.Errorf("%s needs a value", name)
 			}
 			i++
 			val = args[i]
 		}
-		if name == "--proxy" {
+		switch name {
+		case "--proxy":
 			if err := update.CheckProxy(val); err != nil {
-				return nil, "", "", false, err
+				return nil, updateFlagValues{}, err
 			}
-			proxy = val
-			continue
-		}
-		if val != "off" {
-			if err := update.CheckMirror(val); err != nil {
-				return nil, "", "", false, err
+			flags.proxy = val
+		case "--mirror":
+			if val != "off" {
+				if err := update.CheckMirror(val); err != nil {
+					return nil, updateFlagValues{}, err
+				}
 			}
+			flags.mirror = val
+		case "--channel":
+			channel, ok := updateChannelValue(val)
+			if !ok {
+				return nil, updateFlagValues{}, fmt.Errorf("magpie update check --channel takes stable, daily or every, not %q", val)
+			}
+			flags.channel, flags.channelSet = channel, true
 		}
-		mirror = val
 	}
-	return rest, proxy, mirror, force, nil
+	return rest, flags, nil
 }
 
-// updateCmd is `magpie update [check] [--proxy <url>] [--mirror <prefix>]`:
+// updateCmd is `magpie update [check [--channel <name>]] [--proxy <url>]
+// [--mirror <prefix>]`:
 // the app replaces its bundle, the terminal build its binary.
 func updateCmd(args []string) error {
-	args, proxy, mirror, force, err := updateFlagsForce(args)
+	args, flags, err := updateFlagsForce(args)
 	if err != nil {
 		return err
 	}
@@ -217,6 +237,9 @@ func updateCmd(args []string) error {
 	args, addr, err := addrFlag(args)
 	if err != nil {
 		return fmt.Errorf("magpie update: %w", err)
+	}
+	if flags.channelSet && (len(args) != 2 || args[1] != "check") {
+		return fmt.Errorf("--channel can be used only with magpie update check")
 	}
 	base := updateBase(addr)
 	if len(args) > 1 && args[1] == "auto" {
@@ -229,17 +252,30 @@ func updateCmd(args []string) error {
 		return updateChannelCmd(args[2:])
 	}
 	if len(args) > 2 || len(args) == 2 && args[1] != "check" {
-		return fmt.Errorf("usage: magpie update [check] [--proxy <url>] [--mirror <prefix>] [--addr host:port] [--force]")
+		return fmt.Errorf("usage: magpie update [check [--channel stable|daily|every]] [--proxy <url>] [--mirror <prefix>] [--addr host:port] [--force]")
 	}
 	// the check is bounded; the download after it is not: a slow one
 	// still moving goes on, and one that stops sending is ended by
 	// update's stall timer (#5572)
-	ctx := update.WithMirror(update.WithProxy(context.Background(), proxy), mirror)
+	ctx := update.WithMirror(update.WithProxy(context.Background(), flags.proxy), flags.mirror)
 	cctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 	defer cancel()
-	rel, err := update.Latest(cctx)
+	var rel *update.Release
+	if flags.channelSet {
+		rel, err = update.LatestOnChannel(cctx, flags.channel)
+	} else {
+		rel, err = update.Latest(cctx)
+	}
 	if err != nil {
 		return err
+	}
+	if flags.channelSet {
+		channel := flags.channel
+		if channel == "" {
+			channel = "every"
+		}
+		fmt.Println("update channel", channel, "offers", bold.Render(rel.Version), muted.Render("(you have "+version+") · "+rel.URL))
+		return nil
 	}
 	if !update.Newer(rel.Version, version) {
 		if update.Released(version) {
@@ -292,7 +328,7 @@ func updateCmd(args []string) error {
 			return err
 		}
 		fmt.Println(green.Render("✓"), "updated", tilde(app), "to", rel.Version)
-		fmt.Println(muted.Render("  " + restartAsk(base, rel.Version, force)))
+		fmt.Println(muted.Render("  " + restartAsk(base, rel.Version, flags.force)))
 		if stale := update.StaleCLI(rel.Version); stale != "" {
 			// The copy won't follow the app; the fix is the link install.sh
 			// makes. `magpie update` run from the copy can't do it (it
@@ -315,7 +351,7 @@ func updateCmd(args []string) error {
 		return err
 	}
 	fmt.Println(green.Render("✓"), "updated to", rel.Version)
-	fmt.Println(muted.Render("  " + restartAsk(base, rel.Version, force)))
+	fmt.Println(muted.Render("  " + restartAsk(base, rel.Version, flags.force)))
 	return nil
 }
 

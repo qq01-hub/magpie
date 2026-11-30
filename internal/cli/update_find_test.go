@@ -85,8 +85,8 @@ func TestUpdateForceAndTheBoundedWaitAreSaid(t *testing.T) {
 	if got := restartAsk(ts.URL, "v0.1.2", true); !strings.Contains(got, "too old to know --force") {
 		t.Errorf("an old magpie that ignores --force: %q", got)
 	}
-	rest, _, _, force, err := updateFlagsForce([]string{"update", "--force"})
-	if err != nil || !force || len(rest) != 1 {
-		t.Errorf("--force parsed as %v %v %v", rest, force, err)
+	rest, flags, err := updateFlagsForce([]string{"update", "--force"})
+	if err != nil || !flags.force || len(rest) != 1 {
+		t.Errorf("--force parsed as %v %+v %v", rest, flags, err)
 	}
 }

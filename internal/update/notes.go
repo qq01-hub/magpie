@@ -299,7 +299,12 @@ func Stable() bool { return Channel() == settings.UpdateStable }
 // withChannel is feed asking for the channel's release on Stable or Daily,
 // and feed as it is on every version.
 func withChannel(feed string) string {
-	ch := Channel()
+	return withChannelOn(feed, Channel())
+}
+
+// withChannelOn is feed asking for channel's release on Stable or Daily,
+// and feed as it is on every version.
+func withChannelOn(feed, ch string) string {
 	if ch == "" {
 		return feed
 	}

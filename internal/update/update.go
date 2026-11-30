@@ -138,6 +138,12 @@ func LatestIn(ctx context.Context, lang string) (*Release, error) {
 	return latestAt(ctx, withChannel(withLang(Feed(), lang)), lang, Channel())
 }
 
+// LatestOnChannel is the release on channel, whatever Settings' channel:
+// "" is every version, and Stable and Daily ask the feed for its pick.
+func LatestOnChannel(ctx context.Context, channel string) (*Release, error) {
+	return latestAt(ctx, withChannelOn(Feed(), channel), "", channel)
+}
+
 // LatestEvery is LatestIn on every version, whatever Settings' channel:
 // what Stable's "up to date" leaves out, the newest release out.
 func LatestEvery(ctx context.Context, lang string) (*Release, error) {
