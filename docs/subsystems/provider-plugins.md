@@ -417,6 +417,8 @@ A plugin added from a git repository is reinstalled by `reinstall`'s `bun update
 
 A plugin the user turned off stays off through every install path: `add` keeps `Off` when it replaces an existing entry, so Add, Update, Update all and Upgrade all leave it as the user left it.
 
+The last update look also feeds Installed after a restart. Its git waiting record supplies the row's head until `/api/plugins/git` answers, so the update bar, row Update and Update all paint without waiting on GitHub. A live head replaces that fallback; when it equals the installed commit, `PendingUpdates` omits the waiting record and the row, bar and dot go together. A slow or failed live ask leaves the local waiting state in place. Tests: `TestPluginsStateKeepsPendingGitUpdateWhenHeadCacheIsCold`, `TestGitWaitingFollowsTheCachedHead`, `plugin-update-pending-head.test.cjs`.
+
 ## Constraints for fixes
 
 Determine ownership before choosing the fix location. A bug affecting a moved subscription usually needs a change in the community plugin. A built-in-only fix does not reach moved users.

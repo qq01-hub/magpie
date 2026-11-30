@@ -225,9 +225,8 @@
     try {
       const r = await api("plugins/git");
       Object.assign(heads, r.heads || {});
-    } catch { return; }
-    merge();
-    drawBody();
+    } catch {}
+    merge(); drawBody(); window.renderPluginDot?.();
   }
 
   async function load() {
