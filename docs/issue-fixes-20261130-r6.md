@@ -2,4 +2,12 @@
 
 这一轮从上游 `53b3624ebb40f9ee90996f020a6c5a3e2622ce41` 开始，之前的交付在 [R5 记录](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r5/docs/issue-fixes-20261129-r5.md) 和 [前 175 条的索引](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r5/docs/issue-fixes-delivery-index.md)
 
-目前 R6 已回复 0 条，待验收的工作不计数
+目前 R6 已回复 0 条
+
+### #8242 同一小时到期的免费额度先用哪份
+
+沿用了 bibibiu-84 的补丁，并把回归测试扩到 `expiring` 和 `free-cheapest` 两种策略。同一小时要失效的份额分别为 2%、20%、60% 时，两种策略现在都先用 60% 的账号。跨小时先看谁更早到期，未知到期时间的账号保留原顺序，付费账号仍按各自策略排序
+
+旧代码在两个策略上都先选了 2%，修复后的两个定向用例连续跑了 3 次，整个 `internal/routes` 包也通过，在上游 `69dce314b8` 上整合后又复跑了 3 次，采用固定的账号额度数据，未连接真实 WorkBuddy 账号
+
+[原帖](https://github.com/yetone/magpie/issues/8242) · [修复分支](https://github.com/qq01-hub/magpie/tree/fix/r6-8242-expiring-free-share) · `390a6a8ef0`
