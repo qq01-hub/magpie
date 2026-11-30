@@ -95,9 +95,13 @@ window.pmVirtualGrids = function (page, card, body, draw) {
         v.seen.add(r);
         if (Math.abs(v.h[r] - h) > 0.5) { v.h[r] = h; moved = true; }
       }
-      if (!moved) return;
+      if (!moved) {
+        g.dataset.vscroll = String(page.scrollTop);
+        return;
+      }
       g.style.paddingTop = above(first) + "px";
       g.style.paddingBottom = below(last) + "px";
+      g.dataset.vscroll = String(page.scrollTop);
     }
   }
   // every long grid in the page follows the scroll and the width
