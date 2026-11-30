@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 222 条，本轮已回复 22 条
+累计 227 条，本轮已回复 27 条
 
 [前 200 条](https://github.com/qq01-hub/magpie/blob/8410d04a7b582c088f90ec543aa54f57c086ab04/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r7.md) · [累计明细](issue-fixes-delivery-index.json)
 
@@ -28,3 +28,8 @@
 | [#7208](https://github.com/yetone/magpie/issues/7208#issuecomment-7278477984) | 路由页点选 Agent 后可只看它的路径和请求，再点一次取消 | [fix/r7-7208-routing-agent-filter](https://github.com/qq01-hub/magpie/tree/fix/r7-7208-routing-agent-filter) |
 | [#6399](https://github.com/yetone/magpie/issues/6399#issuecomment-7278481800) | 供应商明确拒绝过大的输出预算时，按它返回的上限重试 | [fix/r7-6399-learned-output-cap](https://github.com/qq01-hub/magpie/tree/fix/r7-6399-learned-output-cap) |
 | [#8213](https://github.com/yetone/magpie/issues/8213#issuecomment-7278488938) | Insights 会把按 Key 关闭脱敏的请求计入原样发送 | [fix/r7-8213-masking-off-insights](https://github.com/qq01-hub/magpie/tree/fix/r7-8213-masking-off-insights) |
+| [#5130](https://github.com/yetone/magpie/issues/5130#issuecomment-7279173857) | T3 Code 的 Windows 测试改用合法目录名，双引号转义单独验证 | [fix/r7-5130-t3-fixture](https://github.com/qq01-hub/magpie/tree/fix/r7-5130-t3-fixture) |
+| [#5957](https://github.com/yetone/magpie/issues/5957#issuecomment-7279177584) | Windows 会话列表测试用带盘符的工作区 URI 核对本机目录 | [fix/r7-5957-workspace-uri](https://github.com/qq01-hub/magpie/tree/fix/r7-5957-workspace-uri) |
+| [#8340](https://github.com/yetone/magpie/issues/8340#issuecomment-7279181662) | Claude 插件路径测试在 Windows 上接受两种分隔符，并核对完整路径 | [fix/r7-8340-native-server-path](https://github.com/qq01-hub/magpie/tree/fix/r7-8340-native-server-path) |
+| [#8309](https://github.com/yetone/magpie/issues/8309#issuecomment-7279186165) | DSH 标题请求可为支持切换思考的阿里模型关闭思考 | [fix/r7-8309-dsh-title-off](https://github.com/qq01-hub/magpie/tree/fix/r7-8309-dsh-title-off) |
+| [#8313](https://github.com/yetone/magpie/issues/8313#issuecomment-7279190430) | Pi 支持配置提示缓存键和会话亲和格式，重新同步时保留设置 | [fix/r7-8313-pi-compat](https://github.com/qq01-hub/magpie/tree/fix/r7-8313-pi-compat) |

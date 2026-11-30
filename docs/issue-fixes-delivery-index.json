@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 300,
-  "completed": 222,
+  "completed": 227,
   "issues": [
     {
       "issue": 7901,
@@ -1777,6 +1777,46 @@
       "branch": "fix/r7-8213-masking-off-insights",
       "head": "7d94e15019bbad100c6a4ed07eb957cd6ab58842",
       "comment": "https://github.com/yetone/magpie/issues/8213#issuecomment-7278488938",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 5130,
+      "branch": "fix/r7-5130-t3-fixture",
+      "head": "864b34f0eca5d074ea883e2036e3199002e0a37a",
+      "comment": "https://github.com/yetone/magpie/issues/5130#issuecomment-7279173857",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 5957,
+      "branch": "fix/r7-5957-workspace-uri",
+      "head": "892e497156542288d43f341a609832d2ffbe297e",
+      "comment": "https://github.com/yetone/magpie/issues/5957#issuecomment-7279177584",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8340,
+      "branch": "fix/r7-8340-native-server-path",
+      "head": "759cb0ca2a429001b615cf8b179aee052470bd36",
+      "comment": "https://github.com/yetone/magpie/issues/8340#issuecomment-7279181662",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8309,
+      "branch": "fix/r7-8309-dsh-title-off",
+      "head": "06809f783b31a9f367556a34c5edf2d1790d46d7",
+      "comment": "https://github.com/yetone/magpie/issues/8309#issuecomment-7279186165",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8313,
+      "branch": "fix/r7-8313-pi-compat",
+      "head": "3af7fa2a9096543cdc7e0594b169fe8e00cf0f61",
+      "comment": "https://github.com/yetone/magpie/issues/8313#issuecomment-7279190430",
       "verified": true,
       "round": 7
     }
