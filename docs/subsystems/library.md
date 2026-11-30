@@ -114,6 +114,15 @@ key of theirs keeps it (`TestProjectCursorHookIsScoped`,
 
 ## Constraints and failure behavior
 
+On Windows, an RTK executable with an adjacent `.shim`, or a Scoop
+`apps/rtk` package with `scoop-install.json` or legacy `install.json`, has
+no automatic upgrade through magpie (`rtkManagedWindows` in
+[`rtk_upgrade.go`](../../internal/library/rtk_upgrade.go), #6763)
+The user updates it through its package manager, so Scoop's shim and
+installed package stay together
+`TestRTKWindowsManagedInstallation` checks these installations and the
+standalone fallback using temporary files
+
 - magpie takes away only what `Applied` or its mark says it wrote. A folder of the user's with a skill's name is never touched. The user's own fields in an MCP entry are kept.
 - A library with no instructions to give (no agent ticked, or no shared text) has lost them, as far as an automatic write knows. `Sync` (each start, and beside a change) then leaves every agent's part where it is and logs a line per agent, naming a record whose last write hashes empty; only the page's own write (`changeInstructions`) takes parts back. An automatic write never removes a whole instructions file: it empties one in place. A set's or an agent's extra text that is there but can't be read is a `Problem`, never an empty text (#5709: an emptied Library wiped nine agents' AGENTS.md at start, four deleted whole; `TestEmptyLibraryApplyLeavesAgentsFilesAlone`, `TestUntickedLibraryApplyLeavesFilesAlone`, `TestUnreadableTextLeavesFilesAlone`).
 - An edit never silently loses. When an agent's copy of a skill and the library both changed, the newest edit wins, and the losing one is kept with the backups.

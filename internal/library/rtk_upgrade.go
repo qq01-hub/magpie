@@ -343,6 +343,10 @@ func rtkUpgrader(bin string) []string {
 	dir := filepath.Dir(bin)
 	wingetUp := []string{"winget", "upgrade", "--id", "rtk-ai.rtk", "--exact", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"}
 	switch {
+	// Scoop's shim is an executable, so EvalSymlinks leaves it in place
+	// Replacing it would leave Scoop's installed package behind (#6763)
+	case rtkOnWindows && (rtkManagedWindows(bin) || rtkManagedWindows(real)):
+		return nil
 	case strings.Contains(slash, "/Cellar/rtk/") || strings.Contains(slash, "/.linuxbrew/"):
 		if have("brew") {
 			return []string{"brew", "upgrade", "rtk"}
@@ -402,6 +406,24 @@ func rtkUpgrader(bin string) []string {
 		return []string{rtkWindowsRelease, bin}
 	}
 	return nil
+}
+
+// rtkManagedWindows recognizes a package-manager shim or Scoop's installed
+// RTK package, including the metadata name used by older Scoop versions
+// An unreadable marker leaves ownership unknown, so the file is kept
+func rtkManagedWindows(bin string) bool {
+	if _, err := os.Lstat(strings.TrimSuffix(bin, filepath.Ext(bin)) + ".shim"); !os.IsNotExist(err) {
+		return true
+	}
+	if !strings.Contains(strings.ToLower(filepath.ToSlash(bin)), "/apps/rtk/") {
+		return false
+	}
+	for _, name := range []string{"scoop-install.json", "install.json"} {
+		if _, err := os.Lstat(filepath.Join(filepath.Dir(bin), name)); !os.IsNotExist(err) {
+			return true
+		}
+	}
+	return false
 }
 
 // rtkCargoCmd is how cargo upgrades rtk, as a terminal would run it.
