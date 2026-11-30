@@ -27,3 +27,11 @@
 4 个 Go 识别测试和 4 个中英文双浏览器图标用例通过，GUI 的名称和图标检查以及三个相关 Go 包的 vet 也通过，Windows 的 `internal/agent` 和 `internal/usage` 整包测试仍有失败，账户映射与内存分配用例在未引入此补丁时也有失败，完整清单记在提交说明里
 
 [原帖](https://github.com/yetone/magpie/issues/8243) · [修复分支](https://github.com/qq01-hub/magpie/tree/fix/r6-8243-velashell-name) · [验证记录](https://github.com/qq01-hub/magpie/commit/e64e969f879577bf8cb8b03d7f598d0154063df0)
+
+### #8273 模型配置等长改写后，追加的会话用量能重新计入
+
+WorkBuddy、WorkBuddy AI 和 CodeBuddy 处理追加会话时从同一份 `models.json` 内容取得摘要和模型归属，每次追加只读一次，能识别同一时间戳内等长改写的文件
+
+18 个相关测试通过，在 Windows 人工固定文件时间复现旧行为，整合前还独立把 4 项含追加与恢复的回归跑了两次，Windows、Linux 和 macOS 的 vet 通过，Linux 测试可交叉编译，Windows 的 `internal/sessions` 整包仍有 5 个失败，提交说明列出了名称
+
+[原帖](https://github.com/yetone/magpie/issues/8273) · [修复分支](https://github.com/qq01-hub/magpie/tree/fix/r6-8273-models-read) · [验证记录](https://github.com/qq01-hub/magpie/commit/b2add8e738ef6f95aa86060209b1e2e31a5773f0)
