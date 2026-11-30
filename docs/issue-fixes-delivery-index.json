@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 300,
-  "completed": 250,
+  "completed": 254,
   "issues": [
     {
       "issue": 7901,
@@ -2001,6 +2001,38 @@
       "branch": "fix/r7-6158-amp-usage-icon",
       "head": "dbd6517bfa6b675ea99eeea3d845a7a8fcc2d23c",
       "comment": "https://github.com/yetone/magpie/issues/6158#issuecomment-7281797158",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 6444,
+      "branch": "fix/r7-6444-lan-palette-row",
+      "head": "d17e9c3fe3a5fd547eaba834ca05183159e37110",
+      "comment": "https://github.com/yetone/magpie/issues/6444#issuecomment-7282434029",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 7140,
+      "branch": "fix/r7-7140-plugin-footer-identity",
+      "head": "44f3bdbcfcee92bbcc0d476191855ac4483d8a51",
+      "comment": "https://github.com/yetone/magpie/issues/7140#issuecomment-7282441930",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8174,
+      "branch": "fix/r7-8174-codex-wsl-tuned",
+      "head": "4b093dc8278532fb61016af39d1395d8b9f08292",
+      "comment": "https://github.com/yetone/magpie/issues/8174#issuecomment-7282447424",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8322,
+      "branch": "fix/r7-8322-media-group-select-none",
+      "head": "9873aae530c6d64ad363120cd3955203c5e50a0a",
+      "comment": "https://github.com/yetone/magpie/issues/8322#issuecomment-7282453937",
       "verified": true,
       "round": 7
     }

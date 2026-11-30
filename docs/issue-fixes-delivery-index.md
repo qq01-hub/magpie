@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 250 条，本轮已回复 50 条
+累计 254 条，本轮已回复 54 条
 
 [前 200 条](https://github.com/qq01-hub/magpie/blob/8410d04a7b582c088f90ec543aa54f57c086ab04/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r7.md) · [累计明细](issue-fixes-delivery-index.json)
 
@@ -56,3 +56,7 @@
 | [#5832](https://github.com/yetone/magpie/issues/5832#issuecomment-7281783987) | Claude 设置测试识别 WebKit 切页时取消的 lanes 请求 | [fix/r7-5832-webkit-lanes-error](https://github.com/qq01-hub/magpie/tree/fix/r7-5832-webkit-lanes-error) |
 | [#8237](https://github.com/yetone/magpie/issues/8237#issuecomment-7281790705) | 模型标签测试直接等待已打开的 Agent 行 | [fix/r7-8237-model-tag-nav-readiness](https://github.com/qq01-hub/magpie/tree/fix/r7-8237-model-tag-nav-readiness) |
 | [#6158](https://github.com/yetone/magpie/issues/6158#issuecomment-7281797158) | 上报的 Amp 用量使用产品名称和图标 | [fix/r7-6158-amp-usage-icon](https://github.com/qq01-hub/magpie/tree/fix/r7-6158-amp-usage-icon) |
+| [#6444](https://github.com/yetone/magpie/issues/6444#issuecomment-7282434029) | 局域网配色测试从地址行读取标签和复制按钮 | [fix/r7-6444-lan-palette-row](https://github.com/qq01-hub/magpie/tree/fix/r7-6444-lan-palette-row) |
+| [#7140](https://github.com/yetone/magpie/issues/7140#issuecomment-7282441930) | 插件列表刷新时保留发现页底部的文档链接 | [fix/r7-7140-plugin-footer-identity](https://github.com/qq01-hub/magpie/tree/fix/r7-7140-plugin-footer-identity) |
+| [#8174](https://github.com/yetone/magpie/issues/8174#issuecomment-7282447424) | 按 WSL 发行版分别读取和恢复 Codex 的上下文设置 | [fix/r7-8174-codex-wsl-tuned](https://github.com/qq01-hub/magpie/tree/fix/r7-8174-codex-wsl-tuned) |
+| [#8322](https://github.com/yetone/magpie/issues/8322#issuecomment-7282453937) | 自建媒体路由组保留仍提供对应 API 的模型 | [fix/r7-8322-media-group-select-none](https://github.com/qq01-hub/magpie/tree/fix/r7-8322-media-group-select-none) |

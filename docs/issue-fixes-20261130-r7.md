@@ -1,6 +1,6 @@
 # Magpie · R7 修复小记
 
-目前 R7 已回复 50 条，累计 250 条，本轮计划再做 100 条
+目前 R7 已回复 54 条，累计 254 条，本轮计划再做 100 条
 
 [R6 小记](https://github.com/qq01-hub/magpie/blob/5fe44cbd8b1a915c265b4332d99b30b1c1eca41f/docs/issue-fixes-20261130-r6.md) · [修复分支和累计索引](issue-fixes-delivery-index.md)
 
@@ -56,3 +56,7 @@
 - Claude 设置测试识别 WebKit 切页时取消的 lanes 请求 [#5832](https://github.com/yetone/magpie/issues/5832#issuecomment-7281783987)
 - 模型标签测试直接等待已打开的 Agent 行 [#8237](https://github.com/yetone/magpie/issues/8237#issuecomment-7281790705)
 - 上报的 Amp 用量使用产品名称和图标 [#6158](https://github.com/yetone/magpie/issues/6158#issuecomment-7281797158)
+- 局域网配色测试从地址行读取标签和复制按钮 [#6444](https://github.com/yetone/magpie/issues/6444#issuecomment-7282434029)
+- 插件列表刷新时保留发现页底部的文档链接 [#7140](https://github.com/yetone/magpie/issues/7140#issuecomment-7282441930)
+- 按 WSL 发行版分别读取和恢复 Codex 的上下文设置 [#8174](https://github.com/yetone/magpie/issues/8174#issuecomment-7282447424)
+- 自建媒体路由组保留仍提供对应 API 的模型 [#8322](https://github.com/yetone/magpie/issues/8322#issuecomment-7282453937)
