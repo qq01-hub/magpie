@@ -3153,7 +3153,7 @@ magpie.plugin("library", (ctx) => {
   function sseBlocked(s) {
     return (a) => {
       if (a.remote && !inHub(s)) return t("{agent} is on another computer: it reaches only the servers that go through the router", { agent: a.name });
-      if (remote(s) && a.noRemote) return t("{agent} runs only a command from its settings — add a remote server in its Connectors instead", { agent: a.name });
+      if (remote(s) && a.noRemote) return t("{agent} takes a remote server only while it is on magpie's gateway", { agent: a.name });
       // through the router the agent's own file holds nothing of the
       // server: magpie dials it and expands the variable itself
       if (throughHub(s, a)) return "";
@@ -3368,7 +3368,7 @@ magpie.plugin("library", (ctx) => {
     list.append(hubNoteRow(), hubToolsRow(), hubCodeRow());
     const names = (why) => hubAgents().filter((a) => a.hub === why).map((a) => a.name).join(", ");
     const why = [
-      ["no-remote", "{agents} reaches no MCP server over HTTP, so it keeps each server's own entry."],
+      ["no-remote", "{agents} keeps each server's own entry, so its servers stay when it leaves magpie's gateway."],
       ["taken", "A server in the library is called magpie, so {agents} keeps each server's own entry: give that server another name for the router to be used."],
       ["own", "{agents} has an MCP server called magpie of its own, which magpie leaves as it is, so it keeps each server's own entry."],
     ];
@@ -4015,7 +4015,7 @@ magpie.plugin("library", (ctx) => {
         return [row];
       }
       row.classList.add("lib-hubkept");
-      row.append(el("span", "lib-hubtag", { "no-remote": t("No HTTP"), own: t("Has its own magpie"), taken: t("Name taken"), unreadable: t("The MCP config could not be read") }[st]));
+      row.append(el("span", "lib-hubtag", { "no-remote": t("Own entries"), own: t("Has its own magpie"), taken: t("Name taken"), unreadable: t("The MCP config could not be read") }[st]));
       const open = why.has(a.id);
       const i = el("button", "lib-hubinfo");
       i.type = "button";
@@ -4027,7 +4027,7 @@ magpie.plugin("library", (ctx) => {
       row.append(i);
       if (!open) return [row];
       const p = el("p", "lib-hubwhy", {
-        "no-remote": t("It reaches no MCP server over HTTP, so it keeps each server's own entry"),
+        "no-remote": t("It keeps each server's own entry, so its servers stay when it leaves magpie's gateway"),
         own: t("It has a server called magpie of its own, which magpie leaves as it is"),
         taken: t("A server in the library is called magpie: give it another name to connect"),
         unreadable: t("The MCP config could not be read"),
@@ -5177,6 +5177,51 @@ magpie.plugin("library", (ctx) => {
   // a server's own OAuth app, to tell a changed one: "" for none
   const appOf = (x) => (x?.transport === "http" && x.oauth?.clientId ? JSON.stringify([x.oauth.clientId, x.oauth.clientSecret || "", x.oauth.callbackPort || 0]) : "");
 
+  // A saved server's icon, in its editor, is a button: a picture of the
+  // user's own in place of the one found for it (@qingnianxiaozhe on X: a
+  // local server has none), kept on this computer alone
+  // (library/server_icon.go). Removed, the one found shows again.
+  // look gives the icon and the glyph the editor shows now
+  function serverIconPick(s, look) {
+    const b = el("button", "lib-iconpick");
+    b.type = "button";
+    b.setAttribute("aria-haspopup", "menu");
+    b.setAttribute("aria-expanded", "false");
+    b.setAttribute("aria-label", t("Icon"));
+    const draw = () => b.replaceChildren(mark(...look()));
+    b.redraw = draw;
+    draw();
+    const file = el("input");
+    file.type = "file";
+    file.accept = "image/png,image/jpeg,image/webp,image/svg+xml,.svg";
+    file.hidden = true;
+    const set = async (data) => {
+      if (!(await change("mcp-icon", { name: s.name, data }))) return;
+      const now = lib.servers?.find((x) => x.name === s.name);
+      s.icon = now?.icon || "";
+      s.ownIcon = now?.ownIcon || "";
+      draw();
+    };
+    file.onchange = async () => {
+      const f = file.files[0];
+      file.value = "";
+      if (!f) return;
+      if (f.type && !/^image\/(png|jpeg|webp|svg\+xml)$/.test(f.type)) return status(t("Use a PNG, JPEG, WebP or SVG picture"), "err", 6000);
+      if (f.size > 4 << 20) return status(t("The picture is over 4 MB; pick a smaller one"), "err", 6000);
+      // as base64 in JSON: the app's web view drops a File sent as the body
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      await set(btoa(bin));
+    };
+    b.onclick = (e) => {
+      e.stopPropagation();
+      const items = [{ v: "pick", name: "Change Icon…", note: "" }];
+      if (s.ownIcon) items.push({ v: "remove", name: "Remove Custom Icon", note: "" });
+      openProtoMenu(b, items, "", (v) => v === "pick" ? file.click() : set(""), "Icon");
+    };
+    return [b, file];
+  }
   function editServer(s, prefill) {
     const all = mcpAgents();
     const d = prefill || (s ? structuredClone(s) : { name: "", transport: "stdio", command: "", args: [], env: {}, url: "", headers: {}, agents: all.map((a) => a.id) });
@@ -5186,7 +5231,11 @@ magpie.plugin("library", (ctx) => {
     d.note = d.note || "";
     const ed = el("div", "editor lib-editor");
     const head = el("div", "ehead lib-serverhead");
-    head.append(mark(s?.icon, d.transport === "stdio" ? GLYPH.cmd : GLYPH.web), el("b", "", s ? s.name : t("New MCP server")));
+    // its own icon while it runs as it did, or the one the user gave it;
+    // another way of running is another server
+    const look = () => [s && (s.ownIcon || d.transport === s.transport) ? s.icon : "", d.transport === "stdio" ? GLYPH.cmd : GLYPH.web];
+    const headIcon = () => head.firstChild.redraw ? head.firstChild.redraw() : head.firstChild.replaceWith(mark(...look()));
+    head.append(...(s ? serverIconPick(s, look) : [mark(...look())]), el("b", "", s ? s.name : t("New MCP server")));
     if (!s) head.append(el("span", "note", t("or paste its JSON anywhere here")));
     // the form, or the server as JSON (hema_17384 on Discord), in Claude
     // Code's .mcp.json shape, as Copy config gives it: read whole, edited,
@@ -5371,7 +5420,7 @@ magpie.plugin("library", (ctx) => {
       if (view === "json") {
         signBox = appBox = null;
         top.replaceChildren(...field("JSON", jsonBox(), t("As Claude Code's .mcp.json has it. A value naming a variable, as {ref}, stays a name here", { ref: "${NAME}" })));
-        head.firstChild.replaceWith(mark(s && d.transport === s.transport ? s.icon : "", d.transport === "stdio" ? GLYPH.cmd : GLYPH.web));
+        headIcon();
         drawAgents();
         return;
       }
@@ -5431,8 +5480,7 @@ magpie.plugin("library", (ctx) => {
       }
       slot.append(g);
       if (appBox) drawApp();
-      // its own icon while it runs as it did; another way of running is another server
-      head.firstChild.replaceWith(mark(s && d.transport === s.transport ? s.icon : "", d.transport === "stdio" ? GLYPH.cmd : GLYPH.web));
+      headIcon();
       drawAgents();
     }
     draw();
@@ -6011,7 +6059,9 @@ magpie.plugin("library", (ctx) => {
       // several taken out at once (chenxiang on Discord), as hooks are
       if (subs.length > 1) {
         const rh = el("div", "row-head lib-subagenthead");
-        rh.append(el("span", "label", t("In the library")), el("span", "grow"), pickButton("subagents"), removeEveryButton("subagents"));
+        // one agent's on or off at once (chenxiang on Discord), as the
+        // skills' and servers'
+        rh.append(el("span", "label", t("In the library")), el("span", "grow"), byAgentRows("subagents").length ? byAgentButton("subagents") : "", pickButton("subagents"), removeEveryButton("subagents"));
         body.append(rh);
       }
       const list = el("div", "list lib-list");
@@ -9130,26 +9180,28 @@ magpie.plugin("library", (ctx) => {
     }
   }
 
-  // One agent's skills, or servers, on or off at once (#475), rather than a
-  // chip on every row: the agents that can take them, each with how many it
-  // has, a button that gives it every one it can take and one that takes
-  // every one from it. Every other agent keeps what it has. An agent hidden
+  // One agent's skills, servers or subagents on or off at once (#475;
+  // subagents, chenxiang on Discord), rather than a chip on every row: the
+  // agents that can take them, each with how many it has, a button that
+  // gives it every one it can take and one that takes every one from it. Every other agent keeps what it has. An agent hidden
   // on the Agents page (#71) has no chips, so it's listed here while it has
   // any, to take them out of it; it isn't given more.
   function byAgentButton(kind) {
     const b = button(t("By agent"), "action lib-updall lib-byagent", () => openByAgent(kind));
-    b.title = kind === "skills" ? t("Turn every skill on or off for one agent") : t("Turn every server on or off for one agent");
+    b.title = kind === "skills" ? t("Turn every skill on or off for one agent") : kind === "subagents" ? t("Turn every subagent on or off for one agent") : t("Turn every server on or off for one agent");
     return b;
   }
 
   // kept: agents listed when the sheet opened, which stay listed in it once
   // a hidden one has nothing left
   function byAgentRows(kind, kept) {
-    const items = kind === "skills" ? lib.skills : lib.servers;
-    const can = kind === "skills" ? () => true : (s, a) => reaches(s)(a);
+    const subs = kind === "subagents";
+    const items = kind === "skills" ? lib.skills : subs ? lib.subagents || [] : lib.servers;
+    const can = kind === "skills" ? () => true : subs ? (x, a) => !subagentBlocked(a) : (s, a) => reaches(s)(a);
+    const takes = (a) => kind === "skills" ? a.skills : subs ? subagentAgentOf(a.id) : a.mcp;
     // in gateway mode this computer's agents aren't shown (shownAgents),
     // here neither
-    return lib.agents.filter((a) => (kind === "skills" ? a.skills : a.mcp) && (!gatewayPage() || a.remote)).map((a) => {
+    return lib.agents.filter((a) => takes(a) && (!gatewayPage() || a.remote)).map((a) => {
       const has = items.filter((x) => x.agents?.includes(a.id)).length;
       const missing = items.filter((x) => can(x, a) && !x.agents?.includes(a.id)).length;
       return { a, has, missing, hidden: isHidden(a), gone: !!a.gone };
@@ -9157,13 +9209,14 @@ magpie.plugin("library", (ctx) => {
   }
 
   function openByAgent(kind) {
-    const skills = kind === "skills", items = () => skills ? lib.skills : lib.servers;
+    const skills = kind === "skills", subs = kind === "subagents", items = () => skills ? lib.skills : subs ? lib.subagents || [] : lib.servers;
     const ed = el("div", "editor lib-editor lib-byagent-sheet");
     const head = el("div", "ehead");
-    head.append(glyph(skills ? GLYPH.skill : GLYPH.cmd), el("b", "", skills ? t("Skills by agent") : t("MCP servers by agent")));
+    head.append(glyph(skills ? GLYPH.skill : subs ? GLYPH.subagent : GLYPH.cmd), el("b", "", skills ? t("Skills by agent") : subs ? t("Subagents by agent") : t("MCP servers by agent")));
     ed.append(head);
     ed.append(el("p", "lib-confirm", skills
       ? t("Every skill on or off for one agent; the others keep theirs. Turned off, they stay in the library.")
+      : subs ? t("Every subagent on or off for one agent; the others keep theirs. Turned off, they stay in the library.")
       : t("Every server on or off for one agent; the others keep theirs. Turned off, they stay in the library.")));
     const list = el("div", "list lib-list lib-byagent-list");
     let busy = false;
@@ -9178,13 +9231,13 @@ magpie.plugin("library", (ctx) => {
       const hidden = shy || gone;
       if (gone) name.append(tag(t("Not installed here"), "", t("Not installed here: it isn't given anything new, and what it has can be taken out here")));
       else if (hidden) name.append(tag(t("Hidden"), "", t("Hidden on the Agents page: it isn't given anything new, and what it has can be taken out here")));
-      who.append(name, el("div", "sub", skills ? t("{n} of {m} skills", { n: has, m: items().length }) : t("{n} of {m} servers", { n: has, m: items().length })));
+      who.append(name, el("div", "sub", skills ? t("{n} of {m} skills", { n: has, m: items().length }) : subs ? t("{n} of {m} subagents", { n: has, m: items().length }) : t("{n} of {m} servers", { n: has, m: items().length })));
       const on = button(t("Turn all on"), "action lib-updall lib-agenton", (e, b) => everyFor(a, true, b));
       on.disabled = busy || hidden || !missing;
       const off = button(t("Turn all off"), "action lib-updall lib-agentoff", (e, b) => everyFor(a, false, b));
       off.disabled = busy || !has;
-      on.title = skills ? t("Give {agent} every skill", { agent: a.name }) : t("Give {agent} every server it can reach", { agent: a.name });
-      off.title = skills ? t("Take every skill from {agent}", { agent: a.name }) : t("Take every server from {agent}", { agent: a.name });
+      on.title = skills ? t("Give {agent} every skill", { agent: a.name }) : subs ? t("Give {agent} every subagent", { agent: a.name }) : t("Give {agent} every server it can reach", { agent: a.name });
+      off.title = skills ? t("Take every skill from {agent}", { agent: a.name }) : subs ? t("Take every subagent from {agent}", { agent: a.name }) : t("Take every server from {agent}", { agent: a.name });
       row.append(agentIcon(a.icon), who, on, off);
       return row;
     }));
@@ -9195,11 +9248,12 @@ magpie.plugin("library", (ctx) => {
       for (const x of list.querySelectorAll("button")) x.disabled = true;
       b.classList.add("busy");
       try {
-        const v = await api("library/" + (skills ? "skills" : "servers") + "/agents-all", { agents: [a.id], on });
+        const v = await api("library/" + kind + "/agents-all", { agents: [a.id], on });
         take(v);
         const n = items().filter((x) => x.agents?.includes(a.id)).length;
         report(v.result, skills
           ? (on ? t(n === 1 ? "1 skill is on for {agent}" : "{n} skills are on for {agent}", { n, agent: a.name }) : t("Every skill is off for {agent}", { agent: a.name }))
+          : subs ? (on ? t(n === 1 ? "1 subagent is on for {agent}" : "{count} subagents are on for {agent}", { count: n, agent: a.name }) : t("Every subagent is off for {agent}", { agent: a.name }))
           : (on ? t(n === 1 ? "1 server is on for {agent}" : "{n} servers are on for {agent}", { n, agent: a.name }) : t("Every server is off for {agent}", { agent: a.name })));
         render();
       } catch (e) {
@@ -10573,14 +10627,16 @@ magpie.plugin("library", (ctx) => {
     img.decoding = "async";
     img.loading = "lazy";
     img.referrerPolicy = "no-referrer";
-    img.src = url.startsWith("file:")
-      ? "/api/icons/" + encodeURIComponent(url.slice(5))
+    // a server's own icon, picked here (library/server_icon.go)
+    const own = url.startsWith("own:");
+    img.src = own ? "/api/library/mcp-icon/" + encodeURIComponent(url.slice(4))
+      : url.startsWith("file:") ? "/api/icons/" + encodeURIComponent(url.slice(5))
       : "/api/library/icon?u=" + encodeURIComponent(url);
     if (/\.svg(\?|$)/i.test(url)) box.classList.add("svg");
     // a first fetch from GitHub can fail once (magpie-community's avatar
     // showed an M on the user's first look), so it's asked once more
     img.onerror = () => {
-      if (img.dataset.again) return fallback();
+      if (own || img.dataset.again) return fallback();
       img.dataset.again = "1";
       setTimeout(() => { if (img.isConnected) img.src = "/api/library/icon?again=1&u=" + encodeURIComponent(url); }, 2000);
     };

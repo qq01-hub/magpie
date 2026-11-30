@@ -90,6 +90,11 @@ type Subagent struct {
 	// repository, and FromHash what it said then (subagent_import.go)
 	From     *Source `json:"from,omitempty"`
 	FromHash string  `json:"fromHash,omitempty"`
+	// Front is the rest of that file's front matter, each key as written
+	// there, and Shape whose file it is, "claude" or "opencode": written
+	// into that agent's files alone (subagent_front.go)
+	Front []SubagentFront `json:"front,omitempty"`
+	Shape string          `json:"shape,omitempty"`
 	// File is a file of the user's own it is kept in on this computer,
 	// "" for the library's; FileHash what the file said when magpie last
 	// wrote or took it in (subagent_file.go)
@@ -202,15 +207,29 @@ func subagentSpecOf(t *Target) (*subagentSpec, string) {
 			if len(s.deny) > 0 {
 				kv = append(kv, [2]string{"disallowedTools", yamlList(s.deny)})
 			}
-			return kv
+			// the rest of a Claude Code file it was imported from
+			return withFront(kv, s.frontFor("claude"), func(e SubagentFront) bool {
+				return e.Key != "model" || claudeModelOK(e)
+			})
 		})
 		sp.skills, sp.mcp, sp.effort, sp.tools = true, true, true, true
 	case "codex":
 		sp = &subagentSpec{dir: at(codex, "agents"), ext: ".toml", render: codexRole, model: true, effort: true}
 	case "opencode":
-		// named by its file; mode subagent is for the main agent to call
+		// named by its file; mode subagent is for the main agent to call,
+		// unless the OpenCode file it was imported from says another
+		has := openCodeProviders(a, h)
 		sp = md(at(filepath.Dir(a.Path), "agents"), func(s *Subagent, _, _ []string) [][2]string {
-			return [][2]string{{"description", yamlStr(s.Description)}, {"mode", "subagent"}}
+			front, mode := s.frontFor("opencode"), "subagent"
+			for _, e := range front {
+				if v, ok := e.value().(string); e.Key == "mode" && ok && slices.Contains(openCodeModes, v) {
+					mode = v
+				}
+			}
+			kv := [][2]string{{"description", yamlStr(s.Description)}, {"mode", mode}}
+			return withFront(kv, front, func(e SubagentFront) bool {
+				return e.Key != "model" || openCodeModelOK(e, has)
+			})
 		})
 	case "gemini":
 		sp = md(at(h, ".gemini", "agents"), plain)
@@ -262,6 +281,10 @@ func frontmatter(kv [][2]string, body string) []byte {
 	var b strings.Builder
 	b.WriteString("---\n")
 	for _, p := range kv {
+		if p[0] == "" {
+			b.WriteString(p[1] + "\n") // a key as a file wrote it
+			continue
+		}
 		b.WriteString(p[0] + ": " + p[1] + "\n")
 	}
 	b.WriteString("---\n\n")
@@ -530,6 +553,10 @@ func SaveSubagent(old string, s Subagent) (*Result, error) {
 			if s.Tools == nil && s.Disallowed == nil {
 				s.Tools, s.Disallowed = slices.Clone(was.Tools), slices.Clone(was.Disallowed)
 			}
+			// nor the front matter of the file it was imported from
+			if s.Front == nil {
+				s.Front, s.Shape = slices.Clone(was.Front), was.Shape
+			}
 			if was.file() == s.file() {
 				s.FileHash = was.FileHash
 			} else {
@@ -574,6 +601,35 @@ func SubagentAgentsSet(name string, agents []string) (*Result, error) {
 			return err
 		}
 		s.Agents = orNone(slices.Compact(slices.Sorted(slices.Values(agents))))
+		return nil
+	})
+}
+
+// EverySubagentAgents gives every subagent of the library to the agents,
+// or takes every one from them, the others keeping theirs (chenxiang on
+// Discord: one agent's at once, not row by row), as EverySkillAgents.
+func EverySubagentAgents(agents []string, on bool) (*Result, error) {
+	if len(agents) == 0 {
+		return nil, errors.New("no agents to give the subagents to")
+	}
+	for _, a := range agents {
+		if base, _, _ := strings.Cut(a, "@wsl:"); !slices.Contains(SubagentAgents, base) {
+			return nil, fmt.Errorf("%s can't be given subagents", a)
+		}
+	}
+	return change(func(l *Library) error {
+		for _, s := range l.Subagents {
+			kept := slices.DeleteFunc(slices.Clone(s.Agents), func(a string) bool { return slices.Contains(agents, a) })
+			if on {
+				kept = append(kept, agents...)
+			}
+			c := *s
+			c.Agents = kept
+			if err := c.check(); err != nil {
+				return err
+			}
+			s.Agents = orNone(slices.Compact(slices.Sorted(slices.Values(kept))))
+		}
 		return nil
 	})
 }
