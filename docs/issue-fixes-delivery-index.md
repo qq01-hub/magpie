@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 232 条，本轮已回复 32 条
+累计 233 条，本轮已回复 33 条
 
 [前 200 条](https://github.com/qq01-hub/magpie/blob/8410d04a7b582c088f90ec543aa54f57c086ab04/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r7.md) · [累计明细](issue-fixes-delivery-index.json)
 
@@ -38,3 +38,4 @@
 | [#8347](https://github.com/yetone/magpie/issues/8347#issuecomment-7279794543) | 路由页空闲测试只统计供应商图标重载，排除站点图标请求 | [fix/r7-8347-routing-icon-requests](https://github.com/qq01-hub/magpie/tree/fix/r7-8347-routing-icon-requests) |
 | [#8325](https://github.com/yetone/magpie/issues/8325#issuecomment-7279800003) | RTK 升级后直接显示已校验的版本，避免额外查询超时后显示为空 | [fix/r7-8325-rtk-upgrade-timeout](https://github.com/qq01-hub/magpie/tree/fix/r7-8325-rtk-upgrade-timeout) |
 | [#6228](https://github.com/yetone/magpie/issues/6228#issuecomment-7279805136) | Grok Build 会话可从 updates.jsonl 阅读、搜索和导出 Markdown | [fix/r7-6228-grok-transcript](https://github.com/qq01-hub/magpie/tree/fix/r7-6228-grok-transcript) |
+| [#7433](https://github.com/yetone/magpie/issues/7433#issuecomment-7279830180) | Sessions 展示前几天留下的未完成任务，可回到原会话 | [fix/r7-7433-unfinished-tasks-carryover](https://github.com/qq01-hub/magpie/tree/fix/r7-7433-unfinished-tasks-carryover) |

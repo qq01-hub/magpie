@@ -1,6 +1,6 @@
 # Magpie · R7 修复小记
 
-目前 R7 已回复 32 条，累计 232 条，本轮计划再做 100 条
+目前 R7 已回复 33 条，累计 233 条，本轮计划再做 100 条
 
 [R6 小记](https://github.com/qq01-hub/magpie/blob/5fe44cbd8b1a915c265b4332d99b30b1c1eca41f/docs/issue-fixes-20261130-r6.md) · [修复分支和累计索引](issue-fixes-delivery-index.md)
 
@@ -38,3 +38,4 @@
 - 路由页空闲测试只统计供应商图标重载，排除站点图标请求 [#8347](https://github.com/yetone/magpie/issues/8347#issuecomment-7279794543)
 - RTK 升级后直接显示已校验的版本，避免额外查询超时后显示为空 [#8325](https://github.com/yetone/magpie/issues/8325#issuecomment-7279800003)
 - Grok Build 会话可从 updates.jsonl 阅读、搜索和导出 Markdown [#6228](https://github.com/yetone/magpie/issues/6228#issuecomment-7279805136)
+- Sessions 展示前几天留下的未完成任务，可回到原会话 [#7433](https://github.com/yetone/magpie/issues/7433#issuecomment-7279830180)
