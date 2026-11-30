@@ -1,8 +1,9 @@
 package gui
 
 import (
-	"os"
-	"path/filepath"
+	"errors"
+	"io/fs"
+	"path"
 	"regexp"
 	"strings"
 	"testing"
@@ -43,7 +44,7 @@ func codeBytes(b []byte) int {
 }
 
 func TestCoreScriptBudget(t *testing.T) {
-	page, err := os.ReadFile("assets/index.html")
+	page, err := fs.ReadFile(assets, "assets/index.html")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,8 +54,8 @@ func TestCoreScriptBudget(t *testing.T) {
 		if strings.HasPrefix(name, "plugins/") || name == "i18n.js" {
 			continue
 		}
-		b, err := os.ReadFile(filepath.Join("assets", name))
-		if os.IsNotExist(err) {
+		b, err := fs.ReadFile(assets, path.Join("assets", name))
+		if errors.Is(err, fs.ErrNotExist) {
 			continue // made by the server as it serves the page (boot.js)
 		}
 		if err != nil {

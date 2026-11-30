@@ -2405,6 +2405,16 @@ older asset directory to see it fail. The API is faked.
 `MAGPIE_APP_JS` to another revision's `app.js` to run their behavior checks
 against that source.
 
+`usage-brand-colors.test.cjs` uses Node's VM and needs no browser. It checks
+that a known provider or agent logo keeps its brand colour when the metric
+changes the ranking, model-only groups keep ranked colours, model-at-provider
+groups use the provider's brand, unsafe or unknown logo names fall back to the
+ranked series, and colorblind mode clears every brand variable.
+`TestUsageBrandColors` executes the embedded category function in moejs for
+the same ranking and grouping cases without a browser or a server, while
+`TestUsageMetricValues` checks category totals and chart points for all six
+metrics, empty points and an explicit zero-token point.
+
 The request-ledger review regressions also cover the explicit data-source notes
 (including the exclusion of local rejections), the local-session label, and native
 panel fitting including Usage (with the desktop's 560px maximum). The detail
