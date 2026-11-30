@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"slices"
 	"strings"
+
+	"github.com/tidwall/gjson"
 )
 
 // chatTidy mends a Chat Completions stream relayed as it is. WorkBuddy's
@@ -93,6 +95,11 @@ import (
 // is no call; a null goes as it came, and a call whose name or arguments
 // hold something is one a client may still be reading.
 //
+// And Copilot's Chat stream may omit the top-level object from a chunk whose
+// choices are an array (#7115, #8298). It is given the OpenAI chunk's object;
+// an existing value, non-chat data, errors, malformed JSON, comments and
+// [DONE] go as they came.
+//
 // Lines pass whole, as they came, unless one has any of them.
 type chatTidy struct {
 	buf     []byte
@@ -168,7 +175,31 @@ func needsTidy(line []byte) bool {
 // needs is needsTidy, a finish_reason once a choice made a call, and a
 // usage that may tell its cache in names OpenAI's clients don't read.
 func (t *chatTidy) needs(b []byte) bool {
-	return needsTidy(b) || len(t.called) > 0 && bodyHasBytes(b, finishReasonField) || mayMendUsage(b)
+	return missingChatObject(b) || needsTidy(b) || len(t.called) > 0 && bodyHasBytes(b, finishReasonField) || mayMendUsage(b)
+}
+
+// missingChatObject checks each SSE line, so a complete chunk in the same
+// network read cannot hide a neighboring chunk that needs its object.
+func missingChatObject(b []byte) bool {
+	for len(b) > 0 {
+		line, rest, found := bytes.Cut(b, []byte("\n"))
+		if !found {
+			rest = nil
+		}
+		b = rest
+		data, ok := bytes.CutPrefix(line, []byte("data:"))
+		if !ok {
+			continue
+		}
+		chunk := gjson.ParseBytes(data)
+		if chunk.Get("object").Exists() {
+			continue
+		}
+		if chunk.Get("choices").IsArray() {
+			return true
+		}
+	}
+	return false
 }
 
 var (
@@ -263,6 +294,12 @@ func (t *chatTidy) line(line []byte) []byte {
 	var chunk map[string]json.RawMessage
 	if decodeJSON(data, &chunk) != nil || chunk == nil {
 		return line
+	}
+	objectMended := false
+	choicesJSON := bytes.TrimSpace(chunk["choices"])
+	if _, exists := chunk["object"]; !exists && len(choicesJSON) > 0 && choicesJSON[0] == '[' {
+		chunk["object"] = json.RawMessage(`"chat.completion.chunk"`)
+		objectMended = true
 	}
 	usageMended := false
 	if raw, ok := chunk["usage"]; ok {
@@ -367,7 +404,7 @@ func (t *chatTidy) line(line []byte) []byte {
 			}
 		}
 	}
-	if !changed && !usageMended {
+	if !changed && !usageMended && !objectMended {
 		return line
 	}
 	if changed {
