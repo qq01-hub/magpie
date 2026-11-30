@@ -5,13 +5,12 @@ import (
 	"fmt"
 	"net/netip"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/yetone/magpie/internal/agentenv"
 	"github.com/yetone/magpie/internal/budget"
+	"github.com/yetone/magpie/internal/claudecode"
 	"github.com/yetone/magpie/internal/coderun"
 	"github.com/yetone/magpie/internal/gwbudget"
 	"github.com/yetone/magpie/internal/gwmw"
@@ -103,11 +102,10 @@ func isolatedTests(m *testing.M) (int, error) {
 	codexSocketOff.Store(true)
 	// Finding an inert CLI also prevents discovery from falling back to
 	// one installed at an absolute system path. A machine's own Claude
-	// Code is left off PATH too: FindTools would otherwise compare its
+	// Code is passed over too: FindTools would otherwise compare its
 	// version with a test's fake by running the fake, which turns that
-	// version probe into an extra bridge run (#8274). Tests can prepend
-	// their own fakes, as fakeClaude does, and still use ordinary shell
-	// tools.
+	// version probe into an extra bridge run (#8274). Its PATH folder
+	// stays, so the other tools beside it remain usable.
 	// A test binary this one starts again (the cold-start redaction tests)
 	// runs the stand-ins its parent made: on macOS a newly written program
 	// waits for the system's first-run check, and under a full suite's load
@@ -126,17 +124,19 @@ func isolatedTests(m *testing.M) (int, error) {
 			return 1, err
 		}
 	}
-	path := []string{bin}
-	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
-		_, found := exec.LookPath(filepath.Join(dir, "claude"))
-		if dir != "" && (proc.ToolIn("claude", []string{dir}) != "" || found == nil) {
-			continue
-		}
-		path = append(path, dir)
-	}
-	if err := os.Setenv("PATH", strings.Join(path, string(os.PathListSeparator))); err != nil {
+	if err := os.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH")); err != nil {
 		return 1, err
 	}
+	findClaude := func() string {
+		if p, err := proc.LookPath("claude"); err == nil {
+			return p
+		}
+		p, _ := claudecode.Downloaded()
+		return p
+	}
+	claudeFind = findClaude
+	restoreClaude := provider.ClaudeExecutableForTest(findClaude)
+	defer restoreClaude()
 	proc.Forget()
 	// no route is written to disk behind a test's back; the history's own
 	// tests call saveRoute themselves

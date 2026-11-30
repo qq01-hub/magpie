@@ -18,6 +18,7 @@ const (
 	claudeSandboxBin   = "MAGPIE_GATEWAY_CLAUDE_SANDBOX_BIN"
 	claudeSandboxRan   = "MAGPIE_GATEWAY_CLAUDE_SANDBOX_RAN"
 	claudeMachineRan   = "MAGPIE_GATEWAY_CLAUDE_MACHINE_RAN"
+	claudeSibling      = "MAGPIE_GATEWAY_CLAUDE_SIBLING"
 )
 
 // A Claude Code installed on the machine's PATH is no part of the gateway
@@ -41,6 +42,16 @@ func TestClaudeSandboxIgnoresMachineClaude(t *testing.T) {
 		if b, err := os.ReadFile(os.Getenv(claudeMachineRan)); err == nil && len(b) > 0 {
 			t.Fatalf("the test ran the machine's Claude Code")
 		}
+		sibling, err := proc.LookPath("r6-8274-sibling")
+		if err != nil {
+			t.Fatalf("the machine Claude Code's sibling disappeared from PATH: %v", err)
+		}
+		if sibling != os.Getenv(claudeSibling) {
+			t.Fatalf("sibling = %s, want %s", sibling, os.Getenv(claudeSibling))
+		}
+		if out, err := proc.Command(sibling).CombinedOutput(); err != nil || strings.TrimSpace(string(out)) != "sibling" {
+			t.Fatalf("sibling run = %q, %v", out, err)
+		}
 		return
 	}
 
@@ -54,6 +65,7 @@ func TestClaudeSandboxIgnoresMachineClaude(t *testing.T) {
 	machine := t.TempDir()
 	machineRan := filepath.Join(t.TempDir(), "machine-ran")
 	writeMachineClaude(t, machine, machineRan)
+	sibling := writeClaudeSibling(t, machine)
 	if got := proc.ToolIn("claude", []string{machine}); got == "" {
 		t.Fatal("the machine's Claude Code fixture is not on its PATH folder")
 	}
@@ -72,6 +84,7 @@ func TestClaudeSandboxIgnoresMachineClaude(t *testing.T) {
 		claudeSandboxBin:   standIns,
 		claudeSandboxRan:   standInRan,
 		claudeMachineRan:   machineRan,
+		claudeSibling:      sibling,
 	})
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
@@ -80,6 +93,20 @@ func TestClaudeSandboxIgnoresMachineClaude(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the sandbox test failed: %v\n%s", err, out)
 	}
+}
+
+func writeClaudeSibling(t *testing.T, dir string) string {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		path := filepath.Join(dir, "r6-8274-sibling.cmd")
+		if err := os.WriteFile(path, []byte("@echo sibling\r\n@exit /b 0\r\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	path := filepath.Join(dir, "r6-8274-sibling")
+	testenv.Program(t, path, "#!/bin/sh\necho sibling\n")
+	return path
 }
 
 func writeClaudeStandIn(t *testing.T, dir, ran string) {
