@@ -13,6 +13,14 @@ Plugin ownership of the deprecated built-in subscriptions is in
 [Provider and plugin ownership](provider-plugins.md). How the gateway orders
 keys and accounts per request is in [Gateway routing and fallback](gateway-routing.md).
 
+BoCloud (BoCoder) is a keyed relay preset (`bocloud` in
+[`presets.go`](../../internal/provider/presets.go)). The provider takes its
+own API key, uses `https://bomate.cn/v1` for OpenAI Chat only, and discovers
+models from `/v1/models` through the regular provider listing path. The
+same preset is available on every supported platform; it does not read
+BoCoder's local login store. `TestBoCloudPreset` and `TestBoCloudModels`
+cover the preset and authenticated model discovery.
+
 A custom balance field's part ending in `@` reads a date rather than an
 amount (`Reset: quota.resetsAt@`, #6420): Unix seconds or milliseconds,
 including numeric strings, RFC 3339, or a local date/time. `readBalanceTime`

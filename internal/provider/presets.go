@@ -765,6 +765,9 @@ var presets = []PresetDef{
 	{ID: "aigocode", Name: "AIGoCode", Icon: "aigocode", Kind: KindRelay,
 		Chat: "https://api.aigocode.dev/v1", Responses: "https://api.aigocode.dev/v1", Anthropic: "https://api.aigocode.dev",
 		Website: "https://www.aigocode.net/invite/MAGPIE?utm_source=magpie&utm_medium=app", KeysURL: "https://www.aigocode.net/dashboard/keys"},
+	// BoCloud (BoCoder) serves Chat and lists the models available to its key.
+	{ID: "bocloud", Name: "BoCloud", Icon: "bocoder-color", Kind: KindRelay,
+		Chat: "https://bomate.cn/v1", Website: "https://bomate.cn"},
 
 	// Jev answers no conversation: it decides which of a routing group's
 	// models takes a turn, and how hard it thinks
