@@ -97,6 +97,31 @@ func TestTranslatedEffortLoggedAsSent(t *testing.T) {
 	}
 }
 
+// DSH's qwen thinking format turns a model's off level into
+// enable_thinking false. The same-protocol Chat route carries that switch to
+// Alibaba unchanged and does not invent reasoning_effort none (#8309).
+func TestQwenThinkingOffReachesChatUpstream(t *testing.T) {
+	f := &fake{t: t, reply: chatHi}
+	setup(t, provider.Chat, f)
+	s := New()
+	body := `{"model":"m1","stream":true,"max_tokens":64,"enable_thinking":false,"messages":[{"role":"user","content":"title?"}]}`
+	rec := httptest.NewRecorder()
+	s.Handler().ServeHTTP(rec, httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(body)))
+	if rec.Code != 200 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(f.got, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got["enable_thinking"] != false {
+		t.Fatalf("enable_thinking not sent as false: %s", f.got)
+	}
+	if _, ok := got["reasoning_effort"]; ok {
+		t.Fatalf("reasoning_effort was invented: %s", f.got)
+	}
+}
+
 // A vendor's model on its Anthropic API that won't stop thinking (Z.ai's
 // GLM-5.3, #699) refuses the thinking off a Codex asking none is now sent
 // (#1636): asked again thinking at its least, as before, and from then on

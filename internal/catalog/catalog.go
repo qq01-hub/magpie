@@ -502,7 +502,16 @@ type mdModel struct {
 
 // reasoningOffProviders are models.dev providers whose APIs have verified
 // that their toggled models accept the off effort (#1098).
+// Alibaba's Token Plan includes DeepSeek V4.1 Flash, and its compatible API
+// turns the model's thinking off with enable_thinking false rather than
+// reasoning_effort none (#8309). DSH needs none in this list to offer off:
+// https://help.aliyun.com/en/model-studio/token-plan-personal-overview
+// https://help.aliyun.com/en/model-studio/deepseek-api
 var reasoningOffProviders = map[string]struct{}{
+	"alibaba":               {},
+	"alibaba-cn":            {},
+	"alibaba-token-plan":    {},
+	"alibaba-token-plan-cn": {},
 	"deepseek":              {},
 	"kimi-code-plan-cn":     {},
 	"kimi-code-plan-global": {},

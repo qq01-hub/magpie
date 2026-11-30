@@ -153,6 +153,58 @@ func TestToggleAddsOffLevelForVerifiedProviders(t *testing.T) {
 	}
 }
 
+// Alibaba's compatible API turns thinking off with enable_thinking false.
+// The Token Plan's DeepSeek entry is a toggle with low, high and max, and
+// without an off level DSH selects low for its 64-token title call and spends
+// the whole budget reasoning (#8309, guojinpeng).
+func TestToggleAddsOffLevelForAlibabaPlans(t *testing.T) {
+	writeCatalog(t, `{
+	  "alibaba-token-plan-cn": {"models": {
+	    "deepseek-v4.1-flash-1017": {"id": "deepseek-v4.1-flash-1017", "name": "DeepSeek V4.1 Flash",
+	      "reasoning": true, "reasoning_options": [{"type": "toggle"}, {"type": "effort", "values": ["low", "high", "max"]}]}
+	  }},
+	  "alibaba-token-plan": {"models": {
+	    "deepseek-v4.1-flash-1017": {"id": "deepseek-v4.1-flash-1017", "name": "DeepSeek V4.1 Flash",
+	      "reasoning": true, "reasoning_options": [{"type": "toggle"}, {"type": "effort", "values": ["low", "high", "max"]}]}
+	  }},
+	  "alibaba-cn": {"models": {
+	    "deepseek-v4.1-flash-1017": {"id": "deepseek-v4.1-flash-1017", "name": "DeepSeek V4.1 Flash",
+	      "reasoning": true, "reasoning_options": [{"type": "toggle"}, {"type": "effort", "values": ["low", "high", "max"]}]}
+	  }},
+	  "alibaba": {"models": {
+	    "deepseek-v4.1-flash-1017": {"id": "deepseek-v4.1-flash-1017", "name": "DeepSeek V4.1 Flash",
+	      "reasoning": true, "reasoning_options": [{"type": "toggle"}, {"type": "effort", "values": ["low", "high", "max"]}]}
+	  }},
+	  "another-cloud": {"models": {
+	    "deepseek-v4.1-flash-1017": {"id": "deepseek-v4.1-flash-1017", "name": "DeepSeek V4.1 Flash",
+	      "reasoning": true, "reasoning_options": [{"type": "toggle"}, {"type": "effort", "values": ["low", "high", "max"]}]}
+	  }}
+	}`)
+
+	for _, provider := range []string{"alibaba-token-plan-cn", "alibaba-token-plan", "alibaba-cn", "alibaba"} {
+		var found bool
+		for _, model := range Provider(provider) {
+			if model.ID != "deepseek-v4.1-flash-1017" {
+				continue
+			}
+			found = true
+			if got := strings.Join(model.Efforts, ","); got != "none,low,high,max" {
+				t.Errorf("Provider(%q) efforts = %q, want none,low,high,max", provider, got)
+			}
+		}
+		if !found {
+			t.Errorf("Provider(%q) does not list deepseek-v4.1-flash-1017", provider)
+		}
+		if got, ok := ListedBy([]string{provider}, "deepseek-v4.1-flash-1017"); !ok || strings.Join(got, ",") != "none,low,high,max" {
+			t.Errorf("ListedBy([%q]) = %v, %v; want the verified Alibaba levels", provider, got, ok)
+		}
+	}
+
+	if got := strings.Join(Provider("another-cloud")[0].Efforts, ","); got != "low,high,max" {
+		t.Errorf("an unverified provider gained off: %q", got)
+	}
+}
+
 func TestDecorateCarriesTemperature(t *testing.T) {
 	no, yes := false, true
 	live := []Model{{ID: "new-model"}, {ID: "gpt-5.5"}}
