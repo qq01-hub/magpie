@@ -13,6 +13,12 @@ Plugin ownership of the deprecated built-in subscriptions is in
 [Provider and plugin ownership](provider-plugins.md). How the gateway orders
 keys and accounts per request is in [Gateway routing and fallback](gateway-routing.md).
 
+Every model in the provider editor with a known context window includes
+its exact token count in the model button's tooltip (`modelOrder` in
+[`modelorder.js`](../../internal/gui/assets/modelorder.js), #6635). The tooltip also keeps
+the model id, default alias and routing hints. Million-token windows keep
+their compact badge, while smaller windows expose their count on hover.
+
 BoCloud (BoCoder) is a keyed relay preset (`bocloud` in
 [`presets.go`](../../internal/provider/presets.go)). The provider takes its
 own API key, uses `https://bomate.cn/v1` for OpenAI Chat only, and discovers
