@@ -15,10 +15,16 @@ import (
 // requests go to plugin://, which names no vendor (treeman on Discord).
 var ccPlugin = Provider{ID: CommandCodePlanID, Chat: pluginBase + CommandCodePlanID + "/v1", Responses: pluginBase + CommandCodePlanID + "/v1"}
 
+var (
+	workBuddyPlugin   = Provider{ID: "workbuddy", Chat: pluginBase + "workbuddy/v2"}
+	workBuddyAIPlugin = Provider{ID: WorkBuddyAIID, Chat: pluginBase + WorkBuddyAIID + "/v2"}
+)
+
 // Only the vendors whose own pricing bills DeepSeek's models by the hour
 // are: DeepSeek's API, Command Code's DeepSeek V4 models (not its flat
-// deepseek-v4-flash-fast) and OpenCode Go's two. OpenCode Zen, a relay, a
-// lookalike host and every other model keep one price.
+// deepseek-v4-flash-fast), OpenCode Go's two, and WorkBuddy China's
+// deepseek-v4.1-flash. WorkBuddy AI, OpenCode Zen, a relay, a lookalike
+// host and every other model keep one price.
 func TestPeakOf(t *testing.T) {
 	preset := func(id string) Provider {
 		p, err := FromPreset(id)
@@ -42,6 +48,14 @@ func TestPeakOf(t *testing.T) {
 		{"commandcode plan", Provider{ID: CommandCodePlanID}, "deepseek/deepseek-v4.1-flash", catalog.PeakWeekdays},
 		{"commandcode plan's plugin", ccPlugin, "deepseek/deepseek-v4.1-flash", catalog.PeakWeekdays},
 		{"commandcode plan's plugin flash-fast", ccPlugin, "deepseek/deepseek-v4-flash-fast", ""},
+		{"workbuddy flash", workBuddyPlugin, "workbuddy/deepseek-v4.1-flash", catalog.PeakWeekdays},
+		{"workbuddy flash bare", workBuddyPlugin, "deepseek-v4.1-flash", catalog.PeakWeekdays},
+		{"workbuddy flash-fast", workBuddyPlugin, "deepseek-v4.1-flash-fast", ""},
+		{"workbuddy pro", workBuddyPlugin, "deepseek-v4-pro", ""},
+		{"workbuddy china host", Provider{ID: "x", Chat: "https://copilot.tencent.com/v2"}, "deepseek-v4.1-flash", catalog.PeakWeekdays},
+		{"relay named workbuddy", Provider{ID: "workbuddy", Chat: "https://relay.example/v1"}, "deepseek-v4.1-flash", ""},
+		{"workbuddy ai flash", workBuddyAIPlugin, "deepseek-v4.1-flash", ""},
+		{"workbuddy ai flash-sg", workBuddyAIPlugin, "deepseek-v4.1-flash-sg", ""},
 		{"another plugin", Provider{ID: "zen-free", Chat: pluginBase + "zen-free/v1"}, "deepseek-v4.1-flash", ""},
 		{"opencode go", preset("opencode-go"), "deepseek-v4.1-flash", catalog.PeakWeekdays},
 		{"opencode go other", preset("opencode-go"), "kimi-k3", ""},
@@ -84,16 +98,16 @@ func useDeepSeekCatalog(t *testing.T) {
 	t.Setenv("USERPROFILE", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
-	model := func(id string, in, out float64) map[string]any {
-		return map[string]any{"id": id, "cost": map[string]any{"input": in, "output": out}}
+	model := func(id string, in, out, cacheRead float64) map[string]any {
+		return map[string]any{"id": id, "cost": map[string]any{"input": in, "output": out, "cache_read": cacheRead}}
 	}
 	b, _ := json.Marshal(map[string]any{
 		"deepseek": map[string]any{"id": "deepseek", "models": map[string]any{
-			"deepseek-flash": model("deepseek-flash", 0.15, 0.6), "deepseek-v4.1-flash": model("deepseek-v4.1-flash", 0.15, 0.6)}},
+			"deepseek-flash": model("deepseek-flash", 0.15, 0.6, 0.003), "deepseek-v4.1-flash": model("deepseek-v4.1-flash", 0.15, 0.6, 0.003)}},
 		"opencode": map[string]any{"id": "opencode", "models": map[string]any{
-			"deepseek-v4.1-flash": model("deepseek-v4.1-flash", 0.3, 1.2)}},
+			"deepseek-v4.1-flash": model("deepseek-v4.1-flash", 0.3, 1.2, 0.007)}},
 		"openai": map[string]any{"id": "openai", "models": map[string]any{
-			"gpt-6-astra": model("gpt-6-astra", 2, 8)}},
+			"gpt-6-astra": model("gpt-6-astra", 2, 8, 0)}},
 	})
 	if err := os.MkdirAll(filepath.Dir(catalog.CachePath()), 0o700); err != nil {
 		t.Fatal(err)
@@ -172,6 +186,59 @@ func TestPriceOfPeak(t *testing.T) {
 	// a provider gone since, priced at its maker's
 	if pr, ok := priceOf(none, Provider{ID: "deepseek"}, false, "deepseek-flash", time.Time{}); !ok || pr.In(peak).Input != 0.3 {
 		t.Errorf("removed deepseek: %+v %v", pr, ok)
+	}
+}
+
+// zane668's 14-day WorkBuddy China ledger (#8317), to 2026-11-30: for
+// 152,906 successful deepseek-v4.1-flash calls, credits divided by the
+// $0.15 / $0.60 / $0.003 off-peak list price gave 436-438 in 01:00-04:00
+// and 06:00-10:00 UTC on weekdays, and 217-222 at every other hour or
+// weekend. The two windows and their edges are priced here, beside a
+// weekend, WorkBuddy AI and a model WorkBuddy China sells at one price.
+func TestWorkBuddyChinaPeakPrice(t *testing.T) {
+	useDeepSeekCatalog(t)
+	price := func(p Provider, model string) catalog.Price {
+		t.Helper()
+		pr, ok := priceOf(settings.Settings{}, p, true, model, time.Time{})
+		if !ok {
+			t.Fatalf("%s %s: unpriced", p.ID, model)
+		}
+		return pr
+	}
+	off := catalog.Price{Input: 0.15, Output: 0.6, CacheRead: 0.003}
+	flash := price(workBuddyPlugin, "workbuddy/deepseek-v4.1-flash")
+	if flash.Peak != catalog.PeakWeekdays {
+		t.Fatalf("WorkBuddy China deepseek-v4.1-flash has peak %q, want %q", flash.Peak, catalog.PeakWeekdays)
+	}
+	for _, c := range []struct {
+		name string
+		at   time.Time
+		peak bool
+	}{
+		{"before first peak", time.Date(2026, 10, 29, 0, 59, 0, 0, time.UTC), false},
+		{"first peak starts", time.Date(2026, 10, 29, 1, 0, 0, 0, time.UTC), true},
+		{"first peak ends", time.Date(2026, 10, 29, 3, 59, 0, 0, time.UTC), true},
+		{"between peaks", time.Date(2026, 10, 29, 4, 0, 0, 0, time.UTC), false},
+		{"before second peak", time.Date(2026, 10, 29, 5, 59, 0, 0, time.UTC), false},
+		{"second peak starts", time.Date(2026, 10, 29, 6, 0, 0, 0, time.UTC), true},
+		{"second peak ends", time.Date(2026, 10, 29, 9, 59, 0, 0, time.UTC), true},
+		{"after second peak", time.Date(2026, 10, 29, 10, 0, 0, 0, time.UTC), false},
+		{"Saturday", time.Date(2026, 10, 31, 2, 0, 0, 0, time.UTC), false},
+		{"Sunday", time.Date(2026, 11, 1, 8, 0, 0, 0, time.UTC), false},
+	} {
+		want := off
+		if c.peak {
+			want = want.Times(catalog.PeakFactor)
+		}
+		if got := flash.In(c.at); !got.Same(want) {
+			t.Errorf("%s: deepseek-v4.1-flash %+v, want %+v", c.name, got, want)
+		}
+	}
+	if ai := price(workBuddyAIPlugin, "deepseek-v4.1-flash"); ai.Peak != "" {
+		t.Errorf("WorkBuddy AI deepseek-v4.1-flash has peak %q", ai.Peak)
+	}
+	if other := price(workBuddyPlugin, "deepseek-flash"); other.Peak != "" {
+		t.Errorf("WorkBuddy China deepseek-flash has peak %q", other.Peak)
 	}
 }
 
@@ -363,8 +430,9 @@ func TestCommandCodePlanPrice(t *testing.T) {
 // in DeepSeek's peak hours, as DeepSeek bills it, not half its cost at
 // peak (迎风渡 on Discord: local DeepSeek sessions came to half the bill).
 // Each time is read on the clock of a far zone too. Another maker's model
-// costs what it did at every hour, and so does a provider removed since,
-// such as WorkBuddy, which bills its DeepSeek models by its own hours.
+// costs what it did at every hour, and so does a provider removed since.
+// WorkBuddy's one target model has its own test; its other models keep one
+// price here.
 func TestUnknownProviderAtMakersPeak(t *testing.T) {
 	useDeepSeekCatalog(t)
 	none := settings.Settings{}
@@ -381,25 +449,32 @@ func TestUnknownProviderAtMakersPeak(t *testing.T) {
 		{time.Date(2026, 10, 5, 2, 0, 0, 0, time.UTC), false},    // 国庆节
 		{time.Date(2026, 11, 25, 16, 30, 0, 0, time.UTC), false}, // the old 2025 night window
 	} {
-		for _, id := range []string{SessionFileProvider, "a-relay-removed-since", "workbuddy"} {
-			for _, model := range []string{"deepseek-flash", "deepseek-v4.1-flash", "deepseek/deepseek-v4.1-flash"} {
-				pr, ok := priceOf(none, Provider{ID: id}, false, model, time.Time{})
+		for _, v := range []struct {
+			id     string
+			models []string
+		}{
+			{SessionFileProvider, []string{"deepseek-flash", "deepseek-v4.1-flash", "deepseek/deepseek-v4.1-flash"}},
+			{"a-relay-removed-since", []string{"deepseek-flash", "deepseek-v4.1-flash", "deepseek/deepseek-v4.1-flash"}},
+			{"workbuddy", []string{"deepseek-flash"}},
+		} {
+			for _, model := range v.models {
+				pr, ok := priceOf(none, Provider{ID: v.id}, false, model, time.Time{})
 				if !ok {
-					t.Fatalf("%s %s: unpriced", id, model)
+					t.Fatalf("%s %s: unpriced", v.id, model)
 				}
 				want := 0.15
-				if c.peak && id == SessionFileProvider {
+				if c.peak && v.id == SessionFileProvider {
 					want = 0.3
 				}
 				for _, z := range zones {
 					if got := pr.In(c.at.In(z)).Input; got != want {
-						t.Errorf("%s %s at %v: %v, want %v", id, model, c.at.In(z), got, want)
+						t.Errorf("%s %s at %v: %v, want %v", v.id, model, c.at.In(z), got, want)
 					}
 				}
 			}
-			pr, ok := priceOf(none, Provider{ID: id}, false, "gpt-6-astra", time.Time{})
+			pr, ok := priceOf(none, Provider{ID: v.id}, false, "gpt-6-astra", time.Time{})
 			if !ok || pr.Peak != "" || pr.In(c.at).Input != 2 {
-				t.Errorf("%s gpt-6-astra at %v: %+v %v, want 2 at every hour", id, c.at, pr, ok)
+				t.Errorf("%s gpt-6-astra at %v: %+v %v, want 2 at every hour", v.id, c.at, pr, ok)
 			}
 		}
 	}

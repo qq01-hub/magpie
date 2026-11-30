@@ -39,6 +39,13 @@ var peakBills = []peakBill{
 	// deepseek-v4-flash-fast is one price at every hour
 	{at: func(b string) bool { return HostOf(b) == "api.commandcode.ai" }, ids: []string{"commandcode", CommandCodePlanID}, peak: catalog.PeakWeekdays,
 		models: []string{"deepseek-v4.1-flash", "deepseek-v4.1-flash-fast", "deepseek-v4-flash", "deepseek-v4-flash-vision-exp", "deepseek-v4-pro"}},
+	// WorkBuddy China's deepseek-v4.1-flash (zane668's 14-day ledger,
+	// #8317): double credits in the two weekday windows, the off-peak
+	// price at every other hour and weekend. The ledger has no holiday,
+	// so this uses PeakWeekdays rather than inferring PeakDeepSeek's
+	// holiday rule. WorkBuddy AI and its other models keep one price.
+	{at: func(b string) bool { return HostOf(b) == "copilot.tencent.com" }, ids: []string{"workbuddy"}, peak: catalog.PeakWeekdays,
+		models: []string{"deepseek-v4.1-flash"}},
 	// OpenCode Go's (https://opencode.ai/docs/go): Off-Peak and Peak rows
 	{at: func(b string) bool { return openCodeGateway(b) == "go" }, ids: []string{"opencode-go"}, peak: catalog.PeakWeekdays,
 		models: []string{"deepseek-v4.1-flash", "deepseek-v4-pro"}},
