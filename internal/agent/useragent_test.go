@@ -42,13 +42,41 @@ func TestAgentOf(t *testing.T) {
 		"kimi-code-desktop/1.2.1": "kimi-code-desktop",
 		"KimiCLI/1.4.0":           "kimi",
 		// Bub's settings.USER_AGENT; a name it begins isn't its
-		"bub/0.6.2":    "bub",
-		"bubble/1.0.0": "bubble",
+		"bub/0.6.2":               "bub",
+		"bubble/1.0.0":            "bubble",
+		"VelaShell Copilot/1.9.1": "velashell",
+		"VELASHELL COPILOT/1.9.1 (Windows NT/10.0; x64)": "velashell",
 	}
 	for ua, want := range cases {
 		if got := usage.AgentOf(ua); got != want {
 			t.Errorf("%q: got %q want %q", ua, got, want)
 		}
+	}
+}
+
+func TestUnknownClientKeepsItsProductName(t *testing.T) {
+	for ua, want := range map[string]string{
+		"Example Desktop Client/2.4 (Windows) SDK/3": "Example Desktop Client",
+		"Example Desktop Client":                     "Example Desktop Client",
+		"VelaShellish Copilot/1.9.1":                 "VelaShellish Copilot",
+		"Example (Windows NT/10.0)":                  "Example",
+	} {
+		if got := usage.AgentOf(ua); got != want {
+			t.Errorf("%q: got %q want %q", ua, got, want)
+		}
+	}
+}
+
+func TestVelaShellCopilotIsARequestClient(t *testing.T) {
+	a, _ := FindIn(ClientsIn(nil), "velashell")
+	if a == nil || a.Name != "VelaShell Copilot" || a.Icon != "terminal" {
+		t.Fatalf("VelaShell Copilot client = %+v", a)
+	}
+	if a.Bin != "" || a.Path != "" || len(a.Fields) != 0 {
+		t.Fatalf("VelaShell Copilot unexpectedly has an agent configuration: %+v", a)
+	}
+	if a, _ := FindIn(All(), "velashell"); a != nil {
+		t.Fatal("VelaShell Copilot became a configurable agent row")
 	}
 }
 

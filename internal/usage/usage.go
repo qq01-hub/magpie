@@ -530,9 +530,17 @@ func IsLibrary(id string) bool { return libraries[strings.ToLower(strings.TrimSp
 // their magpie id; anything else keeps its product name.
 func AgentOf(ua string) string {
 	ua = strings.TrimSpace(ua)
-	name, _, _ := strings.Cut(ua, "/")
-	name, _, _ = strings.Cut(name, " ")
-	l := strings.ToLower(name)
+	name := ua
+	if i := strings.IndexAny(name, "/(,"); i >= 0 {
+		name = strings.TrimSpace(name[:i])
+	}
+	// Known callers keep the leading-word match used by their UAs. An unknown
+	// caller keeps the full product name, so a space in it isn't a version.
+	first := name
+	if i := strings.IndexAny(first, " \t"); i >= 0 {
+		first = first[:i]
+	}
+	l := strings.ToLower(first)
 	// a name first: cursor-local is its own, though Cursor's UA (cursor)
 	// begins it
 	for _, k := range knownAgents() {
