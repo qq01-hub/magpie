@@ -106,3 +106,44 @@ func TestFreeExpiringSpendsLapsingFirstWhenRenewingTogether(t *testing.T) {
 		t.Fatalf("%v, want %v", got, want)
 	}
 }
+
+func TestFreeQuotaTiesBreakByLapsingWithinKnownExpiryHour(t *testing.T) {
+	now := time.Date(2026, 11, 30, 3, 0, 0, 0, time.UTC)
+	at := func(h int) time.Time { return now.Add(time.Duration(h) * time.Hour) }
+	seats := []Seat{
+		{Key: "later-big", Known: true, FreePlan: true, Used: 20, Soon: []time.Time{at(22)}, Lapsing: 90},
+		{Key: "unknown-first", Known: true, FreePlan: true, Lapsing: 0.1},
+		{Key: "same-small", Known: true, FreePlan: true, Used: 10, Soon: []time.Time{at(21).Add(5 * time.Minute)}, Lapsing: 2},
+		{Key: "paid-smart-a", Known: true, Used: 20, Soon: []time.Time{at(30)}, Lapsing: 100, Priced: true, Cost: 0.5},
+		{Key: "same-big", Known: true, FreePlan: true, Used: 40, Lapse: at(21).Add(50 * time.Minute), Lapsing: 60},
+		{Key: "unknown-second", Known: true, FreePlan: true, Lapsing: 88},
+		{Key: "same-middle", Known: true, FreePlan: true, Used: 30, Soon: []time.Time{at(21).Add(30 * time.Minute)}, Lapsing: 20},
+		{Key: "same-equal-first", Known: true, FreePlan: true, Used: 15, Soon: []time.Time{at(21).Add(10 * time.Minute)}, Lapsing: 1},
+		{Key: "paid-smart-b", Known: true, Used: 60, Soon: []time.Time{at(31)}, Priced: true, Cost: 0.2},
+		{Key: "same-equal-second", Known: true, FreePlan: true, Used: 25, Soon: []time.Time{at(21).Add(40 * time.Minute)}, Lapsing: 1},
+		{Key: "spent-free", Known: true, FreePlan: true, Used: 100, Soon: []time.Time{at(21)}, Lapsing: 100},
+	}
+	cases := []struct {
+		name     string
+		strategy Strategy
+		want     []string
+	}{
+		{
+			name:     "expiring keeps expiry and tier order",
+			strategy: FreeExpiring,
+			want:     []string{"same-big", "same-middle", "same-small", "same-equal-first", "same-equal-second", "later-big", "unknown-first", "unknown-second", "paid-smart-a", "paid-smart-b", "spent-free"},
+		},
+		{
+			name:     "free-cheapest keeps its paid price order",
+			strategy: FreeCheapest,
+			want:     []string{"same-big", "same-middle", "same-small", "same-equal-first", "same-equal-second", "later-big", "unknown-first", "unknown-second", "paid-smart-b", "paid-smart-a", "spent-free"},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := keys(seats, Apply(c.strategy, "group/x", seats)); !slices.Equal(got, c.want) {
+				t.Fatalf("%v, want %v", got, c.want)
+			}
+		})
+	}
+}
