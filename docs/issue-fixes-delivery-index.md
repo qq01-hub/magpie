@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 214 条，本轮已回复 14 条
+累计 219 条，本轮已回复 19 条
 
 [前 200 条](https://github.com/qq01-hub/magpie/blob/8410d04a7b582c088f90ec543aa54f57c086ab04/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r7.md) · [累计明细](issue-fixes-delivery-index.json)
 
@@ -20,3 +20,8 @@
 | [#5284](https://github.com/yetone/magpie/issues/5284#issuecomment-7278050653) | 路由组改名后哪些 Agent 会自动跟随，CLI 帮助里写清楚了 | [fix/r7-5284-group-id-help](https://github.com/qq01-hub/magpie/tree/fix/r7-5284-group-id-help) |
 | [#6581](https://github.com/yetone/magpie/issues/6581#issuecomment-7278198969) | 写清路由组上下文上限和压缩阈值的区别，补上 OpenCode 示例 | [fix/r7-6581-context-precedence-docs](https://github.com/qq01-hub/magpie/tree/fix/r7-6581-context-precedence-docs) |
 | [#3733](https://github.com/yetone/magpie/issues/3733#issuecomment-7278203181) | 火山方舟说明补上了两把 Key 共用时的选模和计费规则 | [fix/r7-3733-ark-key-plans](https://github.com/qq01-hub/magpie/tree/fix/r7-3733-ark-key-plans) |
+| [#5951](https://github.com/yetone/magpie/issues/5951#issuecomment-7278444946) | Aside 离线恢复测试在 Windows 上改用能确定 CLI 缺失的测试身份 | [fix/r7-5951-aside-offline-fixture](https://github.com/qq01-hub/magpie/tree/fix/r7-5951-aside-offline-fixture) |
+| [#8246](https://github.com/yetone/magpie/issues/8246#issuecomment-7278448544) | Ollama Cloud 支持原生 Responses，续聊时补回已保存的上下文 | [fix/r7-8246-ollama-cloud-responses](https://github.com/qq01-hub/magpie/tree/fix/r7-8246-ollama-cloud-responses) |
+| [#8168](https://github.com/yetone/magpie/issues/8168#issuecomment-7278452602) | 供应商列表测试改为直接数读取次数，避免后台内存分配干扰结果 | [fix/r7-8168-provider-info-alloc](https://github.com/qq01-hub/magpie/tree/fix/r7-8168-provider-info-alloc) |
+| [#3711](https://github.com/yetone/magpie/issues/3711#issuecomment-7278455743) | 脱敏文档补上可直接写入 Agent 指令的占位符说明 | [fix/r7-3711-masking-agent-guidance](https://github.com/qq01-hub/magpie/tree/fix/r7-3711-masking-agent-guidance) |
+| [#8335](https://github.com/yetone/magpie/issues/8335#issuecomment-7278459725) | 390px 宽的贡献墙上，悬停卡片链接时行高保持稳定 | [fix/r7-8335-contributor-hover](https://github.com/qq01-hub/magpie/tree/fix/r7-8335-contributor-hover) |

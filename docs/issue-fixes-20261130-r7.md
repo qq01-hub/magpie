@@ -1,6 +1,6 @@
 # Magpie · R7 修复小记
 
-目前 R7 已回复 14 条，累计 214 条，本轮计划再做 100 条
+目前 R7 已回复 19 条，累计 219 条，本轮计划再做 100 条
 
 [R6 小记](https://github.com/qq01-hub/magpie/blob/5fe44cbd8b1a915c265b4332d99b30b1c1eca41f/docs/issue-fixes-20261130-r6.md) · [修复分支和累计索引](issue-fixes-delivery-index.md)
 
@@ -20,3 +20,8 @@
 - 路由组改名后哪些 Agent 会自动跟随，CLI 帮助里写清楚了 [#5284](https://github.com/yetone/magpie/issues/5284#issuecomment-7278050653)
 - 写清路由组上下文上限和压缩阈值的区别，补上 OpenCode 示例 [#6581](https://github.com/yetone/magpie/issues/6581#issuecomment-7278198969)
 - 火山方舟说明补上了两把 Key 共用时的选模和计费规则 [#3733](https://github.com/yetone/magpie/issues/3733#issuecomment-7278203181)
+- Aside 离线恢复测试在 Windows 上改用能确定 CLI 缺失的测试身份 [#5951](https://github.com/yetone/magpie/issues/5951#issuecomment-7278444946)
+- Ollama Cloud 支持原生 Responses，续聊时补回已保存的上下文 [#8246](https://github.com/yetone/magpie/issues/8246#issuecomment-7278448544)
+- 供应商列表测试改为直接数读取次数，避免后台内存分配干扰结果 [#8168](https://github.com/yetone/magpie/issues/8168#issuecomment-7278452602)
+- 脱敏文档补上可直接写入 Agent 指令的占位符说明 [#3711](https://github.com/yetone/magpie/issues/3711#issuecomment-7278455743)
+- 390px 宽的贡献墙上，悬停卡片链接时行高保持稳定 [#8335](https://github.com/yetone/magpie/issues/8335#issuecomment-7278459725)

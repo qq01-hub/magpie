@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 300,
-  "completed": 214,
+  "completed": 219,
   "issues": [
     {
       "issue": 7901,
@@ -1713,6 +1713,46 @@
       "branch": "fix/r7-3733-ark-key-plans",
       "head": "757642b2f7fbdcef1b5b5ce1227c966aa40840d8",
       "comment": "https://github.com/yetone/magpie/issues/3733#issuecomment-7278203181",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 5951,
+      "branch": "fix/r7-5951-aside-offline-fixture",
+      "head": "027bb8c6c43ef7989587ec00b7e4c6ccc8c5b8f1",
+      "comment": "https://github.com/yetone/magpie/issues/5951#issuecomment-7278444946",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8246,
+      "branch": "fix/r7-8246-ollama-cloud-responses",
+      "head": "4cfa589b717d89d7c1604b65dbf3e9ab64bf9234",
+      "comment": "https://github.com/yetone/magpie/issues/8246#issuecomment-7278448544",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8168,
+      "branch": "fix/r7-8168-provider-info-alloc",
+      "head": "219fd7d151126cdbda5f7d986f70ad2ae856fa77",
+      "comment": "https://github.com/yetone/magpie/issues/8168#issuecomment-7278452602",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 3711,
+      "branch": "fix/r7-3711-masking-agent-guidance",
+      "head": "fa800ade3c20bde1111aef5762cf4cb5ce5dc3a8",
+      "comment": "https://github.com/yetone/magpie/issues/3711#issuecomment-7278455743",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8335,
+      "branch": "fix/r7-8335-contributor-hover",
+      "head": "c8a32b29b5787fde28ecaa2817d3a375a38f532f",
+      "comment": "https://github.com/yetone/magpie/issues/8335#issuecomment-7278459725",
       "verified": true,
       "round": 7
     }
