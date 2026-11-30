@@ -2086,6 +2086,12 @@ func dshKeepCompat(cur, route *yaml.Node) {
 		c := yamlMapping(m, "compat")
 		for j := 0; j+1 < len(old[id.Value].Content); j += 2 {
 			k, v := old[id.Value].Content[j].Value, old[id.Value].Content[j+1]
+			// A hand-picked thinkingFormat is a value, not one of Magpie's
+			// boolean switches, and it stays even when Magpie now supplies one.
+			if k == "thinkingFormat" && v.Kind == yaml.ScalarNode && v.Value != "" {
+				yamlSetKey(c, k, v)
+				continue
+			}
 			if yamlKey(c, k) == nil || v.Kind == yaml.ScalarNode && v.ShortTag() == "!!bool" && v.Value == "false" {
 				yamlSetKey(c, k, v)
 			}
@@ -2193,8 +2199,9 @@ type dshPiModel struct {
 // normalizes a tool's schema as a strict-mode one, where every property is
 // required, and a tool's optional parameters come back filled (#3055).
 type dshPiCompat struct {
-	ForceAdaptiveThinking bool `yaml:"forceAdaptiveThinking,omitempty"`
-	SupportsStrictMode    bool `yaml:"supportsStrictMode,omitempty"`
+	ForceAdaptiveThinking bool   `yaml:"forceAdaptiveThinking,omitempty"`
+	SupportsStrictMode    bool   `yaml:"supportsStrictMode,omitempty"`
+	ThinkingFormat        string `yaml:"thinkingFormat,omitempty"`
 }
 
 // dshAPIs are the wire protocols of llm-pi-ai's (pi-ai's api names) a route
@@ -2672,6 +2679,11 @@ func dshKindConfig(k dshKind, models []catalog.Model, api, gw string) dshPiRoute
 		// (a routing group by its members, catalog.Model.AsksAdaptively)
 		case api == "anthropic-messages" && (gateway.AsksAdaptively(m.ID) || m.AsksAdaptively):
 			e.Compat = &dshPiCompat{ForceAdaptiveThinking: true}
+		// Alibaba's compatible API expresses thinking off with
+		// enable_thinking false. pi-ai's qwen format sends that switch
+		// instead of assuming reasoning_effort none (#8309).
+		case api == "openai-completions" && alibabaProvider(m.Provider):
+			e.Compat = &dshPiCompat{ThinkingFormat: "qwen"}
 		case api == "openai-responses":
 			// by the api the route stands on (the one the user picked in
 			// dsh's Models page kept), not by its name: a tool of a turn
@@ -2682,6 +2694,16 @@ func dshKindConfig(k dshKind, models []catalog.Model, api, gw string) dshPiRoute
 		r.Models = append(r.Models, e)
 	}
 	return r
+}
+
+// alibabaProvider reports the catalog routes that serve Alibaba's compatible
+// API, whose thinking switch dsh's qwen format sends as enable_thinking.
+func alibabaProvider(providerID string) bool {
+	switch providerID {
+	case "alibaba", "alibaba-cn", "alibaba-token-plan", "alibaba-token-plan-cn":
+		return true
+	}
+	return false
 }
 
 // dshStartOnItsRoute moves a start (agent-default-model) on a model of
