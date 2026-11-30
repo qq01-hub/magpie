@@ -2,10 +2,10 @@
 // data-seg, Settings' data-set). app.js imports this with the first list it
 // draws, so it weighs nothing on the core; a tab with none (a plugin's) keeps
 // its place in line all the same.
-// The sections a page's list is cut into, by tab id: a section none of whose
-// tabs shows has no name (app.js navSubs), as does a list of one section.
+// The sections a page's list is cut into, by tab id, for a page that does not
+// put the kind on its buttons. A section none of whose tabs shows has no name
+// (app.js navSubs), as does a list of one section.
 window.NAV_SUB_GROUPS = {
-  library: { instructions: "Every agent", memory: "Every agent", mcp: "Every agent", skills: "Every agent", hooks: "Every agent", env: "Every agent", subagents: "Every agent", commands: "Every agent", rules: "Every agent", plugins: "One agent", pi: "One agent", rtk: "magpie", bili: "magpie" },
 };
 // a tab's mark in its row: a glyph, or an agent's logo drawn as one, a
 // mask in the row's ink (a colour logo too: the owner, 11-23, a coloured
@@ -24,11 +24,16 @@ window.navSubIc = (v, b) => {
 // the tabs [tab, its place in the strip, its section's name where one starts],
 // in sections in order, each in the strip's order
 window.navSections = (view, items, t) => {
-  const gs = window.NAV_SUB_GROUPS[view], grp = (b) => gs?.[b.dataset.seg], ranks = gs ? [...new Set(Object.values(gs))] : [];
+  const gs = window.NAV_SUB_GROUPS[view], grp = (b) => b.dataset.libGroup || gs?.[b.dataset.seg];
+  const ranks = [...new Set(items.map(grp))];
   const named = new Set(items.map(grp)).size > 1;
   let sect;
   return items.map((b, i) => [b, i]).sort(([a], [b]) => ranks.indexOf(grp(a)) - ranks.indexOf(grp(b)))
-    .map(([b, i]) => [b, i, named && grp(b) !== sect ? t((sect = grp(b)) || "") : ""]);
+    .map(([b, i]) => {
+      const group = grp(b), head = named && group !== sect;
+      if (head) sect = group;
+      return [b, i, head ? b.dataset.libGroupLabel || t(group || "") : ""];
+    });
 };
 // The open page's row folds its list and unfolds it, as a Mac sidebar's
 // disclosure (hkwok06 on X: Settings' list unrolled, and only another page

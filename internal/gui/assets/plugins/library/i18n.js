@@ -2,6 +2,9 @@
 // kernel adds them to i18n.js's (magpie.strings).
 magpie.strings({
   zh: {
+    "Resource types": "资源类型",
+    "Client packages": "客户端包",
+    "Standalone tools": "独立工具",
     "Couldn't read the MCP calls": "未能读取 MCP 调用",
     "1 call in the last 7 days": "近 7 天 1 次调用",
     "{n} calls in the last 7 days": "近 7 天 {n} 次调用",
@@ -1350,6 +1353,9 @@ magpie.strings({
     "new / day": "条/天",
   },
   "zh-TW": {
+    "Resource types": "資源類型",
+    "Client packages": "用戶端套件",
+    "Standalone tools": "獨立工具",
     "Couldn't read the MCP calls": "無法讀取 MCP 呼叫",
     "1 call in the last 7 days": "近 7 天 1 次呼叫",
     "{n} calls in the last 7 days": "近 7 天 {n} 次呼叫",
@@ -2698,6 +2704,9 @@ magpie.strings({
     "new / day": "則/天",
   },
   ja: {
+    "Resource types": "リソースの種類",
+    "Client packages": "クライアントパッケージ",
+    "Standalone tools": "独立ツール",
     "Couldn't read the MCP calls": "MCP 呼び出しを読み込めませんでした",
     "1 call in the last 7 days": "過去 7 日間に 1 回の呼び出し",
     "{n} calls in the last 7 days": "過去 7 日間に {n} 回の呼び出し",
@@ -4046,6 +4055,9 @@ magpie.strings({
     "new / day": "件/日",
   },
   de: {
+    "Resource types": "Ressourcentypen",
+    "Client packages": "Client-Pakete",
+    "Standalone tools": "Eigenständige Tools",
     "Couldn't read the MCP calls": "MCP-Aufrufe konnten nicht gelesen werden",
     "1 call in the last 7 days": "1 Aufruf in den letzten 7 Tagen",
     "{n} calls in the last 7 days": "{n} Aufrufe in den letzten 7 Tagen",
