@@ -17,9 +17,10 @@ const (
 	// (https://api-docs.deepseek.com/quick_start/pricing)
 	PeakDeepSeek Peak = "deepseek"
 	// PeakWeekdays is the same hours on every weekday, holidays too: what
-	// Command Code (https://commandcode.ai/docs/resources/pricing-limits)
-	// and OpenCode Go (https://opencode.ai/docs/go) bill DeepSeek's models
-	// at, neither of which names a holiday
+	// Command Code (https://commandcode.ai/docs/resources/pricing-limits),
+	// OpenCode Go (https://opencode.ai/docs/go) and WorkBuddy China's
+	// deepseek-v4.1-flash (#8317) bill at. WorkBuddy's reported data has
+	// no holiday to tell this rule from PeakDeepSeek's.
 	PeakWeekdays Peak = "weekdays"
 	// PeakOllama is Ollama Cloud's: 12:00 to 18:00 UTC, Monday to Friday
 	// (https://ollama.com/pricing: off-peak outside 12:00 and 18:00 UTC on
