@@ -2801,8 +2801,8 @@ function routingPage(part) {
     for (const r of rs) {
       const key = wayOf(r), g = r.group, f = r.order.find((x) => !x.fallback) || r.order[0];
       const agents = [...new Set([...(out.get(key)?.agents || []), callerName(r)])];
-      out.set(key, g ? { id: key, route: true, pk: "route/group/" + g.id, name: g.name, ref: g.ref || "group/" + g.id, routing: g.routing || "", agents }
-        : { id: key, route: true, pk: "route/" + r.provider, name: f?.name || r.provider, ref: r.model, routing: f?.routing || "", icon: f ? f.icon || f.preset || "generic" : "",
+      out.set(key, g ? { id: key, route: true, pk: "route/group/" + g.id, group: g.id, name: g.name, ref: g.ref || "group/" + g.id, routing: g.routing || "", agents }
+        : { id: key, route: true, pk: "route/" + r.provider, provider: r.provider, name: f?.name || r.provider, ref: r.model, routing: f?.routing || "", icon: f ? f.icon || f.preset || "generic" : "",
           lone: r.order.filter((x) => !x.fallback).length <= 1, agents });
     }
     return out;
@@ -2905,6 +2905,18 @@ function routingPage(part) {
     setText(s.mode, info.lone ? "" : t(modeOf(info.routing || "")[0]));
     s.rules = info.route ? t("Sent by {agents}", { agents: info.agents.join(", ") })
       : info.rules ? t(info.rules === 1 ? "1 rule" : "{n} rules", { n: info.rules }) : "";
+    if (info.route && info.group) {
+      setEntityLink(s.name, "group", info.group, info.name);
+      setEntityLink(s.id);
+    }
+    else if (info.route && info.provider) setEntityLink(s.name, "provider", info.provider, info.name);
+    else if (!info.route) {
+      setEntityLink(s.name, "group", info.id, info.name || info.id);
+      setEntityLink(s.id, "group", info.id, info.name || info.id);
+    } else {
+      setEntityLink(s.name);
+      setEntityLink(s.id);
+    }
     return s;
   }
   // shut marks a heading or a fold open or folded, as the reader sees it
@@ -3019,7 +3031,7 @@ function routingPage(part) {
     const wn = el("div", "wins");
     li.append(el("i", "dot"), b, st, bar, tg, wn);
     li.title = w.id;
-    return { li, wire: path(), st, bi, tg, wn, w, provEl: prov, subEl: sub };
+    return { li, wire: path(), st, bi, tg, wn, w, provEl: prov, name, subEl: sub };
   }
   // keyLed: a key's row is headed by its provider's name, the key's
   // after it, muted: a key's name is often only its masked secret
@@ -3185,6 +3197,10 @@ function routingPage(part) {
       const row = rows.get(id), folded = foldOf.has(id), led = keyLed(row.w, folded);
       setText(row.provEl, led ? row.w.name || row.w.provider : "");
       setText(row.subEl, rowSub(row.w, !led && provsOf.get(whoOnly(row.w))?.size > 1, folded));
+      if (led) setEntityLink(row.provEl, "provider", row.w.provider, row.w.name || row.w.provider);
+      else setEntityLink(row.provEl);
+      if (row.w.kind === "provider") setEntityLink(row.name, "provider", row.w.provider, row.w.name || row.w.provider);
+      else setEntityLink(row.name);
       row.li.classList.toggle("keyled", led);
     }
     // how many each group in the group routes to, which folds it when LONG
@@ -3291,6 +3307,8 @@ function routingPage(part) {
       + (none ? (r.done ? "" : " · " + waitWord(r)) : " · " + t(on === 1 ? "one on" : "{n} on", { n: on }))
       + (many > 1 ? " · " + t("{n} agents at once", { n: many }) : "");
     if (what.childElementCount !== 2 || what.firstChild.textContent !== name || what.lastChild.textContent !== tail) what.replaceChildren(el("b", "", name), el("span", "", tail));
+    if (g) setEntityLink(what.firstChild, "group", g.id, name);
+    else setEntityLink(what.firstChild, "provider", f?.provider || r.provider, name);
     // keys that read their own windows are weighed as accounts are
     setText(mode, none ? noneWhy(r) : lone ? t(LONE) : g && routing === "order" ? t(GROUP_ORDER) : g && routing === "weight" ? t(GROUP_WEIGHT) : t(!routing && f?.kind === "key" && !r.order.some((x) => x.known) && !g ? KEYS_SMART : m[1]));
     holdMode(r);
@@ -3334,6 +3352,82 @@ function routingPage(part) {
       if (e.title !== title) e.title = title;
     } else for (const a of ["data-go", "tabindex", "role", "title"]) e.removeAttribute(a);
   }
+  const currentProviders = () => providers?.providers
+    || (typeof providersEarly !== "undefined" ? providersEarly?.got?.providers : null)
+    || [];
+  const groupTarget = (id) => (groups?.groups || []).find((g) => g.id === id || g.ref === id || "group/" + g.id === id);
+  const providerTarget = (id) => currentProviders().find((p) => p.id === id);
+  // setEntityLink makes a name a way to its own settings. A group or provider
+  // no longer in the current lists keeps its name as plain text rather than
+  // offering a link to a page where it no longer is.
+  function setEntityLink(e, kind, id, name) {
+    const target = kind === "group" ? groupTarget(id) : kind === "provider" ? providerTarget(id) : null;
+    if (!target) {
+      e.classList.remove("rt-entity-link");
+      for (const a of ["role", "tabindex", "title", "aria-label", "data-group-id", "data-provider-id"]) e.removeAttribute(a);
+      e.onclick = null;
+      e.onkeydown = null;
+      return;
+    }
+    const label = name || (kind === "group" ? target.name || target.id : target.name || target.id);
+    const title = t(kind === "group" ? "Open routing group {name}" : "Open provider {name}", { name: label });
+    e.classList.add("rt-entity-link");
+    e.setAttribute("role", "link");
+    e.tabIndex = 0;
+    e.title = title;
+    e.setAttribute("aria-label", title);
+    if (kind === "group") {
+      e.dataset.groupId = target.id;
+      delete e.dataset.providerId;
+    } else {
+      e.dataset.providerId = target.id;
+      delete e.dataset.groupId;
+    }
+    e.onclick = (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (kind === "group") goRouting(ev, "group:" + target.id);
+      else goProvider(ev, target.id);
+    };
+    e.onkeydown = (ev) => {
+      if (ev.key !== "Enter" && ev.key !== " ") return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (kind === "group") goRouting(ev, "group:" + target.id);
+      else goProvider(ev, target.id);
+    };
+  }
+  const nextFrame = () => new Promise((done) => requestAnimationFrame(done));
+  function markProviderEditor(id) {
+    let marked = null;
+    const mark = () => {
+      const ed = document.querySelector(`#modal:not([hidden]) .editor[data-provider="${CSS.escape(id)}"]`);
+      if (!ed || ed === marked) return;
+      marked = ed;
+      ed.classList.remove("rt-found");
+      void ed.offsetWidth;
+      ed.classList.add("rt-found");
+    };
+    mark();
+    const modal = document.querySelector("#modal");
+    if (!modal) return;
+    const seen = new MutationObserver(mark);
+    seen.observe(modal, { childList: true, subtree: true });
+    setTimeout(() => seen.disconnect(), 2500);
+  }
+  async function goProvider(e, id) {
+    if (!providerTarget(id)) return;
+    const asked = window.scrollOnPurpose?.(e);
+    if ((await openProvider(id)) === false) return;
+    let ed = null;
+    for (let i = 0; i < 120 && !ed; i++) {
+      ed = document.querySelector(`#modal:not([hidden]) .editor[data-provider="${CSS.escape(id)}"]`);
+      if (!ed) await nextFrame();
+    }
+    if (!ed) return;
+    if (asked) ed.scrollIntoView({ block: "center", behavior: "smooth" });
+    markProviderEditor(id);
+  }
   async function goRouting(e, go) {
     const i = go.indexOf(":"), kind = go.slice(0, i), id = CSS.escape(go.slice(i + 1));
     const row = kind === "group" ? gList.querySelector(`.rt-group[data-id="${id}"]`) : pList.querySelector(`.rt-pool[data-provider="${id}"]`);
@@ -3347,7 +3441,7 @@ function routingPage(part) {
     const asked = window.scrollOnPurpose?.(e), opens = home.hidden;
     if (opens && !(await window.show(home.id.slice("view-".length)))) return;
     // from Routing: its toolbar leads back to the request (gBack)
-    if (opens && home === gView() && e.target.closest?.("#view-routing")) openedFrom(e.target.closest(".rt-go"));
+    if (opens && home === gView() && e.target.closest?.("#view-routing")) openedFrom(e.target.closest(".rt-go, .rt-entity-link[data-group-id]"));
     if (asked) {
       readerScrolls(1000);
       row.scrollIntoView({ block: "center", behavior: opens || still() ? "auto" : "smooth" });
@@ -4873,6 +4967,11 @@ function routingPage(part) {
     if (!x) {
       const row = x = { sig, b: reqRow(r, said, how, tr, ag, meta, metrics, title) };
       row.b.onclick = () => pick(row.r); // the request as it is when clicked
+      row.b.onkeydown = (e) => {
+        if (e.target !== row.b || (e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault();
+        row.b.click();
+      };
       reqRows.set(r.id, x);
       rowsMoved = true;
     } else if (x.sig !== sig) {
@@ -5189,12 +5288,16 @@ function routingPage(part) {
     return served ? `${said}\n${served}` : said;
   }
   function reqRow(r, said, how, tr, ag, meta, metrics, title) {
-    const b = el("button", "rt-req " + how);
+    const b = el("div", "rt-req " + how);
+    b.tabIndex = 0;
+    b.setAttribute("role", "button");
     const when = el("span", "at", rowClock(r.time));
     const asked = el("span", "asked");
     const sw = el("i", "ag");
     sw.style.setProperty("--agent", hueOf(srcOf(r)));
-    asked.append(sw, icon(ag?.icon || "generic"), el("span", "m", r.model));
+    const modelEl = el("span", "m", r.model), askedGroup = r.group ? groupTarget(r.group.id) : groupTarget(r.model);
+    if (askedGroup) setEntityLink(modelEl, "group", askedGroup.id, askedGroup.name);
+    asked.append(sw, icon(ag?.icon || "generic"), modelEl);
     const tags = rowTags(r);
     if (tags.length) { asked.classList.add("kinded"); asked.append(...tags); }
     // the reasoning the model was sent at — the turn's pick, or the
@@ -5210,12 +5313,19 @@ function routingPage(part) {
     // who answered, then its model: short of room the account gives way
     // first, so the model that answered stays readable (#1926,
     // hibaliqya-yonma: "ZCode …" was all the row had left of it)
+    const by = tr && tried(r, tr);
     const sd = el("span", "said"), cut = how === "ok" || how === "moved" ? said.lastIndexOf(" · ") : -1;
-    if (cut > 0) sd.classList.add("split"), sd.append(el("span", "who", said.slice(0, cut)), el("span", "mdl", said.slice(cut)));
-    else sd.textContent = said;
+    if (cut > 0) {
+      sd.classList.add("split");
+      const whoEl = el("span", "who", said.slice(0, cut));
+      if (by) setEntityLink(whoEl, "provider", by.provider, by.name || by.provider);
+      sd.append(whoEl, el("span", "mdl", said.slice(cut)));
+    } else {
+      sd.textContent = said;
+      if (by && (how === "ok" || how === "moved" || how === "wait")) setEntityLink(sd, "provider", by.provider, by.name || by.provider);
+    }
     // the logo of who answered before its name, as the request's story
     // has it (Jiabubu on Discord)
-    const by = tr && tried(r, tr);
     to.append(el("i"), ...(by ? [icon(logoOf(by))] : []), sd);
     if (tr?.effort) {
       const ef = el("span", "ef" + (tr.picked ? " picked" : ""));
@@ -5570,7 +5680,9 @@ function routingPage(part) {
         let h = provHeads.get(prov)?.key === key ? provHeads.get(prov).h : null;
         if (!h) {
           h = el("div", "rt-prov");
-          h.append(icon(ic), el("b", "", nm));
+          const b = el("b", "", nm);
+          setEntityLink(b, "provider", prov, nm);
+          h.append(icon(ic), b);
           if (mode !== null) {
             const s = el("span", "", mode);
             goTo(s, "pool:" + prov, nm);
@@ -5578,6 +5690,7 @@ function routingPage(part) {
           }
           provHeads.set(prov, { key, h });
         }
+        setEntityLink(h.querySelector("b"), "provider", prov, nm);
         put(h, true);
       }
       // a provider's keys, FOLD_AT or more, under one row that sums them

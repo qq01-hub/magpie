@@ -383,6 +383,7 @@ body.side-nav #view-groups:not(.rt-gfrom) .rt-gback { display: none; }
 .rt-reqs > * { flex: none; }
 .rt-req { display: grid; grid-template-columns: var(--rt-cols, var(--rt-tpl)); align-items: center; column-gap: 12px; padding: 6px 8px; font: inherit; font-size: 12px; text-align: left; color: var(--fg-2); background: none; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
 .rt-req:hover { background: var(--card-2); }
+.rt-req:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: -1px; }
 /* a long list draws only the rows near its sight, between gaps as tall as
    the rest; a probe is a row unlike any drawn, there for the columns'
    widths only (#2524) */
@@ -541,6 +542,11 @@ button.rt-session { cursor: pointer; }
 .rt-prov { display: flex; align-items: center; gap: 7px; padding: 8px 12px 4px; font-size: 12px; }
 .rt-prov .ic, .rt-prov .ic img, .rt-prov .ic svg { width: 14px; height: 14px; }
 .rt-prov > span:last-child { margin-left: auto; font-size: 10.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; }
+/* a routing group or provider named where it can be opened: a dashed
+   underline at rest, solid under the pointer or the keyboard */
+.rt-entity-link { cursor: pointer; text-decoration-line: underline; text-decoration-style: dashed; text-decoration-thickness: 1px; text-underline-offset: .16em; text-decoration-color: color-mix(in srgb, currentColor 55%, transparent); }
+.rt-entity-link:hover, .rt-entity-link:focus-visible { color: var(--fg); text-decoration-style: solid; text-decoration-color: currentColor; }
+.rt-entity-link:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; border-radius: 2px; }
 /* a provider's heading and rows, one box (.rt-pgrp); one to a line, a
    line between providers; in columns a gap instead, a line standing over
    a column's top */
