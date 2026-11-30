@@ -1,9 +1,5 @@
 # Magpie 修复索引
 
-目前已经提交并回复 175 条，这一轮新增 25 条，剩下的还在继续做
-
-[前 150 条的记录](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r4/docs/issue-fixes-delivery-index.md) · [这一轮的改动和验证](issue-fixes-20261129-r5.md)
-
 | Issue 与回复 | 改了什么 | 我的分支 | 提交 |
 | --- | --- | --- | --- |
 | [#7834](https://github.com/yetone/magpie/issues/7834#issuecomment-7251132459) | Z-Image 改走达摩院原生绘图接口 | [fix/r5-7834-z-image-dashscope](https://github.com/qq01-hub/magpie/tree/fix/r5-7834-z-image-dashscope) | `1235f7ca9f61f6ea159853a48b45b7a699649e93` |
