@@ -117,8 +117,8 @@ func TestBorrowRemoteLibrary(t *testing.T) {
 	if l.active() != setID("office", "default") && l.active() != sid {
 		t.Fatalf("active %q", l.active())
 	}
-	if setText(l.textPath(sid)) != "Reply in the user's language." {
-		t.Fatalf("text %q", setText(l.textPath(sid)))
+	if l.setText(l.textPath(sid)) != "Reply in the user's language." {
+		t.Fatalf("text %q", l.setText(l.textPath(sid)))
 	}
 
 	// a borrowed set is not passed on by Shared

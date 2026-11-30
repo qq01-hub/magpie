@@ -168,7 +168,7 @@ func Shared() (*Bundle, error) {
 		if strings.HasPrefix(s.ID, borrowedPrefix) {
 			continue
 		}
-		if text := setText(l.textPath(s.ID)); text != "" {
+		if text := l.setText(l.textPath(s.ID)); text != "" {
 			b.Texts[s.ID] = text
 		}
 	}
@@ -323,7 +323,7 @@ func (l *Library) dropBorrowed(id string, b *Bundle) {
 		if haveSet[sid] {
 			continue
 		}
-		if l.hasSet(sid) && sum(l.setName(sid), setText(l.textPath(sid))) == got.Sets[sid] {
+		if l.hasSet(sid) && sum(l.setName(sid), l.setText(l.textPath(sid))) == got.Sets[sid] {
 			if sid == l.active() {
 				l.Instructions.Active = ""
 			}
@@ -480,7 +480,7 @@ func Borrow(id, name string, b *Bundle) (*BorrowResult, error) {
 				// taken before and taken out by the user since: not again
 				out.Kept = append(out.Kept, "set:"+sid)
 				continue
-			case cur != nil && (got.Sets[sid] == "" || sum(cur.Name, setText(l.textPath(sid))) != got.Sets[sid]):
+			case cur != nil && (got.Sets[sid] == "" || sum(cur.Name, l.setText(l.textPath(sid))) != got.Sets[sid]):
 				delete(got.Sets, sid)
 				out.Kept = append(out.Kept, "set:"+sid)
 				continue
@@ -508,7 +508,7 @@ func Borrow(id, name string, b *Bundle) (*BorrowResult, error) {
 			got.Sets[sid] = sum(label, text)
 		}
 		// the agents read nothing yet: the first set taken is what they read
-		if first != "" && setText(l.sharedPath()) == "" {
+		if first != "" && l.setText(l.sharedPath()) == "" {
 			l.Instructions.Active = first
 			if len(l.Instructions.Agents) == 0 {
 				to := orNone(b.Instructions.Agents)
