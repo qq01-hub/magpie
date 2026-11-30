@@ -1,6 +1,6 @@
 # Magpie · R7 修复小记
 
-目前 R7 已回复 33 条，累计 233 条，本轮计划再做 100 条
+目前 R7 已回复 37 条，累计 237 条，本轮计划再做 100 条
 
 [R6 小记](https://github.com/qq01-hub/magpie/blob/5fe44cbd8b1a915c265b4332d99b30b1c1eca41f/docs/issue-fixes-20261130-r6.md) · [修复分支和累计索引](issue-fixes-delivery-index.md)
 
@@ -39,3 +39,7 @@
 - RTK 升级后直接显示已校验的版本，避免额外查询超时后显示为空 [#8325](https://github.com/yetone/magpie/issues/8325#issuecomment-7279800003)
 - Grok Build 会话可从 updates.jsonl 阅读、搜索和导出 Markdown [#6228](https://github.com/yetone/magpie/issues/6228#issuecomment-7279805136)
 - Sessions 展示前几天留下的未完成任务，可回到原会话 [#7433](https://github.com/yetone/magpie/issues/7433#issuecomment-7279830180)
+- Windows 更新测试使用有效的程序文件，能实际走到重启失败和回滚 [#6059](https://github.com/yetone/magpie/issues/6059#issuecomment-7280477848)
+- 繁中路由页的登录测试会等供应商页面打开后再核对账号 [#8348](https://github.com/yetone/magpie/issues/8348#issuecomment-7280482593)
+- Web 后台测试直接使用子进程监听的端口，避免误连其他服务 [#8329](https://github.com/yetone/magpie/issues/8329#issuecomment-7280487130)
+- 只统计提示词大小时减少字符串解码和内存分配 [#8332](https://github.com/yetone/magpie/issues/8332#issuecomment-7280492552)

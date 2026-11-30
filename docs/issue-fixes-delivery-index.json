@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 300,
-  "completed": 233,
+  "completed": 237,
   "issues": [
     {
       "issue": 7901,
@@ -1865,6 +1865,38 @@
       "branch": "fix/r7-7433-unfinished-tasks-carryover",
       "head": "a72077cafaed62ab6dc0afae55d3effdcbd72841",
       "comment": "https://github.com/yetone/magpie/issues/7433#issuecomment-7279830180",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 6059,
+      "branch": "fix/r7-6059-update-fixture",
+      "head": "160c44925d706ae005ea3ec93d694de856228eef",
+      "comment": "https://github.com/yetone/magpie/issues/6059#issuecomment-7280477848",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8348,
+      "branch": "fix/r7-8348-routing-provider-view-ready",
+      "head": "36cf30a0b0a4a0797b9d79ed9c6c5dd51adba4cf",
+      "comment": "https://github.com/yetone/magpie/issues/8348#issuecomment-7280482593",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8329,
+      "branch": "fix/r7-8329-web-memory-port",
+      "head": "307a5be7e6966e8af1e2d498268e03966b82a15d",
+      "comment": "https://github.com/yetone/magpie/issues/8329#issuecomment-7280487130",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8332,
+      "branch": "fix/r7-8332-promptof-allocations",
+      "head": "c9cc65d10087294933d0a0ebad99f01f1071ac71",
+      "comment": "https://github.com/yetone/magpie/issues/8332#issuecomment-7280492552",
       "verified": true,
       "round": 7
     }

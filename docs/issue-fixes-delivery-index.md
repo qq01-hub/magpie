@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 233 条，本轮已回复 33 条
+累计 237 条，本轮已回复 37 条
 
 [前 200 条](https://github.com/qq01-hub/magpie/blob/8410d04a7b582c088f90ec543aa54f57c086ab04/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r7.md) · [累计明细](issue-fixes-delivery-index.json)
 
@@ -39,3 +39,7 @@
 | [#8325](https://github.com/yetone/magpie/issues/8325#issuecomment-7279800003) | RTK 升级后直接显示已校验的版本，避免额外查询超时后显示为空 | [fix/r7-8325-rtk-upgrade-timeout](https://github.com/qq01-hub/magpie/tree/fix/r7-8325-rtk-upgrade-timeout) |
 | [#6228](https://github.com/yetone/magpie/issues/6228#issuecomment-7279805136) | Grok Build 会话可从 updates.jsonl 阅读、搜索和导出 Markdown | [fix/r7-6228-grok-transcript](https://github.com/qq01-hub/magpie/tree/fix/r7-6228-grok-transcript) |
 | [#7433](https://github.com/yetone/magpie/issues/7433#issuecomment-7279830180) | Sessions 展示前几天留下的未完成任务，可回到原会话 | [fix/r7-7433-unfinished-tasks-carryover](https://github.com/qq01-hub/magpie/tree/fix/r7-7433-unfinished-tasks-carryover) |
+| [#6059](https://github.com/yetone/magpie/issues/6059#issuecomment-7280477848) | Windows 更新测试使用有效的程序文件，能实际走到重启失败和回滚 | [fix/r7-6059-update-fixture](https://github.com/qq01-hub/magpie/tree/fix/r7-6059-update-fixture) |
+| [#8348](https://github.com/yetone/magpie/issues/8348#issuecomment-7280482593) | 繁中路由页的登录测试会等供应商页面打开后再核对账号 | [fix/r7-8348-routing-provider-view-ready](https://github.com/qq01-hub/magpie/tree/fix/r7-8348-routing-provider-view-ready) |
+| [#8329](https://github.com/yetone/magpie/issues/8329#issuecomment-7280487130) | Web 后台测试直接使用子进程监听的端口，避免误连其他服务 | [fix/r7-8329-web-memory-port](https://github.com/qq01-hub/magpie/tree/fix/r7-8329-web-memory-port) |
+| [#8332](https://github.com/yetone/magpie/issues/8332#issuecomment-7280492552) | 只统计提示词大小时减少字符串解码和内存分配 | [fix/r7-8332-promptof-allocations](https://github.com/qq01-hub/magpie/tree/fix/r7-8332-promptof-allocations) |
