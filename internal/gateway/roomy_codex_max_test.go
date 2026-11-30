@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -8,6 +9,58 @@ import (
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/provider"
 )
+
+// ChatGPT API lists the API model's own maximum, while a relay's Codex
+// entry does too. Both take a request above the 500K window that Codex
+// uses by default, up to 872K. A plain MaxContext is still another
+// provider's long context tier and stays at its window.
+func TestRoomInUsesCodexMaximum(t *testing.T) {
+	const model = "gpt-6.2-sol"
+	entry := func(id string, codex bool) provider.Entry {
+		e := provider.Entry{
+			ID: id + "/" + model, Model: model,
+			Provider: &provider.Provider{ID: id},
+			Context:  500000, MaxContext: 872000,
+		}
+		if codex {
+			e.Codex = json.RawMessage(`{"slug":"` + model + `"}`)
+		}
+		return e
+	}
+	served := func() []provider.Entry {
+		return []provider.Entry{
+			entry("codex", true),
+			entry(provider.ChatGPTAPIID, false),
+			entry("relay", true),
+			entry("other", false),
+		}
+	}
+	codex := provider.Provider{ID: "codex", Account: &provider.Account{Agent: "codex"}}
+	api := provider.Provider{ID: provider.ChatGPTAPIID, Account: &provider.Account{Agent: provider.ChatGPTAPIID}}
+	relay := provider.Provider{ID: "relay"}
+	other := provider.Provider{ID: "other"}
+	for _, tt := range []struct {
+		name string
+		p    provider.Provider
+		want int
+	}{
+		{"Codex", codex, 872000},
+		{"ChatGPT API", api, 872000},
+		{"relay's Codex entry", relay, 872000},
+		{"another provider's long tier", other, 500000},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := roomIn(served, tt.p, model); got != tt.want {
+				t.Fatalf("roomIn = %d, want %d", got, tt.want)
+			}
+		})
+	}
+
+	api.Contexts = map[string]int{model: 500000}
+	if got := roomIn(served, api, model); got != 500000 {
+		t.Fatalf("ChatGPT API's user-set window: roomIn = %d, want 500000", got)
+	}
+}
 
 // A ChatGPT account is weighed by the most its Codex list says the model
 // takes, max_context_window, not by the window Codex holds a conversation

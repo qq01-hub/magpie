@@ -2535,21 +2535,24 @@ func windowIn(served func() []provider.Entry, p provider.Provider, model string)
 
 // roomIn is the most tokens a provider's model takes before it refuses a
 // request as too long, which roomy and holds weigh a request by:
-// windowIn's, and for a ChatGPT account the max_context_window its list
+// windowIn's, and for a Codex-shaped model the max_context_window its list
 // gives above that (Entry.MaxContext), unless the user set a window for
-// the model themselves. Codex holds a conversation to context_window
-// (gpt-6.2-sol's 500K) unless its model_context_window is raised, up to
-// max_context_window (872K; codex-rs models-manager's
+// the model themselves. A Codex account holds a conversation to
+// context_window (gpt-6.2-sol's 500K) unless its model_context_window is
+// raised, up to max_context_window (872K; codex-rs models-manager's
 // with_config_overrides), and the backend takes a request that long
 // (kdajenks on X: a Pro and a Plus account were passed over for a
 // request past 500K, "longer than its 500K window", which either takes).
-// Every other provider's is windowIn's: a Copilot model's MaxContext is
-// a long tier priced above its window.
+// The ChatGPT API's same list describes the API model's most, and a relay
+// entry in Codex's shape describes the Codex it fronts. Every other
+// provider's is windowIn's: a Copilot model's MaxContext is a long tier
+// priced above its window.
 func roomIn(served func() []provider.Entry, p provider.Provider, model string) int {
 	w := windowIn(served, p, model)
-	if p.Account == nil || p.Account.Agent != "codex" || p.Contexts[model] > 0 {
+	if p.Contexts[model] > 0 {
 		return w
 	}
+	codexAccount := p.Account != nil && p.Account.Agent == "codex"
 	cat := served()
 	for i := range cat {
 		e := &cat[i]
@@ -2557,7 +2560,10 @@ func roomIn(served func() []provider.Entry, p provider.Provider, model string) i
 			if e.WindowSet {
 				return w
 			}
-			return max(w, e.MaxContext)
+			if codexAccount || p.ID == provider.ChatGPTAPIID || len(e.Codex) > 0 {
+				return max(w, e.MaxContext)
+			}
+			return w
 		}
 	}
 	return w
