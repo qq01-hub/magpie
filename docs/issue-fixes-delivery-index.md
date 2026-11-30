@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 212 条，本轮已回复 12 条
+累计 214 条，本轮已回复 14 条
 
 [前 200 条](https://github.com/qq01-hub/magpie/blob/8410d04a7b582c088f90ec543aa54f57c086ab04/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r7.md) · [累计明细](issue-fixes-delivery-index.json)
 
@@ -18,3 +18,5 @@
 | [#8334](https://github.com/yetone/magpie/issues/8334#issuecomment-7277987420) | BoCloud 可用 API Key 添加，并读取账号可用的聊天模型 | [fix/r7-8334-bocloud-preset](https://github.com/qq01-hub/magpie/tree/fix/r7-8334-bocloud-preset) |
 | [#6173](https://github.com/yetone/magpie/issues/6173#issuecomment-7278046808) | 浏览器请求不再被算成名叫 Mozilla 的 Agent，旧 Context 卡片也会合并 | [fix/r7-6173-browser-agent](https://github.com/qq01-hub/magpie/tree/fix/r7-6173-browser-agent) |
 | [#5284](https://github.com/yetone/magpie/issues/5284#issuecomment-7278050653) | 路由组改名后哪些 Agent 会自动跟随，CLI 帮助里写清楚了 | [fix/r7-5284-group-id-help](https://github.com/qq01-hub/magpie/tree/fix/r7-5284-group-id-help) |
+| [#6581](https://github.com/yetone/magpie/issues/6581#issuecomment-7278198969) | 写清路由组上下文上限和压缩阈值的区别，补上 OpenCode 示例 | [fix/r7-6581-context-precedence-docs](https://github.com/qq01-hub/magpie/tree/fix/r7-6581-context-precedence-docs) |
+| [#3733](https://github.com/yetone/magpie/issues/3733#issuecomment-7278203181) | 火山方舟说明补上了两把 Key 共用时的选模和计费规则 | [fix/r7-3733-ark-key-plans](https://github.com/qq01-hub/magpie/tree/fix/r7-3733-ark-key-plans) |

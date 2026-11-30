@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 300,
-  "completed": 212,
+  "completed": 214,
   "issues": [
     {
       "issue": 7901,
@@ -1697,6 +1697,22 @@
       "branch": "fix/r7-5284-group-id-help",
       "head": "3e270b8a6463f8903cc3515c870b47268fe5a277",
       "comment": "https://github.com/yetone/magpie/issues/5284#issuecomment-7278050653",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 6581,
+      "branch": "fix/r7-6581-context-precedence-docs",
+      "head": "475b26a50457643aef739eb70f533029a4b90ca1",
+      "comment": "https://github.com/yetone/magpie/issues/6581#issuecomment-7278198969",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 3733,
+      "branch": "fix/r7-3733-ark-key-plans",
+      "head": "757642b2f7fbdcef1b5b5ce1227c966aa40840d8",
+      "comment": "https://github.com/yetone/magpie/issues/3733#issuecomment-7278203181",
       "verified": true,
       "round": 7
     }

@@ -1,6 +1,6 @@
 # Magpie · R7 修复小记
 
-目前 R7 已回复 12 条，累计 212 条，本轮计划再做 100 条
+目前 R7 已回复 14 条，累计 214 条，本轮计划再做 100 条
 
 [R6 小记](https://github.com/qq01-hub/magpie/blob/5fe44cbd8b1a915c265b4332d99b30b1c1eca41f/docs/issue-fixes-20261130-r6.md) · [修复分支和累计索引](issue-fixes-delivery-index.md)
 
@@ -18,3 +18,5 @@
 - BoCloud 可用 API Key 添加，并读取账号可用的聊天模型 [#8334](https://github.com/yetone/magpie/issues/8334#issuecomment-7277987420)
 - 浏览器请求不再被算成名叫 Mozilla 的 Agent，旧 Context 卡片也会合并 [#6173](https://github.com/yetone/magpie/issues/6173#issuecomment-7278046808)
 - 路由组改名后哪些 Agent 会自动跟随，CLI 帮助里写清楚了 [#5284](https://github.com/yetone/magpie/issues/5284#issuecomment-7278050653)
+- 写清路由组上下文上限和压缩阈值的区别，补上 OpenCode 示例 [#6581](https://github.com/yetone/magpie/issues/6581#issuecomment-7278198969)
+- 火山方舟说明补上了两把 Key 共用时的选模和计费规则 [#3733](https://github.com/yetone/magpie/issues/3733#issuecomment-7278203181)
