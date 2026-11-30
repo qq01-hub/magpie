@@ -3805,6 +3805,12 @@ Stable, in *Settings → About → Update channel* or with
 the one in use). It is saved as `"updateChannel": "daily"` or `"stable"`
 in settings.json, and the app and `magpie update` both follow it.
 
+To check another channel once without changing that saved choice, run
+`magpie update check --channel daily` (or `stable`, or `every`). It asks
+for that channel's release and reports the version it offers. It saves no
+setting, downloads no file and installs no update. Without `--channel`,
+`magpie update check` follows the saved channel as before.
+
 Daily is one version a day. Each day at 20:00 UTC it becomes the newest
 release out by then whose Test run on `main` passed (the run on the
 release's own commit) and that has all of its 17 files; a day with no
