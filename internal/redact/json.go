@@ -570,19 +570,20 @@ func typeOf(data []byte) string {
 }
 
 // RestoreJSON puts the values back in a response body.
-func RestoreJSON(body []byte) []byte { return restoreJSON(body, nil) }
+func RestoreJSON(body []byte) []byte { return restoreJSON(body, nil, nil) }
 
-// restoreJSON is RestoreJSON, counting in put as restore does.
-func restoreJSON(body []byte, put map[string]int) []byte {
-	if !heldIn(body) && !hasShapes(body) {
+// restoreJSON is RestoreJSON, counting in put and unresolved as restore
+// does.
+func restoreJSON(body []byte, put map[string]int, unresolved *int) []byte {
+	if !heldIn(body) && !hasShapes(body) && unresolved == nil {
 		return body
 	}
 	typ := typeOf(body)
 	out, ok := walk(body, func(path, key, s string) string {
-		return restore(s, asJSON(key, typ), put)
+		return restore(s, asJSON(key, typ), put, unresolved)
 	})
 	if !ok {
-		return []byte(restore(string(body), false, put))
+		return []byte(restore(string(body), false, put, unresolved))
 	}
 	return out
 }
