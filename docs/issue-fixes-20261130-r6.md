@@ -2,7 +2,7 @@
 
 这一轮从上游 `53b3624ebb40f9ee90996f020a6c5a3e2622ce41` 开始，之前的交付在 [R5 记录](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r5/docs/issue-fixes-20261129-r5.md) 和 [前 175 条的索引](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r5/docs/issue-fixes-delivery-index.md)
 
-目前 R6 已回复 0 条
+目前 R6 已回复 5 条，累计 180 条，原帖回复和分支见[交付索引](issue-fixes-delivery-index.md)
 
 ### #8242 同一小时到期的免费额度先用哪份
 
@@ -35,3 +35,11 @@ WorkBuddy、WorkBuddy AI 和 CodeBuddy 处理追加会话时从同一份 `models
 18 个相关测试通过，在 Windows 人工固定文件时间复现旧行为，整合前还独立把 4 项含追加与恢复的回归跑了两次，Windows、Linux 和 macOS 的 vet 通过，Linux 测试可交叉编译，Windows 的 `internal/sessions` 整包仍有 5 个失败，提交说明列出了名称
 
 [原帖](https://github.com/yetone/magpie/issues/8273) · [修复分支](https://github.com/qq01-hub/magpie/tree/fix/r6-8273-models-read) · [验证记录](https://github.com/qq01-hub/magpie/commit/b2add8e738ef6f95aa86060209b1e2e31a5773f0)
+
+### #8210 临时查询其他更新频道
+
+`magpie update check --channel every` 会显示该频道提供的版本和本机版本，查询不会写入保存的频道、下载或安装，原有的不带参数查询仍使用保存的频道
+
+用本地发布源核对了 stable、daily 和 every，CLI 更新相关测试连跑 3 次，帮助、混合参数和设置文件逐字节比对通过，Windows 与 Linux 构建通过，完整 CLI 包在 Agent 字段测试超时，完整更新包有 2 项 Windows 打包测试失败
+
+[原帖](https://github.com/yetone/magpie/issues/8210) · [修复分支](https://github.com/qq01-hub/magpie/tree/fix/r6-8210-update-check-channel) · [验证记录](https://github.com/qq01-hub/magpie/commit/7a54a01a984b87942aa1c90329ccdc8c80c766e1)
