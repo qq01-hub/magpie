@@ -88,8 +88,16 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           assert.equal(await b.textContent(), again);
           const box = await b.boundingBox();
           assert.ok(box && box.x >= 0 && box.x + box.width <= width, `the button is on the screen at ${width}px: ${JSON.stringify(box)}`);
+          // a busy host can keep this navigation past the click timeout:
+          // hold the reported case here so the wait is tested deterministically
+          if (lang === "zh-TW" && width === 1100) {
+            await page.evaluate(() => {
+              const show = window.show;
+              window.show = (...args) => new Promise((resolve) => setTimeout(resolve, 5500)).then(() => show(...args));
+            });
+          }
           await b.click();
-          await page.locator("#view-providers").waitFor({ state: "visible" });
+          await page.locator("#view-providers").waitFor({ state: "visible", timeout: 15000 });
           for (let i = 0; i < 50 && !signins.length; i++) await page.waitForTimeout(100);
           // the account the card is of (a page served remotely signs Codex
           // in by its device code, as the editor's button does)
