@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 185 条，本轮已回复 10 条
+累计 190 条，本轮已回复 15 条
 
 [前 175 条](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r5/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r6.md) · [累计明细](issue-fixes-delivery-index.json)
 
@@ -16,3 +16,8 @@
 | [#8264](https://github.com/yetone/magpie/issues/8264#issuecomment-7270646837) | 打开长会话即可看到最初任务与最新回复 | [fix/r6-8264-session-fold](https://github.com/qq01-hub/magpie/tree/fix/r6-8264-session-fold) |
 | [#8284](https://github.com/yetone/magpie/issues/8284#issuecomment-7270648426) | 从路由页的组名和供应商名直达对应设置 | [fix/r6-8284-routing-links](https://github.com/qq01-hub/magpie/tree/fix/r6-8284-routing-links) |
 | [#8299](https://github.com/yetone/magpie/issues/8299#issuecomment-7271362411) | 修复 Windows 启动读取空白 Claude 配置时的崩溃 | [fix/r6-8299-blank-claude-settings](https://github.com/qq01-hub/magpie/tree/fix/r6-8299-blank-claude-settings) |
+| [#8274](https://github.com/yetone/magpie/issues/8274#issuecomment-7272445746) | 隔离 gateway 测试里的 Claude，保留同目录其他命令 | [fix/r6-8274-claude-test-path](https://github.com/qq01-hub/magpie/tree/fix/r6-8274-claude-test-path) |
+| [#8279](https://github.com/yetone/magpie/issues/8279#issuecomment-7272447333) | OTel 集成测试等待真实 watcher 完成轮询 | [fix/r6-8279-otel-session-watch](https://github.com/qq01-hub/magpie/tree/fix/r6-8279-otel-session-watch) |
+| [#8301](https://github.com/yetone/magpie/issues/8301#issuecomment-7272449135) | Usage only 供应商可按全名提供 embedding 和 rerank | [fix/r6-8301-usage-only-retrieval](https://github.com/qq01-hub/magpie/tree/fix/r6-8301-usage-only-retrieval) |
+| [#8288](https://github.com/yetone/magpie/issues/8288#issuecomment-7272450822) | 路由组按供应商和系列跟随最新模型 | [fix/r6-8288-family-latest-member](https://github.com/qq01-hub/magpie/tree/fix/r6-8288-family-latest-member) |
+| [#8201](https://github.com/yetone/magpie/issues/8201#issuecomment-7272658314) | 接入 Pi Bot 桌面应用并校验导入链接 | [fix/r6-8201-pibot-import](https://github.com/qq01-hub/magpie/tree/fix/r6-8201-pibot-import) |

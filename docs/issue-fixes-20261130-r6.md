@@ -2,7 +2,7 @@
 
 这一轮从上游 `53b3624ebb40f9ee90996f020a6c5a3e2622ce41` 开始，之前的交付在 [R5 记录](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r5/docs/issue-fixes-20261129-r5.md) 和 [前 175 条的索引](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r5/docs/issue-fixes-delivery-index.md)
 
-目前 R6 已回复 10 条，累计 185 条，原帖回复和分支见[交付索引](issue-fixes-delivery-index.md)
+目前 R6 已回复 15 条，累计 190 条，原帖回复和分支见[交付索引](issue-fixes-delivery-index.md)
 
 ### #8242 同一小时到期的免费额度先用哪份
 
@@ -79,3 +79,35 @@ Claude Code 的 `settings.json` 只含一个空格时，启动阶段的遥测代
 Windows 上的缓存与遥测测试均先红后绿，主审独立把缓存回归跑了 3 次，受影响的两个包通过 Linux vet，验证到了桌面启动使用的读取函数，未启动完整 WebView2 桌面应用
 
 [原帖回复](https://github.com/yetone/magpie/issues/8299#issuecomment-7271362411) · [提交](https://github.com/qq01-hub/magpie/commit/5f2a04042e9c3b9b2bb3ba984a9081f036509431)
+
+### #8274 测试机装有 Claude 时，桥接测试仍用自己的替身
+
+Windows 上用两个受控的 Claude 安装和一个同目录命令检查，桥接和账号读取使用了沙箱里的 Claude，没有多跑版本探测，同目录命令仍能找到并执行，整个过程使用临时配置
+
+[原帖回复](https://github.com/yetone/magpie/issues/8274#issuecomment-7272445746) · [提交](https://github.com/qq01-hub/magpie/commit/2f18bce19be827d5c45944c6bf2f82a7f766a2bb)
+
+### #8279 后台会话采集测试等到真实轮询结束
+
+给 watcher 加 7 秒启动延迟可以复现原来的 6 秒超时，修复后同样的延迟能通过，移除 watcher 启动则明确失败，真实启动、`usage.Append` 和 HTTP 采集端均在测试路径内，目标用例连续 20 次通过，11 项相关测试和包级 vet 通过，Windows 环境未运行 race 检查，也未在报告人的 mica 上重跑整套
+
+[原帖回复](https://github.com/yetone/magpie/issues/8279#issuecomment-7272447333) · [提交](https://github.com/qq01-hub/magpie/commit/ee93ae070a4384c1276661c738b660ce872ad879)
+
+### #8301 用全名调用 Usage only 供应商的检索模型
+
+沿用 SadWood 的原始补丁，全名可在对应的 embedding 或 rerank 接口调用，裸名不会进自动路由，用错接口仍被拒绝，三个用例在整合分支各跑了两次，使用本地模拟上游
+
+[原帖回复](https://github.com/yetone/magpie/issues/8301#issuecomment-7272449135) · [提交](https://github.com/qq01-hub/magpie/commit/c014db0b9cf239c972597b34b23083bcee4a6f55)
+
+### #8288 路由组成员可以跟随某个供应商的最新型号
+
+保留 LiuWei 的署名，在上游 `2fbdcb2fb` 上验证了 catalog、provider、gateway 和 CLI 的 11 个用例，模拟供应商新列出 GLM-5.4 后，别名会选中 5.4，仅获准使用 5.3 的密钥收到 403，上游没有多收一次请求，和 #8262 整合后又复验了 3 个包
+
+[原帖回复](https://github.com/yetone/magpie/issues/8288#issuecomment-7272450822) · [提交](https://github.com/qq01-hub/magpie/commit/0e03f99e03b4238f0150e1f7acf3629c2f06fb18)
+
+### #8201 Pi Bot 桌面应用导入
+
+沿用 w01fb0ss 的补丁和上轮的链接校验修订，在当前上游复跑了 Agent 与 GUI 定向用例，覆盖导入解析、无效密钥、端点长度和配置不可读，上一轮的双浏览器 20 个场景也已通过，本次使用 Pi Bot v0.1.1 的解析夹具，未启动真实 Pi Bot 桌面应用
+
+[原帖回复](https://github.com/yetone/magpie/issues/8201#issuecomment-7272658314) · [提交](https://github.com/qq01-hub/magpie/commit/9989825e7d4f83be9b76c48387ffaac77c0743f0)
+
+#8298 的 fork 分支通过了定向回归，发帖前原帖已有两位贡献者回复，本轮跳过，#8306 在应用报告人的补丁前已有评论，也未计入

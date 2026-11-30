@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 250,
-  "completed": 185,
+  "completed": 190,
   "issues": [
     {
       "issue": 7901,
@@ -1481,6 +1481,46 @@
       "branch": "fix/r6-8299-blank-claude-settings",
       "head": "5f2a04042e9c3b9b2bb3ba984a9081f036509431",
       "comment": "https://github.com/yetone/magpie/issues/8299#issuecomment-7271362411",
+      "verified": true,
+      "round": 6
+    },
+    {
+      "issue": 8274,
+      "branch": "fix/r6-8274-claude-test-path",
+      "head": "2f18bce19be827d5c45944c6bf2f82a7f766a2bb",
+      "comment": "https://github.com/yetone/magpie/issues/8274#issuecomment-7272445746",
+      "verified": true,
+      "round": 6
+    },
+    {
+      "issue": 8279,
+      "branch": "fix/r6-8279-otel-session-watch",
+      "head": "ee93ae070a4384c1276661c738b660ce872ad879",
+      "comment": "https://github.com/yetone/magpie/issues/8279#issuecomment-7272447333",
+      "verified": true,
+      "round": 6
+    },
+    {
+      "issue": 8301,
+      "branch": "fix/r6-8301-usage-only-retrieval",
+      "head": "c014db0b9cf239c972597b34b23083bcee4a6f55",
+      "comment": "https://github.com/yetone/magpie/issues/8301#issuecomment-7272449135",
+      "verified": true,
+      "round": 6
+    },
+    {
+      "issue": 8288,
+      "branch": "fix/r6-8288-family-latest-member",
+      "head": "0e03f99e03b4238f0150e1f7acf3629c2f06fb18",
+      "comment": "https://github.com/yetone/magpie/issues/8288#issuecomment-7272450822",
+      "verified": true,
+      "round": 6
+    },
+    {
+      "issue": 8201,
+      "branch": "fix/r6-8201-pibot-import",
+      "head": "9989825e7d4f83be9b76c48387ffaac77c0743f0",
+      "comment": "https://github.com/yetone/magpie/issues/8201#issuecomment-7272658314",
       "verified": true,
       "round": 6
     }
