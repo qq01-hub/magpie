@@ -1,6 +1,6 @@
 # Magpie · R7 修复小记
 
-目前 R7 已回复 27 条，累计 227 条，本轮计划再做 100 条
+目前 R7 已回复 32 条，累计 232 条，本轮计划再做 100 条
 
 [R6 小记](https://github.com/qq01-hub/magpie/blob/5fe44cbd8b1a915c265b4332d99b30b1c1eca41f/docs/issue-fixes-20261130-r6.md) · [修复分支和累计索引](issue-fixes-delivery-index.md)
 
@@ -33,3 +33,8 @@
 - Claude 插件路径测试在 Windows 上接受两种分隔符，并核对完整路径 [#8340](https://github.com/yetone/magpie/issues/8340#issuecomment-7279181662)
 - DSH 标题请求可为支持切换思考的阿里模型关闭思考 [#8309](https://github.com/yetone/magpie/issues/8309#issuecomment-7279186165)
 - Pi 支持配置提示缓存键和会话亲和格式，重新同步时保留设置 [#8313](https://github.com/yetone/magpie/issues/8313#issuecomment-7279190430)
+- 额度刷新测试改为核对新读数，Windows 同一时钟刻度内也能验证 [#4796](https://github.com/yetone/magpie/issues/4796#issuecomment-7279782351)
+- 页面重新读取后保留会话缓存，即使两次操作落在同一时钟刻度 [#6810](https://github.com/yetone/magpie/issues/6810#issuecomment-7279787814)
+- 路由页空闲测试只统计供应商图标重载，排除站点图标请求 [#8347](https://github.com/yetone/magpie/issues/8347#issuecomment-7279794543)
+- RTK 升级后直接显示已校验的版本，避免额外查询超时后显示为空 [#8325](https://github.com/yetone/magpie/issues/8325#issuecomment-7279800003)
+- Grok Build 会话可从 updates.jsonl 阅读、搜索和导出 Markdown [#6228](https://github.com/yetone/magpie/issues/6228#issuecomment-7279805136)

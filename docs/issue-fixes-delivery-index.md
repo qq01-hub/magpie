@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 227 条，本轮已回复 27 条
+累计 232 条，本轮已回复 32 条
 
 [前 200 条](https://github.com/qq01-hub/magpie/blob/8410d04a7b582c088f90ec543aa54f57c086ab04/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r7.md) · [累计明细](issue-fixes-delivery-index.json)
 
@@ -33,3 +33,8 @@
 | [#8340](https://github.com/yetone/magpie/issues/8340#issuecomment-7279181662) | Claude 插件路径测试在 Windows 上接受两种分隔符，并核对完整路径 | [fix/r7-8340-native-server-path](https://github.com/qq01-hub/magpie/tree/fix/r7-8340-native-server-path) |
 | [#8309](https://github.com/yetone/magpie/issues/8309#issuecomment-7279186165) | DSH 标题请求可为支持切换思考的阿里模型关闭思考 | [fix/r7-8309-dsh-title-off](https://github.com/qq01-hub/magpie/tree/fix/r7-8309-dsh-title-off) |
 | [#8313](https://github.com/yetone/magpie/issues/8313#issuecomment-7279190430) | Pi 支持配置提示缓存键和会话亲和格式，重新同步时保留设置 | [fix/r7-8313-pi-compat](https://github.com/qq01-hub/magpie/tree/fix/r7-8313-pi-compat) |
+| [#4796](https://github.com/yetone/magpie/issues/4796#issuecomment-7279782351) | 额度刷新测试改为核对新读数，Windows 同一时钟刻度内也能验证 | [fix/r7-4796-usage-read](https://github.com/qq01-hub/magpie/tree/fix/r7-4796-usage-read) |
+| [#6810](https://github.com/yetone/magpie/issues/6810#issuecomment-7279787814) | 页面重新读取后保留会话缓存，即使两次操作落在同一时钟刻度 | [fix/r7-6810-page-cache](https://github.com/qq01-hub/magpie/tree/fix/r7-6810-page-cache) |
+| [#8347](https://github.com/yetone/magpie/issues/8347#issuecomment-7279794543) | 路由页空闲测试只统计供应商图标重载，排除站点图标请求 | [fix/r7-8347-routing-icon-requests](https://github.com/qq01-hub/magpie/tree/fix/r7-8347-routing-icon-requests) |
+| [#8325](https://github.com/yetone/magpie/issues/8325#issuecomment-7279800003) | RTK 升级后直接显示已校验的版本，避免额外查询超时后显示为空 | [fix/r7-8325-rtk-upgrade-timeout](https://github.com/qq01-hub/magpie/tree/fix/r7-8325-rtk-upgrade-timeout) |
+| [#6228](https://github.com/yetone/magpie/issues/6228#issuecomment-7279805136) | Grok Build 会话可从 updates.jsonl 阅读、搜索和导出 Markdown | [fix/r7-6228-grok-transcript](https://github.com/qq01-hub/magpie/tree/fix/r7-6228-grok-transcript) |
