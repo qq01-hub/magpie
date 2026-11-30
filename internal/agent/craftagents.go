@@ -79,6 +79,7 @@ type craftModel struct {
 	Provider      string `json:"provider"`
 	ContextWindow int    `json:"contextWindow,omitempty"`
 	Images        bool   `json:"supportsImages,omitempty"`
+	Thinking      bool   `json:"supportsThinking"`
 }
 
 // craftModels are the models picked for Craft Agents, with ref among them
@@ -86,7 +87,7 @@ type craftModel struct {
 func craftModels(ref string) []craftModel {
 	ms := []craftModel{}
 	seen := map[string]bool{}
-	add := func(id, name string, ctx int, images bool) {
+	add := func(id, name string, ctx int, images, thinking bool) {
 		if id == "" || seen[id] {
 			return
 		}
@@ -94,12 +95,12 @@ func craftModels(ref string) []craftModel {
 		if name == "" {
 			name = id
 		}
-		ms = append(ms, craftModel{ID: id, Name: name, ShortName: name, Provider: "pi", ContextWindow: ctx, Images: images})
+		ms = append(ms, craftModel{ID: id, Name: name, ShortName: name, Provider: "pi", ContextWindow: ctx, Images: images, Thinking: thinking})
 	}
 	for _, m := range sharedModels("craft-agents") {
-		add(m.ID, m.Name, m.Context, m.Images)
+		add(m.ID, m.Name, m.Context, m.Images, m.Reasoning || len(m.Efforts) > 0)
 	}
-	add(ref, "", 0, false)
+	add(ref, "", 0, false, false)
 	return ms
 }
 
