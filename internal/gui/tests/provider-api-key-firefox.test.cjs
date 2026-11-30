@@ -1,7 +1,7 @@
 // A provider editor enters the page with its API key box already visible
 // (conglinyizhi: Firefox 153 opens its password manager as soon as that
 // password box comes into the DOM). The key must start as a text input
-// whose text is visually masked, and Show/Hide must keep the value.
+// whose text is natively masked or whose real field is hidden until Show
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
@@ -32,6 +32,7 @@ function serve() {
     if (url.pathname === "/api/state") return json(state);
     if (url.pathname === "/api/providers") return json(providers);
     if (url.pathname === "/api/provider/key") return json({ key: "sk-saved" });
+    if (url.pathname === "/api/import/local-fixture") return json({ provider: { name: "Imported Relay", chat: relay.chat, key: "sk-import-fixture" } });
     if (url.pathname === "/api/groups") return json({ groups: [] });
     if (url.pathname.startsWith("/api/")) return json({});
     const file = path.join(assets, url.pathname === "/" ? "index.html" : url.pathname);
@@ -54,18 +55,17 @@ test("firefox: a provider API key enters the DOM as masked text", async (t) => {
 
   const ed = page.locator(".editor");
   const key = ed.locator("input[data-secret]").first();
-  await key.waitFor();
+  await key.waitFor({ state: "attached" });
   assert.equal(await key.getAttribute("type"), "text", "Firefox never sees a password-typed input enter the DOM");
   assert.equal(await key.getAttribute("autocomplete"), "off");
-  await key.fill("sk-local");
-  const masked = await key.evaluate((e) => {
-    const s = getComputedStyle(e);
-    return s.color === "rgba(0, 0, 0, 0)" || s.webkitTextSecurity === "disc";
-  });
-  assert.ok(masked, "the key's text is masked while it is hidden");
+  const masking = await page.evaluate(() => CSS.supports("-webkit-text-security", "disc"));
+  if (masking) assert.equal(await key.evaluate((e) => getComputedStyle(e).webkitTextSecurity), "disc");
+  else assert.equal(await key.isVisible(), false, "unsupported masking hides the real field");
 
   const eye = ed.getByRole("button", { name: "Show", exact: true });
   await eye.click();
+  await key.waitFor();
+  await key.fill("sk-local");
   assert.equal(await key.getAttribute("data-secret-shown"), "true");
   assert.equal(await key.inputValue(), "sk-local");
   await ed.getByRole("button", { name: "Hide", exact: true }).click();
@@ -73,3 +73,50 @@ test("firefox: a provider API key enters the DOM as masked text", async (t) => {
   assert.equal(await key.inputValue(), "sk-local");
   assert.deepEqual(errors, []);
 });
+
+for (const surface of ["editor", "another", "import"]) {
+  test(`firefox: unsupported masking keeps ${surface} keys out of selection and accessible text`, async (t) => {
+    const browser = await firefox.launch();
+    t.after(() => browser.close());
+    const page = await browser.newPage({ viewport: { width: 900, height: 760 }, reducedMotion: "reduce" });
+    page.setDefaultTimeout(5000);
+    page.setDefaultNavigationTimeout(60000);
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      const supports = CSS.supports.bind(CSS);
+      CSS.supports = (property, ...args) => property === "-webkit-text-security" ? false : supports(property, ...args);
+    });
+    await page.route("**/*", serve());
+    await page.goto("http://magpie.test/?view=providers" + (surface === "import" ? "&import=local-fixture" : ""));
+    if (surface !== "import") await page.locator(".row.provider", { hasText: "Relay" }).click();
+    if (surface === "another") await page.getByRole("button", { name: "Add another key", exact: true }).click();
+    const ed = page.locator(surface === "another" ? ".acc.adding" : ".editor");
+    const key = ed.locator("input[data-secret]").first();
+    await key.waitFor({ state: "attached" });
+    assert.equal(await key.getAttribute("type"), "text");
+    assert.equal(await key.isVisible(), false);
+    const show = ed.getByRole("button", { name: "Show", exact: true });
+    await show.focus();
+    await show.press("Enter");
+    await key.waitFor();
+    assert.equal(await key.evaluate((e) => e === document.activeElement), true);
+    await key.fill("sk-keyboard-fixture");
+    await ed.getByRole("button", { name: "Hide", exact: true }).press("Enter");
+    await key.waitFor({ state: "hidden" });
+    assert.equal(await show.evaluate((e) => e === document.activeElement), true);
+    assert.ok(!(await ed.ariaSnapshot()).includes("sk-keyboard-fixture"));
+    assert.ok(!(await ed.evaluate((e) => {
+      const range = document.createRange();
+      range.selectNodeContents(e);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return selection.toString();
+    })).includes("sk-keyboard-fixture"));
+    await show.press("Space");
+    await key.waitFor();
+    assert.equal(await key.inputValue(), "sk-keyboard-fixture");
+    assert.deepEqual(errors, []);
+  });
+}

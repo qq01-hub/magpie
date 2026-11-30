@@ -7802,12 +7802,18 @@ function input(value, placeholder, type = "text") {
   return i;
 }
 // Firefox opens its password manager for a password-typed API key as
-// soon as that input enters the page. An API key stays a text input, with
-// its text masked in CSS, so Firefox never sees a password field (conglinyizhi)
+// soon as that input enters the page (conglinyizhi). Without native text
+// masking, hide the actual input until Show, including from selection and AT
 function secretInput(value, placeholder) {
   const i = input(value, placeholder);
   i.dataset.secret = "";
+  i.hidden = !CSS.supports("-webkit-text-security", "disc");
   return i;
+}
+function secretButton(i, provider) {
+  const b = el("button", "text", t("Show"));
+  b.onclick = () => import("./secretinput.js").then((m) => m.toggleSecret(i, b, provider)).catch(statusErr);
+  return b;
 }
 // keep: leaving the page, a sign-in under way in the editor goes on; the
 // editor put away (Cancel, Escape, a click outside) takes it with it (#526)
@@ -10078,20 +10084,7 @@ function drawEditor(p, presetID) {
   key.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter" && isNew) save(); else if (e.key === "Escape") cancelEdit(); };
   const side = el("div", "side");
   side.append(keyCount);
-  const eye = el("button", "text", t("Show"));
-  let revealed = false; // the saved key is in the box, not a draft
-  eye.onclick = async () => {
-    if (key.dataset.secretShown !== "true") {
-      if (!key.value && p?.key.set) {
-        try { key.value = (await api("provider/key", { id: p.id })).key; revealed = true; } catch (e) { statusErr(e); return; }
-      }
-      key.dataset.secretShown = "true"; eye.textContent = t("Hide");
-    } else {
-      if (revealed && !draft.key) key.value = "";
-      revealed = false;
-      delete key.dataset.secretShown; eye.textContent = t("Show");
-    }
-  };
+  const eye = secretButton(key, p);
   side.append(eye);
   const keysUrl = p?.keysUrl || pr?.keysUrl;
   // the link follows the plan picked: a region's keysUrl goes with its
@@ -11252,12 +11245,7 @@ function renderImport(im) {
   key.oninput = () => { im.key = key.value; };
   key.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") add(); else if (e.key === "Escape") cancelEdit(); };
   const side = el("div", "side");
-  const eye = el("button", "text", t("Show"));
-  eye.onclick = () => {
-    const on = key.dataset.secretShown !== "true";
-    if (on) key.dataset.secretShown = "true"; else delete key.dataset.secretShown;
-    eye.textContent = t(on ? "Hide" : "Show");
-  };
+  const eye = secretButton(key);
   side.append(eye);
   if (p.keysUrl && !p.key) { const b = el("button", "link", t("Get a key ↗")); b.onclick = () => api("open", { url: p.keysUrl }); side.append(b); }
   const keyWrap = el("div", "pair");
@@ -11290,7 +11278,7 @@ function renderImport(im) {
   addBtn.onclick = add;
   bar.append(addBtn);
   ed.append(bar);
-  setTimeout(() => (p.key ? addBtn : key).focus(), 0);
+  setTimeout(() => (p.key ? addBtn : key.hidden ? eye : key).focus(NO_SCROLL), 0);
   return ed;
 }
 
@@ -15471,6 +15459,8 @@ function renderKeyAccounts(p) {
     // a provider asked with a key of its own when the user has none (Zen's
     // public, #1795) adds that one when nothing is pasted, and says so
     const key = secretInput(addingKey.key, p.anonKey ? t("paste an API key, or leave empty for {key}: free models only", { key: p.anonKey }) : t("paste an API key"));
+    const eye = secretButton(key);
+    key.setAttribute("aria-label", t("API key"));
     if (p.anonKey) key.title = key.placeholder;
     key.oninput = () => { addingKey.key = key.value; };
     // several keys pasted into the one field: the box takes them all
@@ -15504,12 +15494,12 @@ function renderKeyAccounts(p) {
     const many = el("button", "link", t("Paste several"));
     many.title = t("Add many keys at once, one a line or separated by commas");
     many.onclick = () => { addingKey = { id: p.id, name: "", key: "", protocol: addingKey.protocol, bulk: true }; renderProviders(); };
-    bar.append(many);
+    bar.append(eye, many);
     if (proto) bar.append(proto);
     bar.append(el("span", "grow"), x, add);
     box.append(fields, bar);
     list.append(box);
-    queueMicrotask(() => key.focus());
+    queueMicrotask(() => (key.hidden ? eye : key).focus(NO_SCROLL));
   } else {
     list.append(addRow(t("Add another key"), () => { addingKey = { id: p.id, name: "", key: "" }; renderProviders(); }));
     // every key at once, one a line, for another magpie's Paste several

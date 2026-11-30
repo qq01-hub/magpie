@@ -2138,7 +2138,11 @@ its name says it is optional. In English and Chinese, Chromium and WebKit.
 `provider-api-key-firefox.test.cjs` keeps a provider editor's API key from
 entering the DOM as a password input, which makes Firefox open its password
 manager as soon as the editor appears. The key stays a text input, is masked
-until Show is used, and keeps its value through Hide. The API is faked.
+where native masking is supported, and otherwise stays hidden until Show
+is used. The forced fallback covers the editor, imports and adding another
+key, checking keyboard focus, selection and accessible text after Hide.
+The API is faked. `provider-secret-input.test.cjs` runs the visibility,
+draft preservation and failed saved-key read checks without a browser.
 
 `phone-web.test.cjs` opens magpie web on an iPhone 13: the magpie and the
 icons over the tabs, which take a row of their own at a size to read and tap

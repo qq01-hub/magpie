@@ -13,6 +13,14 @@ Plugin ownership of the deprecated built-in subscriptions is in
 [Provider and plugin ownership](provider-plugins.md). How the gateway orders
 keys and accounts per request is in [Gateway routing and fallback](gateway-routing.md).
 
+The provider editor, import preview and Add another key use text inputs for
+API keys, so opening them does not insert a login credential field (#8205).
+`secretInput` keeps the actual input hidden when native text masking is
+unsupported. Show opens and focuses it explicitly, and Hide returns focus to
+the button when it hides the input. A typed draft survives Hide. A saved key
+read only for Show is cleared on Hide unless the user typed a replacement
+([`secretinput.js`](../../internal/gui/assets/secretinput.js)).
+
 Every model in the provider editor with a known context window includes
 its exact token count in the model button's tooltip (`modelOrder` in
 [`modelorder.js`](../../internal/gui/assets/modelorder.js), #6635). The tooltip also keeps
