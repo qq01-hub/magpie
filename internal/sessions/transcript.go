@@ -52,7 +52,7 @@ var ErrNoTranscript = errors.New("this agent's conversations can't be shown")
 // transcript.
 func HasTranscript(agent string) bool {
 	switch agent {
-	case "claude", "qoder", "qoder-cn", "codex", "pi", "raft", "cindy", "omp", "cursor", "opencode", "kimi", "agy", "antigravity", "openmausbot", "catpaw", "dim", "liveagent", "workbuddy", "workbuddy-ai", "codebuddy", "hermes":
+	case "claude", "qoder", "qoder-cn", "codex", "pi", "raft", "cindy", "omp", "cursor", "opencode", "kimi", "agy", "antigravity", "openmausbot", "catpaw", "dim", "liveagent", "workbuddy", "workbuddy-ai", "codebuddy", "hermes", "grok":
 		return true
 	}
 	return false
@@ -274,6 +274,10 @@ func readTranscriptOf(s Session, keep func([]byte) bool, add func(bool, Part) bo
 		return liveagentTranscript(s.Path, add)
 	case "workbuddy", "workbuddy-ai", "codebuddy":
 		return wbTranscript(s.Path, add)
+	case "grok":
+		// Grok Build streams a message in chunks, so the words searched for
+		// can be spread over more than one updates line
+		return grokTranscript(s.Path, nil, add)
 	default:
 		if s.BranchOf != "" && keep == nil {
 			return branchTranscript(s, add)
