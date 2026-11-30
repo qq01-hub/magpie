@@ -17,6 +17,9 @@ import (
 type Transcript struct {
 	Parts []Part `json:"parts"`
 	Cut   bool   `json:"cut,omitempty"` // there was more than is kept here
+	// Gap is the kept part range this sheet leaves closed between the
+	// opening turns in Parts and the latest ones after it.
+	Gap *TranscriptGap `json:"gap,omitempty"`
 	// From is the parts before the first one kept, left out so that the
 	// part a search found is shown (TranscriptAt)
 	From     int    `json:"from,omitempty"`
@@ -31,6 +34,13 @@ type Transcript struct {
 	whole       bool
 }
 
+// TranscriptGap is a part range left out of TranscriptEnds' first read.
+type TranscriptGap struct {
+	From  int `json:"from"`
+	To    int `json:"to"`
+	Turns int `json:"turns,omitempty"`
+}
+
 // Next is the number of the message a read of the rest starts at (as
 // From, TranscriptAfter's n), when t stops before the session's end; 0
 // when it reaches it.
@@ -38,11 +48,23 @@ func (t Transcript) Next() int {
 	if !t.Cut {
 		return 0
 	}
+	if t.Gap != nil {
+		return t.Gap.From
+	}
 	return t.From + len(t.Parts)
 }
 
 // transcriptMax is the characters of all of a transcript's parts.
 const transcriptMax = 400_000
+
+const (
+	// transcriptEndTurns are the opening and latest turns a long session
+	// shows before its middle is asked for.
+	transcriptEndTurns = 4
+	// transcriptEndMax bounds the opening side by text as well as turns, so
+	// one large opening turn doesn't make the first read large again.
+	transcriptEndMax = 80_000
+)
 
 // ErrNoTranscript is a session whose conversation magpie can't read: an
 // agent that keeps it in a database, or in a form not read here.
@@ -156,6 +178,140 @@ func transcriptAt(s Session, needle string, whole bool) (Transcript, error) {
 // a long session's sheet stopped before its last turns).
 func TranscriptAfter(s Session, n int) (Transcript, error) {
 	return transcriptAfter(s, n, false)
+}
+
+// TranscriptEnds reads a session with its opening and latest turns.
+func TranscriptEnds(s Session) (Transcript, error) {
+	if !Reads(s.Agent) {
+		return Transcript{Parts: []Part{}}, ErrNotRead
+	}
+	if !HasTranscript(s.Agent) || s.Path == "" {
+		return Transcript{Parts: []Part{}}, ErrNoTranscript
+	}
+
+	type edgePart struct {
+		p           Part
+		index       int
+		turnsBefore int
+	}
+	var (
+		head      []Part
+		headSize  int
+		headTurns int
+		headDone  bool
+		parts     int
+		turns     int
+		tail      []edgePart
+		tailSize  int
+		starts    []int
+	)
+	err := readTranscript(s, func(in bool, p Part) bool {
+		p, ok := keep(p)
+		if !ok {
+			return true
+		}
+		at := parts
+		parts++
+		before := turns
+		isTurn := turn(p)
+		if isTurn {
+			if len(starts) == transcriptEndTurns {
+				next := at
+				if transcriptEndTurns > 1 {
+					next = starts[1]
+				}
+				for len(tail) > 0 && tail[0].index < next {
+					tailSize -= len(tail[0].p.Text)
+					tail = tail[1:]
+				}
+				starts = starts[1:]
+			}
+			starts = append(starts, at)
+			turns++
+			if !headDone && headTurns >= transcriptEndTurns {
+				headDone = true
+			}
+		}
+		if !headDone && headSize < transcriptEndMax {
+			head = append(head, p)
+			headSize += len(p.Text)
+			if isTurn {
+				headTurns++
+			}
+			if headSize >= transcriptEndMax {
+				headDone = true
+			}
+		}
+		tail = append(tail, edgePart{p: p, index: at, turnsBefore: before})
+		tailSize += len(p.Text)
+		for len(tail) > 1 && tailSize > transcriptEndMax {
+			tailSize -= len(tail[0].p.Text)
+			tail = tail[1:]
+		}
+		return true
+	})
+	if err != nil {
+		return Transcript{Parts: []Part{}}, err
+	}
+
+	out := Transcript{Parts: head, Turns: turns}
+	if len(tail) == 0 {
+		out.Cut = len(head) < parts
+		return out, nil
+	}
+	tailFrom := tail[0].index
+	if tailFrom <= len(head) {
+		for _, q := range tail {
+			if q.index >= len(head) {
+				out.Parts = append(out.Parts, q.p)
+			}
+		}
+		return out, nil
+	}
+	out.Cut = true
+	out.Gap = &TranscriptGap{
+		From:  len(head),
+		To:    tailFrom,
+		Turns: tail[0].turnsBefore - headTurns,
+	}
+	for _, q := range tail {
+		out.Parts = append(out.Parts, q.p)
+	}
+	return out, nil
+}
+
+// TranscriptBetween reads the kept parts from from to to.
+func TranscriptBetween(s Session, from, to int) (Transcript, error) {
+	if !Reads(s.Agent) {
+		return Transcript{Parts: []Part{}}, ErrNotRead
+	}
+	if !HasTranscript(s.Agent) || s.Path == "" {
+		return Transcript{Parts: []Part{}}, ErrNoTranscript
+	}
+	if from < 0 {
+		from = 0
+	}
+	out := Transcript{Parts: []Part{}, From: from}
+	if to <= from {
+		return out, nil
+	}
+	at := 0
+	err := readTranscript(s, func(in bool, p Part) bool {
+		p, ok := keep(p)
+		if !ok {
+			return true
+		}
+		index := at
+		at++
+		if index < from {
+			return true
+		}
+		if index >= to {
+			return false
+		}
+		return out.add(in, p)
+	})
+	return out, err
 }
 
 // transcriptAfter is TranscriptAfter, each part whole with whole: the

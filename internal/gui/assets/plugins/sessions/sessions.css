@@ -274,3 +274,14 @@ body.window .row.sm-sub-row { min-height: 42px; padding-left: calc(14px + var(--
 
 /* the rest of a long session, read when asked */
 .sess-talk > .sess-rest { display: block; margin: 12px 0 4px; }
+
+/* a long conversation's middle, closed between its two ends */
+.sess-gap { margin: 14px 0; }
+.sess-gap > summary { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; padding: 7px 11px; border: 1px dashed var(--line-2); border-radius: 9px; list-style: none; font-size: 12px; color: var(--muted); cursor: pointer; user-select: none; -webkit-user-select: none; }
+.sess-gap > summary::-webkit-details-marker { display: none; }
+.sess-gap > summary svg { flex: none; transition: transform .12s ease; }
+.sess-gap[open] > summary svg { transform: rotate(180deg); }
+.sess-gap > summary:focus-visible { outline: 2px solid var(--accent, var(--fg)); outline-offset: 1px; }
+.sess-gap-body { padding: 2px 0 0; }
+.sess-gap-more { display: block; margin: 10px auto 2px; }
+@media (prefers-reduced-motion: reduce) { .sess-gap > summary svg { transition: none; } }

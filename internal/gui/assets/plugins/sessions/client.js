@@ -70,6 +70,7 @@ magpie.plugin("sessions", (ctx) => {
   const talks = new Map();    // what was said in them, as read, by agent/id
   const stepsOpen = new Map(); // the turns whose steps were unfolded, by conversation
   const stepFull = new WeakSet(); // the steps shown whole
+  const gapOpen = new Set();  // the long conversations whose middle was opened
   // A session's subagents sit under it, folded (#2261): the conversations
   // its agent started inside it (Claude Code, Qoder, OpenCode, Kimi Code:
   // s.subagents, each opened to what was said in it), and the Codex
@@ -211,6 +212,7 @@ magpie.plugin("sessions", (ctx) => {
       data = { ...d, agents: d?.agents || [], sessions: (d?.sessions || []).map((s) => ({ ...s, models: s.models || [] })), trash: d?.trash || [], agent: d?.agent || "" };
       failed = "";
       talks.clear(); // read again when shown: a session may have gone on
+      gapOpen.clear();
       if (agent !== d.agent) { agent = d.agent; picked.clear(); }
       if (query) searchSoon(); // the same words, in this agent's sessions
     } catch (e) {
@@ -518,7 +520,7 @@ magpie.plugin("sessions", (ctx) => {
         if (!await confirmAction(t("Stop recording and clear saved conversations"), t("Delete all locally recorded gateway conversation content? Usage totals and native session files are kept."), t("Delete"))) return;
         recordingBusy = true;
         clear.disabled = true;
-        try { await api("sessions/recording", { clear: true }); talks.clear(); await load(); for (const b of document.querySelectorAll(".sess-sheet .sess-talk")) b.again?.(); }
+        try { await api("sessions/recording", { clear: true }); talks.clear(); gapOpen.clear(); await load(); for (const b of document.querySelectorAll(".sess-sheet .sess-talk")) b.again?.(); }
         catch (err) { status(err.message, "err"); }
         finally { recordingBusy = false; draw(); }
       };
@@ -1669,6 +1671,84 @@ magpie.plugin("sessions", (ctx) => {
     return b;
   }
 
+  // turnPart says whether a part starts a turn as the sheet counts them
+  const turnPart = (p) => p.role === "user" && (!p.kind || p.kind === "text");
+
+  // loadGap reads the next part of the middle, inserting it in file order
+  // and leaving the sheet's scroll at the middle's summary
+  function loadGap(box, k, s, sub, find) {
+    const got = talks.get(k);
+    const gap = got?.tr?.gap;
+    if (!gap || got.gapBusy || gap.from >= gap.to) return;
+    const from = gap.from;
+    got.gapBusy = true;
+    got.gapErr = "";
+    api("sessions/transcript?agent=" + encodeURIComponent(s.agent) + "&id=" + encodeURIComponent(s.id) + (sub ? "&sub=" + encodeURIComponent(sub) : "") + "&middle=1&after=" + from + "&before=" + gap.to).then((more) => {
+      if (talks.get(k) !== got) return;
+      got.gapBusy = false;
+      const parts = (more?.parts || []).slice(0, gap.to - from);
+      if (!parts.length) {
+        got.gapErr = t("There was nothing more to read");
+        for (const currentBox of document.querySelectorAll(".sess-talk")) {
+          if (currentBox.dataset.talk === k) drawTalk(currentBox, s, sub, find);
+        }
+        return;
+      }
+      got.tr.middle = [...(got.tr.middle || []), ...parts];
+      gap.from += parts.length;
+      gap.turns = Math.max(0, (gap.turns || 0) - parts.filter(turnPart).length);
+      for (const currentBox of document.querySelectorAll(".sess-talk")) {
+        if (currentBox.dataset.talk === k) drawTalk(currentBox, s, sub, find);
+      }
+      box.querySelector(":scope > .sess-gap > summary")?.focus({ preventScroll: true });
+    }, (err) => {
+      if (talks.get(k) !== got) return;
+      got.gapBusy = false;
+      got.gapErr = err.message;
+      for (const currentBox of document.querySelectorAll(".sess-talk")) {
+        if (currentBox.dataset.talk === k) drawTalk(currentBox, s, sub, find);
+      }
+      status(err.message, "err");
+    });
+  }
+
+  // gapFold is the closed middle between the two ends, in the order the
+  // agent's file said it. Opening it reads one part at a time.
+  function gapFold(box, k, s, sub, find, gap, middle) {
+    const d = el("details", "sess-gap");
+    const sum = el("summary");
+    const hidden = Math.max(0, gap.to - gap.from);
+    const turns = Math.max(0, gap.turns || 0);
+    const label = hidden
+      ? turns ? t("Show {n} hidden turns", { n: turns }) : t("Show {n} hidden messages", { n: hidden })
+      : t("Middle of the conversation");
+    sum.append(el("span", "", label), svg(CHEV, 11, 1.6));
+    d.append(sum);
+    const body = el("div", "sess-gap-body");
+    if (middle.length) body.append(...middle);
+    const got = talks.get(k);
+    if (got?.gapErr) body.append(el("p", "cx-none", got.gapErr));
+    if (hidden) {
+      const more = el("button", "text sess-gap-more", t("Read more of the middle"));
+      more.type = "button";
+      more.disabled = !!got?.gapBusy;
+      more.textContent = got?.gapBusy ? t("Reading…") : t("Read more of the middle");
+      more.onclick = () => { more.disabled = true; loadGap(box, k, s, sub, find); };
+      body.append(more);
+    }
+    d.append(body);
+    d.open = gapOpen.has(k);
+    sum.addEventListener("click", () => {
+      if (d.open) {
+        gapOpen.delete(k);
+      } else {
+        gapOpen.add(k);
+        queueMicrotask(() => loadGap(box, k, s, sub, find));
+      }
+    });
+    return d;
+  }
+
   // drawTalk fills box with what was said in a session, read from the
   // agent's own file when it is first shown (only read, never written)
   function drawTalk(box, s, sub = "", find = "") {
@@ -1687,7 +1767,7 @@ magpie.plugin("sessions", (ctx) => {
           if (currentBox.dataset.talk === k) drawTalk(currentBox, s, sub, find);
         }
       };
-      api("sessions/transcript?agent=" + encodeURIComponent(s.agent) + "&id=" + encodeURIComponent(s.id) + (sub ? "&sub=" + encodeURIComponent(sub) : "") + (find ? "&find=" + encodeURIComponent(find) : ""))
+      api("sessions/transcript?agent=" + encodeURIComponent(s.agent) + "&id=" + encodeURIComponent(s.id) + (sub ? "&sub=" + encodeURIComponent(sub) : "") + (find ? "&find=" + encodeURIComponent(find) : "&ends=1"))
         .then((tr) => finish({ tr }), (err) => finish({ err: err.message }));
       return;
     }
@@ -1698,30 +1778,15 @@ magpie.plugin("sessions", (ctx) => {
     // read from where the words were said, the start left out
     if (got.tr?.from > 0) out.push(el("p", "cx-none sess-from", t(got.tr.from === 1 ? "{n} earlier message not shown" : "{n} earlier messages not shown", { n: got.tr.from })));
     if (!parts.length) out.push(el("p", "cx-none", t(got.tr?.source === "gateway" ? "No saved gateway content for this session" : "Nothing was said here")));
+    const gap = got.tr?.gap;
+    const middleParts = got.tr?.middle || [];
+    const headEnd = gap ? Math.max(0, gap.from - middleParts.length) : parts.length;
+    const headParts = gap ? parts.slice(0, headEnd) : parts;
+    const tailParts = gap ? parts.slice(headEnd) : [];
     // each reply names its model once, at its first part, and again
     // only where the model changes inside it (#2253): the model its own
     // line in the agent's file names, so none where the file names none
     let said = "", fresh = true;
-    const turns = [];
-    let turn = null;
-    for (const p of parts) {
-      let model = "";
-      if (p.role === "assistant") {
-        if (p.model && (fresh || p.model !== said)) model = p.model;
-        said = p.model || "";
-        fresh = false;
-      } else if (p.role === "user") fresh = true;
-      // a turn is the user's words, the steps the agent took, and its
-      // last words, which answer them (usrname1833 on Discord)
-      const it = { p, model, words: p.role === "user" && (!p.kind || p.kind === "text") };
-      const asks = p.role === "user" && (!p.kind || p.kind === "text" || p.kind === "image");
-      if (asks && turn && !turn.rest.length) turn.head.push(it);
-      else if (asks && (it.words || !turn)) turns.push(turn = { head: [it], rest: [] });
-      else {
-        if (!turn) turns.push(turn = { head: [], rest: [] });
-        turn.rest.push(it);
-      }
-    }
     // the first part a search found is known before anything is drawn, so
     // the fold that holds it is drawn with its steps
     const hit = find ? parts.find((p) => (!p.kind || p.kind === "text" || p.kind === "context") && needleOf(p.text || "").includes(find)) : null;
@@ -1733,43 +1798,82 @@ magpie.plugin("sessions", (ctx) => {
     };
     const open = stepsOpen.get(box.dataset.talk) || new Set();
     stepsOpen.set(box.dataset.talk, open);
-    turns.forEach((tn, i) => {
-      for (const it of tn.head) {
-        const n = node(it, ledSaid(it.p, it.model));
-        n.classList.add("sess-ask");
-        out.push(n);
+    const drawParts = (list, startTurn, afterGap = false) => {
+      let turnNo = startTurn + (afterGap && gap ? (gap.turns || 0) : 0);
+      const turns = [];
+      let turn = null;
+      for (const p of list) {
+        let model = "";
+        if (p.role === "assistant") {
+          if (p.model && (fresh || p.model !== said)) model = p.model;
+          said = p.model || "";
+          fresh = false;
+        } else if (p.role === "user") fresh = true;
+        if (turnPart(p)) turnNo++;
+        // a turn is the user's words, the steps the agent took, and its
+        // last words, which answer them (usrname1833 on Discord)
+        const it = { p, model, words: turnPart(p), turnNumber: turnNo };
+        const asks = p.role === "user" && (!p.kind || p.kind === "text" || p.kind === "image");
+        if (asks && turn && !turn.rest.length) turn.head.push(it);
+        else if (asks && (it.words || !turn)) turns.push(turn = { head: [it], rest: [], turnNumber: it.turnNumber });
+        else {
+          if (!turn) turns.push(turn = { head: [], rest: [], turnNumber: it.turnNumber });
+          turn.rest.push(it);
+        }
       }
-      let fi = -1;
-      tn.rest.forEach((it, j) => { if (it.p.role === "assistant" && (!it.p.kind || it.p.kind === "text")) fi = j; });
-      const steps = tn.rest.filter((_, j) => j !== fi);
-      if (steps.length) {
-        const d = el("details", "sess-steps");
-        const sum = el("summary");
-        sum.append(el("span", "", t(steps.length === 1 ? "1 step" : "{n} steps", { n: steps.length })), svg(CHEV, 11, 1.6));
-        d.append(sum);
-        // a fold's steps are drawn when it is first opened: a long
-        // session's thinking and tool output stay out of the page until
-        // asked for (usrname1833 on Discord)
-        let drawn = false;
-        const fill = () => { if (!drawn) { drawn = true; d.append(...steps.map((it) => node(it, stepSaid(it)))); } };
-        if (open.has(i) || steps.some((it) => it.p === hit)) fill();
-        // drawn on the click, before the fold opens, so it never opens
-        // empty; what the click does is kept at once, since toggle comes a
-        // task later and a sheet drawn again before it would undo the click
-        sum.addEventListener("click", () => { fill(); if (d.open) open.delete(i); else open.add(i); });
-        d.open = open.has(i);
-        // a fold drawn over since says nothing about the one now shown
-        d.addEventListener("toggle", () => { if (!d.isConnected) return; if (d.open) { fill(); open.add(i); } else open.delete(i); });
-        out.push(d);
-      }
-      if (fi >= 0) {
-        const it = tn.rest[fi];
-        // the fold may hold where this reply's model was named
-        const n = node(it, ledSaid(it.p, it.model || it.p.model || ""));
-        n.classList.add("sess-final");
-        out.push(n);
-      }
-    });
+      const nodes = [];
+      turns.forEach((tn, i) => {
+        const key = tn.turnNumber || i + 1;
+        for (const it of tn.head) {
+          const n = node(it, ledSaid(it.p, it.model));
+          n.classList.add("sess-ask");
+          n.dataset.turnNumber = String(it.turnNumber);
+          nodes.push(n);
+        }
+        let fi = -1;
+        tn.rest.forEach((it, j) => { if (it.p.role === "assistant" && (!it.p.kind || it.p.kind === "text")) fi = j; });
+        const steps = tn.rest.filter((_, j) => j !== fi);
+        if (steps.length) {
+          const d = el("details", "sess-steps");
+          const sum = el("summary");
+          sum.append(el("span", "", t(steps.length === 1 ? "1 step" : "{n} steps", { n: steps.length })), svg(CHEV, 11, 1.6));
+          d.append(sum);
+          // a fold's steps are drawn when it is first opened: a long
+          // session's thinking and tool output stay out of the page until
+          // asked for (usrname1833 on Discord)
+          let drawn = false;
+          const fill = () => { if (!drawn) { drawn = true; d.append(...steps.map((it) => node(it, stepSaid(it)))); } };
+          if (open.has(key) || steps.some((it) => it.p === hit)) fill();
+          // drawn on the click, before the fold opens, so it never opens
+          // empty; what the click does is kept at once, since toggle comes a
+          // task later and a sheet drawn again before it would undo the click
+          sum.addEventListener("click", () => { fill(); if (d.open) open.delete(key); else open.add(key); });
+          d.open = open.has(key);
+          // a fold drawn over since says nothing about the one now shown
+          d.addEventListener("toggle", () => { if (!d.isConnected) return; if (d.open) { fill(); open.add(key); } else open.delete(key); });
+          nodes.push(d);
+        }
+        if (fi >= 0) {
+          const it = tn.rest[fi];
+          // the fold may hold where this reply's model was named
+          const n = node(it, ledSaid(it.p, it.model || it.p.model || ""));
+          n.classList.add("sess-final");
+          nodes.push(n);
+        }
+      });
+      return { nodes, turnNo };
+    };
+    let turnNo = got.tr?.turnsBefore || 0;
+    const head = drawParts(headParts, turnNo);
+    turnNo = head.turnNo;
+    out.push(...head.nodes);
+    if (gap) {
+      const middle = drawParts(middleParts, turnNo);
+      turnNo = middle.turnNo;
+      out.push(gapFold(box, k, s, sub, find, gap, middle.nodes));
+      const tail = drawParts(tailParts, turnNo, true);
+      out.push(...tail.nodes);
+    }
     // what a search found is shown, in whatever fold holds it
     const fold = found?.closest(".sess-steps");
     if (fold) fold.open = true;
@@ -1828,11 +1932,12 @@ magpie.plugin("sessions", (ctx) => {
       const tops = ts.map(at);
       const atEnd = y + body.clientHeight >= body.scrollHeight - 1;
       const here = ts.length ? (atEnd ? ts.length : Math.max(1, tops.filter((x) => x <= y + SLACK).length)) : 0;
-      // a long session is read a part at a time: its turns are counted
-      // in the whole file, and those before what is shown (usrname1833)
+      const current = here ? ts[here - 1] : null;
+      // a long session's two ends keep their places in the whole file's
+      // turn count, including the turns between them
       const tr = talks.get(k)?.tr, before = tr?.turnsBefore || 0;
       count.hidden = !ts.length;
-      count.textContent = (before + here) + " / " + Math.max(tr?.turns || 0, before + ts.length);
+      count.textContent = ((Number(current?.dataset.turnNumber) || before + here) + " / " + Math.max(tr?.turns || 0, before + ts.length));
       prev.disabled = !tops.some((x) => x < y - SLACK);
       next.disabled = here >= ts.length;
       top.disabled = y <= 0;

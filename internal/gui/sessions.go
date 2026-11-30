@@ -320,12 +320,34 @@ func sessionRoutes(mux *http.ServeMux, w Windows) {
 		// are in is among those read (a long session's is cut)
 		// after: the parts after the first n, the rest of one that was
 		// cut, which the sheet reads when asked (usrname1833 on Discord)
+		// ends: the opening and latest turns of a normal open
+		// middle, before: the omitted part range the sheet opens
 		after, _ := strconv.Atoi(q.Get("after"))
-		read := func(s sessions.Session) (sessions.Transcript, error) { return sessions.TranscriptAfter(s, after) }
-		if find := sessions.NeedleOf(q.Get("find")); find != "" && after <= 0 {
-			read = func(s sessions.Session) (sessions.Transcript, error) { return sessions.TranscriptAt(s, find) }
+		before, _ := strconv.Atoi(q.Get("before"))
+		find, sub := sessions.NeedleOf(q.Get("find")), q.Get("sub")
+		ends := q.Get("ends") == "1" && after <= 0
+		middle := q.Get("middle") == "1" && before > after
+		read := func(s sessions.Session) (sessions.Transcript, error) {
+			return sessions.TranscriptAfter(s, after)
 		}
-		if sub := q.Get("sub"); sub != "" {
+		switch {
+		case find != "" && after <= 0 && sub == "":
+			read = func(s sessions.Session) (sessions.Transcript, error) { return sessions.TranscriptAt(s, find) }
+		case middle && sub != "":
+			read = func(s sessions.Session) (sessions.Transcript, error) {
+				return sessions.SubagentTranscriptBetween(s, sub, after, before)
+			}
+		case middle:
+			read = func(s sessions.Session) (sessions.Transcript, error) {
+				return sessions.TranscriptBetween(s, after, before)
+			}
+		case ends && sub != "":
+			read = func(s sessions.Session) (sessions.Transcript, error) {
+				return sessions.SubagentTranscriptEnds(s, sub)
+			}
+		case ends:
+			read = sessions.TranscriptEnds
+		case sub != "":
 			read = func(s sessions.Session) (sessions.Transcript, error) {
 				return sessions.SubagentTranscriptAfter(s, sub, after)
 			}
@@ -338,7 +360,7 @@ func sessionRoutes(mux *http.ServeMux, w Windows) {
 		// the first read of a long session counts its turns in the whole
 		// file, for the sheet's "turn i / N" (usrname1833 on Discord); a
 		// count that fails leaves N to what was read
-		if after <= 0 {
+		if after <= 0 && !ends && !middle {
 			if sub := q.Get("sub"); sub != "" {
 				t, _ = sessions.SubagentCounted(s, sub, t)
 			} else {

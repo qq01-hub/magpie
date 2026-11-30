@@ -831,21 +831,43 @@ the sheet has 4,233 nodes instead of 30,933. It opens in 199ms instead of
 245ms in Chromium, and 227ms instead of 361ms in WebKit. Verification: browser
 `sessions-talk-steps.test.cjs`.
 
-A transcript holds the first `transcriptMax` (400,000) characters of its
-parts, thinking and tool output included, and says `cut` when there was
-more. The sheet then ends in "Show the rest": it asks
-`GET /api/sessions/transcript?…&after=<n>` (`TranscriptAfter`,
-`SubagentTranscriptAfter`; n is `from` plus the parts it holds), adds what
-comes back and draws the turns again, until a read is not cut. Before, the
-sheet stopped at the cut with a muted line and no way on, so a long
-session's last turns couldn't be seen (usrname1833 on Discord). A gateway
-session's cut is turns the gateway didn't keep, with nothing after to
-read: it keeps the line and gets no button. `SessionText` (`magpie sessions
-show`, the sessions MCP's `read_session`) reads from `from` the same way;
-it used to read the cut start again, so its "go on from" past the cut never
-reached the end. The Markdown export reads the whole file and was never
-cut. Verification: `TestTranscriptAfterReadsTheRest`,
-`TestSessionTextReadsPastTheCut`; browser `sessions-talk-rest.test.cjs`.
+`TranscriptOf` holds the first `transcriptMax` (400,000) characters of a
+session's parts, thinking and tool output included, and says `cut` when
+there was more. A native sheet's ordinary open instead asks
+`GET /api/sessions/transcript?…&ends=1`. `TranscriptEnds` reads the file
+once and returns the first and latest `transcriptEndTurns` (4) user turns,
+with each edge also bounded by `transcriptEndMax` (80,000) characters; the
+latest side keeps its end, so a huge trailing turn still shows its final
+reply. Its `gap` names the omitted `from`/`to` part range and how many user
+turns it holds. The two ranges do not overlap, and a session whose ends
+meet is returned whole. Both the ordinary and middle reads check `Reads`
+before opening a session file.
+
+Opening the middle's `details` reads only that range with
+`?middle=1&after=<from>&before=<to>` (`TranscriptBetween`: after the kept
+parts before `from`, stopping before `to`) and adds later ranges until the
+gap closes. `[data-turn-number]` keeps the whole session's turn positions
+across the gap, so the header, bottom navigation and persistence of open
+step folds do not depend on how many turns were read. Search still asks for
+the range around its hit. A gateway session's cut is turns the gateway
+didn't keep, with nothing after to read: it keeps the line and gets no
+middle control.
+
+`SessionText` (`magpie sessions show`, the sessions MCP's `read_session`)
+continues to read from `--from` through `TranscriptAfter`
+(`SubagentTranscriptAfter`); it used to read the cut start again, so its
+"go on from" past the cut never reached the end. A response cut without a
+gap keeps the sheet's "Show the rest" control. The Markdown export reads
+the whole session file and was never cut. Verification:
+`TestTranscriptEndsKeepsBothEndsWithoutOverlap`,
+`TestTranscriptEndsKeepsTheLastReplyPastTheCut`,
+`TestTranscriptEndsLeavesAShortSessionWhole`,
+`TestTranscriptEndsBoundsLargeTurns`,
+`TestSubagentTranscriptEndsKeepsBothEnds`,
+`TestTranscriptEndsRefusesAnUnreadAgent`,
+`TestSessionTranscriptEndsAndMiddleRoutes`,
+`TestTranscriptAfterReadsTheRest`, `TestSessionTextReadsPastTheCut`;
+browser `sessions-talk-ends.test.cjs`, `sessions-talk-rest.test.cjs`.
 
 Each part of a transcript is cut to its first `partMax` (8,000)
 characters, its `cut` the characters left off, while the search index

@@ -347,6 +347,32 @@ func SubagentTranscriptAfter(s Session, sub string, n int) (Transcript, error) {
 	return TranscriptAfter(c, n)
 }
 
+// SubagentTranscriptEnds is SubagentTranscript with the opening and latest
+// turns of a long conversation (TranscriptEnds).
+func SubagentTranscriptEnds(s Session, sub string) (Transcript, error) {
+	if !Reads(s.Agent) {
+		return Transcript{Parts: []Part{}}, ErrNotRead
+	}
+	c, ok := subagentSession(s, sub)
+	if !ok {
+		return Transcript{Parts: []Part{}}, ErrNoSubagent
+	}
+	return TranscriptEnds(c)
+}
+
+// SubagentTranscriptBetween is SubagentTranscript from from to to
+// (TranscriptBetween).
+func SubagentTranscriptBetween(s Session, sub string, from, to int) (Transcript, error) {
+	if !Reads(s.Agent) {
+		return Transcript{Parts: []Part{}}, ErrNotRead
+	}
+	c, ok := subagentSession(s, sub)
+	if !ok {
+		return Transcript{Parts: []Part{}}, ErrNoSubagent
+	}
+	return TranscriptBetween(c, from, to)
+}
+
 // SubagentCounted is Counted for the session's subagent sub.
 func SubagentCounted(s Session, sub string, t Transcript) (Transcript, error) {
 	c, ok := subagentSession(s, sub)
