@@ -71,6 +71,9 @@ type otelExporter struct {
 	bytes      atomic.Int64 // the queued records' bodies, in bytes
 	sessions   atomic.Pointer[sessionAvailability]
 	identities sessions.TraceSessionIndex
+	// sessionWake requests one transcript-watcher pass and receives it after
+	// the poll. Tests use it to drive the real Serve goroutine deterministically.
+	sessionWake chan chan struct{}
 }
 
 // OTelEvery is how often the exporter sends what it holds, and
@@ -111,7 +114,7 @@ func (x *Exporter) Serve() func() {
 
 func newOTelExporter() *otelExporter {
 	ctx, cancel := context.WithCancel(context.Background())
-	e := &otelExporter{queue: make(chan otelItem, otelQueueSize), stop: make(chan struct{}), done: make(chan struct{}), ctx: ctx, cancel: cancel,
+	e := &otelExporter{queue: make(chan otelItem, otelQueueSize), stop: make(chan struct{}), done: make(chan struct{}), ctx: ctx, cancel: cancel, sessionWake: make(chan chan struct{}, 1),
 		last: time.Now(), moved: netproxy.Watch(), client: &http.Client{Timeout: 3 * time.Second,
 			Transport:     &http.Transport{Proxy: netproxy.Func, MaxIdleConnsPerHost: 2, IdleConnTimeout: 90 * time.Second},
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
