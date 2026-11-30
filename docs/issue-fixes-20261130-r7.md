@@ -1,6 +1,6 @@
 # Magpie · R7 修复小记
 
-目前 R7 已回复 6 条，累计 206 条，本轮计划再做 100 条
+目前 R7 已回复 10 条，累计 210 条，本轮计划再做 100 条
 
 [R6 小记](https://github.com/qq01-hub/magpie/blob/5fe44cbd8b1a915c265b4332d99b30b1c1eca41f/docs/issue-fixes-20261130-r6.md) · [修复分支和累计索引](issue-fixes-delivery-index.md)
 
@@ -12,3 +12,7 @@
 - 只有普通 JetBrains 配置目录时，Magpie 不会再反复添加 Air [#8307](https://github.com/yetone/magpie/issues/8307#issuecomment-7276858598)
 - 分类器可以选另一个路由组，三语 FAQ 补上了写法和限制 [#5285](https://github.com/yetone/magpie/issues/5285#issuecomment-7277304649)
 - Pi 连接本机网关就断开时，可以按故障排查页检查 Clash 的实际出口和直连规则 [#7654](https://github.com/yetone/magpie/issues/7654#issuecomment-7277310774)
+- OpenMausBot 迁移测试在 Windows 上误判了文件权限 [#8341](https://github.com/yetone/magpie/issues/8341#issuecomment-7277976239)
+- 修正重启测试里模拟的 OpenMausBot 进程路径 [#8342](https://github.com/yetone/magpie/issues/8342#issuecomment-7277980304)
+- 多账号路由选项支持悬停和键盘聚焦查看说明 [#8336](https://github.com/yetone/magpie/issues/8336#issuecomment-7277983841)
+- BoCloud 可用 API Key 添加，并读取账号可用的聊天模型 [#8334](https://github.com/yetone/magpie/issues/8334#issuecomment-7277987420)

@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 206 条，本轮已回复 6 条
+累计 210 条，本轮已回复 10 条
 
 [前 200 条](https://github.com/qq01-hub/magpie/blob/8410d04a7b582c088f90ec543aa54f57c086ab04/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r7.md) · [累计明细](issue-fixes-delivery-index.json)
 
@@ -12,3 +12,7 @@
 | [#8307](https://github.com/yetone/magpie/issues/8307#issuecomment-7276858598) | 只有普通 JetBrains 配置目录时，Magpie 不会再反复添加 Air | [fix/r7-8307-air-detection](https://github.com/qq01-hub/magpie/tree/fix/r7-8307-air-detection) |
 | [#5285](https://github.com/yetone/magpie/issues/5285#issuecomment-7277304649) | 分类器可以选另一个路由组，三语 FAQ 补上了写法和限制 | [fix/r7-5285-intent-faq](https://github.com/qq01-hub/magpie/tree/fix/r7-5285-intent-faq) |
 | [#7654](https://github.com/yetone/magpie/issues/7654#issuecomment-7277310774) | Pi 连接本机网关就断开时，可以按故障排查页检查 Clash 的实际出口和直连规则 | [fix/r7-7654-loopback-troubleshooting](https://github.com/qq01-hub/magpie/tree/fix/r7-7654-loopback-troubleshooting) |
+| [#8341](https://github.com/yetone/magpie/issues/8341#issuecomment-7277976239) | OpenMausBot 迁移测试在 Windows 上误判了文件权限 | [fix/r7-8341-openmausbot-bots-mode](https://github.com/qq01-hub/magpie/tree/fix/r7-8341-openmausbot-bots-mode) |
+| [#8342](https://github.com/yetone/magpie/issues/8342#issuecomment-7277980304) | 修正重启测试里模拟的 OpenMausBot 进程路径 | [fix/r7-8342-openmausbot-restart](https://github.com/qq01-hub/magpie/tree/fix/r7-8342-openmausbot-restart) |
+| [#8336](https://github.com/yetone/magpie/issues/8336#issuecomment-7277983841) | 多账号路由选项支持悬停和键盘聚焦查看说明 | [fix/r7-8336-routing-hints](https://github.com/qq01-hub/magpie/tree/fix/r7-8336-routing-hints) |
+| [#8334](https://github.com/yetone/magpie/issues/8334#issuecomment-7277987420) | BoCloud 可用 API Key 添加，并读取账号可用的聊天模型 | [fix/r7-8334-bocloud-preset](https://github.com/qq01-hub/magpie/tree/fix/r7-8334-bocloud-preset) |

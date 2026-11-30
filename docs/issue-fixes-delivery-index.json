@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 300,
-  "completed": 206,
+  "completed": 210,
   "issues": [
     {
       "issue": 7901,
@@ -1649,6 +1649,38 @@
       "branch": "fix/r7-7654-loopback-troubleshooting",
       "head": "2adb2f1c8991de9934d09026fbfc6fe33546bf25",
       "comment": "https://github.com/yetone/magpie/issues/7654#issuecomment-7277310774",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8341,
+      "branch": "fix/r7-8341-openmausbot-bots-mode",
+      "head": "3f1f9ca35ddf7c2ea7534cdc95b9709c866b8024",
+      "comment": "https://github.com/yetone/magpie/issues/8341#issuecomment-7277976239",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8342,
+      "branch": "fix/r7-8342-openmausbot-restart",
+      "head": "f58343bde529ccd4e9cf6c37df3e8a837cbd9324",
+      "comment": "https://github.com/yetone/magpie/issues/8342#issuecomment-7277980304",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8336,
+      "branch": "fix/r7-8336-routing-hints",
+      "head": "ca7cc487d0e7893c632fc61dfbf54835a97f1ce5",
+      "comment": "https://github.com/yetone/magpie/issues/8336#issuecomment-7277983841",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8334,
+      "branch": "fix/r7-8334-bocloud-preset",
+      "head": "3eeb62840ca41c2813540a8d42645db59faf907a",
+      "comment": "https://github.com/yetone/magpie/issues/8334#issuecomment-7277987420",
       "verified": true,
       "round": 7
     }
