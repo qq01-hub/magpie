@@ -32,6 +32,7 @@ import (
 
 	"github.com/klauspost/compress/zstd"
 	"github.com/yetone/magpie/internal/appdir"
+	"github.com/yetone/magpie/internal/filelock"
 	"github.com/yetone/magpie/internal/steady"
 )
 
@@ -104,6 +105,9 @@ var Dir = func() string { return filepath.Join(appdir.Config(), "masking") }
 
 // clock is what day it is; a variable for the tests.
 var clock = time.Now
+
+// renameArchive replaces a completed day's archive
+var renameArchive = steady.Rename
 
 var store struct {
 	mu     sync.Mutex
@@ -227,16 +231,30 @@ func settle(r Record, provider, model string) {
 		return
 	}
 	path := filepath.Join(dir, r.Time.Local().Format(dayForm)+".jsonl")
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-	if err != nil {
+	if !appendDay(path, append(b, '\n')) {
 		return
 	}
-	_, err = f.Write(append(b, '\n'))
-	f.Close()
 	if now := clock(); now.Sub(store.pruned) > time.Hour {
 		store.pruned = now
 		prune(dir, now)
 	}
+}
+
+// appendDay holds the same persistent lock as archiveDay until the append
+// is closed, and releases it before settle prunes completed days
+func appendDay(path string, b []byte) bool {
+	unlock, held := filelock.Lock(path+".lock", filelock.Wait)
+	if !held {
+		return false
+	}
+	defer unlock()
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return false
+	}
+	_, err = f.Write(b)
+	closeErr := f.Close()
+	return err == nil && closeErr == nil
 }
 
 // Clear deletes every record kept: each day's file, and what memory has
@@ -402,9 +420,14 @@ func stateSame(path string, was *fileState) bool {
 }
 
 // archiveDay merges a completed day with an archive a late write left
-// beside it, and replaces the archive whole. The plain file goes only when
-// neither it nor the archive changed while the new one was written.
+// beside it, and replaces the archive whole under the same file lock as
+// appends, from the first stat through removal of the plain file
 func archiveDay(path string) bool {
+	unlock, held := filelock.Lock(path+".lock", filelock.Wait)
+	if !held {
+		return false
+	}
+	defer unlock()
 	fi, err := os.Stat(path)
 	if err != nil || fi.IsDir() {
 		return false
@@ -467,7 +490,7 @@ func archiveDay(path string) bool {
 	if !stateSame(path, &source) || !stateSame(gzPath, archive) {
 		return false
 	}
-	if steady.Rename(tmp.Name(), gzPath) != nil {
+	if renameArchive(tmp.Name(), gzPath) != nil {
 		return false
 	}
 	ok = true

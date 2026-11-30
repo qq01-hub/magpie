@@ -389,8 +389,14 @@ func TestClear(t *testing.T) {
 		t.Fatal(err)
 	}
 	es, _ := os.ReadDir(dir)
-	if len(es) != 1 || es[0].Name() != "notes.txt" {
-		t.Fatalf("left in %s: %v", dir, es)
+	for _, e := range es {
+		// A lock file stays so another process cannot lock a replacement
+		if e.Name() != "notes.txt" && !strings.HasSuffix(e.Name(), ".jsonl.lock") {
+			t.Fatalf("left in %s: %v", dir, es)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "notes.txt")); err != nil {
+		t.Fatalf("unrelated file removed: %v", err)
 	}
 	if rs, more := List(0, 10, Filter{}); len(rs) != 0 || more {
 		t.Fatalf("listed after clear: %+v", rs)
