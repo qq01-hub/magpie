@@ -17,6 +17,7 @@ import (
 
 	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/edit"
+	"github.com/yetone/magpie/internal/filelock"
 	"github.com/yetone/magpie/internal/memory"
 )
 
@@ -30,6 +31,8 @@ const (
 // defaultSet is the set magpie had before there were more: its text is
 // where the one shared text always was.
 const defaultSet = "default"
+
+var instructionFileLock = filelock.Lock
 
 // setPath is where a set's text is kept.
 func setPath(id string) string {
@@ -115,13 +118,29 @@ func extraPath(agent string) string {
 	return filepath.Join(Dir(), "instructions", fileName(agent)+".md")
 }
 
-// setText is a set's text as kept at p. Magpie's part is left out of it:
+// readSetText reads a set's text as kept at p. Magpie's part is left out of it:
 // that part is what magpie wrote from the set, never the set. A set kept in
 // the file an agent reads (instructions.md linked to ~/.claude/CLAUDE.md, or
 // both linked to one file of the user's, #2349) has one, and read with it
 // every write put the whole file into its own part again, so the file
 // doubled at each one, to gigabytes.
-func setText(p string) string { return own(readText(p)) }
+func readSetText(p string) (string, error) {
+	b, err := os.ReadFile(p)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return own(strings.TrimSpace(strings.ReplaceAll(string(b), "\r\n", "\n"))), nil
+}
+
+// setText is readSetText for a page that has nothing else to show when a
+// file can't be read.
+func setText(p string) string {
+	text, _ := readSetText(p)
+	return text
+}
 
 // isSetFile reports whether p, links followed, is the file the agents' set
 // is kept in.
@@ -333,6 +352,12 @@ func hash(s string) string {
 	return hex.EncodeToString(h[:8])
 }
 
+// revisionOf identifies the exact instruction text a reader was shown.
+func revisionOf(text string) string {
+	sum := sha256.Sum256([]byte(text))
+	return hex.EncodeToString(sum[:])
+}
+
 // unreadable is the error reading a text of the library's gives, nil
 // when it reads or isn't there at all.
 func unreadable(p string) error {
@@ -542,11 +567,12 @@ type InstructionsView struct {
 
 // SetView is one set of shared instructions as the page shows it.
 type SetView struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Text   string `json:"text"`
-	Active bool   `json:"active,omitempty"`
-	File   string `json:"file,omitempty"` // the user's own file it is kept in
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Text     string `json:"text"`
+	Revision string `json:"revision"`
+	Active   bool   `json:"active,omitempty"`
+	File     string `json:"file,omitempty"` // the user's own file it is kept in
 }
 
 // ReadInstructions is the shared text and each agent's file.
@@ -567,7 +593,8 @@ func ReadInstructions() (*InstructionsView, error) {
 func (l *Library) instructionsView(targets []*Target, asleep []*agent.Agent) *InstructionsView {
 	v := &InstructionsView{Shared: setText(l.sharedPath()), Agents: []AgentInstructions{}}
 	for _, s := range l.sets() {
-		v.Sets = append(v.Sets, SetView{ID: s.ID, Name: s.Name, Text: setText(l.textPath(s.ID)), Active: s.ID == l.active(), File: s.File})
+		text := setText(l.textPath(s.ID))
+		v.Sets = append(v.Sets, SetView{ID: s.ID, Name: s.Name, Text: text, Revision: revisionOf(text), Active: s.ID == l.active(), File: s.File})
 	}
 	for _, t := range targets {
 		if t.Instructions == "" {
@@ -604,6 +631,10 @@ type InstructionsChange struct {
 	Shared *string            `json:"shared,omitempty"`
 	Agents []string           `json:"agents,omitempty"`
 	Extra  map[string]*string `json:"extra,omitempty"`
+	// Revisions are the revisions the page's drafts were based on. A set
+	// changed since then is refused unless Overwrite names it explicitly.
+	Revisions map[string]string `json:"revisions,omitempty"`
+	Overwrite []string          `json:"overwrite,omitempty"`
 	// Rewrite writes magpie's part again into these agents' files, over
 	// edits made there.
 	Rewrite []string `json:"rewrite,omitempty"`
@@ -617,6 +648,16 @@ type InstructionsChange struct {
 	Remove   string             `json:"remove,omitempty"`
 }
 
+// InstructionsConflictError says which instruction sets changed after the
+// page read the drafts it tried to save.
+type InstructionsConflictError struct {
+	Sets []string
+}
+
+func (e *InstructionsConflictError) Error() string {
+	return fmt.Sprintf("instructions changed after the draft was read: %s", strings.Join(e.Sets, ", "))
+}
+
 // changeInstructions is change for the instructions alone: it writes them
 // into the agents and nothing else. Through change, a set made, saved or
 // removed gave every agent its MCP servers and skills again too, looking
@@ -625,6 +666,8 @@ type InstructionsChange struct {
 func changeInstructions(f func(l *Library) error) (*Result, error) {
 	mu.Lock()
 	defer mu.Unlock()
+	unlock, _ := instructionFileLock(path()+".instructions.lock", filelock.Wait)
+	defer unlock()
 	l, err := load()
 	if err != nil {
 		return nil, err
@@ -654,6 +697,9 @@ func changeInstructions(f func(l *Library) error) (*Result, error) {
 // SaveInstructions saves the change and writes it into the agents.
 func SaveInstructions(c InstructionsChange) (*Result, error) {
 	return changeInstructions(func(l *Library) error {
+		if err := l.checkInstructionRevisions(c); err != nil {
+			return err
+		}
 		if err := l.changeSets(c); err != nil {
 			return err
 		}
@@ -681,6 +727,40 @@ func SaveInstructions(c InstructionsChange) (*Result, error) {
 		}
 		return nil
 	})
+}
+
+// checkInstructionRevisions refuses a page's draft when another magpie has
+// written any set it is about to replace since that page read it. A draft
+// equal to what is there now is harmless, and Overwrite is the reader's
+// explicit choice to replace the newer text.
+func (l *Library) checkInstructionRevisions(c InstructionsChange) error {
+	overwrite := map[string]bool{}
+	for _, id := range c.Overwrite {
+		overwrite[id] = true
+	}
+	var changed []string
+	for _, id := range slices.Sorted(maps.Keys(c.Texts)) {
+		text := c.Texts[id]
+		expected, checked := c.Revisions[id]
+		if text == nil || !checked || overwrite[id] {
+			continue
+		}
+		if !l.hasSet(id) {
+			return fmt.Errorf("there is no set %q", id)
+		}
+		current, err := readSetText(l.textPath(id))
+		if err != nil {
+			return fmt.Errorf("reading instruction set %q: %w", id, err)
+		}
+		next := strings.TrimSpace(strings.ReplaceAll(*text, "\r\n", "\n"))
+		if revisionOf(current) != expected && current != next {
+			changed = append(changed, id)
+		}
+	}
+	if len(changed) > 0 {
+		return &InstructionsConflictError{Sets: changed}
+	}
+	return nil
 }
 
 // ImportInstructions moves the user's own instructions out of an agent's

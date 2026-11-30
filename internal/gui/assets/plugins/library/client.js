@@ -25,6 +25,8 @@ magpie.plugin("library", (ctx) => {
   let openSet = null;    // the set of instructions opened to edit
   let addingSet = false; // a new set being named
   let removingSet = null; // a set whose Remove was clicked once
+  const draftRevisions = {}; // set → the revision its draft was read from
+  const conflicts = {};      // set → whether its newer saved text was read
   const extras = {};     // agent → its own additions as typed, while not saved
   const projTexts = {};  // project dir → its own instructions as typed, while not saved
   const open = new Set(); // agents whose instructions row is open
@@ -744,7 +746,7 @@ magpie.plugin("library", (ctx) => {
     page.setAttribute("aria-busy", "true");
     if (pressed && pressed.textContent.trim()) saving(pressed, t("Saving…"));
     status(t("Saving…"), "", 120000);
-    let ok = false;
+    let ok = false, conflicted = false;
     try {
       const v = await api("library/" + path, body);
       take(v);
@@ -753,14 +755,24 @@ magpie.plugin("library", (ctx) => {
       ok = true;
       return true;
     } catch (e) {
-      status(e.message, "err", 6000);
+      if (path === "instructions/save" && e.code === "instructions_changed") {
+        conflicted = true;
+        const ids = e.sets || [];
+        for (const id of ids) conflicts[id] = false;
+        try {
+          const latest = await api("library");
+          take(latest);
+          for (const id of ids) conflicts[id] = true;
+        } catch {}
+        status(t("This set changed after your draft was read. Your draft is kept here, beside the saved text"), "warn", 10000);
+      } else status(e.message, "err", 6000);
       return false;
     } finally {
       changing = false;
       page.removeAttribute("aria-busy");
       for (const b of held) b.disabled = false;
       if (pressed) doneSaving(pressed);
-      if (ok) render();
+      if (ok || conflicted) render();
     }
   }
   // given, for a row's agent chips, is the agents that have it now: an
@@ -2787,15 +2799,28 @@ magpie.plugin("library", (ctx) => {
   function unsavedProjects() {
     return Object.entries(projTexts).filter(([dir, v]) => { const p = lib.projects.find((x) => x.dir === dir); return p && v !== (p.instr || ""); });
   }
+  function draftRevision(x) {
+    if (!(x.id in draftRevisions) && x.revision) draftRevisions[x.id] = x.revision;
+  }
+  function revisionsFor(ids) {
+    const out = {};
+    for (const id of ids) if (draftRevisions[id]) out[id] = draftRevisions[id];
+    return out;
+  }
   function dirty() {
     if (Object.keys(unsavedTexts()).length || unsavedProjects().length) return true;
     return Object.entries(extras).some(([id, v]) => v !== (lib.instructions.agents.find((a) => a.agent === id)?.extra || ""));
   }
 
-  async function saveInstructions() {
+  async function saveInstructions(overwrite = []) {
     const c = {};
     const tx = unsavedTexts();
-    if (Object.keys(tx).length) c.texts = tx;
+    if (Object.keys(tx).length) {
+      c.texts = tx;
+      const revisions = revisionsFor(Object.keys(tx));
+      if (Object.keys(revisions).length) c.revisions = revisions;
+    }
+    if (overwrite.length) c.overwrite = overwrite;
     const ex = {};
     for (const [id, v] of Object.entries(extras)) if (v !== (lib.instructions.agents.find((a) => a.agent === id)?.extra || "")) ex[id] = v;
     if (Object.keys(ex).length) c.extra = ex;
@@ -2803,6 +2828,8 @@ magpie.plugin("library", (ctx) => {
     if (!Object.keys(c).length && !projs.length) return;
     if (Object.keys(c).length && await change("instructions/save", c)) {
       for (const k of Object.keys(texts)) delete texts[k];
+      for (const k of Object.keys(draftRevisions)) delete draftRevisions[k];
+      for (const k of Object.keys(conflicts)) delete conflicts[k];
       for (const k of Object.keys(extras)) delete extras[k];
       render();
     }
@@ -2824,6 +2851,8 @@ magpie.plugin("library", (ctx) => {
     if (force !== true && dirty() && !(await confirmDiscard())) return;
     if (force === true) { memOpen = null; memDraft = null; }
     for (const k of Object.keys(texts)) delete texts[k];
+    for (const k of Object.keys(draftRevisions)) delete draftRevisions[k];
+    for (const k of Object.keys(conflicts)) delete conflicts[k];
     for (const k of Object.keys(extras)) delete extras[k];
     for (const k of Object.keys(projTexts)) delete projTexts[k];
     render();
@@ -2893,8 +2922,19 @@ magpie.plugin("library", (ctx) => {
       if (x.active) return;
       const c = { activate: x.id };
       const tx = unsavedTexts();
-      if (Object.keys(tx).length) c.texts = tx;
-      change("instructions/save", c, t("The agents read {name} now", { name: setName(x) })).then((ok) => { if (ok) for (const k of Object.keys(tx)) delete texts[k]; });
+      if (Object.keys(tx).length) {
+        c.texts = tx;
+        const revisions = revisionsFor(Object.keys(tx));
+        if (Object.keys(revisions).length) c.revisions = revisions;
+      }
+      change("instructions/save", c, t("The agents read {name} now", { name: setName(x) })).then((ok) => {
+        if (!ok) return;
+        for (const k of Object.keys(tx)) {
+          delete texts[k];
+          delete draftRevisions[k];
+          delete conflicts[k];
+        }
+      });
     };
     const who = el("div", "who");
     who.append(el("div", "name", setName(x)));
@@ -2927,7 +2967,7 @@ magpie.plugin("library", (ctx) => {
     ta.spellcheck = false;
     ta.value = text;
     ta.placeholder = t("What every agent should know — how you like code written, the stack you work in, the commands that run your tests…");
-    ta.oninput = () => { texts[x.id] = ta.value; renderSaveBars(); };
+    ta.oninput = () => { draftRevision(x); texts[x.id] = ta.value; renderSaveBars(); };
     ta.onkeydown = (e) => { e.stopPropagation(); if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); saveInstructions(); } };
     autosize(ta, 150);
     det.append(nm);
@@ -2943,6 +2983,7 @@ magpie.plugin("library", (ctx) => {
       if (twice.length) det.append(el("p", "lib-aside lib-twice", t(twice.length > 1 ? "{agents} read this file themselves too: switch them off below so they don't read it twice." : "{agents} reads this file itself too: switch it off below so it doesn't read it twice.", { agents: twice.map((a) => a.name).join(", ") })));
     }
     det.append(ta);
+    if (x.id in conflicts) det.append(conflictBlock(x));
     const acts = el("div", "lib-acts");
     if (!x.active) acts.append(button(t("Switch the agents to this set"), "action lib-use", () => pick.onclick({ stopPropagation() {} })));
     if (x.id !== "default") {
@@ -2962,6 +3003,45 @@ magpie.plugin("library", (ctx) => {
     if (acts.childElementCount) det.append(acts);
     det.onclick = (e) => e.stopPropagation();
     return [row, det];
+  }
+
+  async function reloadConflict() {
+    try {
+      const latest = await api("library");
+      take(latest);
+      for (const id of Object.keys(conflicts)) conflicts[id] = true;
+      render();
+    } catch (e) {
+      status(e.message, "err", 6000);
+    }
+  }
+
+  function conflictBlock(x) {
+    const box = el("div", "lib-conflict");
+    box.dataset.lib = "conflict:" + x.id;
+    box.setAttribute("role", "alert");
+    box.append(el("div", "lib-conflictwhy", t("This set changed after your draft was read. Your draft is kept here, beside the saved text")));
+    if (!conflicts[x.id]) {
+      box.append(el("div", "lib-conflictload", t("The saved text couldn't be loaded. Your draft is kept")));
+      box.append(button(t("Try again"), "action", reloadConflict));
+      return box;
+    }
+    const saved = el("pre", "lib-savedtext", x.text || t("Empty"));
+    saved.dataset.lib = "saved:" + x.id;
+    box.append(saved);
+    const acts = el("div", "lib-acts");
+    const use = button(t("Use the saved text"), "action", () => {
+      texts[x.id] = x.text;
+      if (x.revision) draftRevisions[x.id] = x.revision;
+      delete conflicts[x.id];
+      render();
+    });
+    use.dataset.lib = "use-saved:" + x.id;
+    const overwrite = button(t("Overwrite with my draft"), "primary", () => saveInstructions([x.id]));
+    overwrite.dataset.lib = "overwrite:" + x.id;
+    acts.append(use, overwrite);
+    box.append(acts);
+    return box;
   }
 
   function newSetRow() {

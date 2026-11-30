@@ -161,8 +161,9 @@ async function api(path, body, heads, signal) {
   if (data?.optionLists) for (const a of data.agents) for (const f of a.fields) if (f.list) f.options = data.optionLists[f.list - 1].map((o) => (o = data.options[o]).fastFor == "*" ? { ...o, fastFor: a.id } : o);
   if (!res.ok) {
     const err = new Error(data?.error || `${res.status} ${res.statusText}`);
+    if (data?.code) err.code = data.code;
+    if (data?.sets) err.sets = data.sets;
     if (data?.code === "runtime_unavailable") {
-      err.code = data.code;
       if (data.offline === "stage" || data.offline === "disconnect") err.offline = data.offline;
     }
     // a proxy's failure magpie can explain (netproxy.Why): proxies.js says
@@ -173,11 +174,9 @@ async function api(path, body, heads, signal) {
     if (data?.code === "no_models") err.message = t("Add a provider or subscription in magpie first, then connect {agent}", { agent: data.agent });
     // magpie has models, and none is left in the agent's model list (#1989)
     if (data?.code === "all_hidden") {
-      err.code = data.code;
       err.message = t("None of magpie's models is left in {agent}'s model list: pick one under Model list › Pick, then connect {agent}", { agent: data.agent });
     }
     if (data?.code === "config_blocked") { // a folder magpie can't write: Repair offered
-      err.code = data.code;
       err.message = t("magpie can't save into {path}: it belongs to another user", { path: data.blocked });
       setTimeout(() => configBlockedAsk(data.blocked), 0);
     }
@@ -187,7 +186,6 @@ async function api(path, body, heads, signal) {
     // an account the agent is signed in to, refused removal while it has
     // another: said in the reader's language
     if (data?.code === "signed_in" || data?.code === "signed_in_only") {
-      err.code = data.code;
       const v = { agent: { codex: "Codex", claude: "Claude Code" }[data.agent] || data.agent, user: data.user };
       err.message = data.code === "signed_in_only"
         ? t("{agent} is signed in to {user}, the only account in magpie it can be signed in to, and magpie doesn't sign it out: add another account first, or sign out in {agent} itself, then remove this one", v)
@@ -195,7 +193,6 @@ async function api(path, body, heads, signal) {
     }
     // a text Import can't add as a routing group (laincatx on X)
     if (data?.code === "share") {
-      err.code = data.code;
       err.message = {
         newer: t("This group was shared from a newer magpie (format {n}): update magpie to import it", { n: data.format }),
         no_format: t("This shared group says no format it is in: copy it again with Copy as text"),
@@ -207,7 +204,6 @@ async function api(path, body, heads, signal) {
     // administrator, or RTK's winget for every user, the prompt declined or
     // not to be had (新v学员 on Discord): what to do, in the reader's language
     if (data?.code === "needs_admin") {
-      err.code = data.code;
       const v = { agent: data.agent, prefix: data.prefix, cmd: data.command, why: data.reason || "" };
       const where = data.prefix
         ? (data.canceled
