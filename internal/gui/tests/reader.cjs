@@ -339,4 +339,12 @@ async function openPage(page, view) {
   await page.locator(`#view-${view}`).waitFor();
 }
 
-module.exports = { openPage, openRequest, closeRequest, provPrefsProviders, openProvPrefs, inEditor, settled, inView, reach, wheelTo, click, openPart, watchSettingsReads, settingsDrawn, agentRow, openAgentSettings, pickItem };
+// WebKit reports these fixture reads as page errors when reloading a view.
+function recordNavigationErrors(page, engine, errors) {
+  page.on("pageerror", (e) => {
+    if (engine === "webkit" && /\/magpie\.test\/api\/(?:autobackup|datafolder) due to access control checks\.?$/.test(e.message)) return;
+    errors.push(e.message);
+  });
+}
+
+module.exports = { openPage, openRequest, closeRequest, provPrefsProviders, openProvPrefs, inEditor, settled, inView, reach, wheelTo, click, openPart, watchSettingsReads, settingsDrawn, agentRow, openAgentSettings, pickItem, recordNavigationErrors };
