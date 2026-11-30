@@ -150,6 +150,10 @@ func TestBuddyCallsRecheckGatewayOnAppend(t *testing.T) {
 			if err := os.WriteFile(models, []byte(`[{"id":"relay/hy3","vendor":"magpie"}]`), 0o600); err != nil {
 				t.Fatal(err)
 			}
+			before, err := os.Stat(models)
+			if err != nil {
+				t.Fatal(err)
+			}
 			path := filepath.Join(t.TempDir(), "44444444-aaaa-4bbb-8ccc-000000000009.jsonl")
 			line := `{"timestamp":1790503210000,"type":"message","role":"assistant","providerData":{"messageId":"a","model":"hy3","requestModelId":"custom-local:relay/hy3","usage":{"inputTokens":100,"outputTokens":2}}}` + "\n"
 			if err := os.WriteFile(path, []byte(line), 0o600); err != nil {
@@ -169,11 +173,93 @@ func TestBuddyCallsRecheckGatewayOnAppend(t *testing.T) {
 			if err := os.WriteFile(models, []byte(`[{"id":"relay/hy3","vendor":"openai"}]`), 0o600); err != nil {
 				t.Fatal(err)
 			}
+			if err := os.Chtimes(models, before.ModTime(), before.ModTime()); err != nil {
+				t.Fatal(err)
+			}
 			appendText(t, path, "{}\n")
 			if got := read(); len(got) != 1 || got[0].Input != 100 {
 				t.Fatalf("the model's direct call stayed excluded after configuration changed: %+v", got)
 			}
 		})
+	}
+}
+
+func TestBuddyGatewayUsesOneModelsJSONRead(t *testing.T) {
+	setup(t)
+	dir := filepath.Join(t.TempDir(), "workbuddy")
+	models := filepath.Join(dir, "models.json")
+	was := buddyModelsRead
+	reads := 0
+	buddyModelsRead = func(path string) ([]byte, error) {
+		if path != models {
+			return was(path)
+		}
+		reads++
+		if reads == 1 {
+			return []byte(`[{"id":"relay/hy3","vendor":"magpie"}]`), nil
+		}
+		return []byte(`[{"id":"relay/hy3","vendor":"openai"}]`), nil
+	}
+	t.Cleanup(func() { buddyModelsRead = was })
+
+	if !buddyGateway(dir, "custom-local:relay/hy3") {
+		t.Fatal("the ids came from a later read than the stamp")
+	}
+	if reads != 1 {
+		t.Fatalf("models.json read %d times for one snapshot", reads)
+	}
+}
+
+func TestBuddyCallsReadModelsJSONOncePerAppend(t *testing.T) {
+	setup(t)
+	dir := buddyDir("workbuddy")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	models := filepath.Join(dir, "models.json")
+	if err := os.WriteFile(models, []byte(`[{"id":"relay/hy3","vendor":"openai"}]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "44444444-aaaa-4bbb-8ccc-000000000009.jsonl")
+	line := func(id string, input int) string {
+		return fmt.Sprintf(`{"timestamp":1790503210000,"type":"message","role":"assistant","providerData":{"messageId":%q,"model":"hy3","requestModelId":"custom-local:relay/hy3","usage":{"inputTokens":%d,"outputTokens":2}}}`, id, input) + "\n"
+	}
+	if err := os.WriteFile(path, []byte(line("a", 100)+line("b", 200)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	was := buddyModelsRead
+	reads := 0
+	buddyModelsRead = func(path string) ([]byte, error) {
+		if path == models {
+			reads++
+		}
+		return was(path)
+	}
+	t.Cleanup(func() { buddyModelsRead = was })
+	read := func(want ...int) {
+		t.Helper()
+		f := file{agent: "workbuddy", path: path, key: "workbuddy:44444444-aaaa-4bbb-8ccc-000000000009", main: true}
+		if !stat(&f) {
+			t.Fatal("session not listed")
+		}
+		var got []int
+		for _, c := range readCalls(f).Calls {
+			got = append(got, c.Input)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("call inputs %v, want %v", got, want)
+		}
+	}
+
+	read(100, 200)
+	if reads != 1 {
+		t.Fatalf("initial read opened models.json %d times, want one snapshot", reads)
+	}
+	reads = 0
+	appendText(t, path, line("c", 300))
+	read(100, 200, 300)
+	if reads != 1 {
+		t.Fatalf("append opened models.json %d times, want one snapshot", reads)
 	}
 }
 
