@@ -209,9 +209,22 @@ const adviceMaxTokens = 4096
 const adviceTruncated = "The advisor response was truncated at its output limit before returning advice."
 
 // advisorMaxTokens is the reply limit for an advisor model: the provider's
-// configured Max output, else the vendor's list or models.dev. The fallback
-// keeps the old 4096 limit for an unknown model.
+// configured Max output, else the vendor's list or models.dev. A group takes
+// the largest limit among its ready members, since routing may pick any of
+// them; the chosen member's own limit still lowers the request on its way
+// out. The fallback keeps the old 4096 limit for an unknown model.
 func advisorMaxTokens(model string) int {
+	if gid, ok := provider.GroupIDOf(model); ok {
+		if _, ms, found := provider.FindGroup(provider.GroupPrefix + gid); found {
+			limit := 0
+			for _, m := range ms {
+				limit = max(limit, askedOutput(m.Provider, m.Model))
+			}
+			if limit > 0 {
+				return limit
+			}
+		}
+	}
 	if p, vendorModel, ok := provider.Resolve(model); ok {
 		if n := askedOutput(p, vendorModel); n > 0 {
 			return n
@@ -318,6 +331,14 @@ func (s *Server) advise(ctx context.Context, q *Request, said []Part, model stri
 		} `json:"usage"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || w.Code >= 300 || out.Error != nil {
+		// A group tries its next member when one ends empty. If every member
+		// spends its whole output on reasoning, the last cut-void comes back
+		// as an error even though Anthropic's advisor contract treats reaching
+		// the output limit as a normal truncated result.
+		if w.Code >= 300 && strings.Contains(string(w.Body.Bytes()), cutVoidWords) {
+			adviseLog(model, "truncated", time.Since(began), fmt.Sprintf("it reached its output limit before returning advice (%s)", cutVoidWords))
+			return adviceTruncated, nil
+		}
 		msg := http.StatusText(w.Code)
 		if out.Error != nil && out.Error.Message != "" {
 			msg = out.Error.Message

@@ -17,10 +17,10 @@ import (
 	"github.com/yetone/magpie/internal/provider"
 )
 
-// advisedUpstream is a Chat Completions upstream serving two models: the
-// executor, which calls advisor() once it is offered and answers once the
-// advice is back, and the advisor model (adv-pro), which answers with
-// advice, or fails with fail when that is set.
+// advisedUpstream is a Chat Completions upstream serving executor models,
+// which call advisor() once offered, and advisor models (adv-pro and the
+// group test's adv-long), which answer with advice, or fail with fail when
+// that is set.
 type advisedUpstream struct {
 	mu        sync.Mutex
 	exec      []string // the executor's requests
@@ -40,7 +40,7 @@ func (u *advisedUpstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	w.Header().Set("Content-Type", "text/event-stream")
-	if q.Get("model").String() == "adv-pro" || q.Get("model").String() == "gemini-4-hydrogen" {
+	if model := q.Get("model").String(); model == "adv-pro" || model == "adv-long" || model == "gemini-4-hydrogen" {
 		u.advisor = append(u.advisor, string(b))
 		if u.fail != 0 {
 			w.WriteHeader(u.fail)
@@ -278,6 +278,51 @@ func TestAdvisorUsesModelOutputLimitAndReturnsTruncation(t *testing.T) {
 	content, _ := blocks[2]["content"].(map[string]any)
 	if content["type"] != "advisor_result" || !strings.Contains(content["text"].(string), "truncated") {
 		t.Fatalf("truncated result %v", blocks[2])
+	}
+}
+
+// A group advisor reads the output limits of its actual members, not the
+// first member's id through Resolve. A max_tokens reply that spends the
+// budget on thinking is still returned to the executor as a normal,
+// explicitly truncated advisor result (#8333).
+func TestAdvisorGroupUsesMemberOutputLimitAndReturnsTruncation(t *testing.T) {
+	u, apiURL := advisedSetupWithURL(t)
+	if err := provider.SetModelOutput("adv/adv-pro", 8192); err != nil {
+		t.Fatal(err)
+	}
+	if err := provider.Save(provider.Provider{
+		ID: "adv2", Name: "Adv 2", Key: "k", Chat: apiURL + "/v1", Models: []string{"adv-long"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := provider.SetModelOutput("adv2/adv-long", 16384); err != nil {
+		t.Fatal(err)
+	}
+	if err := provider.SaveGroup(provider.Group{
+		ID:      "advisor",
+		Name:    "Advisor",
+		Members: []string{"adv/adv-pro", "adv2/adv-long"},
+		Routing: provider.Ordered,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := advisorMaxTokens("group/advisor"); got != 16384 {
+		t.Fatalf("group advisor limit %d, want 16384", got)
+	}
+	u.truncated = true
+	blocks := sendAdvised(t, New(), advisorTurn("v/glm-5.1", "group/advisor"), false)
+	if got := blockTypes(blocks); got != "text,server_tool_use,advisor_tool_result,text" {
+		t.Fatalf("blocks %s: %v", got, blocks)
+	}
+	u.mu.Lock()
+	advisor := gjson.Parse(u.advisor[0])
+	u.mu.Unlock()
+	if got := advisor.Get("max_tokens").Int(); got != 8192 {
+		t.Fatalf("chosen group member max_tokens %d, want its own 8192: %s", got, advisor.Raw)
+	}
+	content, _ := blocks[2]["content"].(map[string]any)
+	if content["type"] != "advisor_result" || !strings.Contains(content["text"].(string), "truncated") {
+		t.Fatalf("truncated group result %v", blocks[2])
 	}
 }
 
