@@ -1,6 +1,6 @@
 # Magpie · R7 修复小记
 
-目前 R7 已回复 10 条，累计 210 条，本轮计划再做 100 条
+目前 R7 已回复 12 条，累计 212 条，本轮计划再做 100 条
 
 [R6 小记](https://github.com/qq01-hub/magpie/blob/5fe44cbd8b1a915c265b4332d99b30b1c1eca41f/docs/issue-fixes-20261130-r6.md) · [修复分支和累计索引](issue-fixes-delivery-index.md)
 
@@ -16,3 +16,5 @@
 - 修正重启测试里模拟的 OpenMausBot 进程路径 [#8342](https://github.com/yetone/magpie/issues/8342#issuecomment-7277980304)
 - 多账号路由选项支持悬停和键盘聚焦查看说明 [#8336](https://github.com/yetone/magpie/issues/8336#issuecomment-7277983841)
 - BoCloud 可用 API Key 添加，并读取账号可用的聊天模型 [#8334](https://github.com/yetone/magpie/issues/8334#issuecomment-7277987420)
+- 浏览器请求不再被算成名叫 Mozilla 的 Agent，旧 Context 卡片也会合并 [#6173](https://github.com/yetone/magpie/issues/6173#issuecomment-7278046808)
+- 路由组改名后哪些 Agent 会自动跟随，CLI 帮助里写清楚了 [#5284](https://github.com/yetone/magpie/issues/5284#issuecomment-7278050653)

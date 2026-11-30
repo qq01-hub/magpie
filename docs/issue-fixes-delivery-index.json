@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 300,
-  "completed": 210,
+  "completed": 212,
   "issues": [
     {
       "issue": 7901,
@@ -1681,6 +1681,22 @@
       "branch": "fix/r7-8334-bocloud-preset",
       "head": "3eeb62840ca41c2813540a8d42645db59faf907a",
       "comment": "https://github.com/yetone/magpie/issues/8334#issuecomment-7277987420",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 6173,
+      "branch": "fix/r7-6173-browser-agent",
+      "head": "9ca046e4212bd688c020f8199b90a034745951c9",
+      "comment": "https://github.com/yetone/magpie/issues/6173#issuecomment-7278046808",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 5284,
+      "branch": "fix/r7-5284-group-id-help",
+      "head": "3e270b8a6463f8903cc3515c870b47268fe5a277",
+      "comment": "https://github.com/yetone/magpie/issues/5284#issuecomment-7278050653",
       "verified": true,
       "round": 7
     }
