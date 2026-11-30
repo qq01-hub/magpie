@@ -5054,6 +5054,9 @@ body.window.mac .modal-grip { top: calc(-1 * var(--grip-h)); }
    macOS traffic lights must never sit on top of modal content. */
 body.window.mac .modal { top: calc(50px / var(--zoom, 1)); padding: 16px 24px 24px; }
 body.window .modal { padding: max(16px, var(--grip-h)) 24px 24px; }
+/* A short old status takes no clicks from a dialog's controls. A long one
+   keeps its pointer events so its text can still be read and scrolled. */
+body.window.modal-open .foot .status:not(.lift) { pointer-events: none; }
 body.panel .modal { padding: 16px 12px; }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes content-in { from { opacity: .5; transform: translateY(2px); } }
