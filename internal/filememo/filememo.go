@@ -211,6 +211,18 @@ func ReadNow[T any](kind, path string, parse func([]byte) (T, error)) (T, error)
 	return read(kind, path, parse, false)
 }
 
+// memoValue returns a kept parse as T. A nil interface is the zero of an
+// interface T, with no dynamic type for the assertion.
+func memoValue[T any](v any) T {
+	if v == nil {
+		var zero T
+		if any(zero) == nil {
+			return zero
+		}
+	}
+	return v.(T)
+}
+
 func read[T any](kind, path string, parse func([]byte) (T, error), held bool) (T, error) {
 	var zero T
 	key := memoKey{kind, path}
@@ -223,7 +235,7 @@ func read[T any](kind, path string, parse func([]byte) (T, error), held bool) (T
 	}
 	if ok && held && holds > 0 && e.raw == nil && e.gen == gen && time.Since(e.checked) < heldFor {
 		mu.Unlock()
-		return e.v.(T), nil
+		return memoValue[T](e.v), nil
 	}
 	if m, ok := missing[path]; ok && held && holds > 0 && m.gen == gen && time.Since(m.checked) < heldFor {
 		mu.Unlock()
@@ -249,7 +261,7 @@ func read[T any](kind, path string, parse func([]byte) (T, error), held bool) (T
 			seen[key] = e
 		}
 		mu.Unlock()
-		return e.v.(T), nil
+		return memoValue[T](e.v), nil
 	}
 	if ok && e.raw != nil && e.mod.Equal(fi.ModTime()) && e.size == fi.Size() {
 		// written just now and the same size and time: most often the
@@ -277,7 +289,7 @@ func read[T any](kind, path string, parse func([]byte) (T, error), held bool) (T
 			}
 			mu.Unlock()
 			settle(key, e)
-			return e.v.(T), nil
+			return memoValue[T](e.v), nil
 		}
 		// the buffer was this read's alone: it is what was parsed now
 		return parsed(key, fi, b, parse, g)
@@ -288,7 +300,7 @@ func read[T any](kind, path string, parse func([]byte) (T, error), held bool) (T
 	}
 	if ok && e.mod.Equal(fi.ModTime()) && bytes.Equal(b, e.raw) {
 		settle(key, e)
-		return e.v.(T), nil
+		return memoValue[T](e.v), nil
 	}
 	return parsed(key, fi, b, parse, g)
 }

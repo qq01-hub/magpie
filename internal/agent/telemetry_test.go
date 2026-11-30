@@ -236,6 +236,41 @@ func TestClaudeTelemetrySwitch(t *testing.T) {
 	}
 }
 
+// Claude Code reads a settings.json that holds only whitespace as no setting,
+// and a valid object as what it says. Both stay untouched, including when a
+// second key or a later read uses the parse kept by filememo.
+func TestClaudeTelemetryReadsBlankAndObjectSettings(t *testing.T) {
+	for _, c := range []struct {
+		name, body string
+		off        bool
+		own        []string
+	}{
+		{
+			name: "blank",
+			body: " ",
+		},
+		{
+			name: "object",
+			body: `{"env":{"DISABLE_TELEMETRY":"1","DISABLE_ERROR_REPORTING":"1"}}`,
+			off:  true,
+			own:  []string{"env.DISABLE_TELEMETRY", "env.DISABLE_ERROR_REPORTING"},
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			home, path := telemetryHome(t, ".claude/settings.json", c.body)
+			for range 2 {
+				st := telemetryOf(t, claude(home))
+				if st.Off != c.off || !reflect.DeepEqual(st.Own, c.own) {
+					t.Fatalf("state: %+v", st)
+				}
+				if got := readFile(path); got != c.body {
+					t.Fatalf("settings changed:\n%s", got)
+				}
+			}
+		})
+	}
+}
+
 // A value magpie wrote that the user changed since is theirs: on leaves it.
 func TestClaudeTelemetryChangedSince(t *testing.T) {
 	home, path := telemetryHome(t, ".claude/settings.json", `{"env": {}}`)
