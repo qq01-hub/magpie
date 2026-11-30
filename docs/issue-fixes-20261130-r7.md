@@ -1,6 +1,6 @@
 # Magpie · R7 修复小记
 
-目前 R7 已回复 54 条，累计 254 条，本轮计划再做 100 条
+目前 R7 已回复 59 条，累计 259 条，本轮计划再做 100 条
 
 [R6 小记](https://github.com/qq01-hub/magpie/blob/5fe44cbd8b1a915c265b4332d99b30b1c1eca41f/docs/issue-fixes-20261130-r6.md) · [修复分支和累计索引](issue-fixes-delivery-index.md)
 
@@ -60,3 +60,8 @@
 - 插件列表刷新时保留发现页底部的文档链接 [#7140](https://github.com/yetone/magpie/issues/7140#issuecomment-7282441930)
 - 按 WSL 发行版分别读取和恢复 Codex 的上下文设置 [#8174](https://github.com/yetone/magpie/issues/8174#issuecomment-7282447424)
 - 自建媒体路由组保留仍提供对应 API 的模型 [#8322](https://github.com/yetone/magpie/issues/8322#issuecomment-7282453937)
+- 放大插件发现页里的推荐、排行和卡片图标 [#6618](https://github.com/yetone/magpie/issues/6618#issuecomment-7283222322)
+- 补上 Synthetic 供应商预设、OpenCode 导入和额度读取 [#7417](https://github.com/yetone/magpie/issues/7417#issuecomment-7283228633)
+- 腾讯中国套餐按别名读取目录，全球版保留厂商列表 [#8169](https://github.com/yetone/magpie/issues/8169#issuecomment-7283234508)
+- 内置脱敏开关关闭时仍可单独运行自定义规则 [#8215](https://github.com/yetone/magpie/issues/8215#issuecomment-7283241469)
+- 在本机路由记录中标出仅用 HTTP 库名的调用进程 [#8119](https://github.com/yetone/magpie/issues/8119#issuecomment-7283248047)

@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 300,
-  "completed": 254,
+  "completed": 259,
   "issues": [
     {
       "issue": 7901,
@@ -2033,6 +2033,46 @@
       "branch": "fix/r7-8322-media-group-select-none",
       "head": "9873aae530c6d64ad363120cd3955203c5e50a0a",
       "comment": "https://github.com/yetone/magpie/issues/8322#issuecomment-7282453937",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 6618,
+      "branch": "fix/r7-6618-discover-logo-size",
+      "head": "38c97a7004a0b6711a2541afb8daaa42193216d3",
+      "comment": "https://github.com/yetone/magpie/issues/6618#issuecomment-7283222322",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 7417,
+      "branch": "fix/r7-7417-synthetic-provider",
+      "head": "b1fd47e024e5ebf935dda7abd8ab12396826b4bc",
+      "comment": "https://github.com/yetone/magpie/issues/7417#issuecomment-7283228633",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8169,
+      "branch": "fix/r7-8169-tencent-catalog",
+      "head": "b2dc8b9f36d402452eb53f511dee30b3e426f250",
+      "comment": "https://github.com/yetone/magpie/issues/8169#issuecomment-7283234508",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8215,
+      "branch": "fix/r7-8215-custom-redaction-rules",
+      "head": "81cae5e34cbd2574403cd76d74a358d540e67b3c",
+      "comment": "https://github.com/yetone/magpie/issues/8215#issuecomment-7283241469",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8119,
+      "branch": "fix/r7-8119-regular-client-name",
+      "head": "9e96b832ae42f550aee95f4ec6e2c74bdf587e13",
+      "comment": "https://github.com/yetone/magpie/issues/8119#issuecomment-7283248047",
       "verified": true,
       "round": 7
     }

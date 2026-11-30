@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 254 条，本轮已回复 54 条
+累计 259 条，本轮已回复 59 条
 
 [前 200 条](https://github.com/qq01-hub/magpie/blob/8410d04a7b582c088f90ec543aa54f57c086ab04/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r7.md) · [累计明细](issue-fixes-delivery-index.json)
 
@@ -60,3 +60,8 @@
 | [#7140](https://github.com/yetone/magpie/issues/7140#issuecomment-7282441930) | 插件列表刷新时保留发现页底部的文档链接 | [fix/r7-7140-plugin-footer-identity](https://github.com/qq01-hub/magpie/tree/fix/r7-7140-plugin-footer-identity) |
 | [#8174](https://github.com/yetone/magpie/issues/8174#issuecomment-7282447424) | 按 WSL 发行版分别读取和恢复 Codex 的上下文设置 | [fix/r7-8174-codex-wsl-tuned](https://github.com/qq01-hub/magpie/tree/fix/r7-8174-codex-wsl-tuned) |
 | [#8322](https://github.com/yetone/magpie/issues/8322#issuecomment-7282453937) | 自建媒体路由组保留仍提供对应 API 的模型 | [fix/r7-8322-media-group-select-none](https://github.com/qq01-hub/magpie/tree/fix/r7-8322-media-group-select-none) |
+| [#6618](https://github.com/yetone/magpie/issues/6618#issuecomment-7283222322) | 放大插件发现页里的推荐、排行和卡片图标 | [fix/r7-6618-discover-logo-size](https://github.com/qq01-hub/magpie/tree/fix/r7-6618-discover-logo-size) |
+| [#7417](https://github.com/yetone/magpie/issues/7417#issuecomment-7283228633) | 补上 Synthetic 供应商预设、OpenCode 导入和额度读取 | [fix/r7-7417-synthetic-provider](https://github.com/qq01-hub/magpie/tree/fix/r7-7417-synthetic-provider) |
+| [#8169](https://github.com/yetone/magpie/issues/8169#issuecomment-7283234508) | 腾讯中国套餐按别名读取目录，全球版保留厂商列表 | [fix/r7-8169-tencent-catalog](https://github.com/qq01-hub/magpie/tree/fix/r7-8169-tencent-catalog) |
+| [#8215](https://github.com/yetone/magpie/issues/8215#issuecomment-7283241469) | 内置脱敏开关关闭时仍可单独运行自定义规则 | [fix/r7-8215-custom-redaction-rules](https://github.com/qq01-hub/magpie/tree/fix/r7-8215-custom-redaction-rules) |
+| [#8119](https://github.com/yetone/magpie/issues/8119#issuecomment-7283248047) | 在本机路由记录中标出仅用 HTTP 库名的调用进程 | [fix/r7-8119-regular-client-name](https://github.com/qq01-hub/magpie/tree/fix/r7-8119-regular-client-name) |
