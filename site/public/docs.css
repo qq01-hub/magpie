@@ -160,7 +160,11 @@ pre .s { color: var(--ink2); }
 /* fixed columns: one long word in a release's line can't widen the table past a phone */
 .cw { table-layout: fixed; }
 .cw .cw-c1 { width: 13em; }
-@media (max-width: 600px) { .cw .cw-c1 { width: 9.5em; } }
+@media (max-width: 600px) {
+  .cw .cw-c1 { width: 9.5em; }
+  .cw .cw-card { margin-left: 2px; }
+  .cw .cw-card::before { margin-right: 2px; }
+}
 /* credits.mjs renderWall: parts drawn only near the screen; the finder
    draws one it cuts down (.cw-drawn, wall.js), a part with no row found goes */
 .cw-part { content-visibility: auto; contain-intrinsic-size: auto var(--h, 4000px); }
