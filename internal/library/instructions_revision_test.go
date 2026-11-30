@@ -1,8 +1,10 @@
 package library
 
 import (
+	"bytes"
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -128,5 +130,64 @@ func TestInstructionChangesUseCrossProcessLock(t *testing.T) {
 		}
 	default:
 		t.Fatal("the instruction change did not take the cross-process lock")
+	}
+}
+
+func TestInstructionLockFailureWritesNothing(t *testing.T) {
+	sandbox(t)
+
+	baseline := "# Baseline"
+	ok(t)(SaveInstructions(InstructionsChange{Shared: &baseline}))
+	libraryBefore, err := os.ReadFile(path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	instructionsBefore, err := os.ReadFile(setPath(defaultSet))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	was := instructionFileLock
+	t.Cleanup(func() { instructionFileLock = was })
+	instructionFileLock = func(string, time.Duration) (func(), bool) {
+		return func() {}, false
+	}
+
+	draft := "# Must not be written"
+	_, err = SaveInstructions(InstructionsChange{Shared: &draft})
+	if !errors.Is(err, errInstructionLock) {
+		t.Fatalf("lock failure error = %v", err)
+	}
+	libraryAfter, readErr := os.ReadFile(path())
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	instructionsAfter, readErr := os.ReadFile(setPath(defaultSet))
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if !bytes.Equal(libraryAfter, libraryBefore) {
+		t.Fatalf("library.json changed without the lock")
+	}
+	if !bytes.Equal(instructionsAfter, instructionsBefore) {
+		t.Fatalf("the instruction text changed without the lock: %q", instructionsAfter)
+	}
+}
+
+func TestFirstInstructionSaveCreatesTheLibraryPath(t *testing.T) {
+	sandbox(t)
+
+	configDir := filepath.Dir(path())
+	if _, err := os.Stat(configDir); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the test did not start without the library path: %v", err)
+	}
+	text := "# First"
+	if _, err := SaveInstructions(InstructionsChange{Shared: &text}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{path(), setPath(defaultSet)} {
+		if _, err := os.Stat(name); err != nil {
+			t.Fatalf("%s after the first save: %v", name, err)
+		}
 	}
 }
