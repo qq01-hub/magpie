@@ -108,14 +108,21 @@ func cardLogins() []Login {
 	return out
 }
 
-// withAccountReadings is cards with each account's latest reading, made
-// for the Usage page or behind it (LoginUsage), in place of an older
-// one. An account without a card gets one, from its reading, else from
-// the one kept on disk (quotas.json) as of when it was made.
+// withAccountReadings is cards with each account the user left on's
+// latest reading, made for the Usage page or behind it (LoginUsage), in
+// place of an older one. An account without a card gets one, from its
+// reading, else from the one kept on disk (quotas.json) as of when it
+// was made. An account the user left off is dropped: its card must not
+// make a Remote magpie route traffic to it (#8353).
 func withAccountReadings(cards []SubscriptionQuota) []SubscriptionQuota {
 	ls := cardLogins()
 	if len(ls) == 0 {
 		return cards
+	}
+	on := map[string]bool{}
+	for _, l := range ls {
+		k := loginProvider(l) + "/" + strings.ToLower(l.User)
+		on[k] = on[k] || l.On
 	}
 	read := map[string]SubscriptionQuota{}
 	c := &loginUsageCache
@@ -156,7 +163,13 @@ func withAccountReadings(cards []SubscriptionQuota) []SubscriptionQuota {
 		q.Provider, q.Name, q.Icon, q.User = id, f.name, f.icon, l.User
 		out = append(out, q)
 	}
-	return out
+	return slices.DeleteFunc(out, func(q SubscriptionQuota) bool {
+		if q.From != "" {
+			return false
+		}
+		enabled, found := on[q.Provider+"/"+strings.ToLower(q.User)]
+		return found && !enabled
+	})
 }
 
 // withHeardClaude is q, the card of the Claude account l, with what
