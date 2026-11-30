@@ -145,7 +145,7 @@ func (l *Library) wanted(agent string) string {
 		return ""
 	}
 	parts := []string{}
-	for _, s := range []string{setText(l.sharedPath()), readText(extraPath(agent)), l.memoryDigest(agent)} {
+	for _, s := range []string{l.setText(l.sharedPath()), readText(extraPath(agent)), l.memoryDigest(agent)} {
 		if s != "" {
 			parts = append(parts, s)
 		}
@@ -354,7 +354,7 @@ func unreadable(p string) error {
 // is a library that lost them, as an upgrade's reset leaves one, not a
 // take-back the user asked for, which the page writes itself (#5709).
 func (l *Library) instructionsLost() bool {
-	return len(l.Instructions.Agents) == 0 || setText(l.sharedPath()) == ""
+	return len(l.Instructions.Agents) == 0 || l.setText(l.sharedPath()) == ""
 }
 
 // syncInstructions writes the agent's part as the library has it. A part

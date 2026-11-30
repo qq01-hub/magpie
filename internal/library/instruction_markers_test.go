@@ -155,7 +155,7 @@ func TestInstructionMarkersRefusePersonalCollision(t *testing.T) {
 	}
 	l.Instructions.Markers = c.Markers
 	res := &Result{}
-	l.syncInstructions(targetByID("codex"), newBackups(), res)
+	l.syncInstructions(targetByID("codex"), Targets(), newBackups(), res, false)
 	if len(res.Problems) != 1 || read(t, p) != before {
 		t.Fatalf("late sync did not protect personal text: %+v", res)
 	}

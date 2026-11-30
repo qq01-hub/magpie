@@ -93,7 +93,7 @@ func TestBorrowedFollowsTheRemote(t *testing.T) {
 	}
 	t.Cleanup(func() { lastBorrow.Lock(); lastBorrow.at = time.Time{}; lastBorrow.Unlock() })
 	work := setID("office", "work")
-	text := func() string { l := mustLoad(t); return setText(l.textPath(work)) }
+	text := func() string { l := mustLoad(t); return l.setText(l.textPath(work)) }
 	stamp := func() time.Time {
 		fi, err := os.Stat(path())
 		if err != nil {
@@ -146,8 +146,8 @@ func TestBorrowedFollowsTheRemote(t *testing.T) {
 	if !strings.Contains(borrowedText(t, "notes"), "Notes, kept short") {
 		t.Fatalf("the remote's edited skill a minute later: %q", borrowedText(t, "notes"))
 	}
-	if l := mustLoad(t); l.active() == work && setText(l.sharedPath()) != "Reply in French." {
-		t.Fatalf("the agents read %q", setText(l.sharedPath()))
+	if l := mustLoad(t); l.active() == work && l.setText(l.sharedPath()) != "Reply in French." {
+		t.Fatalf("the agents read %q", l.setText(l.sharedPath()))
 	}
 
 	// a magpie from before ETags sends it whole every time: the same
