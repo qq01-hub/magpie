@@ -926,8 +926,8 @@ func FormatCredits(t Totals) string {
 // currency isn't "cny", else converted at rate (CNY per one USD, from
 // internal/fx; a rate of 0 or below also falls back to USD, a stale or
 // missing rate being no reason to hide the number). Whole dollars or yuan
-// above 100, cents above 1, else thousandths, so a fraction of a cent
-// still shows as something.
+// above 100, cents above 1, else thousandths, so a positive fraction of a
+// cent that would round to zero shows as below a thousandth instead.
 func FormatCost(amountUSD float64, currency string, rate float64) string {
 	amount, sign := amountUSD, "$"
 	if currency == "cny" && rate > 0 {
@@ -939,7 +939,11 @@ func FormatCost(amountUSD float64, currency string, rate float64) string {
 	case amount >= 1:
 		return fmt.Sprintf("%s%.2f", sign, amount)
 	default:
-		return fmt.Sprintf("%s%.3f", sign, amount)
+		shown := fmt.Sprintf("%s%.3f", sign, amount)
+		if amount > 0 && shown == sign+"0.000" {
+			return "<" + sign + "0.001"
+		}
+		return shown
 	}
 }
 

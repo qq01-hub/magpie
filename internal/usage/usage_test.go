@@ -271,9 +271,10 @@ func TestReasoningReplyTimedByItsAnswer(t *testing.T) {
 }
 
 // FormatCost stays in dollars unless cny is asked for and a usable rate is
-// given; it keeps the same 0/2/3-decimal rule either currency, and a rate
-// that's missing or non-positive falls back to USD rather than hiding the
-// number or dividing by zero.
+// given; it keeps the same 0/2/3-decimal rule either currency, tells a
+// positive amount below one thousandth apart from zero, and falls back to USD
+// when the rate is missing or non-positive rather than hiding the number or
+// dividing by zero.
 func TestFormatCost(t *testing.T) {
 	for _, c := range []struct {
 		amount   float64
@@ -281,9 +282,17 @@ func TestFormatCost(t *testing.T) {
 		rate     float64
 		want     string
 	}{
+		{0, "usd", 0, "$0.000"},
+		{0.000055, "usd", 0, "<$0.001"},
+		{0.000499, "usd", 0, "<$0.001"},
+		{0.0005, "usd", 0, "$0.001"},
+		{0.000501, "usd", 0, "$0.001"},
 		{0.019, "usd", 0, "$0.019"},
 		{1.23, "usd", 0, "$1.23"},
 		{123, "usd", 0, "$123"},
+		{0, "cny", 7.2, "¥0.000"},
+		{0.000055, "cny", 7.2, "<¥0.001"},
+		{0.00007, "cny", 7.2, "¥0.001"},
 		{0.019, "cny", 7.2, "¥0.137"},
 		{1.23, "cny", 7.2, "¥8.86"},
 		{123, "cny", 7.2, "¥886"},
