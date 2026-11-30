@@ -799,7 +799,11 @@ type tuneAsyncStash struct {
 }
 
 func asyncStashed() (tuneAsyncStash, bool) {
-	raw := stashShared()[tuneAsyncKey]
+	return asyncStashedAt(tuneAsyncKey)
+}
+
+func asyncStashedAt(key string) (tuneAsyncStash, bool) {
+	raw := stashShared()[key]
 	var st tuneAsyncStash
 	if raw == "" || json.Unmarshal([]byte(raw), &st) != nil {
 		return tuneAsyncStash{}, false
@@ -808,7 +812,11 @@ func asyncStashed() (tuneAsyncStash, bool) {
 }
 
 func asyncOurs(s settings.Settings) bool {
-	st, ok := asyncStashed()
+	return asyncOursAt(s, tuneAsyncKey)
+}
+
+func asyncOursAt(s settings.Settings, key string) bool {
+	st, ok := asyncStashedAt(key)
 	return ok && s.CodexAsyncCompact && s.CodexAsyncCompactPercent == st.Set
 }
 
