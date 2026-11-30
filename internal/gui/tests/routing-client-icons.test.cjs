@@ -22,6 +22,7 @@ const clients = [
   { id: "kimi-code-desktop", name: "Kimi Code Desktop", icon: "kimi-code-desktop" },
   { id: "workbuddy", name: "WorkBuddy", icon: "workbuddy-color" },
   { id: "kettu", name: "Kettu", icon: "kettu-color" },
+  { id: "velashell", name: "VelaShell Copilot", icon: "terminal" },
   { id: "lobehub", name: "LobeHub", icon: "lobehub-color" },
 ];
 const routes = clients.map((c, i) => ({

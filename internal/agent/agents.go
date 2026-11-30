@@ -196,6 +196,7 @@ func codexNoAccount() bool {
 var others = []*Agent{
 	{ID: "magpie", Name: "magpie", Icon: "magpie", UA: []string{"magpie"}},
 	{ID: "curl", Name: "curl", Icon: "curl", UA: []string{"curl"}},
+	{ID: "velashell", Name: "VelaShell Copilot", Icon: "terminal", UA: []string{"VelaShell Copilot"}},
 	// LobeHub reaches the gateway as a provider it was pointed at, with no
 	// config magpie sets up. Its User-Agent names it, `lobehub/<version>`;
 	// drawn with its logo on the Routing and Usage pages.
