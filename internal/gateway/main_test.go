@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"net/netip"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/yetone/magpie/internal/agentenv"
@@ -16,6 +18,7 @@ import (
 	"github.com/yetone/magpie/internal/gwtool"
 	"github.com/yetone/magpie/internal/masking"
 	"github.com/yetone/magpie/internal/middleware"
+	"github.com/yetone/magpie/internal/proc"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/routes"
 	"github.com/yetone/magpie/internal/testenv"
@@ -99,8 +102,12 @@ func isolatedTests(m *testing.M) (int, error) {
 	// and speak HTTP: codex_socket_test's fakes speak the WebSocket
 	codexSocketOff.Store(true)
 	// Finding an inert CLI also prevents discovery from falling back to
-	// one installed at an absolute system path. Tests can prepend their
-	// own fakes, as fakeClaude does, and still use ordinary shell tools.
+	// one installed at an absolute system path. A machine's own Claude
+	// Code is left off PATH too: FindTools would otherwise compare its
+	// version with a test's fake by running the fake, which turns that
+	// version probe into an extra bridge run (#8274). Tests can prepend
+	// their own fakes, as fakeClaude does, and still use ordinary shell
+	// tools.
 	// A test binary this one starts again (the cold-start redaction tests)
 	// runs the stand-ins its parent made: on macOS a newly written program
 	// waits for the system's first-run check, and under a full suite's load
@@ -119,9 +126,18 @@ func isolatedTests(m *testing.M) (int, error) {
 			return 1, err
 		}
 	}
-	if err := os.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH")); err != nil {
+	path := []string{bin}
+	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+		_, found := exec.LookPath(filepath.Join(dir, "claude"))
+		if dir != "" && (proc.ToolIn("claude", []string{dir}) != "" || found == nil) {
+			continue
+		}
+		path = append(path, dir)
+	}
+	if err := os.Setenv("PATH", strings.Join(path, string(os.PathListSeparator))); err != nil {
 		return 1, err
 	}
+	proc.Forget()
 	// no route is written to disk behind a test's back; the history's own
 	// tests call saveRoute themselves
 	keepRoutes = false
