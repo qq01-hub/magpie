@@ -57,8 +57,12 @@ type Route struct {
 	// address and its name when known; none for one made on this
 	// computer. The Routing page draws each computer's agent apart. The
 	// trace is told to this computer alone (gatewayTrace).
-	Client        string `json:"client,omitempty"`
-	ClientName    string `json:"clientName,omitempty"`
+	Client     string `json:"client,omitempty"`
+	ClientName string `json:"clientName,omitempty"`
+	// Process: the program behind a request made on this computer whose
+	// User-Agent names only an HTTP library or SDK (localProcessOf), by its
+	// base name alone. It is traced locally and never sent upstream.
+	Process       string `json:"process,omitempty"`
 	imageTurn     string
 	imageCaller   string
 	imageProvider string
@@ -812,7 +816,7 @@ func (t *trace) changed() {
 // told it: one begun without (begin alone) is told to no held key.
 func (t *trace) beginFor(req *http.Request, r Route) *Route {
 	r.CallerKey, r.CallerKeyName = callerKeyOf(req.Context())
-	r.Client, r.ClientName = clientOf(req)
+	r.Client, r.ClientName, r.Process = clientOf(req)
 	rt := t.begin(r)
 	noteRoute(req.Context(), rt)
 	return rt

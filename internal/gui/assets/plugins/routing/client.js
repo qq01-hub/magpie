@@ -863,24 +863,31 @@ function routingPage(part) {
   // when the gateway has learnt it, else its address): agents on two
   // computers sharing this one's gateway both read "DeepSeek Harness",
   // as one node, with nothing to say which asked (jzing.draw on Discord).
-  // The stage's nodes say the computer on their small line (whoName,
-  // computerOf), where a narrow node's cut name can't lose it.
+  // A local caller whose User-Agent says only a library is also kept apart
+  // by the program behind it (r.process), with the library still leading
+  // the name. The stage's nodes say the computer or local program on their
+  // small line (whoName, originOf), where a narrow node's cut name can't
+  // lose it.
   function whoName(r) {
     const k = r.callerKey && (callerKeys.find((x) => x.id === r.callerKey)?.name || r.callerKeyName);
     if (!k) return agentName(r.agent);
     const ag = agentOf(r.agent);
     return ag?.name && ag.name !== k ? `${ag.name} · ${k}` : k;
   }
+  const processOf = (r) => r.process || "";
   const computerOf = (r) => r.client ? r.clientName || r.client : "";
-  const callerName = (r) => [whoName(r), computerOf(r)].filter(Boolean).join(" · ");
+  const originOf = (r) => [processOf(r), computerOf(r)].filter(Boolean).join(" · ");
+  const callerName = (r) => [whoName(r), originOf(r)].filter(Boolean).join(" · ");
   // callerLines head a caller's tooltip: its name, then its agent's when
   // the name doesn't say it already, then its computer's address when the
-  // name gives the computer's name
+  // name gives the computer's name. A local program is on the first line
+  // beside the library it used.
   const callerLines = (r) => {
     const c = callerName(r), a = agentName(r.agent);
     return [...(c === a || c.startsWith(a + " · ") ? [c] : [c, a]), ...(r.client && r.clientName ? [r.client] : [])];
   };
-  const srcOf = (r) => (r.callerKey ? r.agent + "\u0001" + r.callerKey : r.agent) + (r.client ? "\u0002" + r.client : "");
+  const srcOf = (r) => (r.callerKey ? r.agent + "\u0001" + r.callerKey : r.agent) +
+    (r.client ? "\u0002" + r.client : "") + (r.process ? "\u0003" + r.process : "");
   // userShown is an account of provider as the user named it in magpie
   // (provider.AccountNames, #1515), else as its plugin's usage names it
   // (accountUsers, #4416), else as its vendor names it. The name
@@ -3114,12 +3121,12 @@ function routingPage(part) {
       const n = now(), going = pinned ? [] : [...src().values()].filter((x) => srcOf(x) === id && (!x.done || at(x.time) + (x.ms || 0) > n - LINGER));
       const fs = foldersOf([...new Set([...going, ...rs.filter((x) => srcOf(x) === id)])].sort((x, y) => x.id - y.id));
       // told again every second (countdown): only what changed is written
-      const pc = computerOf(r), many = fs.length > 1;
-      setText(a.mdl, pc || (many ? fs.map(lastLevel).join(", ") : r.model));
+      const origin = originOf(r), many = fs.length > 1;
+      setText(a.mdl, origin || (many ? fs.map(lastLevel).join(", ") : r.model));
       // the effort the last try was sent at, else the one asked; how it
       // came to be on hover
       const tr = r.tries?.at(-1)?.effort ? r.tries.at(-1) : r.effort ? { effort: r.effort } : null;
-      setText(a.ef, pc || many || !tr ? "" : tr.effort);
+      setText(a.ef, origin || many || !tr ? "" : tr.effort);
       const hint = t(on ? "Showing only {agent}'s routes and requests · click the empty space to show every agent" : "Show only {agent}'s routes and requests", { agent: cn });
       const tip = [...callerLines(r), r.model, ...(tr ? [effortNote(r, tr)] : []), ...fs.map((f) => t("Folder") + ": " + f), hint].join("\n");
       if (a.node.title !== tip) a.node.title = tip;
@@ -4452,7 +4459,8 @@ function routingPage(part) {
   // once it was rerouted — not the provider it resolved to first, which
   // the row no longer says (#337)
   function reqTitle(r, how, tr) {
-    const head = `${agentName(r.agent)} · ${r.model} → `;
+    const caller = [agentName(r.agent), processOf(r)].filter(Boolean).join(" · ");
+    const head = `${caller} · ${r.model} → `;
     // the folder its agent works in, the last two levels of it (#1068),
     // and why it went on another model than it named
     const folder = (movedSays(r) ? "\n" + movedWhy(r) : "") + (r.folder ? "\n" + t("Folder") + ": " + r.folder : "")
@@ -4920,7 +4928,7 @@ function routingPage(part) {
     const metrics = requestMetrics(r, how);
     // all the row says, and its titles
     const title = reqTitle(r, how, tr);
-    const sig = JSON.stringify([lang, said, how, title, r.time, r.agent, name, ag?.icon, r.model, r.provider, tagKind(r), r.effort,
+    const sig = JSON.stringify([lang, said, how, title, r.time, r.agent, r.process, name, ag?.icon, r.model, r.provider, tagKind(r), r.effort,
       tr?.effort, tr?.picked, tr?.fixed, tr?.fast, r.tier, tr?.tier, tr?.tierServed, tr?.done, tr?.entry, tr?.entryWhy, tr?.swapped && tr.done && tryOk(tr) ? [tr.model, tr.served] : 0, tr?.routed && tr.done && tryOk(tr) ? tr.served : 0, tr?.done && tryOk(tr) ? tr.upstream : 0, meta, metrics, cost]);
     s = { lang, shows, name, icon, cost, said, how, tr, ag, meta, metrics, title, sig };
     rowSaid.set(r, s);
@@ -10828,7 +10836,7 @@ function routingPage(part) {
       n.node.style.setProperty("--agent", hueOf(id));
       n.wire.style.setProperty("--agent", hueOf(id));
       const nm = el("span", "ps-name", whoName(r));
-      if (computerOf(r)) nm.append(el("small", "", computerOf(r)));
+      if (originOf(r)) nm.append(el("small", "", originOf(r)));
       n.node.replaceChildren(icon(ag?.icon || "generic"), nm);
       n.node.title = [...callerLines(r), ...foldersOf(recent.filter((x) => srcOf(x) === id).slice(0, 20).reverse()).map((f) => t("Folder") + ": " + f)].join("\n");
       return n.node;

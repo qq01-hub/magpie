@@ -1,5 +1,11 @@
 # Dropdown browser regression
 
+`routing-local-process.test.cjs` checks #8119's local process identity on
+the Routing stage: two `Go-http-client` callers are separate nodes named by
+their programs, keep their library name, have separate colours and request
+rows, and still fit narrow windows in Chromium and WebKit. The API is faked
+and no process table is read.
+
 `plugin-page-disclosure.test.cjs` checks a page's same-line disclosure of
 hooks and local services alongside API reads, before enabling and after
 the real switch request, in all five languages at 980px and 420px on
