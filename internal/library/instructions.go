@@ -34,6 +34,8 @@ const defaultSet = "default"
 
 var instructionFileLock = filelock.Lock
 
+var errInstructionLock = errors.New("couldn't lock instruction changes")
+
 // setPath is where a set's text is kept.
 func setPath(id string) string {
 	if id == "" || id == defaultSet {
@@ -666,7 +668,10 @@ func (e *InstructionsConflictError) Error() string {
 func changeInstructions(f func(l *Library) error) (*Result, error) {
 	mu.Lock()
 	defer mu.Unlock()
-	unlock, _ := instructionFileLock(path()+".instructions.lock", filelock.Wait)
+	unlock, held := instructionFileLock(path()+".instructions.lock", filelock.Wait)
+	if !held || unlock == nil {
+		return nil, fmt.Errorf("%w, so nothing was saved", errInstructionLock)
+	}
 	defer unlock()
 	l, err := load()
 	if err != nil {
