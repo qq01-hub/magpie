@@ -19,3 +19,11 @@
 英语、简中、繁中、日语和德语在 Chromium 与 WebKit 上共 10 项，独立复跑全部通过，保留了先打开请求正文、关闭显示后再检查正文隐藏的断言
 
 [原帖](https://github.com/yetone/magpie/issues/8244) · [修复分支](https://github.com/qq01-hub/magpie/tree/fix/r6-8244-request-privacy-tab) · `bb068e7adc`
+
+### #8243 Routing 和 Usage 显示完整的 VelaShell Copilot 名称
+
+采用 joesdu 的终端图标并保留共同署名，`VelaShell Copilot/1.9.1` 在新请求中显示为 `VelaShell Copilot`，未知客户端也可保留多词产品名，历史记录已经丢失的原始 UA 无法还原
+
+4 个 Go 识别测试和 4 个中英文双浏览器图标用例通过，GUI 的名称和图标检查以及三个相关 Go 包的 vet 也通过，Windows 的 `internal/agent` 和 `internal/usage` 整包测试仍有失败，账户映射与内存分配用例在未引入此补丁时也有失败，完整清单记在提交说明里
+
+[原帖](https://github.com/yetone/magpie/issues/8243) · [修复分支](https://github.com/qq01-hub/magpie/tree/fix/r6-8243-velashell-name) · [验证记录](https://github.com/qq01-hub/magpie/commit/e64e969f879577bf8cb8b03d7f598d0154063df0)
