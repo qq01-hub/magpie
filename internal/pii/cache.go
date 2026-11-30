@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/yetone/magpie/internal/filelock"
 	"github.com/yetone/magpie/internal/redact"
 )
 
@@ -81,6 +82,7 @@ type diskState struct {
 	// Guarded by saving: what file holds on disk right now, so flushCache
 	// can append only what changed since.
 	file          string
+	info          os.FileInfo
 	size          int64
 	appended      int
 	appendedBytes int64
@@ -107,17 +109,30 @@ func (bk *backend) loadCache() {
 		disk.mu.Unlock()
 		return
 	}
-	disk.loaded = p
 	disk.mu.Unlock()
+	defer func() {
+		disk.mu.Lock()
+		disk.loaded = p
+		disk.mu.Unlock()
+	}()
 
-	disk.file, disk.size, disk.appended, disk.appendedBytes, disk.saved = "", 0, 0, 0, nil
-	b, err := os.ReadFile(p)
+	disk.file, disk.info, disk.saved = "", nil, nil
+	f, err := os.Open(p)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return
+	}
+	b, err := io.ReadAll(f)
 	if err != nil {
 		return
 	}
 	es, appended, appendedBytes, rewrite, err := decodeLog(b)
 	if err != nil {
-		return // a file cut short or not ours: nothing is kept, the model asked again
+		return
 	}
 	cache.mu.Lock()
 	for _, e := range es {
@@ -125,22 +140,19 @@ func (bk *backend) loadCache() {
 			cache.put(e.k, e.fs)
 		}
 	}
-	var saved map[[32]byte][]redact.Found
-	if !rewrite {
-		saved = make(map[[32]byte][]redact.Found, min(len(es), cache.ll.Len()))
-		for _, e := range es {
-			if el, ok := cache.m[e.k]; ok && sameSpans(el.Value.(*entry).fs, e.fs) {
-				saved[e.k] = slices.Clone(e.fs)
-			}
+	saved := make(map[[32]byte][]redact.Found, min(len(es), cache.ll.Len()))
+	for _, e := range es {
+		if el, ok := cache.m[e.k]; ok && sameSpans(el.Value.(*entry).fs, e.fs) {
+			saved[e.k] = slices.Clone(e.fs)
 		}
 	}
 	cache.mu.Unlock()
+	disk.file, disk.saved = p, saved
 	if !rewrite {
-		disk.file = p
+		disk.info = info
 		disk.size = int64(len(b))
 		disk.appended = appended
 		disk.appendedBytes = appendedBytes
-		disk.saved = saved
 	}
 }
 
@@ -165,13 +177,39 @@ func (bk *backend) saveSoon() {
 // p whole when no appendable snapshot is on disk yet or the appended tail
 // has reached compactLimit.
 func (bk *backend) flushCache() error {
+	return bk.persistCache(false)
+}
+
+func (bk *backend) persistCache(compact bool) error {
 	disk, cache := bk.disk, bk.cache
 	disk.saving.Lock()
 	defer disk.saving.Unlock()
 
 	p := bk.path()
+	// Removing a model also removes its cache directory. A delayed save
+	// must not create that directory again just to take the file lock.
+	if _, err := os.Stat(filepath.Dir(p)); err != nil {
+		return err
+	}
+	unlock, held := filelock.Lock(p+".lock", filelock.Wait)
+	if !held {
+		return errors.New("could not lock the model cache")
+	}
+	defer unlock()
+	f, err := os.OpenFile(p, os.O_RDWR|os.O_APPEND, 0)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	var info os.FileInfo
+	if f != nil {
+		info, err = f.Stat()
+		if err != nil {
+			f.Close()
+			return err
+		}
+	}
 	if disk.file != p {
-		return bk.saveCacheLocked(p)
+		disk.saved = nil
 	}
 
 	cache.mu.Lock()
@@ -190,28 +228,54 @@ func (bk *backend) flushCache() error {
 			dirty = append(dirty, entry{k: en.k, fs: slices.Clone(en.fs)})
 		}
 	}
+	// Another process may have appended, started the file, or replaced it
+	// with a compact snapshot of the same length. Keep the current file's
+	// answers and overlay just our unsaved changes, oldest first.
+	if info == nil || disk.info == nil || disk.file != p || disk.size != info.Size() || !os.SameFile(disk.info, info) {
+		compact = compact || info == nil
+		if f != nil {
+			b, readErr := io.ReadAll(f)
+			if readErr != nil {
+				f.Close()
+				cache.mu.Unlock()
+				return readErr
+			}
+			es, appended, tailBytes, rewrite, decodeErr := decodeLog(b)
+			compact = compact || rewrite || decodeErr != nil
+			if decodeErr == nil {
+				cache.ll.Init()
+				clear(cache.m)
+				for _, e := range es {
+					cache.put(e.k, e.fs)
+				}
+				for _, e := range dirty {
+					cache.put(e.k, e.fs)
+				}
+				disk.file, disk.info, disk.size = p, info, info.Size()
+				disk.appended, disk.appendedBytes = appended, tailBytes
+				disk.saved = make(map[[32]byte][]redact.Found, cache.ll.Len())
+				for _, e := range es {
+					if _, ok := cache.m[e.k]; ok {
+						disk.saved[e.k] = e.fs
+					}
+				}
+			}
+		}
+		cacheLen = cache.ll.Len()
+	}
 	cache.mu.Unlock()
 
-	if len(dirty) == 0 {
-		if cacheLen == 0 && hadSaved > 0 {
-			return bk.saveCacheLocked(p)
+	if compact || (cacheLen == 0 && hadSaved > 0) || disk.appended+len(dirty) > limit {
+		if f != nil {
+			f.Close()
 		}
-		return nil
-	}
-	if disk.appended+len(dirty) > limit {
 		return bk.saveCacheLocked(p)
+	}
+	if len(dirty) == 0 {
+		return f.Close()
 	}
 	rec := encodeDelta(dirty)
 	if disk.appendedBytes+int64(len(rec)) > maxDeltaBytes {
-		return bk.saveCacheLocked(p)
-	}
-
-	f, err := os.OpenFile(p, os.O_RDWR|os.O_APPEND, 0)
-	if err != nil {
-		return bk.saveCacheLocked(p)
-	}
-	fi, err := f.Stat()
-	if err != nil || fi.Size() != disk.size {
 		f.Close()
 		return bk.saveCacheLocked(p)
 	}
@@ -219,8 +283,11 @@ func (bk *backend) flushCache() error {
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
-	if err != nil || n != len(rec) {
-		disk.file, disk.size, disk.appended, disk.appendedBytes, disk.saved = "", 0, 0, 0, nil
+	if err == nil && n != len(rec) {
+		err = io.ErrShortWrite
+	}
+	if err != nil {
+		disk.info = nil
 		return err
 	}
 	disk.size += int64(len(rec))
@@ -237,9 +304,7 @@ func (bk *backend) flushCache() error {
 func saveCache() error { return pf.saveCache() }
 
 func (bk *backend) saveCache() error {
-	bk.disk.saving.Lock()
-	defer bk.disk.saving.Unlock()
-	return bk.saveCacheLocked(bk.path())
+	return bk.persistCache(true)
 }
 
 func (bk *backend) saveCacheLocked(p string) error {
@@ -268,6 +333,10 @@ func (bk *backend) saveCacheLocked(p string) error {
 	if err == nil {
 		err = f.Sync()
 	}
+	var info os.FileInfo
+	if err == nil {
+		info, err = f.Stat()
+	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
@@ -279,6 +348,7 @@ func (bk *backend) saveCacheLocked(p string) error {
 		return err
 	}
 	disk.file = p
+	disk.info = info
 	disk.size = int64(len(b))
 	disk.appended = 0
 	disk.appendedBytes = 0
