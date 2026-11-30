@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 300,
-  "completed": 237,
+  "completed": 240,
   "issues": [
     {
       "issue": 7901,
@@ -1897,6 +1897,30 @@
       "branch": "fix/r7-8332-promptof-allocations",
       "head": "c9cc65d10087294933d0a0ebad99f01f1071ac71",
       "comment": "https://github.com/yetone/magpie/issues/8332#issuecomment-7280492552",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 7175,
+      "branch": "fix/r7-7175-continuous-screen-on",
+      "head": "f161618b13f22a8625eba97bb17df39e53fc4993",
+      "comment": "https://github.com/yetone/magpie/issues/7175#issuecomment-7280568790",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 6177,
+      "branch": "fix/r7-6177-hindsight-agent",
+      "head": "3ecb969e06f90229263f8dd7af2dc8fcf22dfe2d",
+      "comment": "https://github.com/yetone/magpie/issues/6177#issuecomment-7280574613",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8214,
+      "branch": "fix/r7-8214-placeholder-restore-counts",
+      "head": "b79929b922fc4e1b2ca8ed4ca6e71cd705b3ac38",
+      "comment": "https://github.com/yetone/magpie/issues/8214#issuecomment-7280579927",
       "verified": true,
       "round": 7
     }

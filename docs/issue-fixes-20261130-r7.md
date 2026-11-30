@@ -1,6 +1,6 @@
 # Magpie · R7 修复小记
 
-目前 R7 已回复 37 条，累计 237 条，本轮计划再做 100 条
+目前 R7 已回复 40 条，累计 240 条，本轮计划再做 100 条
 
 [R6 小记](https://github.com/qq01-hub/magpie/blob/5fe44cbd8b1a915c265b4332d99b30b1c1eca41f/docs/issue-fixes-20261130-r6.md) · [修复分支和累计索引](issue-fixes-delivery-index.md)
 
@@ -43,3 +43,6 @@
 - 繁中路由页的登录测试会等供应商页面打开后再核对账号 [#8348](https://github.com/yetone/magpie/issues/8348#issuecomment-7280482593)
 - Web 后台测试直接使用子进程监听的端口，避免误连其他服务 [#8329](https://github.com/yetone/magpie/issues/8329#issuecomment-7280487130)
 - 只统计提示词大小时减少字符串解码和内存分配 [#8332](https://github.com/yetone/magpie/issues/8332#issuecomment-7280492552)
+- 网关暂停时也能让屏幕保持常亮 [#7175](https://github.com/yetone/magpie/issues/7175#issuecomment-7280568790)
+- 用 Hindsight 图标显示两种客户端请求 [#6177](https://github.com/yetone/magpie/issues/6177#issuecomment-7280574613)
+- 脱敏统计显示成功还原和未能还原的占位符数量 [#8214](https://github.com/yetone/magpie/issues/8214#issuecomment-7280579927)

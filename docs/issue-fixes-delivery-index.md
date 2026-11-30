@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 237 条，本轮已回复 37 条
+累计 240 条，本轮已回复 40 条
 
 [前 200 条](https://github.com/qq01-hub/magpie/blob/8410d04a7b582c088f90ec543aa54f57c086ab04/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r7.md) · [累计明细](issue-fixes-delivery-index.json)
 
@@ -43,3 +43,6 @@
 | [#8348](https://github.com/yetone/magpie/issues/8348#issuecomment-7280482593) | 繁中路由页的登录测试会等供应商页面打开后再核对账号 | [fix/r7-8348-routing-provider-view-ready](https://github.com/qq01-hub/magpie/tree/fix/r7-8348-routing-provider-view-ready) |
 | [#8329](https://github.com/yetone/magpie/issues/8329#issuecomment-7280487130) | Web 后台测试直接使用子进程监听的端口，避免误连其他服务 | [fix/r7-8329-web-memory-port](https://github.com/qq01-hub/magpie/tree/fix/r7-8329-web-memory-port) |
 | [#8332](https://github.com/yetone/magpie/issues/8332#issuecomment-7280492552) | 只统计提示词大小时减少字符串解码和内存分配 | [fix/r7-8332-promptof-allocations](https://github.com/qq01-hub/magpie/tree/fix/r7-8332-promptof-allocations) |
+| [#7175](https://github.com/yetone/magpie/issues/7175#issuecomment-7280568790) | 网关暂停时也能让屏幕保持常亮 | [fix/r7-7175-continuous-screen-on](https://github.com/qq01-hub/magpie/tree/fix/r7-7175-continuous-screen-on) |
+| [#6177](https://github.com/yetone/magpie/issues/6177#issuecomment-7280574613) | 用 Hindsight 图标显示两种客户端请求 | [fix/r7-6177-hindsight-agent](https://github.com/qq01-hub/magpie/tree/fix/r7-6177-hindsight-agent) |
+| [#8214](https://github.com/yetone/magpie/issues/8214#issuecomment-7280579927) | 脱敏统计显示成功还原和未能还原的占位符数量 | [fix/r7-8214-placeholder-restore-counts](https://github.com/qq01-hub/magpie/tree/fix/r7-8214-placeholder-restore-counts) |
