@@ -4038,6 +4038,16 @@ func agyRunningSaid(r provider.AgyRunning) string {
 
 func fail(rw http.ResponseWriter, err error) {
 	rw.Header().Set("Content-Type", "application/json")
+	var instructionsConflict *library.InstructionsConflictError
+	if errors.As(err, &instructionsConflict) {
+		rw.WriteHeader(http.StatusConflict)
+		_ = json.NewEncoder(rw).Encode(map[string]any{
+			"error": err.Error(),
+			"code":  "instructions_changed",
+			"sets":  instructionsConflict.Sets,
+		})
+		return
+	}
 	rw.WriteHeader(http.StatusBadRequest)
 	out := map[string]string{"error": err.Error()}
 	var unavailable *agent.RuntimeUnavailableError

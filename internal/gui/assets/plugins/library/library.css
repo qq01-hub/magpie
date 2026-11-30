@@ -324,6 +324,10 @@ input.lib-setname:focus { border-color: var(--accent); box-shadow: 0 0 0 3px col
 .lib-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .lib-warn { font-size: 12px; line-height: 1.5; color: var(--fg); background: var(--amber-soft); border-radius: 8px; padding: 8px 10px; }
 .lib-warn .lib-path { display: inline; }
+.lib-conflict { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 9px; background: var(--amber-soft); color: var(--fg); }
+.lib-conflictwhy, .lib-conflictload { font-size: 12px; line-height: 1.5; }
+.lib-conflictload { color: var(--fg-2); }
+.lib-savedtext { margin: 0; padding: 8px 10px; max-height: 180px; overflow: auto; border-radius: 7px; background: var(--card); font: var(--code-style, normal) var(--code-weight, 400) 12px/1.5 var(--code-font, var(--code)); font-stretch: var(--code-stretch, 100%); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* what the last change couldn't write: for which agent, and why */
 .lib-problems { flex: none; margin: 8px 0 6px; padding: 9px 12px 10px; border-radius: 10px; background: var(--amber-soft); color: var(--fg); font-size: 12px; line-height: 1.45; min-width: 0; overflow-wrap: anywhere; }
 /* the title keeps its words whole: with less than 10em left beside it,
