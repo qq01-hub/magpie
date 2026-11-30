@@ -120,7 +120,10 @@ page's cards, then its Templates menu; `magpie group template`) are groups
 for needs most users have, made of the user's own models. Each only sets
 what the engine already has: members, a routing, rules, a classifier. Which
 model is strong or cheap comes from list prices and release days, never a
-list of names.
+list of names. Within one family (`catalog.FamilyOf`, `catalog.NewerInFamily`),
+a newer version takes the older version's missing maker price, list price and
+release day, so a model models.dev does not list yet still ranks ahead of the
+one it replaces.
 
 | Template | Routing | Members | Made when |
 | --- | --- | --- | --- |

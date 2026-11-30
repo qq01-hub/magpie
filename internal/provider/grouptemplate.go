@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/lazyre"
 )
 
@@ -131,6 +132,12 @@ type rated struct {
 	maker bool
 	small bool // its id says it is a small model
 	tiny  bool
+	// family and familyRank place versions of one model family against
+	// each other without changing the prices they were rated by;
+	// familyOrder keeps different families in their first-listed order
+	family      catalog.Family
+	familyOrder int
+	familyRank  int
 }
 
 // templateModels are the models a template may be made of: every model
@@ -165,24 +172,95 @@ func ratedIn(entries []Entry) []rated {
 
 // strongest are the models ranked strongest first: a known maker's
 // before the rest, those priced as a flagship before the rest, a small one
-// last; within each the newest, then the dearest. A model past tooDear is
-// left out.
+// last; within each the newest, then the dearest. A newer version of one
+// family inherits the older version's missing rank, price and release day,
+// so an unpriced model that models.dev doesn't list yet still precedes the
+// model it replaces. A model past tooDear is left out.
 func strongest(ms []rated) []rated {
-	var out []rated
-	for _, m := range ms {
-		if m.out <= tooDear {
-			out = append(out, m)
+	out := slices.Clone(ms)
+	versions := make([]catalog.Model, len(out))
+	byFamily := map[string][]int{}
+	familyOrder := map[string]int{}
+	nextFamilyOrder := 0
+	for i := range out {
+		id := bareModel(out[i].e.Model)
+		out[i].family = catalog.FamilyOf(id)
+		versions[i] = catalog.Model{ID: id, Released: out[i].e.Released}
+		if _, ok := familyOrder[out[i].family.Name]; !ok {
+			familyOrder[out[i].family.Name] = nextFamilyOrder
+			nextFamilyOrder++
+		}
+		out[i].familyOrder = familyOrder[out[i].family.Name]
+		byFamily[out[i].family.Name] = append(byFamily[out[i].family.Name], i)
+	}
+	for _, indices := range byFamily {
+		slices.SortStableFunc(indices, func(i, j int) int {
+			switch {
+			case catalog.NewerInFamily(versions[i], versions[j], out[i].family, out[j].family):
+				return 1
+			case catalog.NewerInFamily(versions[j], versions[i], out[j].family, out[i].family):
+				return -1
+			default:
+				return 0
+			}
+		})
+		rankByID := map[string]int{}
+		nextRank := 0
+		for i, at := range indices {
+			id := bareModel(out[at].e.Model)
+			rank, ok := rankByID[id]
+			if !ok {
+				rank = nextRank
+				rankByID[id] = rank
+				nextRank++
+			}
+			out[at].familyRank = rank
+			if i == 0 {
+				continue
+			}
+			var donor *rated
+			olderReleased := ""
+			for _, olderAt := range indices[:i] {
+				if bareModel(out[olderAt].e.Model) == id ||
+					!catalog.NewerInFamily(versions[at], versions[olderAt], out[at].family, out[olderAt].family) {
+					continue
+				}
+				older := &out[olderAt]
+				if donor == nil || rankCompare(*older, *donor) < 0 {
+					donor = older
+				}
+				if older.e.Released > olderReleased {
+					olderReleased = older.e.Released
+				}
+			}
+			if donor != nil && out[at].out == 0 && !out[at].maker {
+				out[at].out, out[at].maker = donor.out, donor.maker
+			}
+			if out[at].e.Released == "" {
+				out[at].e.Released = olderReleased
+			}
 		}
 	}
+	out = slices.DeleteFunc(out, func(m rated) bool { return m.out > tooDear })
 	slices.SortStableFunc(out, func(a, b rated) int {
-		return cmp.Or(
-			-cmp.Compare(btoi(a.maker), btoi(b.maker)),
-			-cmp.Compare(btoi(a.out >= frontierOut), btoi(b.out >= frontierOut)),
-			cmp.Compare(btoi(a.small), btoi(b.small)),
-			-cmp.Compare(a.e.Released, b.e.Released),
-			-cmp.Compare(a.out, b.out))
+		if c := rankCompare(a, b); c != 0 {
+			return c
+		}
+		if a.family.Name == b.family.Name {
+			return -cmp.Compare(a.familyRank, b.familyRank)
+		}
+		return cmp.Compare(a.familyOrder, b.familyOrder)
 	})
 	return out
+}
+
+func rankCompare(a, b rated) int {
+	return cmp.Or(
+		-cmp.Compare(btoi(a.maker), btoi(b.maker)),
+		-cmp.Compare(btoi(a.out >= frontierOut), btoi(b.out >= frontierOut)),
+		cmp.Compare(btoi(a.small), btoi(b.small)),
+		-cmp.Compare(a.e.Released, b.e.Released),
+		-cmp.Compare(a.out, b.out))
 }
 
 // cheapest are the models fit to be a cheap one beside strong, ranked
