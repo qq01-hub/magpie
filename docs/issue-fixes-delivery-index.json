@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 300,
-  "completed": 259,
+  "completed": 264,
   "issues": [
     {
       "issue": 7901,
@@ -2073,6 +2073,46 @@
       "branch": "fix/r7-8119-regular-client-name",
       "head": "9e96b832ae42f550aee95f4ec6e2c74bdf587e13",
       "comment": "https://github.com/yetone/magpie/issues/8119#issuecomment-7283248047",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 7033,
+      "branch": "fix/r7-7033-last-page",
+      "head": "30c6987f9a34505adef523b5246f4a542bd49b57",
+      "comment": "https://github.com/yetone/magpie/issues/7033#issuecomment-7283943574",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 7145,
+      "branch": "fix/r7-7145-test-models-key-hint",
+      "head": "f36b4e72c90f7d2e34595e702a8773ae1890bce1",
+      "comment": "https://github.com/yetone/magpie/issues/7145#issuecomment-7283950748",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 7923,
+      "branch": "fix/r7-7923-accounts-switch-alone",
+      "head": "2956ba8f086337126e3dd07abb0371b83eb481fb",
+      "comment": "https://github.com/yetone/magpie/issues/7923#issuecomment-7284071683",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 7924,
+      "branch": "fix/r7-7924-provider-base-as-typed",
+      "head": "a7cbccc1bc79c2e1aff58d3fc862d00cbbb59136",
+      "comment": "https://github.com/yetone/magpie/issues/7924#issuecomment-7284078920",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8239,
+      "branch": "fix/r7-8239-model-load-save-readiness",
+      "head": "e83c894103317e15eeb351a5c018780ac80ff3d8",
+      "comment": "https://github.com/yetone/magpie/issues/8239#issuecomment-7284086240",
       "verified": true,
       "round": 7
     }

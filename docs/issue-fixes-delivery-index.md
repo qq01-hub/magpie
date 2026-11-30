@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 259 条，本轮已回复 59 条
+累计 264 条，本轮已回复 64 条
 
 [前 200 条](https://github.com/qq01-hub/magpie/blob/8410d04a7b582c088f90ec543aa54f57c086ab04/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r7.md) · [累计明细](issue-fixes-delivery-index.json)
 
@@ -65,3 +65,8 @@
 | [#8169](https://github.com/yetone/magpie/issues/8169#issuecomment-7283234508) | 腾讯中国套餐按别名读取目录，全球版保留厂商列表 | [fix/r7-8169-tencent-catalog](https://github.com/qq01-hub/magpie/tree/fix/r7-8169-tencent-catalog) |
 | [#8215](https://github.com/yetone/magpie/issues/8215#issuecomment-7283241469) | 内置脱敏开关关闭时仍可单独运行自定义规则 | [fix/r7-8215-custom-redaction-rules](https://github.com/qq01-hub/magpie/tree/fix/r7-8215-custom-redaction-rules) |
 | [#8119](https://github.com/yetone/magpie/issues/8119#issuecomment-7283248047) | 在本机路由记录中标出仅用 HTTP 库名的调用进程 | [fix/r7-8119-regular-client-name](https://github.com/qq01-hub/magpie/tree/fix/r7-8119-regular-client-name) |
+| [#7033](https://github.com/yetone/magpie/issues/7033#issuecomment-7283943574) | 记住上次页面的测试识别重载时取消的后台读取 | [fix/r7-7033-last-page](https://github.com/qq01-hub/magpie/tree/fix/r7-7033-last-page) |
+| [#7145](https://github.com/yetone/magpie/issues/7145#issuecomment-7283950748) | 模型测试的密钥提示用例保留页面异常并识别已取消的后台读取 | [fix/r7-7145-test-models-key-hint](https://github.com/qq01-hub/magpie/tree/fix/r7-7145-test-models-key-hint) |
+| [#7923](https://github.com/yetone/magpie/issues/7923#issuecomment-7284071683) | 账号切换测试识别 WebKit 切页时取消的后台读取 | [fix/r7-7923-accounts-switch-alone](https://github.com/qq01-hub/magpie/tree/fix/r7-7923-accounts-switch-alone) |
+| [#7924](https://github.com/yetone/magpie/issues/7924#issuecomment-7284078920) | 供应商地址重新打开后识别 WebKit 取消的后台读取 | [fix/r7-7924-provider-base-as-typed](https://github.com/qq01-hub/magpie/tree/fix/r7-7924-provider-base-as-typed) |
+| [#8239](https://github.com/yetone/magpie/issues/8239#issuecomment-7284086240) | 自定义负载阈值测试等保存完成后再核对选项 | [fix/r7-8239-model-load-save-readiness](https://github.com/qq01-hub/magpie/tree/fix/r7-8239-model-load-save-readiness) |

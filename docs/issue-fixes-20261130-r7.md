@@ -1,6 +1,6 @@
 # Magpie · R7 修复小记
 
-目前 R7 已回复 59 条，累计 259 条，本轮计划再做 100 条
+目前 R7 已回复 64 条，累计 264 条，本轮计划再做 100 条
 
 [R6 小记](https://github.com/qq01-hub/magpie/blob/5fe44cbd8b1a915c265b4332d99b30b1c1eca41f/docs/issue-fixes-20261130-r6.md) · [修复分支和累计索引](issue-fixes-delivery-index.md)
 
@@ -65,3 +65,8 @@
 - 腾讯中国套餐按别名读取目录，全球版保留厂商列表 [#8169](https://github.com/yetone/magpie/issues/8169#issuecomment-7283234508)
 - 内置脱敏开关关闭时仍可单独运行自定义规则 [#8215](https://github.com/yetone/magpie/issues/8215#issuecomment-7283241469)
 - 在本机路由记录中标出仅用 HTTP 库名的调用进程 [#8119](https://github.com/yetone/magpie/issues/8119#issuecomment-7283248047)
+- 记住上次页面的测试识别重载时取消的后台读取 [#7033](https://github.com/yetone/magpie/issues/7033#issuecomment-7283943574)
+- 模型测试的密钥提示用例保留页面异常并识别已取消的后台读取 [#7145](https://github.com/yetone/magpie/issues/7145#issuecomment-7283950748)
+- 账号切换测试识别 WebKit 切页时取消的后台读取 [#7923](https://github.com/yetone/magpie/issues/7923#issuecomment-7284071683)
+- 供应商地址重新打开后识别 WebKit 取消的后台读取 [#7924](https://github.com/yetone/magpie/issues/7924#issuecomment-7284078920)
+- 自定义负载阈值测试等保存完成后再核对选项 [#8239](https://github.com/yetone/magpie/issues/8239#issuecomment-7284086240)
