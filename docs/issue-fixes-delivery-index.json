@@ -1918,8 +1918,8 @@
     },
     {
       "issue": 8214,
-      "branch": "fix/r7-8214-placeholder-restore-counts",
-      "head": "b79929b922fc4e1b2ca8ed4ca6e71cd705b3ac38",
+      "branch": "fix/r7-8214-restore-counts-i18n",
+      "head": "633b938397cef85e8bdd1544b72683af02e96457",
       "comment": "https://github.com/yetone/magpie/issues/8214#issuecomment-7280579927",
       "verified": true,
       "round": 7
