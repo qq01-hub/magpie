@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 300,
-  "completed": 243,
+  "completed": 246,
   "issues": [
     {
       "issue": 7901,
@@ -1945,6 +1945,30 @@
       "branch": "fix/r7-8167-tidy-reasoning-budget",
       "head": "9b2ce3b5995723c98cd38086d03bcc3bb7ca73fc",
       "comment": "https://github.com/yetone/magpie/issues/8167#issuecomment-7280874306",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 7579,
+      "branch": "fix/r7-7579-oci-source",
+      "head": "3d24971580b01dd1fdc8d6be8dada886416ba9d2",
+      "comment": "https://github.com/yetone/magpie/issues/7579#issuecomment-7281149946",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 6110,
+      "branch": "fix/r7-6110-codex-login-docs",
+      "head": "762091e049feab1dd705e19e06be5157b22a3256",
+      "comment": "https://github.com/yetone/magpie/issues/6110#issuecomment-7281156691",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8250,
+      "branch": "fix/r7-8250-plugin-discover-scroll-ready",
+      "head": "a8bdec83c7cbecc03a9dcc5ee314168077a2c0e1",
+      "comment": "https://github.com/yetone/magpie/issues/8250#issuecomment-7281162684",
       "verified": true,
       "round": 7
     }

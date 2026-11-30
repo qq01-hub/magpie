@@ -1,6 +1,6 @@
 # Magpie · R7 修复小记
 
-目前 R7 已回复 43 条，累计 243 条，本轮计划再做 100 条
+目前 R7 已回复 46 条，累计 246 条，本轮计划再做 100 条
 
 [R6 小记](https://github.com/qq01-hub/magpie/blob/5fe44cbd8b1a915c265b4332d99b30b1c1eca41f/docs/issue-fixes-20261130-r6.md) · [修复分支和累计索引](issue-fixes-delivery-index.md)
 
@@ -49,3 +49,6 @@
 - 模型设置测试只读取提供给客户端的推理档位 [#8360](https://github.com/yetone/magpie/issues/8360#issuecomment-7280862467)
 - 远端订阅卡片排除已取消勾选的本机账号 [#8353](https://github.com/yetone/magpie/issues/8353#issuecomment-7280869047)
 - 记忆整理首次耗尽输出预算且没有正文时再试一次 [#8167](https://github.com/yetone/magpie/issues/8167#issuecomment-7280874306)
+- Docker 镜像和多架构索引都标明源码仓库 [#7579](https://github.com/yetone/magpie/issues/7579#issuecomment-7281149946)
+- 补充 Codex 始终通过 magpie 发模型请求的设置方法 [#6110](https://github.com/yetone/magpie/issues/6110#issuecomment-7281156691)
+- 插件发现页的测试等网格绘制到当前滚动位置再检查卡片 [#8250](https://github.com/yetone/magpie/issues/8250#issuecomment-7281162684)

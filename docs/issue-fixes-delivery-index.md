@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 243 条，本轮已回复 43 条
+累计 246 条，本轮已回复 46 条
 
 [前 200 条](https://github.com/qq01-hub/magpie/blob/8410d04a7b582c088f90ec543aa54f57c086ab04/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r7.md) · [累计明细](issue-fixes-delivery-index.json)
 
@@ -49,3 +49,6 @@
 | [#8360](https://github.com/yetone/magpie/issues/8360#issuecomment-7280862467) | 模型设置测试只读取提供给客户端的推理档位 | [fix/r7-8360-offered-levels](https://github.com/qq01-hub/magpie/tree/fix/r7-8360-offered-levels) |
 | [#8353](https://github.com/yetone/magpie/issues/8353#issuecomment-7280869047) | 远端订阅卡片排除已取消勾选的本机账号 | [fix/r7-8353-cards-on](https://github.com/qq01-hub/magpie/tree/fix/r7-8353-cards-on) |
 | [#8167](https://github.com/yetone/magpie/issues/8167#issuecomment-7280874306) | 记忆整理首次耗尽输出预算且没有正文时再试一次 | [fix/r7-8167-tidy-reasoning-budget](https://github.com/qq01-hub/magpie/tree/fix/r7-8167-tidy-reasoning-budget) |
+| [#7579](https://github.com/yetone/magpie/issues/7579#issuecomment-7281149946) | Docker 镜像和多架构索引都标明源码仓库 | [fix/r7-7579-oci-source](https://github.com/qq01-hub/magpie/tree/fix/r7-7579-oci-source) |
+| [#6110](https://github.com/yetone/magpie/issues/6110#issuecomment-7281156691) | 补充 Codex 始终通过 magpie 发模型请求的设置方法 | [fix/r7-6110-codex-login-docs](https://github.com/qq01-hub/magpie/tree/fix/r7-6110-codex-login-docs) |
+| [#8250](https://github.com/yetone/magpie/issues/8250#issuecomment-7281162684) | 插件发现页的测试等网格绘制到当前滚动位置再检查卡片 | [fix/r7-8250-plugin-discover-scroll-ready](https://github.com/qq01-hub/magpie/tree/fix/r7-8250-plugin-discover-scroll-ready) |
