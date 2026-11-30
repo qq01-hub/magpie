@@ -451,7 +451,7 @@ var cloudflareDecideModels = []catalog.Model{
 // address); or Google's Decisions API (System One's questions over an
 // input, at the Gemini API's /decisions, its key as x-goog-api-key); or
 // OpenAI's (System One's questions as predicate, choice and score ones in
-// a list, at api.openai.com's /v1/decisions, SystemOneAsDecisions).
+// a list, at /v1/decisions on OpenAI or Vercel, SystemOneAsDecisions).
 const (
 	ViaSystemOne  = "systemone"
 	ViaVercel     = "vercel"
@@ -469,10 +469,13 @@ func (p Provider) DecideVia() string {
 		return ViaSystemOne
 	}
 	base := strings.TrimRight(p.Decide, "/")
+	u, _ := url.Parse(base)
 	switch h := HostOf(base); {
 	case googleDecides(base):
 		return ViaGoogle
 	case openaiDecides(base):
+		return ViaOpenAI
+	case catalog.VercelGateway(base) && u != nil && (u.Path == "/v1" || u.Path == "/v1/decisions"):
 		return ViaOpenAI
 	case strings.HasSuffix(base, "/v4/ai"):
 		return ViaVercelEval
@@ -660,7 +663,7 @@ func (p Provider) decideListed() []catalog.Model {
 
 // vercelTypeSafe is the root of Vercel's TypeSafe API that p's base names,
 // as its docs give it (…/typesafe) or with /v1 or /v1/systemone after it;
-// the gateway's bare host, or its OpenAI /v1, is taken for its /typesafe.
+// the gateway's bare host is taken for its /typesafe.
 func (p Provider) vercelTypeSafe() string {
 	base := strings.TrimRight(p.Decide, "/")
 	for _, s := range []string{"/systemone", "/models", "/v1"} {
