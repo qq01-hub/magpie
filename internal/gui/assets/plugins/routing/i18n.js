@@ -2,6 +2,8 @@
 // kernel adds them to i18n.js's (magpie.strings).
 magpie.strings({
   zh: {
+    "Open routing group {name}": "打开路由组 {name}",
+    "Open provider {name}": "打开供应商 {name}",
     "{name} has no fallback, so nothing took over.": "{name} 没有设置备用，没有谁接手。",
     "Set a fallback": "设置备用",
     "Classifier prompt": "意图判断提示词",
@@ -847,6 +849,8 @@ magpie.strings({
     "Bound to some keys, the group is theirs alone: any other gateway key neither sees it in its model list nor can use it. A request from this computer without a key still can.": "绑定到某些密钥后，这个组只归它们用：其他网关密钥既不会在模型列表里看到它，也用不了它。本机不带密钥的请求仍然可以用。",
   },
   "zh-TW": {
+    "Open routing group {name}": "開啟路由組 {name}",
+    "Open provider {name}": "開啟供應商 {name}",
     "{name} has no fallback, so nothing took over.": "{name} 沒有設定備用，沒有誰接手。",
     "Set a fallback": "設定備用",
     "Classifier prompt": "意圖判斷提示詞",
@@ -1692,6 +1696,8 @@ magpie.strings({
     "Bound to some keys, the group is theirs alone: any other gateway key neither sees it in its model list nor can use it. A request from this computer without a key still can.": "綁定到某些金鑰後，這個組只歸它們用：其他閘道金鑰既不會在模型列表裡看到它，也用不了它。本機不帶金鑰的請求仍然可以用。",
   },
   ja: {
+    "Open routing group {name}": "ルーティンググループ {name} を開く",
+    "Open provider {name}": "プロバイダ {name} を開く",
     "{name} has no fallback, so nothing took over.": "{name} にはフォールバックが設定されていないため、引き継ぐものがありませんでした。",
     "Set a fallback": "フォールバックを設定",
     "Classifier prompt": "意図判定プロンプト",
@@ -2537,6 +2543,8 @@ magpie.strings({
     "Bound to some keys, the group is theirs alone: any other gateway key neither sees it in its model list nor can use it. A request from this computer without a key still can.": "キーを紐づけると、このグループはそのキー専用になります。ほかのゲートウェイキーではモデル一覧に表示されず、使うこともできません。このコンピューターからキーなしで送るリクエストは引き続き使えます。",
   },
   de: {
+    "Open routing group {name}": "Weiterleitungsgruppe {name} öffnen",
+    "Open provider {name}": "Anbieter {name} öffnen",
     "{name} has no fallback, so nothing took over.": "Für {name} ist kein Fallback eingestellt, also hat nichts übernommen.",
     "Set a fallback": "Fallback einstellen",
     "Classifier prompt": "Klassifikator-Prompt",

@@ -292,6 +292,30 @@ with one on names no routing, and the mode paragraph says how to get one
 (`LONE`). The header is drawn again when the groups come in (`headOf`).
 See `routing-mode-goes.test.cjs`.
 
+### Routing entity links
+
+The Routing page makes the routing groups and providers it names into ways
+into their settings. The stage's route and nested group headings, the request
+row's asked group and answering provider, and the provider headings under
+Accounts and keys use `.rt-entity-link` (`setEntityLink`). A group link carries
+`data-group-id` and opens its card through `goRouting`. A provider link carries
+`data-provider-id` and opens its editor through `goProvider` and `openProvider`.
+The provider editor keeps its id in `data-provider`, and the open editor gets
+`rt-found` for the same short mark as a group card. Dashed underlines change to
+solid on hover or keyboard focus.
+
+Links are offered only for objects still present in the current `/api/groups`
+or `/api/providers` responses. A route that remembers a group or provider which
+has gone keeps the name as plain text.
+
+An entity link handles its own click and keyboard activation and stops before
+the surrounding heading or request row. Following the group in a stage heading
+does not fold it, following a request's group or provider does not select that
+request, and the group filter remains the destination page's own. A request is
+now a `role="button"` row rather than a native button so it can contain those
+links. Its normal click and Enter/Space selection are unchanged, as are the
+purpose filters. See `routing-entity-links.test.cjs`.
+
 ### Routing group editor's member logos
 
 A group's editor (`.rt-gedit` in

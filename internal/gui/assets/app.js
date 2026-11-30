@@ -9622,6 +9622,7 @@ function drawEditor(p, presetID) {
       ? { id: pr.id, name: pr.name, preset: pr.id, key: "", chosen: [], extra: [], headers: [] }
       : { id: "", name: "", preset: "", chat: "", responses: "", anthropic: "", decide: "", catalog: "", key: "", api: "openai", chosen: [], extra: [], headers: [], icon: "" });
   const ed = el("div", "editor roomy" + (isNew ? " new" : ""));
+  if (p) ed.dataset.provider = p.id;
   ed.onclick = (e) => e.stopPropagation();
 
   {
