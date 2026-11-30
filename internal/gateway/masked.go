@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/gwmw"
 	"github.com/yetone/magpie/internal/maskrec"
 )
@@ -119,16 +120,20 @@ func noteMaskedUntil(r *http.Request, what string, h maskHits, sent string, rout
 // noteChecked counts r's turn (a chat turn, or a native API call) for
 // the Masking page while masking is on for it (maskrec.Checked): looked
 // over, and whether it changed something (h, which noteMasked records),
-// or sent as written (whole) to a model the user set to go unmasked. A turn with nothing to mask has no
-// record, and without the count an agent's page read the same as one
-// never masked (eiyuuzaki2333 on X).
+// or sent as written (whole) to a model, key or group the user set to go
+// unmasked. A turn with nothing to mask has no record, and without the
+// count an agent's page read the same as one never masked (eiyuuzaki2333
+// on X).
 func noteChecked(r *http.Request, whole bool, h maskHits) {
-	if !redactionWantedFor(r.Context()) {
+	who := callerOf(r)
+	keyOff := access.Caller(r.Context()).Redact == access.RedactOff
+	if !redactionWantedFor(r.Context()) && !keyOff {
 		return
 	}
-	maskrec.Checked(callerOf(r).agent, !whole, h.n > 0 || len(h.hits) > 0)
+	whole = whole || keyOff
+	maskrec.Checked(who.agent, !whole, h.n > 0 || len(h.hits) > 0)
 	if !whole && h.unread > 0 {
-		maskrec.RulesAlone(callerOf(r).agent)
+		maskrec.RulesAlone(who.agent)
 	}
 }
 
