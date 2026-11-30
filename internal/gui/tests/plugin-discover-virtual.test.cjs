@@ -111,6 +111,16 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         // the view has cards in it, never an empty stretch
         const box = await view.boundingBox();
         await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        const drawnAt = () => page.waitForFunction(() => {
+          const v = document.querySelector("#view-plugins");
+          const g = v.querySelector('.pm-sec[data-kind="pv"] .pm-grid');
+          return g?.dataset.vscroll === String(v.scrollTop);
+        }).then(() => true, () => false);
+        const assertDrawn = async () => {
+          const top = await view.evaluate((v) => v.scrollTop);
+          assert.ok(await drawnAt(), "the grid didn't draw at " + top + "px");
+          assert.ok((await inView()).length > 0 || await picksInView(), "an empty stretch at " + top + "px");
+        };
         const scrollTo = async (f) => {
           for (let i = 0; i < 200; i++) {
             const [top, max] = await view.evaluate((v) => [v.scrollTop, v.scrollHeight - v.clientHeight]);
@@ -118,11 +128,10 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
             if (Math.abs(want - top) < 2 || (f === 1 && top >= max - 1)) break;
             await page.mouse.wheel(0, Math.max(-2500, Math.min(2500, want - top)));
             for (let k = 0; k < 50 && (await view.evaluate((v) => v.scrollTop)) === top; k++) await page.waitForTimeout(20);
-            await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
             // the week's picks, kept above a kind picked, are cards too
-            assert.ok((await inView()).length > 0 || await picksInView(), "an empty stretch at " + (await view.evaluate((v) => v.scrollTop)) + "px");
+            await assertDrawn();
           }
-          await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+          await assertDrawn();
         };
         await scrollTo(0.5);
         const mid = await inView();
