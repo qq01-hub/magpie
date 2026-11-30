@@ -241,7 +241,7 @@ for (const [ename, engine] of [["chromium", chromium], ["webkit", webkit]]) {
         assert.equal(await a.textContent(), link);
         const before = await page.$eval(`#${XP.id}`, (el) => el.offsetHeight);
         // pinned by id: the row gets data-card once pointed at
-        const oid = await page.locator("table.cw tbody tr:not([data-card])").nth(3).getAttribute("id");
+        const oid = "paidaxinbao";
         const other = page.locator(`[id="${oid}"]`);
         const h0 = await other.evaluate((el) => el.offsetHeight);
         await other.hover();
