@@ -229,11 +229,13 @@ magpie codex effort high</pre></div>
 
     <h2 id="model-list"><a class="anchor" href="#model-list">Codex /model 里的模型</a></h2>
     <p>magpie 的模型会和 Codex 自带的模型一起列在 <code>/model</code> 里，可以直接在里面切。每个模型都带着 Codex 运行它所需的信息：支持的推理强度和默认强度、上下文窗口，以及 Codex 随它发送的基础指令。</p>
-    <p>具体怎么出现，取决于 Codex 的登录方式：</p>
+    <p>使用默认登录选项时，模型列表取决于 Codex 当前怎样登录</p>
     <ul>
       <li><b>登录了 ChatGPT。</b>Codex 保留自己的 OpenAI 供应商和登录。magpie 只用 <code>openai_base_url</code> 把它指向网关；Codex 自带的模型仍然用你的账号发给 OpenAI，magpie 的模型加在旁边。</li>
       <li><b>没登录，或用 API Key 登录。</b>magpie 成为 Codex 的供应商，模型列表来自 magpie 写的目录文件 <code>magpie-models.json</code>，和 <code>config.toml</code> 放在一起。</li>
     </ul>
+
+    <p>要让模型请求始终走 magpie，打开「Agent → Codex → 登录方式」，选 <b>magpie API</b>，或运行 <code>magpie codex login api</code>，即使 ChatGPT 还有额度，模型也由 magpie 提供；如果桌面端也要通过网关登录，选 <b>magpie gateway</b>（<code>magpie codex login gateway</code>），此时桌面端无法访问 ChatGPT 账号里的聊天、项目和 Chrome 控制功能</p>
 
     <h2 id="config"><a class="anchor" href="#config">config.toml 里改了什么</a></h2>
     <p>magpie 只改 <code>~/.codex/config.toml</code> 里它需要的键，注释、顺序和你的其他设置都保留。</p>

@@ -229,11 +229,13 @@ magpie codex effort high</pre></div>
 
     <h2 id="model-list"><a class="anchor" href="#model-list">Codex の /model に並ぶモデル</a></h2>
     <p>magpie のモデルは Codex の <code>/model</code> に Codex 自身のモデルと並んで表示されるので、そこでも切り替えられます。各モデルには Codex が動かすのに必要な情報が付いています：推論レベルとデフォルトのレベル、コンテキストウィンドウ、そして Codex が一緒に送るベースの指示です。</p>
-    <p>どう並ぶかは、Codex のサインイン方法によって変わります：</p>
+    <p>既定の設定では、Codex のサインイン方法によってモデル一覧が変わります。</p>
     <ul>
       <li><b>ChatGPT にサインインしている場合。</b> Codex は自身の OpenAI プロバイダとサインインを保ちます。magpie は <code>openai_base_url</code> で Codex をゲートウェイに向けます。Codex 自身のモデルはこれまでどおりあなたのアカウントで OpenAI に送られ、magpie のモデルが <code>/model</code> に加わります。</li>
       <li><b>サインインしていない、または API キーでサインインしている場合。</b> magpie が Codex のプロバイダになり、一覧は magpie が <code>config.toml</code> の隣に書くカタログファイル <code>magpie-models.json</code> から読まれます。</li>
     </ul>
+
+    <p>ChatGPT の利用枠が残っていてもモデルのリクエストを常に magpie に送るには、Agents → Codex → サインインで <b>magpie API</b> を選ぶか、<code>magpie codex login api</code> を実行します。デスクトップアプリのログインにもゲートウェイを使う場合は <b>magpie gateway</b>（<code>magpie codex login gateway</code>）を選んでください。この場合、アプリから ChatGPT アカウントのチャット、プロジェクト、Chrome 操作は利用できません。</p>
 
     <h2 id="config"><a class="anchor" href="#config">config.toml で変わること</a></h2>
     <p>magpie は <code>~/.codex/config.toml</code> の必要なキーだけを変更します。コメント、並び順、他の設定はそのまま残ります。</p>
