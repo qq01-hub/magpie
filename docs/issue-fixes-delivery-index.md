@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 195 条，本轮已回复 20 条
+累计 200 条，本轮已回复 25 条
 
 [前 175 条](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r5/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r6.md) · [累计明细](issue-fixes-delivery-index.json)
 
@@ -26,3 +26,8 @@
 | [#7362](https://github.com/yetone/magpie/issues/7362#issuecomment-7274074098) | CLI 帮助说明裸模型 ID 如何命中同名路由组 | [fix/r6-7362-bare-group-help](https://github.com/qq01-hub/magpie/tree/fix/r6-7362-bare-group-help) |
 | [#7324](https://github.com/yetone/magpie/issues/7324#issuecomment-7274076193) | 长会话脱敏只准备本次实际派发的分块 | [fix/r6-7324-mask-history-chunks](https://github.com/qq01-hub/magpie/tree/fix/r6-7324-mask-history-chunks) |
 | [#7169](https://github.com/yetone/magpie/issues/7169#issuecomment-7274078258) | 按明确声明遮盖中文姓名及同一请求中较早的重复内容 | [fix/r6-7169-declared-chinese-names](https://github.com/qq01-hub/magpie/tree/fix/r6-7169-declared-chinese-names) |
+| [#8315](https://github.com/yetone/magpie/issues/8315#issuecomment-7275969145) | 测试沙箱为默认 HTTP 传输启用回环限制 | [fix/r6-8315-test-network-guard](https://github.com/qq01-hub/magpie/tree/fix/r6-8315-test-network-guard) |
+| [#8317](https://github.com/yetone/magpie/issues/8317#issuecomment-7275971396) | WorkBuddy 国内版的 DeepSeek Flash 按工作日高峰计价 | [fix/r6-8317-workbuddy-peak](https://github.com/qq01-hub/magpie/tree/fix/r6-8317-workbuddy-peak) |
+| [#8211](https://github.com/yetone/magpie/issues/8211#issuecomment-7275973535) | CLI 用小于千分之一的标记区分小额费用与真实零值 | [fix/r6-8211-small-cost](https://github.com/qq01-hub/magpie/tree/fix/r6-8211-small-cost) |
+| [#8294](https://github.com/yetone/magpie/issues/8294#issuecomment-7275975538) | 窄屏德语状态提示不再挡住编辑器的复制按钮 | [fix/r6-8294-library-status-click](https://github.com/qq01-hub/magpie/tree/fix/r6-8294-library-status-click) |
+| [#7148](https://github.com/yetone/magpie/issues/7148#issuecomment-7275977496) | 隐私模型缓存增量落盘，两个进程交替写入后仍可读回各自条目 | [fix/r6-7148-pii-cache-writes](https://github.com/qq01-hub/magpie/tree/fix/r6-7148-pii-cache-writes) |

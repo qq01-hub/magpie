@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 250,
-  "completed": 195,
+  "completed": 200,
   "issues": [
     {
       "issue": 7901,
@@ -1561,6 +1561,46 @@
       "branch": "fix/r6-7169-declared-chinese-names",
       "head": "02a7c8afbde3158778adc78d686745f4c1854c24",
       "comment": "https://github.com/yetone/magpie/issues/7169#issuecomment-7274078258",
+      "verified": true,
+      "round": 6
+    },
+    {
+      "issue": 8315,
+      "branch": "fix/r6-8315-test-network-guard",
+      "head": "81868e2f6068d144e9a0134d0a48228571f14b24",
+      "comment": "https://github.com/yetone/magpie/issues/8315#issuecomment-7275969145",
+      "verified": true,
+      "round": 6
+    },
+    {
+      "issue": 8317,
+      "branch": "fix/r6-8317-workbuddy-peak",
+      "head": "4a069a6a493dadde486edc171aa9e7f3149637d3",
+      "comment": "https://github.com/yetone/magpie/issues/8317#issuecomment-7275971396",
+      "verified": true,
+      "round": 6
+    },
+    {
+      "issue": 8211,
+      "branch": "fix/r6-8211-small-cost",
+      "head": "6d7168e9a0ad866aa4ef2257f19fa065a0aa2510",
+      "comment": "https://github.com/yetone/magpie/issues/8211#issuecomment-7275973535",
+      "verified": true,
+      "round": 6
+    },
+    {
+      "issue": 8294,
+      "branch": "fix/r6-8294-library-status-click",
+      "head": "f69e06b93dba4bd34042249c33de68c9572fec0d",
+      "comment": "https://github.com/yetone/magpie/issues/8294#issuecomment-7275975538",
+      "verified": true,
+      "round": 6
+    },
+    {
+      "issue": 7148,
+      "branch": "fix/r6-7148-pii-cache-writes",
+      "head": "7ef9022cba0b719ffe30bd84d24ef05e32b7d1cf",
+      "comment": "https://github.com/yetone/magpie/issues/7148#issuecomment-7275977496",
       "verified": true,
       "round": 6
     }

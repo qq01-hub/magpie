@@ -2,7 +2,7 @@
 
 这一轮从上游 `53b3624ebb40f9ee90996f020a6c5a3e2622ce41` 开始，之前的交付在 [R5 记录](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r5/docs/issue-fixes-20261129-r5.md) 和 [前 175 条的索引](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r5/docs/issue-fixes-delivery-index.md)
 
-目前 R6 已回复 20 条，累计 195 条，原帖回复和分支见[交付索引](issue-fixes-delivery-index.md)
+R6 已收尾，本轮 25 条原帖回复与对应修复分支均已逐条核对，累计 200 条，目标 250 条，详见[交付索引](issue-fixes-delivery-index.md)
 
 ### #8242 同一小时到期的免费额度先用哪份
 
@@ -141,3 +141,33 @@ Windows 上用两个受控的 Claude 安装和一个同目录命令检查，桥�
 应用 Laev 贴出的补丁，在 214 条消息里旧版本遮盖 0 处，修复后 4 处都能遮盖，9 项 Windows 定向回归覆盖扩展汉字、工具参数、签名字段和逐字节还原，测试使用合成姓名和本地替身模型
 
 [原帖回复](https://github.com/yetone/magpie/issues/7169#issuecomment-7274078258) · [提交](https://github.com/qq01-hub/magpie/commit/02a7c8afbde3158778adc78d686745f4c1854c24)
+
+### #8315 测试沙箱为默认 HTTP 传输启用回环限制
+
+原帖两项 npm 版本测试在 Windows 通过，本地假代理复现旧行为，整合分支上的 3 项网络限制回归也通过，Windows 的 TestStandInsComeBeforeTheInstalled 仍有既有路径分隔符断言失败
+
+[原帖回复](https://github.com/yetone/magpie/issues/8315#issuecomment-7275969145) · [提交](https://github.com/qq01-hub/magpie/commit/81868e2f6068d144e9a0134d0a48228571f14b24)
+
+### #8317 WorkBuddy 国内版的 DeepSeek Flash 按工作日高峰计价
+
+按 zane668 账本所示，国内版 deepseek-v4.1-flash 每个工作日的两个 UTC 高峰时段按双倍估价，周末、国际版和其他模型维持常价，两项定向测试在整合后通过，账本缺少法定节假日样本
+
+[原帖回复](https://github.com/yetone/magpie/issues/8317#issuecomment-7275971396) · [提交](https://github.com/qq01-hub/magpie/commit/4a069a6a493dadde486edc171aa9e7f3149637d3)
+
+### #8211 CLI 用小于千分之一的标记区分小额费用与真实零值
+
+用 TwinJades 提供的 517 输入、7 输出 token 复现，摘要显示 ≈<$0.001，CSV 保留 0.000055，实零记录仍显示 ≈$0.000，4 项用量与 CLI 测试在整合后通过，Linux nogui 交叉构建通过
+
+[原帖回复](https://github.com/yetone/magpie/issues/8211#issuecomment-7275973535) · [提交](https://github.com/qq01-hub/magpie/commit/6d7168e9a0ad866aa4ef2257f19fa065a0aa2510)
+
+### #8294 窄屏德语状态提示不再挡住编辑器的复制按钮
+
+在 440 像素窗口用真实指针点击复现，短状态可让点击到达弹窗，长错误信息仍可选取与滚动，最终 Chromium 和 WebKit 各通过 30 项，核心脚本预算通过，未测试原生 WebView2
+
+[原帖回复](https://github.com/yetone/magpie/issues/8294#issuecomment-7275975538) · [提交](https://github.com/qq01-hub/magpie/commit/f69e06b93dba4bd34042249c33de68c9572fec0d)
+
+### #7148 隐私模型缓存增量落盘，两个进程交替写入后仍可读回各自条目
+
+沿用 SpookySandwich 的增量补丁，旧版写入第一条新增记录就替换整个文件，作者补丁在父子进程交替保存时又会丢掉子进程的条目，补上按文件加锁与合并后，两个进程在压缩阈值内仍能追加，11 项 Windows 定向测试在整合分支连续通过 3 次，覆盖同时冷启动、等长快照替换、旧格式和损坏尾帧，未测硬件写入速率或运行竞态检测器
+
+[原帖回复](https://github.com/yetone/magpie/issues/7148#issuecomment-7275977496) · [提交](https://github.com/qq01-hub/magpie/commit/7ef9022cba0b719ffe30bd84d24ef05e32b7d1cf)
