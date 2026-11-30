@@ -52,8 +52,8 @@ func modelCat(kind string) string {
 // modelSpans are o.found's spans for s that o covers, trimmed of the
 // spaces the model takes in with a word (and a Chinese name of what it
 // ran on into, zhTrim), and with what it gets wrong often left out
-// (modelTakes); and the Chinese names it missed (zhNameSpans: only
-// nicknames where the model finds names itself, o.NamesByModel).
+// (modelTakes); and the Chinese names it missed (zhNameSpans), with only
+// nicknames and explicit declarations supplementing o.NamesByModel.
 func modelSpans(s string, o Options) []span {
 	if o.Model == nil || !o.covers(catPersonal) && len(o.found[s]) == 0 {
 		return nil
@@ -97,6 +97,10 @@ func modelSpans(s string, o Options) []span {
 			}
 		}
 		out = append(out, zhNameSpans(s, person, o.NamesByModel)...)
+		if o.NamesByModel {
+			out = append(out, declaredChineseNameSpans(s)...)
+			out = append(out, requestChineseNameSpans(s, o.names)...)
+		}
 	}
 	return out
 }
@@ -259,6 +263,9 @@ func withModel(o Options, texts []string) Options {
 	}
 	if len(ask) == 0 {
 		return o
+	}
+	if o.Personal && o.NamesByModel {
+		o.names = declaredChineseNames(ask)
 	}
 	got := o.Model(ask)
 	o.found = make(map[string][]Found, len(ask))
