@@ -98,10 +98,11 @@ func TestNativeServerCopies(t *testing.T) {
 	}
 
 	sv := nativePart(t, v, "claude", "fixture@ccmarket", "serve")
-	if sv.server == nil || sv.server.Command != claude+"/bin/serve" || !slices.Equal(sv.server.Args, []string{"--root", claude}) {
+	root := filepath.ToSlash(claude)
+	if sv.server == nil || sv.server.Command != root+"/bin/serve" || !slices.Equal(sv.server.Args, []string{"--root", root}) {
 		t.Fatalf("CLAUDE_PLUGIN_ROOT is the plugin's folder: %q %+v", sv.NoCopy, sv.server)
 	}
-	if sv.server.Env["CLAUDE_PLUGIN_ROOT"] != claude {
+	if sv.server.Env["CLAUDE_PLUGIN_ROOT"] != root {
 		t.Errorf("and the server is given it, as Claude Code gives it: %v", sv.server.Env)
 	}
 	for _, n := range []string{"keeps", "asks"} {
