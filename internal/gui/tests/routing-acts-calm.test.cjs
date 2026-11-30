@@ -83,6 +83,14 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           await page.addInitScript(() => { try { localStorage.setItem("magpie.routingKeysOpen", JSON.stringify(["codex/@"])); } catch {} });
           await page.goto("http://magpie.test/?view=routing");
           await page.locator(".rt-acts .rt-act", { hasText: "ivy@example.com" }).waitFor();
+          // the row is drawn before the history read adds its final tally and
+          // sign-in state; under load, reading then measured a stale layout
+          await page.waitForFunction(() => [...document.querySelectorAll(".rt-acts .rt-act")]
+            .some((row) => row.textContent.includes("ivy@example.com") && row.classList.contains("act") && row.querySelector(".rt-signin")));
+          await page.evaluate(async () => {
+            await document.fonts.ready;
+            await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          });
           const rows = await page.evaluate(() => {
             const probe = document.createElement("i");
             probe.style.color = "var(--red)";
@@ -137,7 +145,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           const one = calm.filter((r) => r.stLines === 1).map((r) => r.h);
           // what is left and when it renews on one line in every language;
           // a rest (when it is back, at and in) may take a second
-          for (const u of ["main", "erin", "frank", "henry"]) if (width > 1000) assert.equal(by[u].stLines, 1, u + " in one line");
+          for (const u of ["main", "erin", "frank", "henry"]) if (width > 1000) assert.equal(by[u].stLines, 1, u + " in one line: " + JSON.stringify(by[u]));
           assert.ok(one.length > 0 && Math.max(...one) - Math.min(...one) <= 1, "cells of one height: " + one);
           // in columns of one width, each starting where the others do
           const ws = rows.map((r) => r.w);
