@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 269 条，本轮已回复 69 条
+累计 272 条，本轮已回复 72 条
 
 [前 200 条](https://github.com/qq01-hub/magpie/blob/8410d04a7b582c088f90ec543aa54f57c086ab04/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r7.md) · [累计明细](issue-fixes-delivery-index.json)
 
@@ -75,3 +75,6 @@
 | [#6120](https://github.com/yetone/magpie/issues/6120#issuecomment-7284553284) | 按量 Key 的消费上限支持人民币 | [fix/r7-6120-cny-spend-cap](https://github.com/qq01-hub/magpie/tree/fix/r7-6120-cny-spend-cap) |
 | [#7006](https://github.com/yetone/magpie/issues/7006#issuecomment-7284560600) | Codex 断开后再退出时继续接管旧会话 | [fix/r7-7006-codex-quit-relay](https://github.com/qq01-hub/magpie/tree/fix/r7-7006-codex-quit-relay) |
 | [#8208](https://github.com/yetone/magpie/issues/8208#issuecomment-7284567349) | 资源库的 13 个入口按资源、客户端包和工具分组 | [fix/r7-8208-library-taxonomy](https://github.com/qq01-hub/magpie/tree/fix/r7-8208-library-taxonomy) |
+| [#4284](https://github.com/yetone/magpie/issues/4284#issuecomment-7284776207) | 路由页写清可用账号数、成功次数和失败重试 | [fix/r7-4284-zh-routing](https://github.com/qq01-hub/magpie/tree/fix/r7-4284-zh-routing) |
+| [#5675](https://github.com/yetone/magpie/issues/5675#issuecomment-7284779022) | 资源库支持自定义指令块的首尾标记 | [fix/r7-5675-instruction-markers](https://github.com/qq01-hub/magpie/tree/fix/r7-5675-instruction-markers) |
+| [#7568](https://github.com/yetone/magpie/issues/7568#issuecomment-7284781896) | MiniMax 和 WorkBuddy 图像请求支持返回 URL | [fix/r7-7568-draw-format-url](https://github.com/qq01-hub/magpie/tree/fix/r7-7568-draw-format-url) |

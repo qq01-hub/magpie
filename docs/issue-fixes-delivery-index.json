@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 300,
-  "completed": 269,
+  "completed": 272,
   "issues": [
     {
       "issue": 7901,
@@ -2153,6 +2153,30 @@
       "branch": "fix/r7-8208-library-taxonomy",
       "head": "44620296c5f7bb7296dbffa851c082cbb10b08c3",
       "comment": "https://github.com/yetone/magpie/issues/8208#issuecomment-7284567349",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 4284,
+      "branch": "fix/r7-4284-zh-routing",
+      "head": "d6ba4a3902a947b7ac6b3b13fb9318658cabf54c",
+      "comment": "https://github.com/yetone/magpie/issues/4284#issuecomment-7284776207",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 5675,
+      "branch": "fix/r7-5675-instruction-markers",
+      "head": "c9b1f5738e172aef36b02cf0609f06baa28859f3",
+      "comment": "https://github.com/yetone/magpie/issues/5675#issuecomment-7284779022",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 7568,
+      "branch": "fix/r7-7568-draw-format-url",
+      "head": "a9160552dd99b6f9d389ee17393786c515490e3f",
+      "comment": "https://github.com/yetone/magpie/issues/7568#issuecomment-7284781896",
       "verified": true,
       "round": 7
     }

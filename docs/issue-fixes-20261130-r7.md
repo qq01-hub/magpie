@@ -1,6 +1,6 @@
 # Magpie · R7 修复小记
 
-目前 R7 已回复 69 条，累计 269 条，本轮计划再做 100 条
+目前 R7 已回复 72 条，累计 272 条，本轮计划再做 100 条
 
 [R6 小记](https://github.com/qq01-hub/magpie/blob/5fe44cbd8b1a915c265b4332d99b30b1c1eca41f/docs/issue-fixes-20261130-r6.md) · [修复分支和累计索引](issue-fixes-delivery-index.md)
 
@@ -75,3 +75,6 @@
 - 按量 Key 的消费上限支持人民币 [#6120](https://github.com/yetone/magpie/issues/6120#issuecomment-7284553284)
 - Codex 断开后再退出时继续接管旧会话 [#7006](https://github.com/yetone/magpie/issues/7006#issuecomment-7284560600)
 - 资源库的 13 个入口按资源、客户端包和工具分组 [#8208](https://github.com/yetone/magpie/issues/8208#issuecomment-7284567349)
+- 路由页写清可用账号数、成功次数和失败重试 [#4284](https://github.com/yetone/magpie/issues/4284#issuecomment-7284776207)
+- 资源库支持自定义指令块的首尾标记 [#5675](https://github.com/yetone/magpie/issues/5675#issuecomment-7284779022)
+- MiniMax 和 WorkBuddy 图像请求支持返回 URL [#7568](https://github.com/yetone/magpie/issues/7568#issuecomment-7284781896)
