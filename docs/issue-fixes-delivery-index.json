@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 300,
-  "completed": 240,
+  "completed": 243,
   "issues": [
     {
       "issue": 7901,
@@ -1921,6 +1921,30 @@
       "branch": "fix/r7-8214-placeholder-restore-counts",
       "head": "b79929b922fc4e1b2ca8ed4ca6e71cd705b3ac38",
       "comment": "https://github.com/yetone/magpie/issues/8214#issuecomment-7280579927",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8360,
+      "branch": "fix/r7-8360-offered-levels",
+      "head": "960a67a1f358b09cab8f9e8d96da77837c8b9ff2",
+      "comment": "https://github.com/yetone/magpie/issues/8360#issuecomment-7280862467",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8353,
+      "branch": "fix/r7-8353-cards-on",
+      "head": "7962764aacf1598da70b9a9a2d66b6cd45cf530f",
+      "comment": "https://github.com/yetone/magpie/issues/8353#issuecomment-7280869047",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8167,
+      "branch": "fix/r7-8167-tidy-reasoning-budget",
+      "head": "9b2ce3b5995723c98cd38086d03bcc3bb7ca73fc",
+      "comment": "https://github.com/yetone/magpie/issues/8167#issuecomment-7280874306",
       "verified": true,
       "round": 7
     }

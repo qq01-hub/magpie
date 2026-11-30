@@ -1,6 +1,6 @@
 # Magpie · R7 修复小记
 
-目前 R7 已回复 40 条，累计 240 条，本轮计划再做 100 条
+目前 R7 已回复 43 条，累计 243 条，本轮计划再做 100 条
 
 [R6 小记](https://github.com/qq01-hub/magpie/blob/5fe44cbd8b1a915c265b4332d99b30b1c1eca41f/docs/issue-fixes-20261130-r6.md) · [修复分支和累计索引](issue-fixes-delivery-index.md)
 
@@ -46,3 +46,6 @@
 - 网关暂停时也能让屏幕保持常亮 [#7175](https://github.com/yetone/magpie/issues/7175#issuecomment-7280568790)
 - 用 Hindsight 图标显示两种客户端请求 [#6177](https://github.com/yetone/magpie/issues/6177#issuecomment-7280574613)
 - 脱敏统计显示成功还原和未能还原的占位符数量 [#8214](https://github.com/yetone/magpie/issues/8214#issuecomment-7280579927)
+- 模型设置测试只读取提供给客户端的推理档位 [#8360](https://github.com/yetone/magpie/issues/8360#issuecomment-7280862467)
+- 远端订阅卡片排除已取消勾选的本机账号 [#8353](https://github.com/yetone/magpie/issues/8353#issuecomment-7280869047)
+- 记忆整理首次耗尽输出预算且没有正文时再试一次 [#8167](https://github.com/yetone/magpie/issues/8167#issuecomment-7280874306)

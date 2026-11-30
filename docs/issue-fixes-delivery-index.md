@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 240 条，本轮已回复 40 条
+累计 243 条，本轮已回复 43 条
 
 [前 200 条](https://github.com/qq01-hub/magpie/blob/8410d04a7b582c088f90ec543aa54f57c086ab04/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r7.md) · [累计明细](issue-fixes-delivery-index.json)
 
@@ -46,3 +46,6 @@
 | [#7175](https://github.com/yetone/magpie/issues/7175#issuecomment-7280568790) | 网关暂停时也能让屏幕保持常亮 | [fix/r7-7175-continuous-screen-on](https://github.com/qq01-hub/magpie/tree/fix/r7-7175-continuous-screen-on) |
 | [#6177](https://github.com/yetone/magpie/issues/6177#issuecomment-7280574613) | 用 Hindsight 图标显示两种客户端请求 | [fix/r7-6177-hindsight-agent](https://github.com/qq01-hub/magpie/tree/fix/r7-6177-hindsight-agent) |
 | [#8214](https://github.com/yetone/magpie/issues/8214#issuecomment-7280579927) | 脱敏统计显示成功还原和未能还原的占位符数量 | [fix/r7-8214-placeholder-restore-counts](https://github.com/qq01-hub/magpie/tree/fix/r7-8214-placeholder-restore-counts) |
+| [#8360](https://github.com/yetone/magpie/issues/8360#issuecomment-7280862467) | 模型设置测试只读取提供给客户端的推理档位 | [fix/r7-8360-offered-levels](https://github.com/qq01-hub/magpie/tree/fix/r7-8360-offered-levels) |
+| [#8353](https://github.com/yetone/magpie/issues/8353#issuecomment-7280869047) | 远端订阅卡片排除已取消勾选的本机账号 | [fix/r7-8353-cards-on](https://github.com/qq01-hub/magpie/tree/fix/r7-8353-cards-on) |
+| [#8167](https://github.com/yetone/magpie/issues/8167#issuecomment-7280874306) | 记忆整理首次耗尽输出预算且没有正文时再试一次 | [fix/r7-8167-tidy-reasoning-budget](https://github.com/qq01-hub/magpie/tree/fix/r7-8167-tidy-reasoning-budget) |
