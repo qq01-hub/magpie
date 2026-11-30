@@ -3,6 +3,8 @@ package sessions
 import (
 	"bytes"
 	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -66,14 +68,19 @@ func buddyDir(agent string) string {
 }
 
 // wbGateway are the ids each agent's models.json names as magpie's gateway,
-// by the file's path, kept while it is as it was, as zcodeCallFiles keeps
+// by the file's path and a digest of all its bytes, as zcodeCallFiles keeps
 // its listing.
 var wbGateway struct {
 	sync.Mutex
-	byPath map[string]wbIDs
+	byPath map[string]buddyModels
 }
 
-type wbIDs struct {
+var buddyModelsRead = os.ReadFile
+
+// buddyModels is one immutable reading of an agent's models.json. stamp and
+// ids are made from the same bytes, so a rewrite cannot pair one version's
+// stamp with another version's models.
+type buddyModels struct {
 	stamp string
 	ids   map[string]bool
 }
@@ -104,7 +111,19 @@ func buddyGateway(dir, id string) bool {
 		return false
 	}
 	id = id[len(local):]
-	return provider.IsGroupRef(id) || buddyGatewayIDs(dir)[id]
+	if provider.IsGroupRef(id) {
+		return true
+	}
+	return readBuddyModels(dir).ids[id]
+}
+
+func buddyGatewayIn(models buddyModels, id string) bool {
+	const local = "custom-local:"
+	if !strings.HasPrefix(id, local) {
+		return false
+	}
+	id = id[len(local):]
+	return provider.IsGroupRef(id) || models.ids[id]
 }
 
 // wbEntry is what is read of a models.json entry: its id and whose it is.
@@ -113,21 +132,27 @@ type wbEntry struct {
 	Vendor string `json:"vendor"`
 }
 
-// buddyGatewayIDs are the ids of the models the models.json in dir names
-// as magpie's, an empty set when it names none (or cannot be read).
-func buddyGatewayIDs(dir string) map[string]bool {
+// readBuddyModels reads models.json once into a snapshot. The cached ids are
+// reused only by a digest of the same bytes, so a write in one file-system
+// clock tick cannot keep the old models.
+func readBuddyModels(dir string) buddyModels {
 	path := filepath.Join(dir, "models.json")
-	stamp := ocStamp(path)
-	wbGateway.Lock()
-	defer wbGateway.Unlock()
-	if old, ok := wbGateway.byPath[path]; ok && stamp == old.stamp {
-		return old.ids
+	b, err := buddyModelsRead(path)
+	stamp := ""
+	if err == nil {
+		sum := sha256.Sum256(b)
+		stamp = hex.EncodeToString(sum[:])
 	}
+	wbGateway.Lock()
+	if old, ok := wbGateway.byPath[path]; ok && stamp == old.stamp {
+		wbGateway.Unlock()
+		return old
+	}
+	wbGateway.Unlock()
 	ids := map[string]bool{}
 	// a bare list of entries, or an object with a "models" list, as
 	// workbuddyRead in internal/agent reads both; that package cannot be
 	// imported from here (it imports this one)
-	b, err := os.ReadFile(path)
 	if err == nil {
 		var list []wbEntry
 		var doc struct{ Models []wbEntry }
@@ -145,11 +170,17 @@ func buddyGatewayIDs(dir string) map[string]bool {
 			}
 		}
 	}
+	models := buddyModels{stamp, ids}
+	wbGateway.Lock()
+	defer wbGateway.Unlock()
 	if wbGateway.byPath == nil {
-		wbGateway.byPath = map[string]wbIDs{}
+		wbGateway.byPath = map[string]buddyModels{}
 	}
-	wbGateway.byPath[path] = wbIDs{stamp, ids}
-	return ids
+	if old, ok := wbGateway.byPath[path]; ok && stamp == old.stamp {
+		return old
+	}
+	wbGateway.byPath[path] = models
+	return models
 }
 
 // buddyCallCarry is the last usage line's reply id, and the configuration
@@ -157,15 +188,34 @@ func buddyGatewayIDs(dir string) map[string]bool {
 // append when that configuration changes, as the whole-file reader did
 type buddyCallCarry struct {
 	Last, ModelsStamp string
+	models            buddyModels
 }
 
 func buddyCallsBegin(st *callFile, f file) {
 	st.Session = strings.TrimPrefix(f.key, f.agent+":")
-	st.Buddy = &buddyCallCarry{ModelsStamp: ocStamp(filepath.Join(buddyDir(f.agent), "models.json"))}
+	if st.Buddy == nil {
+		st.Buddy = &buddyCallCarry{}
+	}
 }
 
-func buddyCallsKept(st *callFile) bool {
-	return st.Buddy != nil && st.Buddy.ModelsStamp == ocStamp(filepath.Join(buddyDir(st.Agent), "models.json"))
+// buddyCallAgent reports whether an agent's session lines use models.json to
+// decide which calls magpie's gateway owns.
+func buddyCallAgent(agent string) bool {
+	switch agent {
+	case "workbuddy", "workbuddy-ai", "codebuddy":
+		return true
+	}
+	return false
+}
+
+// buddyCallsUseModels attaches the snapshot taken at this session-file read's
+// boundary. Every line in the read and append reuses it.
+func buddyCallsUseModels(st *callFile, models buddyModels) {
+	if st.Buddy == nil {
+		st.Buddy = &buddyCallCarry{}
+	}
+	st.Buddy.ModelsStamp = models.stamp
+	st.Buddy.models = models
 }
 
 // buddyCallLine reads WorkBuddy's or CodeBuddy Code's usage lines, which repeat
@@ -186,7 +236,7 @@ func buddyCallLine(st *callFile, b []byte) {
 	// A zero-token usage line still ends the previous reply's run, as the
 	// summary reader counts it, even though it adds no call of its own
 	id := st.str(l.ProviderData.MessageID)
-	if c, ok := workbuddyCall(st, buddyDir(st.Agent), l, b); ok {
+	if c, ok := workbuddyCall(st, l, b); ok {
 		if n := len(st.Calls); c.Msg != "" && c.Msg == st.Buddy.Last && n > 0 && st.Calls[n-1].Msg == c.Msg {
 			st.Calls[n-1] = c
 			if st.dirty != nil {
@@ -202,10 +252,10 @@ func buddyCallLine(st *callFile, b []byte) {
 // workbuddyCall is a line's providerData.usage as a call: the reply's model,
 // its tokens (input with the cache read and written taken out of it, as its
 // summary counts them) and the time it was written.
-func workbuddyCall(st *callFile, dir string, l wbLine, b []byte) (Call, bool) {
+func workbuddyCall(st *callFile, l wbLine, b []byte) (Call, bool) {
 	// a call made to magpie's gateway is the gateway's record to keep, not
 	// this one's: see workbuddyGateway
-	if buddyGateway(dir, l.ProviderData.RequestModel) {
+	if st.Buddy != nil && buddyGatewayIn(st.Buddy.models, l.ProviderData.RequestModel) {
 		return Call{}, false
 	}
 	u := l.ProviderData.Usage

@@ -1281,9 +1281,11 @@ unfinished last line waits for its newline. `buddyCallCarry` keeps the last
 usage line's message id in memory and in the call shard. An appended update
 of that reply replaces its call and patches the shard; a zero-token usage
 line still ends the previous reply's run. A truncated or overwritten file,
-or a changed models.json on the next append, rebuilds the calls from the
-start. A shard the whole-file reader saved has no carry, so it is read
-again once (`buddyCallsKept`); `callParseVersions` is not raised, so no
+or models.json whose bytes change on the next append, rebuilds the calls from
+the start. Each changed session file takes one models.json snapshot, whose
+digest and ids come from the same bytes and which every usage line in that
+read or append reuses. A shard the whole-file reader saved has no carry, so it is read
+again once; `callParseVersions` is not raised, so no
 other agent's calls and none of usage's caches are rebuilt. See
 `TestBuddyCallsAppendAndResume`,
 `TestBuddyCallsWaitForWholeLine` and `TestBuddyCallsRecheckGatewayOnAppend`.
