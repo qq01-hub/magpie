@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 350,
-  "completed": 272,
+  "completed": 276,
   "issues": [
     {
       "issue": 7901,
@@ -2177,6 +2177,38 @@
       "branch": "fix/r7-7568-draw-format-url",
       "head": "a9160552dd99b6f9d389ee17393786c515490e3f",
       "comment": "https://github.com/yetone/magpie/issues/7568#issuecomment-7284781896",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 5059,
+      "branch": "fix/r7-5059-line-series-values",
+      "head": "6cdb8f74f39c07cb6ea182be1031763faff4b670",
+      "comment": "https://github.com/yetone/magpie/issues/5059#issuecomment-7285295181",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 7912,
+      "branch": "fix/r7-7912-cap-wait-state",
+      "head": "96eb5f03929fb830691757c8651089119aedba0a",
+      "comment": "https://github.com/yetone/magpie/issues/7912#issuecomment-7285298266",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8180,
+      "branch": "fix/r7-8180-local-plugin-icon",
+      "head": "e48b996f7c15f5bddf2534045e8fb7ffec1b4435",
+      "comment": "https://github.com/yetone/magpie/issues/8180#issuecomment-7285301562",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8333,
+      "branch": "fix/r7-8333-advisor-budget",
+      "head": "324962922e2887a4f8fabd94796d841ba3188b9b",
+      "comment": "https://github.com/yetone/magpie/issues/8333#issuecomment-7285305456",
       "verified": true,
       "round": 7
     }

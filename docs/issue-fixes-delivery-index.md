@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 272 条，本轮已回复 72 条
+累计 276 条，本轮已回复 76 条
 
 [前 200 条](https://github.com/qq01-hub/magpie/blob/8410d04a7b582c088f90ec543aa54f57c086ab04/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r7.md) · [累计明细](issue-fixes-delivery-index.json)
 
@@ -78,3 +78,7 @@
 | [#4284](https://github.com/yetone/magpie/issues/4284#issuecomment-7284776207) | 路由页写清可用账号数、成功次数和失败重试 | [fix/r7-4284-zh-routing](https://github.com/qq01-hub/magpie/tree/fix/r7-4284-zh-routing) |
 | [#5675](https://github.com/yetone/magpie/issues/5675#issuecomment-7284779022) | 资源库支持自定义指令块的首尾标记 | [fix/r7-5675-instruction-markers](https://github.com/qq01-hub/magpie/tree/fix/r7-5675-instruction-markers) |
 | [#7568](https://github.com/yetone/magpie/issues/7568#issuecomment-7284781896) | MiniMax 和 WorkBuddy 图像请求支持返回 URL | [fix/r7-7568-draw-format-url](https://github.com/qq01-hub/magpie/tree/fix/r7-7568-draw-format-url) |
+| [#5059](https://github.com/yetone/magpie/issues/5059#issuecomment-7285295181) | 用量折线按各模型自己的数值绘制 | [fix/r7-5059-line-series-values](https://github.com/qq01-hub/magpie/tree/fix/r7-5059-line-series-values) |
+| [#7912](https://github.com/yetone/magpie/issues/7912#issuecomment-7285298266) | 额度测试等待实际读取完成 | [fix/r7-7912-cap-wait-state](https://github.com/qq01-hub/magpie/tree/fix/r7-7912-cap-wait-state) |
+| [#8180](https://github.com/yetone/magpie/issues/8180#issuecomment-7285301562) | 从本地入口文件安装的插件在资源库显示自己的图标 | [fix/r7-8180-local-plugin-icon](https://github.com/qq01-hub/magpie/tree/fix/r7-8180-local-plugin-icon) |
+| [#8333](https://github.com/yetone/magpie/issues/8333#issuecomment-7285305456) | 组顾问按成员预算 | [fix/r7-8333-advisor-budget](https://github.com/qq01-hub/magpie/tree/fix/r7-8333-advisor-budget) |

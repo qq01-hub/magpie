@@ -1,6 +1,6 @@
 # Magpie · R7 修复小记
 
-目前 R7 已回复 72 条，累计 272 条，本轮目标 150 条
+目前 R7 已回复 76 条，累计 276 条，本轮目标 150 条
 
 [R6 小记](https://github.com/qq01-hub/magpie/blob/5fe44cbd8b1a915c265b4332d99b30b1c1eca41f/docs/issue-fixes-20261130-r6.md) · [修复分支和累计索引](issue-fixes-delivery-index.md)
 
@@ -78,3 +78,7 @@
 - 路由页写清可用账号数、成功次数和失败重试 [#4284](https://github.com/yetone/magpie/issues/4284#issuecomment-7284776207)
 - 资源库支持自定义指令块的首尾标记 [#5675](https://github.com/yetone/magpie/issues/5675#issuecomment-7284779022)
 - MiniMax 和 WorkBuddy 图像请求支持返回 URL [#7568](https://github.com/yetone/magpie/issues/7568#issuecomment-7284781896)
+- 用量折线按各模型自己的数值绘制 [#5059](https://github.com/yetone/magpie/issues/5059#issuecomment-7285295181)
+- 额度测试等待实际读取完成 [#7912](https://github.com/yetone/magpie/issues/7912#issuecomment-7285298266)
+- 从本地入口文件安装的插件在资源库显示自己的图标 [#8180](https://github.com/yetone/magpie/issues/8180#issuecomment-7285301562)
+- 组顾问按成员预算 [#8333](https://github.com/yetone/magpie/issues/8333#issuecomment-7285305456)
