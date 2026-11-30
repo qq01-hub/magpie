@@ -119,7 +119,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       const w = words[lang];
       const ed = page.locator(".editor");
       const baseURL = ed.locator(".base-url");
-      const key = ed.locator(".pair input[type=password]").first();
+      const key = ed.locator(".pair input[data-secret]").first();
       const models = ed.locator(".add-models .detect-row input").first();
       const note = ed.locator(".editor-error.note");
       const on = () => ed.locator(".base-apis .opt.on").getAttribute("data-api");

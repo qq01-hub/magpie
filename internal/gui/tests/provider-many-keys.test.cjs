@@ -210,7 +210,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
 
     test(`${engine} ${lang}: several keys pasted into the API key field are counted`, async (t) => {
       const { page, errors } = await open(t, "field", "Solo");
-      const field = page.locator(".editor .pair input[type=password]").first();
+      const field = page.locator(".editor .pair input[data-secret]").first();
       await field.waitFor();
       await field.evaluate((i) => {
         const dt = new DataTransfer();

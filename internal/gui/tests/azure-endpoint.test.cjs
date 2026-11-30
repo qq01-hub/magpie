@@ -92,11 +92,11 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const note = ed.locator(".azure-models");
         assert.match(await note.textContent(), w.modelsNote);
         assert.equal(await note.locator("xpath=../preceding-sibling::label[1]").textContent(), w.models);
-        const key = ed.locator("input[type=password]").first();
+        const key = ed.locator("input[data-secret]").first();
         // both fields in one frame: the editor is still opening, and two
         // reads apart can each catch it at a different height
         const [ey, ky] = await ed.evaluate((editor) => [
-          editor.querySelector("input.endpoint"), editor.querySelector('input[type="password"]'),
+          editor.querySelector("input.endpoint"), editor.querySelector('input[data-secret]'),
         ].map((input) => input.getBoundingClientRect().top));
         assert(ey < ky, "the endpoint above the key");
 

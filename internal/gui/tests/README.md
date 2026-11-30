@@ -2135,6 +2135,11 @@ Test send the editor's form with `typed: true`, the editor stays open with
 the key still typed, nothing is saved; a new key's box focuses the key and
 its name says it is optional. In English and Chinese, Chromium and WebKit.
 
+`provider-api-key-firefox.test.cjs` keeps a provider editor's API key from
+entering the DOM as a password input, which makes Firefox open its password
+manager as soon as the editor appears. The key stays a text input, is masked
+until Show is used, and keeps its value through Hide. The API is faked.
+
 `phone-web.test.cjs` opens magpie web on an iPhone 13: the magpie and the
 icons over the tabs, which take a row of their own at a size to read and tap
 and slide to keep the one open (Plugins) in sight, nothing wider than the

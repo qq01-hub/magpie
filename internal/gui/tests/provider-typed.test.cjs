@@ -67,7 +67,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       if (lang === "en") assert.deepEqual(missing, [], "every string has its Chinese");
       await page.locator(".row.provider", { hasText: "Relay" }).click();
       const ed = page.locator(".editor");
-      const key = ed.locator('input[type="password"]').first();
+      const key = ed.locator('input[data-secret]').first();
       await key.fill("sk-new-typed");
       const wait = async (n) => { for (let i = 0; i < 60 && calls.length < n; i++) await page.waitForTimeout(50); };
       const form = (b) => ({ typed: b.typed, key: b.key, chat: b.chat, headers: b.headers });
@@ -79,7 +79,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       assert.deepEqual(form(calls[0][1]), want, "Fetch models asks with the form");
       await page.waitForTimeout(200);
       assert.ok(await ed.isVisible(), "the editor stays open");
-      assert.equal(await ed.locator('input[type="password"]').first().inputValue(), "sk-new-typed", "the key stays typed");
+      assert.equal(await ed.locator('input[data-secret]').first().inputValue(), "sk-new-typed", "the key stays typed");
 
       await ed.locator(".mfoot").getByRole("button", { name: w.all, exact: true }).click();
       await wait(2);
@@ -103,9 +103,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       const box = page.locator(".editor .acc.adding");
       await box.waitFor();
       await page.waitForTimeout(100);
-      assert.equal(await page.evaluate(() => document.activeElement?.type), "password", "the key is focused");
-      assert.ok(await box.locator('input[type="password"]').evaluate((e) => e === document.activeElement));
-      const name = box.locator('input:not([type="password"])').first();
+      assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute("data-secret")), true, "the key is focused");
+      assert.ok(await box.locator('input[data-secret]').evaluate((e) => e === document.activeElement));
+      const name = box.locator('input:not([data-secret])').first();
       assert.equal(await name.getAttribute("placeholder"), w.name);
       assert.ok((await name.getAttribute("placeholder")).includes(w.optional));
       assert.deepEqual(errors, []);

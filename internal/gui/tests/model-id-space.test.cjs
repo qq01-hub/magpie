@@ -91,7 +91,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const L = await page.evaluate(() => ({ name: t("e.g. My Relay"), add: t("Add") }));
         await ed.locator(`input[placeholder="${L.name}"]`).first().fill("Relay");
         await ed.locator('input[type="url"][placeholder="https://…/v1"]').first().fill("https://relay.example.com/v1");
-        await ed.locator('input[type="password"]').first().fill("sk-typed");
+        await ed.locator('input[data-secret]').first().fill("sk-typed");
         await ed.locator(".add-models .detect-row input").fill("own-model, Claude Opus 5.5,Opus 5.5");
         await ed.getByRole("button", { name: L.add, exact: true }).click();
         assert.deepEqual(await saved(page, posts), ["own-model", "Claude Opus 5.5", "Opus 5.5"]);

@@ -144,7 +144,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       assert.equal(await opens(page, posts, site(page)), cn.website);
       assert.equal(await opens(page, posts, getKey), cn.keysUrl);
 
-      await ed(page).locator("input[type=password]").first().fill("sk-tc-1");
+      await ed(page).locator("input[data-secret]").first().fill("sk-tc-1");
       const n = posts.length;
       await ed(page).locator(".bar").getByRole("button", { name: w.add, exact: true }).click();
       const saved = await posted(page, posts, n, "provider/save");

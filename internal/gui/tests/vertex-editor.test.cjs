@@ -170,7 +170,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await ed.locator(".ehead b", { hasText: "Google Vertex AI" }).waitFor();
       assert.equal(await press(page, posts, w.add, "save", 400), null, "nothing typed");
       assert.equal(await ed.locator(".editor-error").textContent(), w.needed);
-      await ed.locator("input[type=password]:not(.proxy-credential)").fill("  AQ.Ab8RN6-express ");
+      await ed.locator("input[data-secret]:not(.proxy-credential)").fill("  AQ.Ab8RN6-express ");
       assert.deepEqual(await endpointsOf(ed), [["Gemini", "https://aiplatform.googleapis.com/v1"]]);
       await ed.locator("input.vertex-base-url").fill(" proxy.example.com/v1/ ");
       assert.deepEqual(await endpointsOf(ed), [["Gemini", "https://proxy.example.com/v1"]]);
@@ -191,7 +191,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       // its four fields where the key would be, in order, each labelled,
       // with its example and what it is for
       // below them, the optional API key (express mode) and a base URL for it
-      assert.equal(await ed.locator("input[type=password]:not(.proxy-credential)").count(), 1, "the API key, below the project's fields");
+      assert.equal(await ed.locator("input[data-secret]:not(.proxy-credential)").count(), 1, "the API key, below the project's fields");
       const labels = await ed.locator("label").allTextContents();
       assert(labels.includes(w.key), labels.join(" | "));
       assert.equal(await ed.locator("input.vertex-base-url").count(), 1);
@@ -249,7 +249,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await page.locator("#addProvider").click();
       await page.locator('#addSheet .tile[data-pick="Google Gemini"]').click();
       await ed.locator(".ehead b", { hasText: "Google Gemini" }).waitFor();
-      assert.equal(await ed.locator("input[type=password]:not(.proxy-credential)").count(), 1);
+      assert.equal(await ed.locator("input[data-secret]:not(.proxy-credential)").count(), 1);
       assert.equal(await ed.locator(FIELDS.map((c) => "input." + c).join(", ")).count(), 0);
 
       for (const l of ["zh", "ja", "de"]) {
@@ -262,7 +262,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     test(`${engine} ${lang}: a saved Vertex AI provider's project is shown, tested and saved`, async (t) => {
       const { page, errors, posts } = await start(t, lang, "edit", [saved, adc, relay], presets(true));
       let ed = await edit(page, "google-vertex");
-      assert.equal(await ed.locator("input[type=password]:not(.proxy-credential)").count(), 1, "the API key, empty");
+      assert.equal(await ed.locator("input[data-secret]:not(.proxy-credential)").count(), 1, "the API key, empty");
       assert.deepEqual(await values(ed), ["my-project-123", "us", "~/keys/vertex-sa.json", SA]);
       assert.deepEqual(await endpointsOf(ed), [["Gemini", "https://aiplatform.us.rep.googleapis.com/v1/projects/my-project-123/locations/us"]]);
       assert.equal(await ed.locator(".eps .ep .pl").getAttribute("title"), w.gemini);

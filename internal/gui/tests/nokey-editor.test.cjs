@@ -66,7 +66,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const ed = page.locator(".editor");
         await ed.waitFor();
         assert.equal(await ed.locator(".ehead b").textContent(), name);
-        assert.equal(await ed.locator('input[type="password"]').first().getAttribute("placeholder"), w.optional);
+        assert.equal(await ed.locator('input[data-secret]').first().getAttribute("placeholder"), w.optional);
         const link = ed.locator(".ehead .link");
         assert.equal(await link.count() ? await link.textContent() : null, links[name], `${name}: its head's link`);
         assert.deepEqual(errors, [], `${name}: nothing throws`);

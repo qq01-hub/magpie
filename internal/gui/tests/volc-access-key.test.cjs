@@ -178,7 +178,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await ak(page).waitFor();
       assert.equal(await sk(page).inputValue(), "");
       assert.notEqual(await sk(page).getAttribute("placeholder"), w.saved, "nothing is saved yet");
-      await page.locator(".editor.new input[type=password]").first().fill("ark-key");
+      await page.locator(".editor.new input[data-secret]").first().fill("ark-key");
       await ak(page).fill(" AKLTnew ");
       assert.equal(await press(page, posts, w.add), null, "an ID with no Secret posts nothing");
       assert.equal(await page.locator(".editor .editor-error").textContent(), w.one);

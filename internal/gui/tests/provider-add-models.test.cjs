@@ -91,7 +91,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       assert.equal(posts.length, 0, "nothing is asked without a URL");
 
       await ed.locator('input[type="url"][placeholder="https://…/v1"]').first().fill(URL_);
-      await ed.locator('input[type="password"]').first().fill("sk-typed");
+      await ed.locator('input[data-secret]').first().fill("sk-typed");
 
       // the vendor refuses: said in the form
       await still(go, "Fetch models (refused)");

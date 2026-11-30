@@ -7801,6 +7801,14 @@ function input(value, placeholder, type = "text") {
   };
   return i;
 }
+// Firefox opens its password manager for a password-typed API key as
+// soon as that input enters the page. An API key stays a text input, with
+// its text masked in CSS, so Firefox never sees a password field (conglinyizhi)
+function secretInput(value, placeholder) {
+  const i = input(value, placeholder);
+  i.dataset.secret = "";
+  return i;
+}
 // keep: leaving the page, a sign-in under way in the editor goes on; the
 // editor put away (Cancel, Escape, a click outside) takes it with it (#526)
 let providerDraftRef = null, providerDraftBase = "";
@@ -10011,7 +10019,7 @@ function drawEditor(p, presetID) {
 
   // null, not false, with no key (willz)
   const copied = (!p && draft.copyOf && providers.providers.find((x) => x.id === draft.copyOf)) || null;
-  const key = input(draft.key || "", p?.key.set ? t("{masked} · paste a new key to replace it", { masked: p.key.masked }) : copied?.key.set ? t("{masked} · {name}'s key, or paste another", { masked: copied.key.masked, name: copied.name }) : t(pr?.keyHint || (pr?.noKey || p?.key.optional ? "optional for local servers" : "paste an API key")), "password");
+  const key = secretInput(draft.key || "", p?.key.set ? t("{masked} · paste a new key to replace it", { masked: p.key.masked }) : copied?.key.set ? t("{masked} · {name}'s key, or paste another", { masked: copied.key.masked, name: copied.name }) : t(pr?.keyHint || (pr?.noKey || p?.key.optional ? "optional for local servers" : "paste an API key")));
   // many keys pasted at once (361 on Discord): the first is the key, the others its accounts
   const keyCount = el("span", "hint key-count");
   const countKeys = () => {
@@ -10073,15 +10081,15 @@ function drawEditor(p, presetID) {
   const eye = el("button", "text", t("Show"));
   let revealed = false; // the saved key is in the box, not a draft
   eye.onclick = async () => {
-    if (key.type === "password") {
+    if (key.dataset.secretShown !== "true") {
       if (!key.value && p?.key.set) {
         try { key.value = (await api("provider/key", { id: p.id })).key; revealed = true; } catch (e) { statusErr(e); return; }
       }
-      key.type = "text"; eye.textContent = t("Hide");
+      key.dataset.secretShown = "true"; eye.textContent = t("Hide");
     } else {
       if (revealed && !draft.key) key.value = "";
       revealed = false;
-      key.type = "password"; eye.textContent = t("Show");
+      delete key.dataset.secretShown; eye.textContent = t("Show");
     }
   };
   side.append(eye);
@@ -11240,12 +11248,16 @@ function renderImport(im) {
   name.oninput = () => { im.name = name.value; };
   ed.append(...field(t("Name"), name));
 
-  const key = input(im.key ?? p.key ?? "", t(p.key ? "" : "paste an API key"), "password");
+  const key = secretInput(im.key ?? p.key ?? "", t(p.key ? "" : "paste an API key"));
   key.oninput = () => { im.key = key.value; };
   key.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") add(); else if (e.key === "Escape") cancelEdit(); };
   const side = el("div", "side");
   const eye = el("button", "text", t("Show"));
-  eye.onclick = () => { const on = key.type === "password"; key.type = on ? "text" : "password"; eye.textContent = t(on ? "Hide" : "Show"); };
+  eye.onclick = () => {
+    const on = key.dataset.secretShown !== "true";
+    if (on) key.dataset.secretShown = "true"; else delete key.dataset.secretShown;
+    eye.textContent = t(on ? "Hide" : "Show");
+  };
   side.append(eye);
   if (p.keysUrl && !p.key) { const b = el("button", "link", t("Get a key ↗")); b.onclick = () => api("open", { url: p.keysUrl }); side.append(b); }
   const keyWrap = el("div", "pair");
@@ -15458,7 +15470,7 @@ function renderKeyAccounts(p) {
     name.oninput = () => { addingKey.name = name.value; };
     // a provider asked with a key of its own when the user has none (Zen's
     // public, #1795) adds that one when nothing is pasted, and says so
-    const key = input(addingKey.key, p.anonKey ? t("paste an API key, or leave empty for {key}: free models only", { key: p.anonKey }) : t("paste an API key"), "password");
+    const key = secretInput(addingKey.key, p.anonKey ? t("paste an API key, or leave empty for {key}: free models only", { key: p.anonKey }) : t("paste an API key"));
     if (p.anonKey) key.title = key.placeholder;
     key.oninput = () => { addingKey.key = key.value; };
     // several keys pasted into the one field: the box takes them all

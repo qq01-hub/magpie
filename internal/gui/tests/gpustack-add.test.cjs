@@ -71,7 +71,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           await ed.locator(".ehead b", { hasText: "GPUStack" }).waitFor();
           const address = ed.locator("input.address");
           assert.equal(await address.getAttribute("placeholder"), "http://localhost");
-          const key = ed.locator("input[type=password]").first();
+          const key = ed.locator("input[data-secret]").first();
           assert.equal(await key.getAttribute("placeholder"), { en: "paste an API key" }[lang] ?? await key.getAttribute("placeholder"));
           assert.notEqual(await key.getAttribute("placeholder"), { en: "optional for local servers" }.en, "its key is not marked optional");
           await address.fill("192.168.1.9:8080");

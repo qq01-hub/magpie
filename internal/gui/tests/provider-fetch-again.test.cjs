@@ -111,7 +111,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const again = foot().getByRole("button", { name: w.again, exact: true });
         await again.waitFor();
         assert.ok(await again.isVisible(), "the button is shown after a fetch");
-        await editor.locator('input[type="password"]').first().fill("sk-group-b");
+        await editor.locator('input[data-secret]').first().fill("sk-group-b");
         const add = foot().locator("input");
         await add.fill("my-own-model");
         await add.press("Enter");

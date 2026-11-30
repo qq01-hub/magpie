@@ -217,7 +217,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const drawn = () => page.evaluate(() => Promise.all(["./keyrates.js", "./moreurls.js"].map((m) => import(m).catch(() => {}))));
         const placeholders = () => page.evaluate(() => [...document.querySelectorAll("[placeholder]")].map((e) => e.placeholder).join("\n"));
         await page.locator(".row.provider", { hasText: "Solo" }).first().click();
-        await page.locator(".editor input[type=password]").first().waitFor();
+        await page.locator(".editor input[data-secret]").first().waitFor();
         await page.waitForFunction((want) => [...document.querySelectorAll(".editor [data-pii-placeholder]")].some((e) => e.dataset.piiPlaceholder.includes(want)), SOLO_KEY);
         for (const value of [...KEY_VALUES, SOLO_KEY]) assert.ok(!(await placeholders()).includes(value), `${value} in a placeholder`);
         await drawn();
@@ -236,7 +236,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.keyboard.press("Escape");
         await page.locator(".editor").waitFor({ state: "detached" });
         await page.locator(".row.provider", { hasText: "Solo" }).first().click();
-        await page.locator(".editor input[type=password]").first().waitFor();
+        await page.locator(".editor input[data-secret]").first().waitFor();
         assert.ok((await placeholders()).includes(SOLO_KEY), "the key box's placeholder is back");
 
         assert.deepEqual(errors, []);

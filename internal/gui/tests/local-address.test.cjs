@@ -120,7 +120,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           assert.equal(await shown(), true, "shown when added, nothing to open");
           assert.equal(await ed.locator("details.more", { has: page.locator("input.address") }).count(), 0, "in no fold");
           assert.equal(await ed.locator("label", { hasText: new RegExp("^" + w.more + "$") }).count(), 1);
-          const key = ed.locator("input[type=password]").first();
+          const key = ed.locator("input[data-secret]").first();
           assert((await address.boundingBox()).y < (await key.boundingBox()).y, "the address above the key");
           await shot("added");
           // empty, the preset's address its placeholder

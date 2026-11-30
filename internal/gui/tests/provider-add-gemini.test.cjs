@@ -61,7 +61,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const ed = page.locator(".editor.new");
         await ed.locator(".base-url").waitFor();
         await ed.locator(`input[placeholder="${S.name}"]`).fill("Gem Relay");
-        await ed.locator('input[type="password"]').first().fill("AIza-typed");
+        await ed.locator('input[data-secret]').first().fill("AIza-typed");
         await ed.locator('.segs.base-apis .opt[data-api="gemini"]').click();
         const add = ed.locator(":scope > .bar").getByRole("button", { name: S.add, exact: true });
 

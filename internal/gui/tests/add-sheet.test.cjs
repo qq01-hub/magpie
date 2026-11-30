@@ -156,12 +156,12 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const seg = ed.locator(".segs.area");
         assert.equal(await ed.locator("label", { hasText: new RegExp("^" + w.regionField + "$") }).count(), 1);
         assert.equal(await seg.locator(".opt.on").textContent(), lang === "zh" ? "国际" : "Global");
-        const key = ed.locator("input[type=password]").first();
+        const key = ed.locator("input[data-secret]").first();
         await key.fill("sk-test-kept");
         const y = await page.evaluate(() => document.scrollingElement.scrollTop);
         await seg.locator(".opt", { hasText: w.china }).click();
         await ed.locator(".ehead b", { hasText: "Kimi (China)" }).waitFor();
-        assert.equal(await ed.locator("input[type=password]").first().inputValue(), "sk-test-kept");
+        assert.equal(await ed.locator("input[data-secret]").first().inputValue(), "sk-test-kept");
         assert.equal(await page.evaluate(() => document.scrollingElement.scrollTop), y);
 
         // Escape closes it, folding back into Kimi's row (re-rendered meanwhile)

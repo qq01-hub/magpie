@@ -134,7 +134,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await page.route("**/*", serve(lang, posts));
       const w = words[lang];
       const ed = page.locator(".editor");
-      const key = ed.locator(".pair input[type=password]").first();
+      const key = ed.locator(".pair input[data-secret]").first();
       const paste = (loc, text) => loc.evaluate((i, s) => {
         i.focus();
         const dt = new DataTransfer();
@@ -186,7 +186,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await page.route("**/*", serve(lang, posts));
       const w = words[lang];
       const ed = page.locator(".editor");
-      const key = ed.locator(".pair input[type=password]").first();
+      const key = ed.locator(".pair input[data-secret]").first();
       const q = page.locator("#pvQ");
       const paste = (text) => q.evaluate((i, s) => {
         i.focus();
@@ -243,7 +243,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       }, flat);
       await ed.waitFor();
       assert.equal(await ed.locator(".base-url").inputValue(), "https://api.moonshot.cn/anthropic");
-      assert.equal(await ed.locator(".pair input[type=password]").first().inputValue(), own);
+      assert.equal(await ed.locator(".pair input[data-secret]").first().inputValue(), own);
       // the tweet's own example has no address: it opens, saying so
       await page.goto("http://magpie.test/?view=providers");
       await page.locator("#addProvider").click();
@@ -273,7 +273,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await page.route("**/*", serve(lang, posts));
       const w = words[lang];
       const ed = page.locator(".editor");
-      const key = ed.locator(".pair input[type=password]").first();
+      const key = ed.locator(".pair input[data-secret]").first();
       const note = ed.locator(".editor-error.note");
       const paste = (loc, text) => loc.evaluate((i, s) => {
         i.focus();

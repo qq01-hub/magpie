@@ -130,7 +130,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
 
         // the URL, key and models typed in the add form, never saved
         await ed.locator('input[type="url"][placeholder="https://…/v1"]').first().fill(URL_);
-        await ed.locator('input[type="password"]').first().fill("sk-typed");
+        await ed.locator('input[data-secret]').first().fill("sk-typed");
         await still(detect, "Detect APIs");
         await out.locator('.ep[data-api="chat"] .res.ok').waitFor();
         let sent = detects().at(-1).body;
@@ -158,7 +158,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
 
         // no key typed, and nothing answers: said, as the likely cause
         refuse = false; keyless = true;
-        await ed.locator('input[type="password"]').first().fill("");
+        await ed.locator('input[data-secret]').first().fill("");
         await still(detect, "Detect APIs with no key");
         await out.locator(".detect-acts .hint").waitFor();
         assert.equal(await out.locator(".detect-acts .hint").textContent(), T("None answered, and no API key is typed: paste the key under API key and detect again"));

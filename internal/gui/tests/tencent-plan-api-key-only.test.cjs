@@ -131,7 +131,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       assert.equal(await visibleSecretLabels(page), 0, "no SecretId or SecretKey in sight");
       await fits(page);
 
-      await page.locator(".editor.new input[type=password]").first().fill("sk-tp-key");
+      await page.locator(".editor.new input[data-secret]").first().fill("sk-tp-key");
       const body = (await press(page, posts, w.Add)).body;
       assert.equal(await page.locator(".editor-error").count(), 0, "nothing refused");
       assert.equal(body.new, true);

@@ -195,10 +195,10 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert.equal(await endpoint.getAttribute("type"), "url");
         assert.match(await endpoint.locator("xpath=following-sibling::div[contains(@class,'hint')]").textContent(), w.hint);
         await page.waitForFunction(() => document.activeElement?.classList.contains("endpoint"));
-        const key = ed.locator("input[type=password]").first();
+        const key = ed.locator("input[data-secret]").first();
         // Compare both fields in one frame while the editor opens.
         const [ey, ky] = await ed.evaluate((editor) => [
-          editor.querySelector("input.endpoint"), editor.querySelector('input[type="password"]'),
+          editor.querySelector("input.endpoint"), editor.querySelector('input[data-secret]'),
         ].map((input) => input.getBoundingClientRect().top));
         assert(ey < ky, "the endpoint above the key");
         // a Name and an ID under the key, blank; the Library's switches
@@ -244,7 +244,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await tile.click();
         await ed.locator(".ehead b", { hasText: "Remote magpie" }).waitFor();
         await ed.locator("input.endpoint").fill("192.168.1.21:3425");
-        await ed.locator("input[type=password]").first().fill("sk-magpie-y");
+        await ed.locator("input[data-secret]").first().fill("sk-magpie-y");
         await ed.locator("input.provider-name").fill("Home Lab");
         assert.equal(await ed.locator("input.provider-id").getAttribute("placeholder"), "home-lab");
         await ed.locator(".library-mcp input").uncheck();
@@ -257,7 +257,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await tile.click();
         await ed.locator(".ehead b", { hasText: "Remote magpie" }).waitFor();
         await ed.locator("input.endpoint").fill("192.168.1.22:3425");
-        await ed.locator("input[type=password]").first().fill("sk-magpie-z");
+        await ed.locator("input[data-secret]").first().fill("sk-magpie-z");
         await ed.locator("input.provider-name").fill("Home Lab");
         await ed.locator("input.provider-id").fill("Lab 2");
         await ed.locator(".bar button.primary", { hasText: w.add }).click();

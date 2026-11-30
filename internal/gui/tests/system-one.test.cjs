@@ -87,7 +87,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert.equal(await epLabel.count(), 1);
         const ep = ed.locator("input[type=url]").last();
         assert.equal(await ep.inputValue(), ws("cn-beijing"));
-        await ed.locator("input[type=password]").first().fill("sk-test");
+        await ed.locator("input[data-secret]").first().fill("sk-test");
         await ed.locator(".bar button.primary", { hasText: w.add }).click();
         assert.equal(await ed.locator(".editor-error").textContent(), w.needed);
         assert.equal(saves().length, 0);
@@ -107,7 +107,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await ed.locator(".segs.regions .opt", { hasText: w.tp }).click();
         assert.equal(await ed.locator("input.workspace-id").isVisible(), false);
         assert.equal(await ed.locator("input[type=url]").last().inputValue(), "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1");
-        await ed.locator("input[type=password]").first().fill("sk-sp-test");
+        await ed.locator("input[data-secret]").first().fill("sk-sp-test");
         await ed.locator(".bar button.primary", { hasText: w.add }).click();
         await page.waitForFunction(() => !document.querySelector(".editor.new"));
         assert.equal(saves()[1].decide, "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1");
@@ -125,7 +125,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await ed.locator("input").first().fill("My Decider");
         await ed.locator(".segs .opt", { hasText: "System One" }).click();
         await ed.locator("input[type=url]").first().fill("https://decide.example.com/v1/systemone");
-        await ed.locator("input[type=password]").first().fill("sk-1");
+        await ed.locator("input[data-secret]").first().fill("sk-1");
         await ed.locator("input.detect-model").fill("my-decider");
         await ed.locator(".detect button", { hasText: new RegExp("^" + w.detect + "$") }).click();
         await ed.locator(".detect-out .ep[data-api=decide] .res.ok").waitFor();

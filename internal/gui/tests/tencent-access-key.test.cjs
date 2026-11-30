@@ -223,7 +223,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       assert(await shown(page));
       const labels = await page.locator(".editor label").allTextContents();
       assert(labels.includes("SecretId") && labels.includes("SecretKey"), labels.join(" | "));
-      await page.locator(".editor.new input[type=password]").first().fill("sk-tp-key");
+      await page.locator(".editor.new input[data-secret]").first().fill("sk-tp-key");
       await ak(page).fill("AKIDadd");
       // moved back to the personal plan, a SecretId alone is no reason to refuse
       await region(page, PLAN);

@@ -127,7 +127,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const add = page.locator(".editor.new");
         await add.locator(".ehead b", { hasText: "Remote magpie" }).waitFor();
         await add.locator("input.endpoint").fill("192.168.1.20:3425");
-        await add.locator("input[type=password]").first().fill("sk-magpie-x");
+        await add.locator("input[data-secret]").first().fill("sk-magpie-x");
         await openAdvanced(add);
         assert.equal((await rowOf(add)).value, "");
         await add.locator("textarea.other-addresses").fill("http://office.tail1234.ts.net:3425");

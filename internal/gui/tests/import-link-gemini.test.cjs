@@ -60,7 +60,7 @@ for (const engine of engines) {
         assert.deepEqual(await ed.locator(".eps .ep").evaluateAll((es) => es.map((e) => [e.querySelector(".pl").textContent, e.querySelector("code").textContent])), [["Gemini", "https://gem-2251.example/v1beta"]], "the Gemini endpoint shows");
         const fits = await ed.evaluate((e) => e.getBoundingClientRect().right <= innerWidth && e.scrollWidth <= e.clientWidth + 1);
         assert(fits, "the dialog fits the window");
-        await ed.locator('input[type="password"]').fill("sk-fixture-2251");
+        await ed.locator('input[data-secret]').fill("sk-fixture-2251");
         await ed.locator(".bar button.primary").click();
         await page.waitForFunction(() => !importing);
         assert.equal(saves.length, 1);

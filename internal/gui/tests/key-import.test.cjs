@@ -141,7 +141,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     test(`${engine} ${lang}: several keys pasted into the key field open the box with them`, async (t) => {
       const { page, errors } = await open(t, "paste");
       await page.getByRole("button", { name: w.another }).click();
-      const field = page.locator(".acc.adding input[type=password]");
+      const field = page.locator(".acc.adding input[data-secret]");
       await field.waitFor();
       await field.evaluate((i) => {
         const dt = new DataTransfer();
@@ -154,7 +154,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       assert.equal((await page.locator(".bulk-count").textContent()).trim(), w.three);
       // one key pasted stays in the field
       await page.locator(".acc.adding.bulk").getByRole("button", { name: lang === "en" ? "Add one key" : "添加单个密钥" }).click();
-      const one = page.locator(".acc.adding input[type=password]");
+      const one = page.locator(".acc.adding input[data-secret]");
       await one.waitFor();
       await one.evaluate((i) => {
         const dt = new DataTransfer();
@@ -170,7 +170,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       const { page, errors, posts } = await open(t, "busy", [refused.p, taken.p]);
       await page.getByRole("button", { name: w.another }).click();
       const row = page.locator(".acc.adding");
-      const name = row.locator(".kf input").first(), key = row.locator("input[type=password]");
+      const name = row.locator(".kf input").first(), key = row.locator("input[data-secret]");
       await key.waitFor();
       const [nw, kw] = [await name.evaluate((e) => e.getBoundingClientRect().width), await key.evaluate((e) => e.getBoundingClientRect().width)];
       assert.ok(nw * 1.8 < kw, `the name field (${nw}px) is not the narrower one beside the key (${kw}px)`);

@@ -88,13 +88,13 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.locator(".row.provider", { hasText: row }).first().click();
         await page.locator(".editor .accts .acc.add").waitFor();
         await page.getByRole("button", { name: w.another }).click();
-        await page.locator(".acc.adding input[type=password]").waitFor();
+        await page.locator(".acc.adding input[data-secret]").waitFor();
         return { page, errors, posts };
       };
 
       test(`${engine} ${lang} ${width}px: Zen's Add another key says an empty field adds public, and adds it`, async (t) => {
         const { page, errors, posts } = await open(t, "zen", "OpenCode Zen");
-        const field = page.locator(".acc.adding input[type=password]");
+        const field = page.locator(".acc.adding input[data-secret]");
         assert.equal(await field.getAttribute("placeholder"), w.hint);
         assert.equal(await field.getAttribute("title"), w.hint, "the whole hint, where the field cuts it short");
         await page.locator(".acc.adding").getByRole("button", { name: w.add, exact: true }).click();
@@ -109,7 +109,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
 
       test(`${engine} ${lang} ${width}px: a provider with no key of its own to add keeps "paste an API key"`, async (t) => {
         const { page, errors } = await open(t, "relay", "Relay");
-        const field = page.locator(".acc.adding input[type=password]");
+        const field = page.locator(".acc.adding input[data-secret]");
         assert.equal(await field.getAttribute("placeholder"), w.plain);
         assert.equal(await field.getAttribute("title"), null);
         assert.deepEqual(errors, []);

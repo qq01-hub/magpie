@@ -132,7 +132,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await ed.waitFor();
       assert.equal(await ed.locator(".base-url").inputValue(), "https://ai.example.com/v1");
       assert.equal(await ed.locator(".base-apis .opt.on").getAttribute("data-api"), "openai");
-      assert.equal(await ed.locator(".pair input[type=password]").first().inputValue(), own);
+      assert.equal(await ed.locator(".pair input[data-secret]").first().inputValue(), own);
       assert.equal(await ed.locator("input[placeholder]").first().inputValue(), "Example");
       assert.equal((await ed.locator(".editor-error.note").textContent()).trim(), w.note);
       // the limits sit under Advanced, opened to show them
@@ -165,7 +165,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await page.route("**/*", serve(lang, posts));
       const w = words[lang];
       const ed = page.locator(".editor");
-      const key = ed.locator(".pair input[type=password]").first();
+      const key = ed.locator(".pair input[data-secret]").first();
       await page.goto("http://magpie.test/?view=providers");
       await page.locator("#addProvider").click();
       await page.locator("#addSheet .row-head .custom").click();
