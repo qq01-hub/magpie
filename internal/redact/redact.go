@@ -74,8 +74,7 @@ type Options struct {
 	// masked again as known under it (knownSpans).
 	MinScore float64
 	// NamesByModel says Model finds Chinese names itself (AstrLink
-	// Guard): beside it only a nickname (小王, 老李) is found by the
-	// words around it (zhNameSpans)
+	// Guard): only nicknames and explicit name declarations supplement it.
 	NamesByModel bool
 	// Shape sends a key as a made-up key of its form, not a placeholder
 	// (shape.go)
@@ -95,6 +94,7 @@ type Options struct {
 
 	// found are the spans Model found, by text, for one request's texts
 	found map[string][]Found
+	names map[string]bool
 	// args is masking a tool call's arguments (MaskJSON): the model's
 	// one-word name there is never taken for an app's (thingNamed)
 	args bool
