@@ -29,7 +29,7 @@ window.editRedactRule = function (r, n, row) {
     const rule = { kind: d.kind.trim(), [d.by === "prefix" ? "prefix" : "regex"]: d.match };
     save.disabled = true;
     writingPrefs(api("settings/redact-rule", { at: n, was: d.was, rule }))
-      .then((ns) => { prefs = ns; ruleEdit = null; renderSettings(); status(t("Saved"), "ok", 1500); })
+      .then((ns) => { prefs = ns; ruleEdit = null; renderSettings(); savedRedactRules(ns, t("Saved")); })
       .catch((e) => { if (ruleEdit === d) d.err = t(e.message); statusTErr(e); renderSettings(); });
   };
   for (const i of [kind, match]) {

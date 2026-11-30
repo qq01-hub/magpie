@@ -22532,12 +22532,23 @@ function openMaskRecord(key) {
   show("masking").then((went) => { if (went !== false && key && view === "masking") magpie.call("masking", "focus", key); });
 }
 
-// renderRedactRules: the user's own secret rules (#195), all set on their own each time
+// renderRedactRules: the user's own masking rules (#195), all set on their
+// own each time. They run by themselves, with neither built-in switch on.
 let ruleDraft = { kind: "", by: "prefix", match: "", err: "" };
+function redactRulesAlone(s) {
+  return !!(s && !s.redact && !s.redactPersonal && s.redactRules?.length);
+}
+function redactRulesWarning(s) {
+  return redactRulesAlone(s) ? t("These rules run on their own while Mask secrets and Mask personal data are off") : "";
+}
+function savedRedactRules(ns, done) {
+  const warning = redactRulesWarning(ns);
+  status(warning ? `${done} · ${warning}` : done, warning ? "warn" : "ok", warning ? 8000 : 1500);
+}
 function renderRedactRules(s, row) {
   const rules = s.redactRules || [];
   const set = (next, done) => writingPrefs(api("settings/redact-rules", { rules: next }))
-    .then((ns) => { prefs = ns; ruleDraft.err = ""; done?.(); renderSettings(); status(t("Saved"), "ok", 1500); })
+    .then((ns) => { prefs = ns; ruleDraft.err = ""; done?.(); renderSettings(); savedRedactRules(ns, t("Saved")); })
     .catch((e) => { ruleDraft.err = e.message; statusErr(e); renderSettings(); });
   const d = ruleDraft;
   const kind = input(d.kind, "API_KEY");
@@ -22557,13 +22568,15 @@ function renderRedactRules(s, row) {
     i.oninput = () => { d.kind = kind.value; d.match = match.value; };
     i.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") add.onclick(); };
   }
-  row(t("Masking rules"), d.err || t("Secrets magpie doesn't know, such as a gateway's own keys: what they start with, or a regular expression. Masked while Mask secrets is on"),
+  const warning = redactRulesWarning(s);
+  row(t("Masking rules"), d.err || warning || t("Secrets magpie doesn't know, such as a gateway's own keys: what they start with, or a regular expression. These rules run even while Mask secrets is off"),
     kind, by, match, add);
   // its words above in full, the fields on a line of their own under them
   const head = $("#redactList").lastElementChild;
   head.classList.add("rule-row");
   head.querySelector(".val").classList.add("rule-add");
   if (d.err) head.querySelector(".sub").classList.add("err");
+  else if (warning) head.querySelector(".sub").classList.add("warn");
   // and the rules under it, each by the name its placeholders have, with
   // Edit and Remove
   const same = (a, b) => (a.kind || "") === (b.kind || "") && (a.prefix || "") === (b.prefix || "") && (a.regex || "") === (b.regex || "");
@@ -22607,10 +22620,8 @@ function maskActKinds(s) {
     if (first.includes(k) || rest.includes(k)) return;
     (front || acts[k] ? first : rest).push(k);
   };
-  if (s.redact) {
-    for (const k of MASK_SECRET_KINDS) add(k, true);
-    for (const r of s.redactRules || []) add(maskRuleKind(r.kind), true);
-  }
+  if (s.redact) for (const k of MASK_SECRET_KINDS) add(k, true);
+  for (const r of s.redactRules || []) add(maskRuleKind(r.kind), true);
   if (s.redactWords?.length) add("TERM", true);
   if (s.redactPersonal) for (const k of MASK_PERSONAL_KINDS) add(k, false);
   // a choice kept for a kind not masked now stays in view, to be undone

@@ -1157,7 +1157,7 @@ func ruleSpans(s string, o Options) []span {
 		}
 		var found []span
 		all := rules
-		if o.Secrets && len(o.Rules) > 0 {
+		if len(o.Rules) > 0 {
 			// the user's first: where one of theirs and one of magpie's find
 			// the same value, it goes by the name they gave it
 			all = append(customRules(o.Rules), rules...)
@@ -1168,7 +1168,7 @@ func ruleSpans(s string, o Options) []span {
 		// the same place in them, an email, goes
 		var split []span
 		for _, r := range all {
-			if !o.covers(r.cat) {
+			if !r.yours && !o.covers(r.cat) {
 				continue
 			}
 			if len(r.markers) > 0 && !containsAny(s, r.markers) {
