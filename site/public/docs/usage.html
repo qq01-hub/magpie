@@ -222,9 +222,9 @@ magpie model prices                                       # every model you pric
 # → claude/claude-opus-5-5 | claude a@example.com* 5h 62% 7d 41% | claude B 5h 8% 7d 30%</pre></div>
     <p>A status line of your own (claude-hud, a script) is never written over. It works however Claude Code signs in to the gateway.</p>
     <h2 id="api"><a class="anchor" href="#api">From other programs</a></h2>
-    <p>The Usage page's summary and request list are served by the gateway too, read-only and without conversation text:</p>
+    <p><code>GET /v1/magpie/usage</code> is the gateway summary and counts calls that went through magpie only. Calls read from the agents' own session files are in the complete request ledger. <code>GET /v1/magpie/usage/requests?limit=1</code> returns the complete totals and breakdowns while limiting the row list to one request. Omit <code>limit=1</code> to page every request.</p>
     <div class="code"><span class="lang">Terminal</span><button class="copy" data-copy="use-api">Copy</button><pre id="use-api">GET /v1/magpie/usage
-GET /v1/magpie/usage/requests</pre></div>
+GET /v1/magpie/usage/requests?period=today&amp;limit=1</pre></div>
     <p>From another computer they need a gateway key. A key held to a budget, models or accounts is refused the summary and gets only its own requests in the list.</p>
 
     <h2 id="faq"><a class="anchor" href="#faq">FAQ</a></h2>
