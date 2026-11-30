@@ -135,11 +135,15 @@ func FamilyOf(id string) Family {
 	return f
 }
 
-// newerInFamily says a, of the same family as b, is the one to serve over
+// NewerInFamily says a, of the same family as b, is the one to serve over
 // it: the higher version; at the same version a release over a preview,
 // then the alias over a dated snapshot (the alias names the vendor's
 // current one), then the later release date, then the later snapshot.
-func newerInFamily(a, b Model, fa, fb Family) bool {
+// Callers pass the families FamilyOf read from both ids.
+func NewerInFamily(a, b Model, fa, fb Family) bool {
+	if fa.Name != fb.Name {
+		return false
+	}
 	if c := slices.Compare(fa.Version, fb.Version); c != 0 {
 		return c > 0
 	}
@@ -156,7 +160,7 @@ func newerInFamily(a, b Model, fa, fb Family) bool {
 }
 
 // BestInFamily is ms with only the newest model of each family left
-// (FamilyOf, newerInFamily), in the order ms has them. A family's first
+// (FamilyOf, NewerInFamily), in the order ms has them. A family's first
 // listed wins a tie.
 func BestInFamily(ms []Model) []Model {
 	fams := make([]Family, len(ms))
@@ -164,7 +168,7 @@ func BestInFamily(ms []Model) []Model {
 	for i, m := range ms {
 		fams[i] = FamilyOf(m.ID)
 		j, ok := best[fams[i].Name]
-		if !ok || newerInFamily(m, ms[j], fams[i], fams[j]) {
+		if !ok || NewerInFamily(m, ms[j], fams[i], fams[j]) {
 			best[fams[i].Name] = i
 		}
 	}
