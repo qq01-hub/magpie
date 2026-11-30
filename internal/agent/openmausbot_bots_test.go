@@ -145,8 +145,12 @@ func TestOpenMausBotBotsMoveToTheAPIEngine(t *testing.T) {
 		t.Errorf("routines:\n got %s\nwant %s", routines, want)
 	}
 	// NTFS has no Unix permission bits and reports writable files as 0666
-	if st, err := os.Stat(filepath.Join(dir, "bots.json")); err != nil || runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
-		t.Errorf("bots.json's mode not kept: %v %v", st.Mode(), err)
+	st, err := os.Stat(filepath.Join(dir, "bots.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
+		t.Errorf("bots.json's mode not kept: %v", st.Mode())
 	}
 	if ombBotsPending(path, dir) {
 		t.Error("still pending after the move")
