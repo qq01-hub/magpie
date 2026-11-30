@@ -623,6 +623,7 @@ func Delete(agent, id string) (Trashed, error) {
 		ccUUIDDrop(f.path)
 	}
 	saveCache()
+	forgetSessionListings()
 	wslForget(fs)
 	if agent == "codex" {
 		// the Codex app's list of it, which it keeps apart from the files
@@ -1028,6 +1029,7 @@ func Restore(key string) (Trashed, error) {
 	}
 	os.RemoveAll(dir)
 	wslRelistNow(t.Items)
+	forgetSessionListings()
 	return t, nil
 }
 

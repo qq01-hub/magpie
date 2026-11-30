@@ -5,6 +5,8 @@ import (
 	"sync"
 	"unsafe"
 	"weak"
+
+	"github.com/yetone/magpie/internal/dirent"
 )
 
 // filesKept is the last list of every agent's session files a pass made,
@@ -35,6 +37,12 @@ func (k *filesKept) last() []file {
 		return nil
 	}
 	return unsafe.Slice(p, k.n)
+}
+
+func (k *filesKept) forget() {
+	k.Lock()
+	k.first, k.n = weak.Pointer[file]{}, 0
+	k.Unlock()
 }
 
 // distinct is distinctOf(lists...), given as the last list it made when
@@ -179,4 +187,22 @@ func concatKept(key string, lists ...[]file) []file {
 func forgetListsKept() {
 	listsKept.Clear()
 	ccScratch.Clear()
+}
+
+// forgetSessionListings drops the listings an operation that moved session
+// files itself has made stale. Waiting for the filesystem watch can leave a
+// deleted packed rollout's plain twin in the next listing, which still names
+// its thread after both files are gone.
+func forgetSessionListings() {
+	forgetWarmListing()
+	held.Lock()
+	held.lists = nil
+	held.Unlock()
+	rolloutsSeen.Clear()
+	forgetListsKept()
+	ccListed.Clear()
+	for i := range allKept {
+		allKept[i].forget()
+	}
+	dirent.Forget()
 }
