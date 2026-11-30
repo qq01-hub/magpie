@@ -44,7 +44,7 @@ func TestRuleMemoKeysWhatTheRulesRead(t *testing.T) {
 	defer func(c func() time.Time) { dateClock = c }(dateClock)
 	dateClock = func() time.Time { return time.Date(2026, 10, 24, 9, 30, 0, 0, time.Local) }
 	resetRuleMemo()
-	text := strings.Repeat("filler words with nothing in them ", 8) + "DOB: 03/05/1990, mail rkato@example.org, token ACME-7f3k9q2w8e4r6t1y"
+	text := strings.Repeat("filler words with nothing in them ", 8) + "ACME-0123456789abcd, DOB: 03/05/1990, mail rkato@example.org, token ACME-7f3k9q2w8e4r6t1y"
 	mine := []Rule{{Kind: "ACME", Prefix: "ACME-", Regex: `ACME-[0-9a-z]{16}`}}
 	kinds := func(o Options) string {
 		var out []string
@@ -63,6 +63,9 @@ func TestRuleMemoKeysWhatTheRulesRead(t *testing.T) {
 	}
 	if got := kinds(Options{Secrets: true, Rules: mine}); !strings.Contains(got, "ACME") {
 		t.Fatalf("the user's own rule went unread: %q", got)
+	}
+	if got := kinds(Options{Rules: mine}); got != "ACME" {
+		t.Fatalf("the user's own rule alone found %q, want only ACME", got)
 	}
 	off := kinds(Options{Secrets: true, Personal: true, Kinds: map[string]bool{"birthday": false}})
 	if strings.Contains(off, "BIRTHDAY") || !strings.Contains(all, "BIRTHDAY") {

@@ -332,7 +332,7 @@ function ruleBulk(s, sel) {
       prefs = ns;
       ruleImport = null;
       renderSettings();
-      status(t("Rules added: {n}", { n: add.length }), "ok");
+      savedRedactRules(ns, t("Rules added: {n}", { n: add.length }));
     }, (e) => {
       st.err = t(e.message);
       ruleImport = st;

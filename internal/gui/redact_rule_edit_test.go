@@ -34,7 +34,7 @@ func TestRedactRuleEdit(t *testing.T) {
 	}
 	masks := func(s string) bool {
 		st := settings.Load()
-		_, n := redact.Mask(s, redact.Options{Secrets: true, Rules: st.RedactRules})
+		_, n := redact.Mask(s, redact.Options{Rules: st.RedactRules})
 		return n > 0
 	}
 	// each check a value of its own: one masked once is masked again

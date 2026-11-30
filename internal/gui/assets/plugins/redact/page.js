@@ -68,9 +68,9 @@ function maskLoad(force) {
   return p;
 }
 const maskSettings = () => prefs || state?.settings || {};
-// on as the masker is (masking.Wanted): your own words mask with neither
-// switch on
-const maskOn = () => { const s = maskSettings(); return !!(s.redact || s.redactPersonal || s.redactWords?.length); };
+// on as the masker is (masking.Wanted): your own words and rules mask with
+// neither built-in switch on
+const maskOn = () => { const s = maskSettings(); return !!(s.redact || s.redactPersonal || s.redactWords?.length || s.redactRules?.length); };
 
 function maskPageOpen() {
   if (!providers && !maskProvAsked) {
@@ -114,7 +114,7 @@ function drawMaskCard() {
   if (!box) return;
   // until the window's state is read, agents would show as their ids
   const on = maskOn(), sum = maskSumDays === maskDays && load.done ? maskSum : null;
-  const key = JSON.stringify([document.documentElement.lang, maskDays, on, !!maskSettings().redactWords?.length, sum, state?.agents?.length, (providers || maskProv)?.providers?.length]);
+  const key = JSON.stringify([document.documentElement.lang, maskDays, on, !!maskSettings().redactWords?.length, !!maskSettings().redactRules?.length, sum, state?.agents?.length, (providers || maskProv)?.providers?.length]);
   if (key === maskDrawn && box.firstChild) return;
   maskDrawn = key;
   // it moves when it first has numbers to say, and for other days: not
@@ -137,7 +137,7 @@ function drawMaskCard() {
     head.append(b);
   } else {
     // back to its settings (netube99 on X), unless Turn off goes there
-    if (!maskSettings().redactWords?.length) {
+    if (!maskSettings().redactWords?.length && !maskSettings().redactRules?.length) {
       const set = el("button", "link", t("Settings") + " › " + $("#setTab-privacy").textContent);
       set.type = "button";
       set.onclick = (e) => openSettingsAt(e, "privacy", "#redactList .row");
@@ -206,6 +206,10 @@ function maskOffCard(box) {
 // turned on, rather than a 0 that reads as masking not working
 function maskNone() {
   const s = maskSettings(), box = el("div", "msk-flow-none");
+  if (s.redactRules?.length && !s.redact && !s.redactPersonal) {
+    box.textContent = t("A request that carries a value matched by your masking rules shows here as it goes");
+    return box;
+  }
   if (s.redactPersonal || !s.redact) {
     box.textContent = t("A request that carries a key, a password or personal data shows here as it goes");
     return box;
@@ -252,13 +256,13 @@ function maskChecked(sum) {
 // 开关，不能关？"). Both switches go off at once. Your own words mask with neither
 // on, and only Settings › Privacy can take them out, so with words the
 // button opens it there, and says so, rather than leave the page
-// saying off while words still mask
+// saying off while your own words or rules still mask
 function maskOffButton() {
-  const words = maskSettings().redactWords?.length;
-  const b = el("button", "text", t(words ? "Turn off in Settings" : "Turn off masking"));
+  const own = maskSettings().redactWords?.length || maskSettings().redactRules?.length;
+  const b = el("button", "text", t(own ? "Turn off in Settings" : "Turn off masking"));
   b.type = "button";
-  if (words) {
-    b.title = t("Your own masked words still mask until you take them out, in Settings › Privacy");
+  if (own) {
+    b.title = t("Your own masked words or rules still mask until you take them out, in Settings › Privacy");
     b.onclick = (e) => openSettingsAt(e, "privacy");
     return b;
   }

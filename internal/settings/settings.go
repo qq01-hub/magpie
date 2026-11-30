@@ -253,8 +253,9 @@ type Settings struct {
 	// placeholders, and come back as they were. RedactPersonal does the same
 	// for emails, phone numbers and ID and bank card numbers, and
 	// RedactWords for the user's own words. RedactRules are the user's own
-	// rules for secrets magpie's don't know (a gateway's oc_sk_… key), a
-	// prefix or a pattern each, masked with the secrets while Redact is on.
+	// rules for values magpie's rules don't know (a gateway's oc_sk_… key),
+	// a prefix or a pattern each. They run on their own, whether Redact and
+	// RedactPersonal are on or off.
 	// RedactKinds turns the other kinds of personal data on or off one by
 	// one, by redact.Categories' ids (ssn, ip, home…), under
 	// RedactPersonal: only the user's choices, a kind not in it is as its

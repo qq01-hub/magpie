@@ -60,6 +60,33 @@ func TestModelThreshold(t *testing.T) {
 	}
 }
 
+// The user's own rules run by themselves: neither built-in switch nor a
+// word is needed, and when they run alone the built-in secrets stay as
+// written (#8215).
+func TestRulesAloneMaskOnlyWhatTheyName(t *testing.T) {
+	h := t.TempDir()
+	t.Setenv("HOME", h)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(h, ".config"))
+	if err := settings.Save(settings.Settings{RedactRules: []redact.Rule{{Kind: "ACME", Prefix: "acme-"}}}); err != nil {
+		t.Fatal(err)
+	}
+	st := settings.Load()
+	if !Wanted(st) {
+		t.Fatal("the user's rules alone do not ask for masking")
+	}
+	const named, builtin = "acme-local-dev-001", "sk-proj-AbCdEfGhIjKlMnOpQrStUvWx"
+	body := []byte(`{"content":"` + named + ` and ` + builtin + `"}`)
+	out, hits := (Masker{}).JSONHitsContext(context.Background(), body)
+	if strings.Contains(string(out), named) || !strings.Contains(string(out), "{{ACME_") ||
+		!strings.Contains(string(out), builtin) || len(hits) != 1 || hits[0].Kind != "ACME" {
+		t.Fatalf("rules alone: %s, hits %+v", out, hits)
+	}
+	preview, found, off := Preview(named + " and " + builtin)
+	if off || strings.Contains(preview, named) || !strings.Contains(preview, builtin) || len(found) != 1 {
+		t.Fatalf("preview: %q, hits %+v, off %v", preview, found, off)
+	}
+}
+
 // The local model is on by default: for a user who neither turned it on
 // nor off, and never had one downloaded or picked, which a user did who
 // turned it off before it was on by default.

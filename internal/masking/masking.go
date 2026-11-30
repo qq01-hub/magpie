@@ -25,9 +25,10 @@ import (
 // Masker masks as the settings say, read on each call.
 type Masker struct{}
 
-// Wanted says settings st ask for anything to be masked.
+// Wanted says settings st ask for anything to be masked: the built-in
+// secrets or personal data, or any of the user's own words or rules.
 func Wanted(st settings.Settings) bool {
-	return st.Redact || st.RedactPersonal || len(st.RedactWords) > 0
+	return st.Redact || st.RedactPersonal || len(st.RedactWords) > 0 || len(st.RedactRules) > 0
 }
 
 func options() redact.Options { return optionsCtx(context.Background()) }
@@ -374,7 +375,7 @@ func busy(st pii.Status) string {
 
 func (Masker) JSON(body []byte) ([]byte, int) {
 	o := options()
-	if !o.Secrets && !o.Personal && len(o.Words) == 0 {
+	if !o.Secrets && !o.Personal && len(o.Words) == 0 && len(o.Rules) == 0 {
 		return body, 0
 	}
 	return redact.MaskJSON(body, o)
@@ -391,7 +392,7 @@ func (m Masker) JSONHits(body []byte) ([]byte, []gwmw.Hit) {
 // (gwmw.ContextTeller).
 func (Masker) JSONHitsContext(ctx context.Context, body []byte) ([]byte, []gwmw.Hit) {
 	o := optionsCtx(ctx)
-	if !o.Secrets && !o.Personal && len(o.Words) == 0 {
+	if !o.Secrets && !o.Personal && len(o.Words) == 0 && len(o.Rules) == 0 {
 		return body, nil
 	}
 	var hits []gwmw.Hit
@@ -431,7 +432,7 @@ func told(hits *[]gwmw.Hit) func(redact.Hit) {
 // user can try it first.
 func Preview(s string) (out string, hits []gwmw.Hit, off bool) {
 	o := options()
-	if !o.Secrets && !o.Personal && len(o.Words) == 0 {
+	if !o.Secrets && !o.Personal && len(o.Words) == 0 && len(o.Rules) == 0 {
 		o.Secrets, o.Personal, off = true, true, true
 	}
 	o.Seen = told(&hits)

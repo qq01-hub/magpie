@@ -277,9 +277,14 @@ func TestCustomRules(t *testing.T) {
 	if _, n := Mask("acme-short", o); n != 0 {
 		t.Fatal("short value masked")
 	}
-	// only with the secrets
-	if _, n := Mask(in, Options{Rules: rules}); n != 0 {
-		t.Fatal("masked with secrets off")
+	// the user's rules run alone: their values are masked, magpie's own are
+	// left as written when the secrets are off
+	out, n = Mask(in, Options{Rules: rules})
+	if n != 2 || strings.Contains(out, "acme-Zx9") || strings.Contains(out, "0123456789ab") || !strings.Contains(out, openaiKey) {
+		t.Fatalf("rules alone masked %d: %q", n, out)
+	}
+	if _, n := Mask(openaiKey, Options{Rules: rules}); n != 0 {
+		t.Fatal("a built-in secret was masked while its rule was off")
 	}
 	// where the user's and magpie's find the same value, the user's name
 	// wins; where they overlap, the first to start and the longest

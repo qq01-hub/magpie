@@ -43,7 +43,7 @@ func memoRules(s string, o Options, find func() []span) []span {
 	}
 	slices.Sort(kinds)
 	fmt.Fprintf(h, "%s\x00", strings.Join(kinds, ","))
-	if o.Secrets {
+	if len(o.Rules) > 0 {
 		for _, r := range o.Rules {
 			fmt.Fprintf(h, "%q:%q:%q;", r.Kind, r.Prefix, r.Regex)
 		}
