@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 184 条，本轮已回复 9 条
+累计 185 条，本轮已回复 10 条
 
 [前 175 条](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r5/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r6.md) · [累计明细](issue-fixes-delivery-index.json)
 
@@ -15,3 +15,4 @@
 | [#8262](https://github.com/yetone/magpie/issues/8262#issuecomment-7270645316) | 模板能选中新发布、尚无报价的同系列模型 | [fix/r6-8262-template-rank](https://github.com/qq01-hub/magpie/tree/fix/r6-8262-template-rank) |
 | [#8264](https://github.com/yetone/magpie/issues/8264#issuecomment-7270646837) | 打开长会话即可看到最初任务与最新回复 | [fix/r6-8264-session-fold](https://github.com/qq01-hub/magpie/tree/fix/r6-8264-session-fold) |
 | [#8284](https://github.com/yetone/magpie/issues/8284#issuecomment-7270648426) | 从路由页的组名和供应商名直达对应设置 | [fix/r6-8284-routing-links](https://github.com/qq01-hub/magpie/tree/fix/r6-8284-routing-links) |
+| [#8299](https://github.com/yetone/magpie/issues/8299#issuecomment-7271362411) | 修复 Windows 启动读取空白 Claude 配置时的崩溃 | [fix/r6-8299-blank-claude-settings](https://github.com/qq01-hub/magpie/tree/fix/r6-8299-blank-claude-settings) |

@@ -2,7 +2,7 @@
 
 这一轮从上游 `53b3624ebb40f9ee90996f020a6c5a3e2622ce41` 开始，之前的交付在 [R5 记录](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r5/docs/issue-fixes-20261129-r5.md) 和 [前 175 条的索引](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r5/docs/issue-fixes-delivery-index.md)
 
-目前 R6 已回复 9 条，累计 184 条，原帖回复和分支见[交付索引](issue-fixes-delivery-index.md)
+目前 R6 已回复 10 条，累计 185 条，原帖回复和分支见[交付索引](issue-fixes-delivery-index.md)
 
 ### #8242 同一小时到期的免费额度先用哪份
 
@@ -71,3 +71,11 @@ WorkBuddy、WorkBuddy AI 和 CodeBuddy 处理追加会话时从同一份 `models
 [原帖回复](https://github.com/yetone/magpie/issues/8284#issuecomment-7270648426) · [提交](https://github.com/qq01-hub/magpie/commit/d803007b2b181426e09466e0978245a40d1c900e)
 
 #8282 的替代修复已推到 fork，发帖前发现另一位贡献者已给出修复分支，本轮跳过该帖，累计数只含实际发布并读回的回复 [原帖已有的修复](https://github.com/yetone/magpie/issues/8282#issuecomment-7270505086)
+
+### #8299 一个空格就能触发的 Windows 启动崩溃
+
+Claude Code 的 `settings.json` 只含一个空格时，启动阶段的遥测代码会把解析结果 `nil` 缓存下来，下一次读同一文件时类型断言触发 panic，缓存修复后，连续读取空白配置和有效 JSON 都能返回预期状态，两份测试文件均逐字节保持原样
+
+Windows 上的缓存与遥测测试均先红后绿，主审独立把缓存回归跑了 3 次，受影响的两个包通过 Linux vet，验证到了桌面启动使用的读取函数，未启动完整 WebView2 桌面应用
+
+[原帖回复](https://github.com/yetone/magpie/issues/8299#issuecomment-7271362411) · [提交](https://github.com/qq01-hub/magpie/commit/5f2a04042e9c3b9b2bb3ba984a9081f036509431)

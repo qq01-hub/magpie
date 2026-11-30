@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 250,
-  "completed": 184,
+  "completed": 185,
   "issues": [
     {
       "issue": 7901,
@@ -1473,6 +1473,14 @@
       "branch": "fix/r6-8284-routing-links",
       "head": "d803007b2b181426e09466e0978245a40d1c900e",
       "comment": "https://github.com/yetone/magpie/issues/8284#issuecomment-7270648426",
+      "verified": true,
+      "round": 6
+    },
+    {
+      "issue": 8299,
+      "branch": "fix/r6-8299-blank-claude-settings",
+      "head": "5f2a04042e9c3b9b2bb3ba984a9081f036509431",
+      "comment": "https://github.com/yetone/magpie/issues/8299#issuecomment-7271362411",
       "verified": true,
       "round": 6
     }
