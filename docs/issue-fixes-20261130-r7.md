@@ -1,6 +1,6 @@
 # Magpie · R7 修复小记
 
-目前 R7 已回复 64 条，累计 264 条，本轮计划再做 100 条
+目前 R7 已回复 69 条，累计 269 条，本轮计划再做 100 条
 
 [R6 小记](https://github.com/qq01-hub/magpie/blob/5fe44cbd8b1a915c265b4332d99b30b1c1eca41f/docs/issue-fixes-20261130-r6.md) · [修复分支和累计索引](issue-fixes-delivery-index.md)
 
@@ -70,3 +70,8 @@
 - 账号切换测试识别 WebKit 切页时取消的后台读取 [#7923](https://github.com/yetone/magpie/issues/7923#issuecomment-7284071683)
 - 供应商地址重新打开后识别 WebKit 取消的后台读取 [#7924](https://github.com/yetone/magpie/issues/7924#issuecomment-7284078920)
 - 自定义负载阈值测试等保存完成后再核对选项 [#8239](https://github.com/yetone/magpie/issues/8239#issuecomment-7284086240)
+- 移动打包会话后清除旧目录缓存 [#7082](https://github.com/yetone/magpie/issues/7082#issuecomment-7284542649)
+- Google MCP 授权请求携带离线访问参数 [#8338](https://github.com/yetone/magpie/issues/8338#issuecomment-7284548044)
+- 按量 Key 的消费上限支持人民币 [#6120](https://github.com/yetone/magpie/issues/6120#issuecomment-7284553284)
+- Codex 断开后再退出时继续接管旧会话 [#7006](https://github.com/yetone/magpie/issues/7006#issuecomment-7284560600)
+- 资源库的 13 个入口按资源、客户端包和工具分组 [#8208](https://github.com/yetone/magpie/issues/8208#issuecomment-7284567349)

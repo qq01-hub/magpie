@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 300,
-  "completed": 264,
+  "completed": 269,
   "issues": [
     {
       "issue": 7901,
@@ -2113,6 +2113,46 @@
       "branch": "fix/r7-8239-model-load-save-readiness",
       "head": "e83c894103317e15eeb351a5c018780ac80ff3d8",
       "comment": "https://github.com/yetone/magpie/issues/8239#issuecomment-7284086240",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 7082,
+      "branch": "fix/r7-7082-codex-packed-delete",
+      "head": "3ca08ba119e6e5d8ee49e64479f6730f4c479ee7",
+      "comment": "https://github.com/yetone/magpie/issues/7082#issuecomment-7284542649",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8338,
+      "branch": "fix/r7-8338-oauth-offline",
+      "head": "60ef3d980d0d79957af2570b472ecbb74d3ca138",
+      "comment": "https://github.com/yetone/magpie/issues/8338#issuecomment-7284548044",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 6120,
+      "branch": "fix/r7-6120-cny-spend-cap",
+      "head": "7b7cf2bc25f22898e36a107a0500b714d8e6a5e4",
+      "comment": "https://github.com/yetone/magpie/issues/6120#issuecomment-7284553284",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 7006,
+      "branch": "fix/r7-7006-codex-quit-relay",
+      "head": "14ab32049e3ac7d49fbe8c00f0c9a94af52dc1d6",
+      "comment": "https://github.com/yetone/magpie/issues/7006#issuecomment-7284560600",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8208,
+      "branch": "fix/r7-8208-library-taxonomy",
+      "head": "44620296c5f7bb7296dbffa851c082cbb10b08c3",
+      "comment": "https://github.com/yetone/magpie/issues/8208#issuecomment-7284567349",
       "verified": true,
       "round": 7
     }
