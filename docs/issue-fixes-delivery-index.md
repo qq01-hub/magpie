@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 190 条，本轮已回复 15 条
+累计 195 条，本轮已回复 20 条
 
 [前 175 条](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r5/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r6.md) · [累计明细](issue-fixes-delivery-index.json)
 
@@ -21,3 +21,8 @@
 | [#8301](https://github.com/yetone/magpie/issues/8301#issuecomment-7272449135) | Usage only 供应商可按全名提供 embedding 和 rerank | [fix/r6-8301-usage-only-retrieval](https://github.com/qq01-hub/magpie/tree/fix/r6-8301-usage-only-retrieval) |
 | [#8288](https://github.com/yetone/magpie/issues/8288#issuecomment-7272450822) | 路由组按供应商和系列跟随最新模型 | [fix/r6-8288-family-latest-member](https://github.com/qq01-hub/magpie/tree/fix/r6-8288-family-latest-member) |
 | [#8201](https://github.com/yetone/magpie/issues/8201#issuecomment-7272658314) | 接入 Pi Bot 桌面应用并校验导入链接 | [fix/r6-8201-pibot-import](https://github.com/qq01-hub/magpie/tree/fix/r6-8201-pibot-import) |
+| [#8304](https://github.com/yetone/magpie/issues/8304#issuecomment-7274069972) | 等 Library 视图稳定后再测工具行的位置 | [fix/r6-8304-webkit-layout-sample](https://github.com/qq01-hub/magpie/tree/fix/r6-8304-webkit-layout-sample) |
+| [#8217](https://github.com/yetone/magpie/issues/8217#issuecomment-7274072039) | 遮盖裸露的 Google OAuth 和 AWS SSO 凭据 | [fix/r6-8217-mask-oauth-tokens](https://github.com/qq01-hub/magpie/tree/fix/r6-8217-mask-oauth-tokens) |
+| [#7362](https://github.com/yetone/magpie/issues/7362#issuecomment-7274074098) | CLI 帮助说明裸模型 ID 如何命中同名路由组 | [fix/r6-7362-bare-group-help](https://github.com/qq01-hub/magpie/tree/fix/r6-7362-bare-group-help) |
+| [#7324](https://github.com/yetone/magpie/issues/7324#issuecomment-7274076193) | 长会话脱敏只准备本次实际派发的分块 | [fix/r6-7324-mask-history-chunks](https://github.com/qq01-hub/magpie/tree/fix/r6-7324-mask-history-chunks) |
+| [#7169](https://github.com/yetone/magpie/issues/7169#issuecomment-7274078258) | 按明确声明遮盖中文姓名及同一请求中较早的重复内容 | [fix/r6-7169-declared-chinese-names](https://github.com/qq01-hub/magpie/tree/fix/r6-7169-declared-chinese-names) |

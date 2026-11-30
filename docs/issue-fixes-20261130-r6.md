@@ -2,7 +2,7 @@
 
 这一轮从上游 `53b3624ebb40f9ee90996f020a6c5a3e2622ce41` 开始，之前的交付在 [R5 记录](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r5/docs/issue-fixes-20261129-r5.md) 和 [前 175 条的索引](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r5/docs/issue-fixes-delivery-index.md)
 
-目前 R6 已回复 15 条，累计 190 条，原帖回复和分支见[交付索引](issue-fixes-delivery-index.md)
+目前 R6 已回复 20 条，累计 195 条，原帖回复和分支见[交付索引](issue-fixes-delivery-index.md)
 
 ### #8242 同一小时到期的免费额度先用哪份
 
@@ -111,3 +111,33 @@ Windows 上用两个受控的 Claude 安装和一个同目录命令检查，桥�
 [原帖回复](https://github.com/yetone/magpie/issues/8201#issuecomment-7272658314) · [提交](https://github.com/qq01-hub/magpie/commit/9989825e7d4f83be9b76c48387ffaac77c0743f0)
 
 #8298 的 fork 分支通过了定向回归，发帖前原帖已有两位贡献者回复，本轮跳过，#8306 在应用报告人的补丁前已有评论，也未计入
+
+### #8304 等 Library 视图稳定后再测工具行的位置
+
+保留原有 1 像素断言，WebKit 加入受控入场动画后旧采样可复现报告中的误报，注入 2 像素真实位移仍会失败，最终 WebKit 与 Chromium 在五种语言和两种宽度分别通过 10/10
+
+[原帖回复](https://github.com/yetone/magpie/issues/8304#issuecomment-7274069972) · [提交](https://github.com/qq01-hub/magpie/commit/67a1b3a53f10686198d2eaace4a5f624e650acb0)
+
+### #8217 遮盖裸露的 Google OAuth 和 AWS SSO 凭据
+
+整合 jailbreak07 的原提交，旧规则漏掉两类合成 token，修复后 3 项 Windows 回归连续通过 3 次，普通 URL 与句末标点检查通过，在 R6 整合分支也复跑通过
+
+[原帖回复](https://github.com/yetone/magpie/issues/8217#issuecomment-7274072039) · [提交](https://github.com/qq01-hub/magpie/commit/f8021e7233f90a0c6caab75f3f61b7236f6ed613)
+
+### #7362 CLI 帮助说明裸模型 ID 如何命中同名路由组
+
+保留 LiangChangtong 的提交署名，构建 Windows CLI，在临时配置目录运行 magpie group --help 确认有新说明，另有 4 个分组和网关路由测试通过
+
+[原帖回复](https://github.com/yetone/magpie/issues/7362#issuecomment-7274074098) · [提交](https://github.com/qq01-hub/magpie/commit/bf97b5f3300056bc92f1add632aa89a7d09534a1)
+
+### #7324 长会话脱敏只准备本次实际派发的分块
+
+沿用 SpookySandwich 的提交，7,000 段合成输入在上游为一次派发预建 62 块，修复后只建 1 块且内容和偏移一致，7 项分块、签名字段、工具定义及参数测试通过，未复测原帖的吞吐量或分配倍数
+
+[原帖回复](https://github.com/yetone/magpie/issues/7324#issuecomment-7274076193) · [提交](https://github.com/qq01-hub/magpie/commit/97f84870ead562a09572459e44de293563d4a454)
+
+### #7169 按明确声明遮盖中文姓名及同一请求中较早的重复内容
+
+应用 Laev 贴出的补丁，在 214 条消息里旧版本遮盖 0 处，修复后 4 处都能遮盖，9 项 Windows 定向回归覆盖扩展汉字、工具参数、签名字段和逐字节还原，测试使用合成姓名和本地替身模型
+
+[原帖回复](https://github.com/yetone/magpie/issues/7169#issuecomment-7274078258) · [提交](https://github.com/qq01-hub/magpie/commit/02a7c8afbde3158778adc78d686745f4c1854c24)

@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 250,
-  "completed": 190,
+  "completed": 195,
   "issues": [
     {
       "issue": 7901,
@@ -1521,6 +1521,46 @@
       "branch": "fix/r6-8201-pibot-import",
       "head": "9989825e7d4f83be9b76c48387ffaac77c0743f0",
       "comment": "https://github.com/yetone/magpie/issues/8201#issuecomment-7272658314",
+      "verified": true,
+      "round": 6
+    },
+    {
+      "issue": 8304,
+      "branch": "fix/r6-8304-webkit-layout-sample",
+      "head": "67a1b3a53f10686198d2eaace4a5f624e650acb0",
+      "comment": "https://github.com/yetone/magpie/issues/8304#issuecomment-7274069972",
+      "verified": true,
+      "round": 6
+    },
+    {
+      "issue": 8217,
+      "branch": "fix/r6-8217-mask-oauth-tokens",
+      "head": "f8021e7233f90a0c6caab75f3f61b7236f6ed613",
+      "comment": "https://github.com/yetone/magpie/issues/8217#issuecomment-7274072039",
+      "verified": true,
+      "round": 6
+    },
+    {
+      "issue": 7362,
+      "branch": "fix/r6-7362-bare-group-help",
+      "head": "bf97b5f3300056bc92f1add632aa89a7d09534a1",
+      "comment": "https://github.com/yetone/magpie/issues/7362#issuecomment-7274074098",
+      "verified": true,
+      "round": 6
+    },
+    {
+      "issue": 7324,
+      "branch": "fix/r6-7324-mask-history-chunks",
+      "head": "97f84870ead562a09572459e44de293563d4a454",
+      "comment": "https://github.com/yetone/magpie/issues/7324#issuecomment-7274076193",
+      "verified": true,
+      "round": 6
+    },
+    {
+      "issue": 7169,
+      "branch": "fix/r6-7169-declared-chinese-names",
+      "head": "02a7c8afbde3158778adc78d686745f4c1854c24",
+      "comment": "https://github.com/yetone/magpie/issues/7169#issuecomment-7274078258",
       "verified": true,
       "round": 6
     }
