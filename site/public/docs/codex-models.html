@@ -229,11 +229,13 @@ magpie codex effort high</pre></div>
 
     <h2 id="model-list"><a class="anchor" href="#model-list">The models in Codex’s /model</a></h2>
     <p>magpie’s models are listed in Codex’s <code>/model</code> beside its own, so you can switch there too. Each one carries what Codex needs to run it: its reasoning efforts and default effort, its context window and the base instructions Codex sends with it.</p>
-    <p>How they get there depends on how Codex is signed in:</p>
+    <p>With the default sign-in option, the model list depends on how Codex is signed in.</p>
     <ul>
       <li><b>Signed in to ChatGPT.</b> Codex keeps its own OpenAI provider and your sign-in. magpie points it at the gateway with <code>openai_base_url</code>; Codex’s own models still go to OpenAI on your account, and magpie’s models join them in <code>/model</code>.</li>
       <li><b>Not signed in, or signed in with an API key.</b> magpie becomes Codex’s provider, and the list comes from a catalog file magpie writes, <code>magpie-models.json</code> beside <code>config.toml</code>.</li>
     </ul>
+
+    <p>To send model requests through magpie even while ChatGPT has quota, choose <b>magpie API</b> under Agents → Codex → Sign-in, or run <code>magpie codex login api</code>. To also sign the desktop app in through the gateway, choose <b>magpie gateway</b> (<code>magpie codex login gateway</code>). The desktop app then has no access to your ChatGPT chats, projects or Chrome control.</p>
 
     <h2 id="config"><a class="anchor" href="#config">What changes in config.toml</a></h2>
     <p>magpie changes only the keys it needs in <code>~/.codex/config.toml</code>. Comments, ordering and your other settings stay.</p>
