@@ -33,6 +33,33 @@ func TestRead(t *testing.T) {
 	}
 }
 
+// A parse of an interface can return nil as its value. It is kept like any
+// other, so a second read of an unchanged file returns the same nil without
+// an unchecked type assertion.
+func TestReadNilInterface(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "f")
+	if err := os.WriteFile(p, []byte(" "), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-time.Minute)
+	if err := os.Chtimes(p, old, old); err != nil {
+		t.Fatal(err)
+	}
+	parses := 0
+	parse := func([]byte) (any, error) {
+		parses++
+		return nil, nil
+	}
+	for range 2 {
+		if v, err := Read("nil interface", p, parse); v != nil || err != nil {
+			t.Fatalf("read: %v %v", v, err)
+		}
+	}
+	if parses != 1 {
+		t.Fatalf("parsed %d times", parses)
+	}
+}
+
 // two writes of one size inside one tick of the file system's clock (Linux
 // stamps a file's time from a clock a few milliseconds coarse) leave the
 // same time and size: the second is still read, not the first's parse
