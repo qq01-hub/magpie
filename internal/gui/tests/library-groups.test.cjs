@@ -1,6 +1,6 @@
-// Library's tabs in the sidebar come in sections, as a source list's: what every
-// agent shares, what one agent has, magpie's own. A section none of whose tabs
-// shows has no name, and a list of one section has none at all.
+// Library's tabs come in three kinds in both its strip and the sidebar:
+// resource types, client packages and magpie's stand-alone tools. A section
+// none of whose tabs shows has no name, and a list of one section has none.
 // Chromium and WebKit, every language; no backend, the API is faked here.
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
@@ -41,11 +41,11 @@ function server(lang) {
 
 
 const names = {
-  en: ["Every agent", "One agent", "magpie"],
-  zh: ["所有智能体", "特定智能体", "magpie"],
-  "zh-TW": ["所有智慧體", "特定智慧體", "magpie"],
-  ja: ["すべてのエージェント", "特定のエージェント", "magpie"],
-  de: ["Jeder Agent", "Ein Agent", "magpie"],
+  en: ["Resource types", "Client packages", "Standalone tools"],
+  zh: ["资源类型", "客户端包", "独立工具"],
+  "zh-TW": ["資源類型", "用戶端套件", "獨立工具"],
+  ja: ["リソースの種類", "クライアントパッケージ", "独立ツール"],
+  de: ["Ressourcentypen", "Client-Pakete", "Eigenständige Tools"],
 };
 const heads = (page) => page.locator("#side .nav-sub:not(.leaving) .nav-sl").allTextContents();
 // the list's children in order: a name is "#name", a tab its data-of
@@ -81,14 +81,16 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       const rows = await order(page);
       assert.equal(rows.length, 16, rows.join(","));
       assert.deepEqual(rows.filter((x) => x[0] === "#"), ["#" + a, "#" + b, "#" + c]);
-      // the order inside each: the shared nine, then Claude's and Pi's, then magpie's
+      // the order inside each: the resource types, then client packages, then tools
       assert.equal(rows[0], "#" + a);
       assert.equal(rows[10], "#" + b);
       assert.equal(rows[13], "#" + c);
       // a name is no tab: picking by keyboard skips it, the rows are still the tabs
       assert.equal(await page.locator("#side .nav-sub .nav-s").count(), 13);
-      // the page's own strip is as it was: no names in it
-      assert.equal(await page.locator("#view-library .lib-tabs .nav-sl").count(), 0);
+      // the page's own strip says the same three names
+      assert.deepEqual(await page.locator("#view-library .lib-tabs .lib-tab-group").allTextContents(), [a, b, c]);
+      assert.deepEqual(await page.locator("#view-library .lib-tabs .lib-tab-group").evaluateAll((els) => els.map((e) => e.nextElementSibling?.dataset.libGroup)),
+        ["resources", "clients", "tools"]);
       // the name is quiet: the muted ink, no left border, no ground
       const css = await page.locator("#side .nav-sub .nav-sl").first().evaluate((e) => { const s = getComputedStyle(e); return [s.borderLeftWidth, s.backgroundImage, s.backgroundColor]; });
       assert.deepEqual(css, ["0px", "none", "rgba(0, 0, 0, 0)"]);
@@ -103,10 +105,10 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       const { page, context } = await open("en", 1100);
       t.after(() => context.close());
       await page.waitForFunction(() => document.querySelector("#side .nav-sub .nav-sl"));
-      // Claude plugins and Pi packages hidden: "One agent" has nothing to list
+      // Claude plugins and Pi packages hidden: Client packages has nothing to list
       await page.evaluate(() => { for (const b of document.querySelectorAll("#view-library .lib-tabs button")) if (["plugins", "pi"].includes(b.dataset.seg)) b.hidden = true; navSubs(); });
       await page.waitForFunction(() => !document.querySelector("#side .nav-sub .nav-s[data-of]") || document.querySelectorAll("#side .nav-sub .nav-s").length === 11);
-      assert.deepEqual(await heads(page), ["Every agent", "magpie"]);
+      assert.deepEqual(await heads(page), [names.en[0], names.en[2]]);
       // one section left: no names at all
       await page.evaluate(() => { for (const b of document.querySelectorAll("#view-library .lib-tabs button")) if (["rtk", "bili"].includes(b.dataset.seg)) b.hidden = true; navSubs(); });
       await page.waitForFunction(() => document.querySelectorAll("#side .nav-sub .nav-s").length === 9);

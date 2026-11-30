@@ -2,6 +2,9 @@
 // kernel adds them to i18n.js's (magpie.strings).
 magpie.strings({
   zh: {
+    "Resource types": "资源类型",
+    "Client packages": "客户端包",
+    "Standalone tools": "独立工具",
     "Front matter": "Frontmatter",
     "Not written into the agents' files: {keys}": "不写入 Agent 的文件：{keys}",
     "Couldn't read the MCP calls": "未能读取 MCP 调用",
@@ -1361,6 +1364,9 @@ magpie.strings({
     "new / day": "条/天",
   },
   "zh-TW": {
+    "Resource types": "資源類型",
+    "Client packages": "用戶端套件",
+    "Standalone tools": "獨立工具",
     "Front matter": "Frontmatter",
     "Not written into the agents' files: {keys}": "不寫入 Agent 的檔案：{keys}",
     "Couldn't read the MCP calls": "無法讀取 MCP 呼叫",
@@ -2720,6 +2726,9 @@ magpie.strings({
     "new / day": "則/天",
   },
   ja: {
+    "Resource types": "リソースの種類",
+    "Client packages": "クライアントパッケージ",
+    "Standalone tools": "独立ツール",
     "Front matter": "フロントマター",
     "Not written into the agents' files: {keys}": "エージェントのファイルには書き込まれません：{keys}",
     "Couldn't read the MCP calls": "MCP 呼び出しを読み込めませんでした",
@@ -4079,6 +4088,9 @@ magpie.strings({
     "new / day": "件/日",
   },
   de: {
+    "Resource types": "Ressourcentypen",
+    "Client packages": "Client-Pakete",
+    "Standalone tools": "Eigenständige Tools",
     "Front matter": "Frontmatter",
     "Not written into the agents' files: {keys}": "Nicht in die Dateien der Agenten geschrieben: {keys}",
     "Couldn't read the MCP calls": "MCP-Aufrufe konnten nicht gelesen werden",

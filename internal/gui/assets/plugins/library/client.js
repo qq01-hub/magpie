@@ -1082,8 +1082,28 @@ magpie.plugin("library", (ctx) => {
   // lantian_x on X). The plugin's hide setting is the page's alone: the
   // library gives agents what a hidden tab holds as before. One tab always
   // shows, and one opened from another page (server) shows while it is open.
+  const LIB_TAB_GROUP = {
+    instructions: "resources",
+    memory: "resources",
+    mcp: "resources",
+    skills: "resources",
+    hooks: "resources",
+    env: "resources",
+    subagents: "resources",
+    commands: "resources",
+    rules: "resources",
+    plugins: "clients",
+    pi: "clients",
+    rtk: "tools",
+    bili: "tools",
+  };
+  const LIB_GROUP_NAME = {
+    resources: "Resource types",
+    clients: "Client packages",
+    tools: "Standalone tools",
+  };
   function allTabs(n = () => "") {
-    return tabsAgentless() ? [
+    const tabs = tabsAgentless() ? [
       ["instructions", t("Instructions")],
       ["mcp", t("MCP servers") + n("mcp")],
       ["skills", t("Skills") + n("skills")],
@@ -1102,6 +1122,7 @@ magpie.plugin("library", (ctx) => {
       ["bili", "billion-context"],
       ...(hasPi() ? [["pi", t("Pi packages")]] : []),
     ];
+    return tabs.map(([id, name]) => [id, name, LIB_TAB_GROUP[id]]);
   }
   const hiddenTabs = () => new Set(String(ctx.config.hide || "").split(",").map((x) => x.trim()).filter(Boolean));
   let askedTab = ""; // a hidden tab another page opened, shown while it is open
@@ -1122,8 +1143,21 @@ magpie.plugin("library", (ctx) => {
   function libHead(counts, on = tab) {
     const head = el("div", "lib-head");
     const n = (k) => (counts?.[k] ? " · " + counts[k] : "");
-    const tabs = segs(shownTabs(n), on, openTab);
+    const shown = shownTabs(n);
+    const tabs = segs(shown, on, openTab);
     tabs.classList.add("lib-tabs");
+    // The strip and the sidebar give the same three kinds of place the same
+    // names. One kind alone needs no heading, as in a Library with no agent.
+    const named = new Set(shown.map(([, , group]) => group)).size > 1;
+    let group;
+    for (const [i, b] of [...tabs.querySelectorAll(":scope > .opt")].entries()) {
+      const next = shown[i][2], label = t(LIB_GROUP_NAME[next]);
+      b.dataset.libGroup = next;
+      b.dataset.libGroupLabel = label;
+      if (!named || next === group) continue;
+      group = next;
+      b.before(el("span", "lib-tab-group", label));
+    }
     head.append(tabs);
     // the buttons keep together at the end, on a line of their own when the
     // window is too narrow for the tabs and them
