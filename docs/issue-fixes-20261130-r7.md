@@ -1,6 +1,6 @@
 # Magpie · R7 修复小记
 
-目前 R7 已回复 19 条，累计 219 条，本轮计划再做 100 条
+目前 R7 已回复 22 条，累计 222 条，本轮计划再做 100 条
 
 [R6 小记](https://github.com/qq01-hub/magpie/blob/5fe44cbd8b1a915c265b4332d99b30b1c1eca41f/docs/issue-fixes-20261130-r6.md) · [修复分支和累计索引](issue-fixes-delivery-index.md)
 
@@ -25,3 +25,6 @@
 - 供应商列表测试改为直接数读取次数，避免后台内存分配干扰结果 [#8168](https://github.com/yetone/magpie/issues/8168#issuecomment-7278452602)
 - 脱敏文档补上可直接写入 Agent 指令的占位符说明 [#3711](https://github.com/yetone/magpie/issues/3711#issuecomment-7278455743)
 - 390px 宽的贡献墙上，悬停卡片链接时行高保持稳定 [#8335](https://github.com/yetone/magpie/issues/8335#issuecomment-7278459725)
+- 路由页点选 Agent 后可只看它的路径和请求，再点一次取消 [#7208](https://github.com/yetone/magpie/issues/7208#issuecomment-7278477984)
+- 供应商明确拒绝过大的输出预算时，按它返回的上限重试 [#6399](https://github.com/yetone/magpie/issues/6399#issuecomment-7278481800)
+- Insights 会把按 Key 关闭脱敏的请求计入原样发送 [#8213](https://github.com/yetone/magpie/issues/8213#issuecomment-7278488938)

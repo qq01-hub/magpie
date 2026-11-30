@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 300,
-  "completed": 219,
+  "completed": 222,
   "issues": [
     {
       "issue": 7901,
@@ -1753,6 +1753,30 @@
       "branch": "fix/r7-8335-contributor-hover",
       "head": "c8a32b29b5787fde28ecaa2817d3a375a38f532f",
       "comment": "https://github.com/yetone/magpie/issues/8335#issuecomment-7278459725",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 7208,
+      "branch": "fix/r7-7208-routing-agent-filter",
+      "head": "985921daf214bb8cd2fb95b953922a58664e017c",
+      "comment": "https://github.com/yetone/magpie/issues/7208#issuecomment-7278477984",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 6399,
+      "branch": "fix/r7-6399-learned-output-cap",
+      "head": "26533f033475b7b89db0106943e48a8cdd46ace7",
+      "comment": "https://github.com/yetone/magpie/issues/6399#issuecomment-7278481800",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8213,
+      "branch": "fix/r7-8213-masking-off-insights",
+      "head": "7d94e15019bbad100c6a4ed07eb957cd6ab58842",
+      "comment": "https://github.com/yetone/magpie/issues/8213#issuecomment-7278488938",
       "verified": true,
       "round": 7
     }
