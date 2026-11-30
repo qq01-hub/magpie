@@ -219,14 +219,14 @@ func clientHeaders(client string, h http.Header) {
 	h.Set("Accept", "application/json, text/event-stream")
 }
 
-// asClient is a test body asked as client asks: streamed, as both agents
-// ask every request, and on Responses not kept, as Codex asks.
+// asClient is a test body asked as client asks: its streaming choice is
+// tiny's, from the provider's StreamOff and the account, and on Responses
+// it is not kept, as Codex asks.
 func asClient(client string, proto Protocol, body string) string {
 	var m map[string]any
 	if json.Unmarshal([]byte(body), &m) != nil {
 		return body
 	}
-	m["stream"] = true
 	if client == ClientCodex && proto == Responses {
 		m["store"] = false
 	}

@@ -259,10 +259,11 @@ func (p Provider) test(ctx context.Context) []Result {
 	return out
 }
 
-// tiny is the smallest request for model on proto's endpoint, streamed
-// to a backend that only streams. A Gemini API whose headers for the
-// model ctx names (WithModel) carry the provider part of model's name is
-// asked for the rest of it, as the gateway asks it (GeminiURLModel).
+// tiny is the smallest request for model on proto's endpoint, streamed as
+// the gateway asks it unless the provider is held whole (StreamOff). A
+// Gemini API whose headers for the model ctx names (WithModel) carry the
+// provider part of model's name is asked for the rest of it, as the gateway
+// asks it (GeminiURLModel).
 func tiny(ctx context.Context, q Provider, proto Protocol, model string) (url, body string) {
 	if kind := retrievalOf(model); kind != "" && proto == Chat && q.Account == nil {
 		// an embedding or rerank model chats nowhere: it is asked where
@@ -284,7 +285,7 @@ func tiny(ctx context.Context, q Provider, proto Protocol, model string) (url, b
 	if q.IsCline() && body != "" {
 		body = clineProbe(body)
 	}
-	return url, body
+	return url, probeStreaming(q, proto, body)
 }
 
 // retrievalOf is the retrieval API model is made for, as its id says
@@ -329,6 +330,57 @@ func clineProbe(body string) string {
 		return body
 	}
 	return string(b)
+}
+
+// probeStreaming sets body's stream field as the gateway would send it:
+// Chat, Responses and Messages are streamed by default and held whole
+// when the provider's StreamOff is on. A signed-in account keeps the
+// stream its own client asks for, and Gemini keeps its generateContent
+// endpoint.
+func probeStreaming(q Provider, proto Protocol, body string) string {
+	if body == "" || proto != Chat && proto != Responses && proto != Anthropic {
+		return body
+	}
+	if q.Account != nil {
+		if q.Account.Stream {
+			if node, ok := WithStream([]byte(body)); ok {
+				return string(node)
+			}
+		}
+		return body
+	}
+	if !q.TakesStreamOff() {
+		return body
+	}
+	if !q.AsksWhole() {
+		if node, ok := WithStream([]byte(body)); ok {
+			return string(node)
+		}
+		return body
+	}
+	var m map[string]json.RawMessage
+	if json.Unmarshal([]byte(body), &m) != nil || m == nil {
+		return body
+	}
+	changed := false
+	if _, ok := m["stream"]; ok {
+		delete(m, "stream")
+		changed = true
+	}
+	if proto == Chat {
+		if _, ok := m["stream_options"]; ok {
+			delete(m, "stream_options")
+			changed = true
+		}
+	}
+	if !changed {
+		return body
+	}
+	out, err := json.Marshal(m)
+	if err != nil {
+		return body
+	}
+	return string(out)
 }
 
 // ModelTest says why p's models can't each be sent a test request ("" when
@@ -1068,7 +1120,7 @@ func probeAt(ctx context.Context, p Provider, proto Protocol, url string, body [
 			return probeOnce(ctx, p, proto, url, b, model, wait)
 		}
 	}
-	if (r.Status == http.StatusBadRequest || r.Status == http.StatusUnprocessableEntity) && StreamRequired([]byte(r.Error)) {
+	if !p.AsksWhole() && (r.Status == http.StatusBadRequest || r.Status == http.StatusUnprocessableEntity) && StreamRequired([]byte(r.Error)) {
 		// a backend that only streams (a claude-relay-service's
 		// Responses, Cyrus_4433 on X: "Stream must be set to true") is
 		// asked once more streamed, as the gateway asks it
