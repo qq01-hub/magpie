@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 300,
-  "completed": 204,
+  "completed": 206,
   "issues": [
     {
       "issue": 7901,
@@ -1633,6 +1633,22 @@
       "branch": "fix/r7-8307-air-detection",
       "head": "88f80b3a3f082dfc15c914262881842671639243",
       "comment": "https://github.com/yetone/magpie/issues/8307#issuecomment-7276858598",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 5285,
+      "branch": "fix/r7-5285-intent-faq",
+      "head": "d8593ec61c445c87bc8d218ba76fc6cf12e9f084",
+      "comment": "https://github.com/yetone/magpie/issues/5285#issuecomment-7277304649",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 7654,
+      "branch": "fix/r7-7654-loopback-troubleshooting",
+      "head": "2adb2f1c8991de9934d09026fbfc6fe33546bf25",
+      "comment": "https://github.com/yetone/magpie/issues/7654#issuecomment-7277310774",
       "verified": true,
       "round": 7
     }
