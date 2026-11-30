@@ -242,6 +242,9 @@ func TestArchiveAndLatePlainDedupe(t *testing.T) {
 	a := Record{Key: 11, Time: now.AddDate(0, 0, -1), Agent: "a", N: 1, Values: []Value{{Placeholder: "{{A_aaaaaaaa}}", Kind: "A", By: "rule"}}}
 	b := Record{Key: 12, Time: now.AddDate(0, 0, -1), Agent: "b", N: 1, Values: []Value{{Placeholder: "{{B_bbbbbbbb}}", Kind: "B", By: "rule"}}}
 	c := Record{Key: 13, Time: now.AddDate(0, 0, -1), Agent: "c", N: 1, Values: []Value{{Placeholder: "{{C_cccccccc}}", Kind: "C", By: "rule"}}}
+	// Get selects a day from the key's time, as Add does when it makes one.
+	key := a.Time.UnixNano()
+	a.Key, b.Key, c.Key = key, key+1, key+2
 	writeGzipRecords(t, filepath.Join(dir, day+".jsonl.gz"), a, b)
 	writeRecords(t, filepath.Join(dir, day+".jsonl"), b, c)
 	store.mu.Lock()
