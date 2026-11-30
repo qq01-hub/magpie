@@ -231,16 +231,25 @@ func TestOllamaCloudUnknownPreviousResponseIsNotForwarded(t *testing.T) {
 }
 
 func TestOllamaCloudKnownPreviousResponseWithEmptyInput(t *testing.T) {
-	up := newOllamaCloudUpstream(t, ollamaCloudDefaultReply)
-	s := ollamaCloudServer(t, up)
-	id := responseID(t, askResponses(t, s, "", `{"model":"ollama-cloud/m1","input":"remember this"}`))
-	responseID(t, askResponses(t, s, "", `{"model":"ollama-cloud/m1","previous_response_id":"`+id+`","input":[]}`))
-	requests := up.snapshot()
-	if len(requests) != 2 || gjson.GetBytes(requests[1].body, "previous_response_id").Exists() {
-		t.Fatalf("empty-input continuation request: %+v", requests)
-	}
-	if !strings.Contains(string(requests[1].body), "remember this") || !strings.Contains(string(requests[1].body), "cloud answer 1") {
-		t.Fatalf("empty input did not expand prior history: %s", requests[1].body)
+	for _, tc := range []struct {
+		name, input string
+	}{
+		{name: "empty list", input: `,"input":[]`},
+		{name: "omitted", input: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			up := newOllamaCloudUpstream(t, ollamaCloudDefaultReply)
+			s := ollamaCloudServer(t, up)
+			id := responseID(t, askResponses(t, s, "", `{"model":"ollama-cloud/m1","input":"remember this"}`))
+			responseID(t, askResponses(t, s, "", `{"model":"ollama-cloud/m1","previous_response_id":"`+id+`"`+tc.input+`}`))
+			requests := up.snapshot()
+			if len(requests) != 2 || gjson.GetBytes(requests[1].body, "previous_response_id").Exists() {
+				t.Fatalf("empty-input continuation request: %+v", requests)
+			}
+			if !strings.Contains(string(requests[1].body), "remember this") || !strings.Contains(string(requests[1].body), "cloud answer 1") {
+				t.Fatalf("empty input did not expand prior history: %s", requests[1].body)
+			}
+		})
 	}
 }
 

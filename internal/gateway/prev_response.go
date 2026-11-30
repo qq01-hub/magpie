@@ -455,6 +455,11 @@ func previousResponse(w http.ResponseWriter, r *http.Request, from provider.Prot
 		r = r.WithContext(context.WithValue(r.Context(), prevAskKey{}, ask))
 	}
 	input, fresh := prevInput(q["input"])
+	if fresh == nil && ask.known && len(bytes.TrimSpace(q["input"])) == 0 {
+		// Responses makes input optional when previous_response_id names the
+		// conversation to continue.
+		fresh = []json.RawMessage{}
+	}
 	if fresh == nil {
 		// an input magpie can't read as items: left as it came
 		return w, r, body, nothing
