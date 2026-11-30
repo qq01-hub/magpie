@@ -15,19 +15,27 @@ import (
 	"golang.org/x/net/dns/dnsmessage"
 )
 
-// clientOf is the other computer req came from, for the Routing page's
-// agent nodes: its address, and its name when one has been learnt. Agents
-// on two computers sharing magpie's gateway drew as one node, both
-// "DeepSeek Harness", with nothing to say which computer asked
-// (jzing.draw on Discord). A request made on this computer has neither.
-// The name is never waited for: the first request from a computer shows
-// its address, and the name once a lookup (clientNames) has found it.
-func clientOf(req *http.Request) (addr, name string) {
+// clientOf is where req came from for the Routing page's agent nodes: the
+// other computer's address and learned name, or the local program behind a
+// loopback caller whose User-Agent says only an HTTP library. Agents on two
+// computers sharing magpie's gateway drew as one node, both "DeepSeek
+// Harness", with nothing to say which computer asked (jzing.draw on
+// Discord). Local library callers had the same problem under
+// "Go-http-client" and "python-httpx". Neither name is waited for: an
+// address or library appears first, and the learned computer or process
+// name on a later request.
+func clientOf(req *http.Request) (addr, name, process string) {
 	a, ok := peerAddr(req)
-	if !ok || !a.IsValid() || a.IsLoopback() || a.IsUnspecified() || ownAddr(a) {
-		return "", ""
+	if !ok || !a.IsValid() || a.IsUnspecified() {
+		return "", "", ""
 	}
-	return a.String(), clientNames.of(a)
+	if a.IsLoopback() {
+		return "", "", localProcessOf(req)
+	}
+	if ownAddr(a) {
+		return "", "", ""
+	}
+	return a.String(), clientNames.of(a), ""
 }
 
 // clientNames are the names of the computers on this network that called
