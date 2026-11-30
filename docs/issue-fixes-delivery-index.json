@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 250,
-  "completed": 180,
+  "completed": 184,
   "issues": [
     {
       "issue": 7901,
@@ -1441,6 +1441,38 @@
       "branch": "fix/r6-8210-update-check-channel",
       "head": "7a54a01a984b87942aa1c90329ccdc8c80c766e1",
       "comment": "https://github.com/yetone/magpie/issues/8210#issuecomment-7269837576",
+      "verified": true,
+      "round": 6
+    },
+    {
+      "issue": 8259,
+      "branch": "fix/r6-8259-stale-instructions",
+      "head": "850b43c062a316a4cc8b917f30119f485594f16b",
+      "comment": "https://github.com/yetone/magpie/issues/8259#issuecomment-7270643769",
+      "verified": true,
+      "round": 6
+    },
+    {
+      "issue": 8262,
+      "branch": "fix/r6-8262-template-rank",
+      "head": "3f621ec00b6b93005ec3e1ee37bd3cabd2fec95c",
+      "comment": "https://github.com/yetone/magpie/issues/8262#issuecomment-7270645316",
+      "verified": true,
+      "round": 6
+    },
+    {
+      "issue": 8264,
+      "branch": "fix/r6-8264-session-fold",
+      "head": "2ce35adfae44480b510dc824cdeff7450defd330",
+      "comment": "https://github.com/yetone/magpie/issues/8264#issuecomment-7270646837",
+      "verified": true,
+      "round": 6
+    },
+    {
+      "issue": 8284,
+      "branch": "fix/r6-8284-routing-links",
+      "head": "d803007b2b181426e09466e0978245a40d1c900e",
+      "comment": "https://github.com/yetone/magpie/issues/8284#issuecomment-7270648426",
       "verified": true,
       "round": 6
     }

@@ -2,7 +2,7 @@
 
 这一轮从上游 `53b3624ebb40f9ee90996f020a6c5a3e2622ce41` 开始，之前的交付在 [R5 记录](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r5/docs/issue-fixes-20261129-r5.md) 和 [前 175 条的索引](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r5/docs/issue-fixes-delivery-index.md)
 
-目前 R6 已回复 5 条，累计 180 条，原帖回复和分支见[交付索引](issue-fixes-delivery-index.md)
+目前 R6 已回复 9 条，累计 184 条，原帖回复和分支见[交付索引](issue-fixes-delivery-index.md)
 
 ### #8242 同一小时到期的免费额度先用哪份
 
@@ -43,3 +43,31 @@ WorkBuddy、WorkBuddy AI 和 CodeBuddy 处理追加会话时从同一份 `models
 用本地发布源核对了 stable、daily 和 every，CLI 更新相关测试连跑 3 次，帮助、混合参数和设置文件逐字节比对通过，Windows 与 Linux 构建通过，完整 CLI 包在 Agent 字段测试超时，完整更新包有 2 项 Windows 打包测试失败
 
 [原帖](https://github.com/yetone/magpie/issues/8210) · [修复分支](https://github.com/qq01-hub/magpie/tree/fix/r6-8210-update-check-channel) · [验证记录](https://github.com/qq01-hub/magpie/commit/7a54a01a984b87942aa1c90329ccdc8c80c766e1)
+
+### #8259 开着 GUI 草稿时，CLI 刚保存的指令不会丢
+
+用独立 CLI 进程改写指令后，在真实 `magpie web` 里保存旧草稿，Chromium 和 WebKit 都收到 HTTP 409 并保留了草稿，明确选择覆盖后才写入，锁不可用时两份文件都保持原内容，空配置目录首次保存也有回归覆盖，主审独立复跑了这三项 Go 测试
+
+相邻 GUI 测试有 9 个 WebKit 用例失败，涉及其他 Library 页的布局和点击超时，整组为 145/154
+
+[原帖回复](https://github.com/yetone/magpie/issues/8259#issuecomment-7270643769) · [提交](https://github.com/qq01-hub/magpie/commit/850b43c062a316a4cc8b917f30119f485594f16b)
+
+### #8262 模板能选到还没有报价的 GLM-5.4
+
+给两个供应商列出 GLM-5.3 和 GLM-5.4，原来的模板选了 5.3，修复后，同系列新版本可以借用旧版本的排序数据，带有明确报价的供应商仍用原价，4 个定向用例在分支和整合后均通过，覆盖交错列表、已知报价和价格上限
+
+[原帖回复](https://github.com/yetone/magpie/issues/8262#issuecomment-7270645316) · [提交](https://github.com/qq01-hub/magpie/commit/3f621ec00b6b93005ec3e1ee37bd3cabd2fec95c)
+
+### #8264 打开长会话就能看到开头和最新回复
+
+首次读取扫描会话文件，页面先显示首尾，点开中间才取缺少的消息，测试核对了展开后的顺序、总轮数、读取权限和完整 Markdown 导出，中英双浏览器和两种宽度的 8 个界面用例全部通过，相邻测试首轮 141/143，翻译键修正后通过，日语 WebKit 超时项单独复跑通过
+
+[原帖回复](https://github.com/yetone/magpie/issues/8264#issuecomment-7270646837) · [提交](https://github.com/qq01-hub/magpie/commit/2ce35adfae44480b510dc824cdeff7450defd330)
+
+### #8284 在路由页点名字就能调整组或供应商
+
+点击组名会前往组卡片并高亮，供应商名会打开对应编辑器，已删除的目标保留为文字，请求行其余位置仍可查看详情，五种语言、两种窗口宽度、两个浏览器引擎的导航测试共 22 项通过，翻译检查 8 项通过，相邻测试中途停止，无完整统计
+
+[原帖回复](https://github.com/yetone/magpie/issues/8284#issuecomment-7270648426) · [提交](https://github.com/qq01-hub/magpie/commit/d803007b2b181426e09466e0978245a40d1c900e)
+
+#8282 的替代修复已推到 fork，发帖前发现另一位贡献者已给出修复分支，本轮跳过该帖，累计数只含实际发布并读回的回复 [原帖已有的修复](https://github.com/yetone/magpie/issues/8282#issuecomment-7270505086)

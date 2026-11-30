@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 180 条，本轮已回复 5 条
+累计 184 条，本轮已回复 9 条
 
 [前 175 条](https://github.com/qq01-hub/magpie/blob/fix/unanswered-issues-20261129-r5/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r6.md) · [累计明细](issue-fixes-delivery-index.json)
 
@@ -11,3 +11,7 @@
 | [#8243](https://github.com/yetone/magpie/issues/8243#issuecomment-7269834735) | 路由与用量记录完整 VelaShell Copilot 名称 | [fix/r6-8243-velashell-name](https://github.com/qq01-hub/magpie/tree/fix/r6-8243-velashell-name) |
 | [#8273](https://github.com/yetone/magpie/issues/8273#issuecomment-7269836178) | 会话追加时能识别等长、同时间戳的模型配置改写 | [fix/r6-8273-models-read](https://github.com/qq01-hub/magpie/tree/fix/r6-8273-models-read) |
 | [#8210](https://github.com/yetone/magpie/issues/8210#issuecomment-7269837576) | 临时查更新频道，保留已保存的设置 | [fix/r6-8210-update-check-channel](https://github.com/qq01-hub/magpie/tree/fix/r6-8210-update-check-channel) |
+| [#8259](https://github.com/yetone/magpie/issues/8259#issuecomment-7270643769) | 保留 CLI 新保存的指令和 GUI 草稿，交给用户处理冲突 | [fix/r6-8259-stale-instructions](https://github.com/qq01-hub/magpie/tree/fix/r6-8259-stale-instructions) |
+| [#8262](https://github.com/yetone/magpie/issues/8262#issuecomment-7270645316) | 模板能选中新发布、尚无报价的同系列模型 | [fix/r6-8262-template-rank](https://github.com/qq01-hub/magpie/tree/fix/r6-8262-template-rank) |
+| [#8264](https://github.com/yetone/magpie/issues/8264#issuecomment-7270646837) | 打开长会话即可看到最初任务与最新回复 | [fix/r6-8264-session-fold](https://github.com/qq01-hub/magpie/tree/fix/r6-8264-session-fold) |
+| [#8284](https://github.com/yetone/magpie/issues/8284#issuecomment-7270648426) | 从路由页的组名和供应商名直达对应设置 | [fix/r6-8284-routing-links](https://github.com/qq01-hub/magpie/tree/fix/r6-8284-routing-links) |
