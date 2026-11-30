@@ -1,11 +1,12 @@
 // Package testenv gives a package's tests a home of their own, on every OS:
 // HOME, USERPROFILE (Windows' home), the XDG folders and Windows' APPDATA
 // and LOCALAPPDATA all point into one new temporary folder, the agents' own
-// variables (agentenv.Vars) are cleared, and the keychain tools and agent
-// CLIs on PATH are failing stand-ins, so that no test reads or writes the
-// files of the user running it. Setting HOME alone isn't that: on Windows
-// Go reads the home from USERPROFILE, and a test then meets the real
-// ~/.claude. A package uses it from its TestMain:
+// variables (agentenv.Vars) are cleared, the keychain tools and agent CLIs
+// on PATH are failing stand-ins, and HTTP leaves through no proxy and only
+// to this computer, so that no test reads or writes the files of the user
+// running it or reaches the network. Setting HOME alone isn't that: on
+// Windows Go reads the home from USERPROFILE, and a test then meets the
+// real ~/.claude. A package uses it from its TestMain:
 //
 //	func TestMain(m *testing.M) { testenv.Main(m) }
 //
@@ -83,6 +84,7 @@ func RunIn(m *testing.M, setup func(home string)) int {
 			fmt.Fprintln(os.Stderr, "testenv:", err)
 			return 1
 		}
+		Offline()
 		if setup != nil {
 			setup(home)
 		}
@@ -96,6 +98,7 @@ func RunIn(m *testing.M, setup func(home string)) int {
 	}
 	defer remove(home)
 	defer RemovePrograms()
+	Offline()
 	if setup != nil {
 		setup(home)
 	}
