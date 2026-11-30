@@ -430,10 +430,8 @@ function status(msg, kind = "", ms = kind === "err" ? 8000 : 3500) {
   s.title = msg;
   s.className = "status " + kind;
   s.setAttribute("role", kind === "err" ? "alert" : "status");
-  // with a dialog open the footer is under its scrim, and a line longer than
-  // the footer is cut there (littleHong): the pill floats over both, wrapped
-  const m = $("#modal");
-  s.classList.toggle("lift", !!msg && (!m.hidden && !m.classList.contains("out") || s.scrollWidth > s.clientWidth));
+  // a line longer than the footer floats, wrapped, so it can be read whole
+  s.classList.toggle("lift", !!msg && s.scrollWidth > s.clientWidth);
   clearTimeout(status.t);
   if (!msg) return;
   // as long as a long one takes to read, 15s at most (water5433), and while the pointer is on it
@@ -9081,6 +9079,7 @@ function modalFormDirty() {
 function markModalSaved() { modalFormBase = modalFormValues(); }
 let modalBackgroundElements = [];
 function modalBackground(inert) {
+  document.body.classList.toggle("modal-open", inert);
   if (inert) {
     // A fresh editor may interrupt its closing animation; keep the original background.
     if (modalBackgroundElements.length) return;
