@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/csv"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -81,6 +82,57 @@ func TestUsageCSV(t *testing.T) {
 	}
 	if err := usageTo(&b, []string{"usage", "--csv", "today", "extra"}); err == nil {
 		t.Fatal("took an extra argument")
+	}
+}
+
+// magpie usage tells a positive cost too small for three decimals apart from
+// an actual zero, while its CSV keeps every recorded cent.
+func TestUsageShowsSmallCostsAndCSVKeepsPrecision(t *testing.T) {
+	groupsHome(t)
+	oldLogCalls := stats.LogCalls
+	stats.LogCalls = func(time.Time) []sessions.Call { return nil }
+	t.Cleanup(func() { stats.LogCalls = oldLogCalls })
+	day := stats.Today.Since(holdUsageClock(t, time.Date(2026, 9, 30, 12, 0, 0, 0, time.Local)))
+	small, zero := 0.000055, 0.0
+	stats.Append(stats.Record{
+		Time: day.Add(time.Second), Agent: "fixture-small", Provider: "fixture-provider", Model: "fixture-model",
+		Input: 517, Output: 7, Status: 200, Source: stats.SourceReported, OwnCost: &small,
+	})
+	stats.Append(stats.Record{
+		Time: day.Add(2 * time.Second), Agent: "fixture-zero", Provider: "fixture-provider", Model: "fixture-model",
+		Input: 1, Output: 1, Status: 200, Source: stats.SourceReported, OwnCost: &zero,
+	})
+
+	var summary strings.Builder
+	if err := usageTo(&summary, []string{"usage", "today"}); err != nil {
+		t.Fatal(err)
+	}
+	head, _, _ := strings.Cut(summary.String(), "\n")
+	if !strings.Contains(head, "≈<$0.001") || !strings.Contains(summary.String(), "≈$0.000") {
+		t.Fatalf("summary %q", summary.String())
+	}
+
+	var out strings.Builder
+	if err := usageTo(&out, []string{"usage", "--csv", "today"}); err != nil {
+		t.Fatal(err)
+	}
+	recs, err := csv.NewReader(strings.NewReader(out.String())).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recs) != 3 {
+		t.Fatalf("CSV rows %q", recs)
+	}
+	costCol, agentCol := slices.Index(recs[0], "cost_usd"), slices.Index(recs[0], "agent")
+	if costCol < 0 || agentCol < 0 {
+		t.Fatalf("CSV header %q", recs[0])
+	}
+	costs := map[string]string{}
+	for _, row := range recs[1:] {
+		costs[row[agentCol]] = row[costCol]
+	}
+	if costs["fixture-small"] != "0.000055" || costs["fixture-zero"] != "0.000000" {
+		t.Fatalf("CSV costs %q", costs)
 	}
 }
 
