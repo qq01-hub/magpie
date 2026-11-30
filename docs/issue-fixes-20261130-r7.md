@@ -1,15 +1,12 @@
-# Magpie 修复记录 · R7
+# Magpie · R7 修复小记
 
-目前 R7 已回复 0 条，累计 200 条，目标 250 条，已发布的原帖回复见[交付索引](issue-fixes-delivery-index.md)
+目前 R7 已回复 4 条，累计 204 条，本轮计划再做 100 条
 
-本轮整合分支从上游 `dfaca4f2c98cb7de3546995caee9a107b18bb2f2` 开始，前 200 条的修复分支和原帖回复保存在 [R6 固定版索引](https://github.com/qq01-hub/magpie/blob/8410d04a7b582c088f90ec543aa54f57c086ab04/docs/issue-fixes-delivery-index.md)
+[R6 小记](https://github.com/qq01-hub/magpie/blob/5fe44cbd8b1a915c265b4332d99b30b1c1eca41f/docs/issue-fixes-20261130-r6.md) · [修复分支和累计索引](issue-fixes-delivery-index.md)
 
-## 首组启动记录
+## 已回复
 
-| Issue | 验证进展 | 修复分支 |
-| --- | --- | --- |
-| [#4452](https://github.com/yetone/magpie/issues/4452) | 移植 RealTong 的 MCP 登录结果页，Windows 回环验证了成功、错误状态码、令牌交换次数和登录记录，页面转义与供应商回调回归也已通过 | [登录结果页](https://github.com/qq01-hub/magpie/tree/fix/r7-4452-mcp-signin-card) |
-| [#8324](https://github.com/yetone/magpie/issues/8324) | 本地 HTTP 服务复现了探测与实际路由的流式设置不一致，整合分支已通过 Chat、Responses、Messages 和 Codex 探测在内的 7 项测试 | [流式探测](https://github.com/qq01-hub/magpie/tree/fix/r7-8324-streaming-probe) |
-| [#8311](https://github.com/yetone/magpie/issues/8311) | 采用报告人提出的文档方案，说明网关摘要与完整请求明细的统计范围，真实 HTTP 处理入口验证同一会话中摘要计 1 条、明细计 2 条，站点搜索与入口测试通过 15 项，全站测试另有 86 项 SQLite 错误 | [用量接口说明](https://github.com/qq01-hub/magpie/tree/fix/r7-8311-usage-scope) |
-| [#8307](https://github.com/yetone/magpie/issues/8307) | Windows 临时目录复现普通 JetBrains 配置被识别成 Air，修复后 3 项检测与配置测试连续通过 5 次，Windows 和 Linux 的 agent 包构建通过，未启动真实 IDE | [Air 检测](https://github.com/qq01-hub/magpie/tree/fix/r7-8307-air-detection) |
-| [#8309](https://github.com/yetone/magpie/issues/8309) | 核验 DSH 标题请求的 64-token 预算、路由档位与关闭思考的请求格式 | 核验中 |
+- MCP 登录结束后，浏览器会显示和供应商登录一致的成功或失败页 [#4452](https://github.com/yetone/magpie/issues/4452#issuecomment-7276851778)
+- 点供应商的测试按钮时，探测请求会遵守路由里的流式开关 [#8324](https://github.com/yetone/magpie/issues/8324#issuecomment-7276854009)
+- 用量文档写清了两个接口的区别，网关摘要只计经手的调用，请求明细还包含代理直连的调用 [#8311](https://github.com/yetone/magpie/issues/8311#issuecomment-7276856285)
+- 只有普通 JetBrains 配置目录时，Magpie 不会再反复添加 Air [#8307](https://github.com/yetone/magpie/issues/8307#issuecomment-7276858598)

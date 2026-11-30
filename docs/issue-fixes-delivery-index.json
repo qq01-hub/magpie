@@ -1,8 +1,8 @@
 {
   "repository": "yetone/magpie",
   "account": "qq01-hub",
-  "target": 250,
-  "completed": 200,
+  "target": 300,
+  "completed": 204,
   "issues": [
     {
       "issue": 7901,
@@ -1603,6 +1603,38 @@
       "comment": "https://github.com/yetone/magpie/issues/7148#issuecomment-7275977496",
       "verified": true,
       "round": 6
+    },
+    {
+      "issue": 4452,
+      "branch": "fix/r7-4452-mcp-signin-card",
+      "head": "8177e7d6d18df90ca31ead4f4172492c3f584e1c",
+      "comment": "https://github.com/yetone/magpie/issues/4452#issuecomment-7276851778",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8324,
+      "branch": "fix/r7-8324-streaming-probe",
+      "head": "2e140bb45837be15a45f6b2dee5034bc00126b27",
+      "comment": "https://github.com/yetone/magpie/issues/8324#issuecomment-7276854009",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8311,
+      "branch": "fix/r7-8311-usage-scope",
+      "head": "b92a031afc2e697c0ea24a7403744418cc5f4894",
+      "comment": "https://github.com/yetone/magpie/issues/8311#issuecomment-7276856285",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8307,
+      "branch": "fix/r7-8307-air-detection",
+      "head": "88f80b3a3f082dfc15c914262881842671639243",
+      "comment": "https://github.com/yetone/magpie/issues/8307#issuecomment-7276858598",
+      "verified": true,
+      "round": 7
     }
   ]
 }
