@@ -1,6 +1,6 @@
 # Magpie · R7 修复小记
 
-目前 R7 已回复 46 条，累计 246 条，本轮计划再做 100 条
+目前 R7 已回复 50 条，累计 250 条，本轮计划再做 100 条
 
 [R6 小记](https://github.com/qq01-hub/magpie/blob/5fe44cbd8b1a915c265b4332d99b30b1c1eca41f/docs/issue-fixes-20261130-r6.md) · [修复分支和累计索引](issue-fixes-delivery-index.md)
 
@@ -52,3 +52,7 @@
 - Docker 镜像和多架构索引都标明源码仓库 [#7579](https://github.com/yetone/magpie/issues/7579#issuecomment-7281149946)
 - 补充 Codex 始终通过 magpie 发模型请求的设置方法 [#6110](https://github.com/yetone/magpie/issues/6110#issuecomment-7281156691)
 - 插件发现页的测试等网格绘制到当前滚动位置再检查卡片 [#8250](https://github.com/yetone/magpie/issues/8250#issuecomment-7281162684)
+- 账号导入测试读完验证中标题才放行模拟响应 [#5597](https://github.com/yetone/magpie/issues/5597#issuecomment-7281777460)
+- Claude 设置测试识别 WebKit 切页时取消的 lanes 请求 [#5832](https://github.com/yetone/magpie/issues/5832#issuecomment-7281783987)
+- 模型标签测试直接等待已打开的 Agent 行 [#8237](https://github.com/yetone/magpie/issues/8237#issuecomment-7281790705)
+- 上报的 Amp 用量使用产品名称和图标 [#6158](https://github.com/yetone/magpie/issues/6158#issuecomment-7281797158)

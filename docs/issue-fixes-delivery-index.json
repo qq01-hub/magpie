@@ -2,7 +2,7 @@
   "repository": "yetone/magpie",
   "account": "qq01-hub",
   "target": 300,
-  "completed": 246,
+  "completed": 250,
   "issues": [
     {
       "issue": 7901,
@@ -1910,8 +1910,8 @@
     },
     {
       "issue": 6177,
-      "branch": "fix/r7-6177-hindsight-agent",
-      "head": "3ecb969e06f90229263f8dd7af2dc8fcf22dfe2d",
+      "branch": "fix/r7-6177-hindsight-icon",
+      "head": "9dd7c0d1f40943e45f16c01d049c8ae5722e9e93",
       "comment": "https://github.com/yetone/magpie/issues/6177#issuecomment-7280574613",
       "verified": true,
       "round": 7
@@ -1969,6 +1969,38 @@
       "branch": "fix/r7-8250-plugin-discover-scroll-ready",
       "head": "a8bdec83c7cbecc03a9dcc5ee314168077a2c0e1",
       "comment": "https://github.com/yetone/magpie/issues/8250#issuecomment-7281162684",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 5597,
+      "branch": "fix/r7-5597-import-check-gate",
+      "head": "f82b3d34638bce76f7bee0a03a2e637fe9fdd1fd",
+      "comment": "https://github.com/yetone/magpie/issues/5597#issuecomment-7281777460",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 5832,
+      "branch": "fix/r7-5832-webkit-lanes-error",
+      "head": "e3693bec9971c1107e6270d8511b911de4138678",
+      "comment": "https://github.com/yetone/magpie/issues/5832#issuecomment-7281783987",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 8237,
+      "branch": "fix/r7-8237-model-tag-nav-readiness",
+      "head": "058b6154bbab450705e3a3805dc307c2033028e8",
+      "comment": "https://github.com/yetone/magpie/issues/8237#issuecomment-7281790705",
+      "verified": true,
+      "round": 7
+    },
+    {
+      "issue": 6158,
+      "branch": "fix/r7-6158-amp-usage-icon",
+      "head": "dbd6517bfa6b675ea99eeea3d845a7a8fcc2d23c",
+      "comment": "https://github.com/yetone/magpie/issues/6158#issuecomment-7281797158",
       "verified": true,
       "round": 7
     }
