@@ -11,3 +11,11 @@
 旧代码在两个策略上都先选了 2%，修复后的两个定向用例连续跑了 3 次，整个 `internal/routes` 包也通过，在上游 `69dce314b8` 上整合后又复跑了 3 次，采用固定的账号额度数据，未连接真实 WorkBuddy 账号
 
 [原帖](https://github.com/yetone/magpie/issues/8242) · [修复分支](https://github.com/qq01-hub/magpie/tree/fix/r6-8242-expiring-free-share) · `390a6a8ef0`
+
+### #8244 窄屏隐私设置测试能走到真正的开关
+
+440 像素宽的设置页把「隐私」收进了菜单，测试却一直等隐藏标签，部分 WebKit 用例还会在前一步点到隐藏的「按请求」按钮，现在测试从页面上可见的入口打开隐私设置，并在历史日期栏内选日期
+
+英语、简中、繁中、日语和德语在 Chromium 与 WebKit 上共 10 项，独立复跑全部通过，保留了先打开请求正文、关闭显示后再检查正文隐藏的断言
+
+[原帖](https://github.com/yetone/magpie/issues/8244) · [修复分支](https://github.com/qq01-hub/magpie/tree/fix/r6-8244-request-privacy-tab) · `bb068e7adc`
