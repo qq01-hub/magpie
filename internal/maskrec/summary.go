@@ -1,8 +1,6 @@
 package maskrec
 
 import (
-	"os"
-	"path/filepath"
 	"sort"
 	"time"
 )
@@ -73,21 +71,24 @@ func addTo(m map[string]map[string]int, name string, v Value) {
 	m[name][v.Placeholder] += v.N
 }
 
-// day is the sum of path, read again only when it has changed size.
-func day(path string) *dayAgg {
-	fi, err := os.Stat(path)
-	if err != nil {
+// day is the sum of one day's files, read again only when one changes.
+func day(fs []dayFile) *dayAgg {
+	if len(fs) == 0 {
 		return newDay()
 	}
 	if store.days == nil {
 		store.days = map[string]*dayAgg{}
 	}
-	if a := store.days[path]; a != nil && a.size == fi.Size() {
+	key := dayKey(fs)
+	if a := store.days[key]; a != nil {
 		return a
 	}
 	a := newDay()
-	a.size = read(path, a.add)
-	store.days[path] = a
+	for _, d := range fs {
+		a.size += d.size
+	}
+	readDay(fs, a.add)
+	store.days[key] = a
 	return a
 }
 
@@ -152,8 +153,13 @@ func Sum(days int) Summary {
 	now := clock().Local()
 	dir := Dir()
 	out := Summary{By: map[string]int{}}
-	if fs := files(dir); len(fs) > 0 {
+	fs := files(dir)
+	if len(fs) > 0 {
 		out.Since = fs[0].day
+	}
+	byDay := map[string][]dayFile{}
+	for _, f := range fs {
+		byDay[f.day] = append(byDay[f.day], f)
 	}
 	var dayNames []string
 	vals := map[string]*Seen{}
@@ -168,7 +174,7 @@ func Sum(days int) Summary {
 		if inTest() {
 			a = memDay(d)
 		} else {
-			a = day(filepath.Join(dir, d+".jsonl"))
+			a = day(byDay[d])
 		}
 		out.Days = append(out.Days, Day{Day: d, Requests: a.requests, N: a.n, Distinct: len(a.vals)})
 		out.Requests += a.requests

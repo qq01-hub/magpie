@@ -40,8 +40,15 @@ func loadFirst() {
 	store.mu.Unlock()
 	disk := map[string]int64{}
 	if !inTest() {
-		for _, d := range files(dir) {
-			read(d.path, func(r Record) { noteFirst(disk, r) })
+		all := files(dir)
+		for i := 0; i < len(all); {
+			day := all[i].day
+			j := i + 1
+			for j < len(all) && all[j].day == day {
+				j++
+			}
+			readDay(all[i:j], func(r Record) { noteFirst(disk, r) })
+			i = j
 		}
 	}
 	store.mu.Lock()

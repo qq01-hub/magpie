@@ -17,18 +17,22 @@ import (
 	"bufio"
 	"bytes"
 	"cmp"
+	"compress/gzip"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/klauspost/compress/zstd"
 	"github.com/yetone/magpie/internal/appdir"
+	"github.com/yetone/magpie/internal/steady"
 )
 
 const (
@@ -227,15 +231,8 @@ func settle(r Record, provider, model string) {
 	if err != nil {
 		return
 	}
-	before, _ := f.Seek(0, 2)
 	_, err = f.Write(append(b, '\n'))
 	f.Close()
-	// a day already read takes the record as it is written, rather than
-	// being read again
-	if a := store.days[path]; err == nil && a != nil && a.size == before {
-		a.add(disk)
-		a.size += int64(len(b) + 1)
-	}
 	if now := clock(); now.Sub(store.pruned) > time.Hour {
 		store.pruned = now
 		prune(dir, now)
@@ -259,8 +256,8 @@ func Clear() error {
 			errs = append(errs, err)
 			continue
 		}
-		delete(store.days, d.path)
 	}
+	store.days = nil
 	store.snips, store.sent, store.sentBytes = nil, nil, 0
 	errs = append(errs, clearChecked()...)
 	return errors.Join(errs...)
@@ -292,7 +289,10 @@ func merged(vs []Value) []Value {
 	return out
 }
 
-type dayFile struct{ day, path string }
+type dayFile struct {
+	day, path string
+	size, mod int64
+}
 
 // files are the days kept, oldest first.
 func files(dir string) []dayFile {
@@ -300,63 +300,265 @@ func files(dir string) []dayFile {
 	var out []dayFile
 	for _, e := range es {
 		n := e.Name()
-		if day, ok := strings.CutSuffix(n, ".jsonl"); ok {
-			if _, err := time.Parse(dayForm, day); err == nil {
-				out = append(out, dayFile{day, filepath.Join(dir, n)})
-			}
+		day, ok := strings.CutSuffix(n, ".jsonl")
+		if !ok {
+			day, ok = strings.CutSuffix(n, ".jsonl.gz")
 		}
+		if !ok {
+			continue
+		}
+		if _, err := time.Parse(dayForm, day); err != nil {
+			continue
+		}
+		fi, err := e.Info()
+		if err != nil {
+			continue
+		}
+		out = append(out, dayFile{day: day, path: filepath.Join(dir, n), size: fi.Size(), mod: fi.ModTime().UnixNano()})
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].day < out[j].day })
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].day != out[j].day {
+			return out[i].day < out[j].day
+		}
+		gi := strings.HasSuffix(out[i].path, ".jsonl.gz")
+		gj := strings.HasSuffix(out[j].path, ".jsonl.gz")
+		if gi != gj {
+			return gi
+		}
+		return out[i].path < out[j].path
+	})
 	return out
 }
 
-// prune drops the days older than keepDays, then the oldest until what is
-// left fits keepBytes.
+// prune archives completed days, drops the days older than keepDays, then
+// drops the oldest completed days until the archives and late plain files
+// fit keepBytes. Today's plain file stays for appends.
 func prune(dir string, now time.Time) {
-	oldest := now.Local().AddDate(0, 0, -keepDays).Format(dayForm)
+	removeArchiveTemps(dir, now)
+	today := now.Local().Format(dayForm)
+	oldest := now.Local().AddDate(0, 0, -keepDays+1).Format(dayForm)
+	for _, d := range files(dir) {
+		if d.day >= oldest && d.day < today && strings.HasSuffix(d.path, ".jsonl") {
+			archiveDay(d.path)
+		}
+	}
+
 	fs := files(dir)
 	var total int64
-	sizes := make([]int64, len(fs))
-	for i, d := range fs {
-		if fi, err := os.Stat(d.path); err == nil {
-			sizes[i] = fi.Size()
-			total += sizes[i]
+	for _, d := range fs {
+		total += d.size
+	}
+	byDay := map[string][]dayFile{}
+	for _, d := range fs {
+		byDay[d.day] = append(byDay[d.day], d)
+	}
+	days := make([]string, 0, len(byDay))
+	for day := range byDay {
+		days = append(days, day)
+	}
+	sort.Strings(days)
+	for _, day := range days {
+		if day >= oldest && (total <= keepBytes || day == today) {
+			continue
+		}
+		for _, d := range byDay[day] {
+			if os.Remove(d.path) == nil {
+				total -= d.size
+			}
 		}
 	}
-	for i, d := range fs {
-		if d.day >= oldest && total <= keepBytes {
-			break
+	store.days = nil
+}
+
+// removeArchiveTemps removes a temp left by a magpie stopped before its
+// archive was renamed, once it is old enough not to be another magpie's.
+func removeArchiveTemps(dir string, now time.Time) {
+	es, _ := os.ReadDir(dir)
+	for _, e := range es {
+		if !strings.Contains(e.Name(), ".jsonl.gz.tmp") {
+			continue
 		}
-		if os.Remove(d.path) == nil {
-			total -= sizes[i]
-			delete(store.days, d.path)
+		if fi, err := e.Info(); err == nil && now.Sub(fi.ModTime()) > time.Hour {
+			os.Remove(filepath.Join(dir, e.Name()))
 		}
 	}
+}
+
+type fileState struct {
+	size int64
+	mod  time.Time
+}
+
+func state(fi os.FileInfo) fileState {
+	return fileState{size: fi.Size(), mod: fi.ModTime()}
+}
+
+func stateSame(path string, was *fileState) bool {
+	fi, err := os.Stat(path)
+	if was == nil {
+		return errors.Is(err, os.ErrNotExist)
+	}
+	return err == nil && state(fi) == *was
+}
+
+// archiveDay merges a completed day with an archive a late write left
+// beside it, and replaces the archive whole. The plain file goes only when
+// neither it nor the archive changed while the new one was written.
+func archiveDay(path string) bool {
+	fi, err := os.Stat(path)
+	if err != nil || fi.IsDir() {
+		return false
+	}
+	source := state(fi)
+	gzPath := path + ".gz"
+	var archive *fileState
+	if fi, err := os.Stat(gzPath); err == nil {
+		s := state(fi)
+		archive = &s
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return false
+	}
+
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".gz.tmp-*")
+	if err != nil {
+		return false
+	}
+	ok := false
+	defer func() {
+		tmp.Close()
+		if !ok {
+			os.Remove(tmp.Name())
+		}
+	}()
+
+	z := gzip.NewWriter(tmp)
+	seen := map[int64]bool{}
+	var writeErr error
+	for _, from := range []string{gzPath, path} {
+		if from == gzPath && archive == nil {
+			continue
+		}
+		err := readLines(from, func(line []byte) bool {
+			var r struct {
+				Key int64 `json:"key"`
+			}
+			if json.Unmarshal(line, &r) != nil {
+				return true
+			}
+			if r.Key != 0 {
+				if seen[r.Key] {
+					return true
+				}
+				seen[r.Key] = true
+			}
+			if _, writeErr = z.Write(line); writeErr != nil {
+				return false
+			}
+			_, writeErr = z.Write([]byte{'\n'})
+			return writeErr == nil
+		})
+		if err != nil || writeErr != nil {
+			return false
+		}
+	}
+	if z.Close() != nil || tmp.Sync() != nil || tmp.Close() != nil {
+		return false
+	}
+	if !stateSame(path, &source) || !stateSame(gzPath, archive) {
+		return false
+	}
+	if steady.Rename(tmp.Name(), gzPath) != nil {
+		return false
+	}
+	ok = true
+	os.Remove(path)
+	return true
+}
+
+// readLines calls each with each non-blank line of a plain or gzipped day.
+func readLines(path string, each func([]byte) bool) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	var r io.Reader = f
+	if strings.HasSuffix(path, ".gz") {
+		z, err := gzip.NewReader(f)
+		if err != nil {
+			return err
+		}
+		defer z.Close()
+		r = z
+	}
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 64<<10), 16<<20)
+	for sc.Scan() {
+		line := bytes.TrimSpace(sc.Bytes())
+		if len(line) == 0 {
+			continue
+		}
+		if !each(line) {
+			return nil
+		}
+	}
+	return sc.Err()
 }
 
 // read calls each with the records of path, in the order written; a line
 // that doesn't parse, one half-written by another magpie, is skipped.
 func read(path string, each func(Record)) int64 {
-	f, err := os.Open(path)
+	fi, err := os.Stat(path)
 	if err != nil {
 		return 0
 	}
-	defer f.Close()
-	var size int64
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 64<<10), 16<<20)
-	for sc.Scan() {
-		line := sc.Bytes()
-		size += int64(len(line) + 1)
-		if len(bytes.TrimSpace(line)) == 0 {
-			continue
-		}
+	readLines(path, func(line []byte) bool {
 		var r Record
 		if json.Unmarshal(line, &r) == nil {
 			each(r)
 		}
+		return true
+	})
+	return fi.Size()
+}
+
+// readDay calls each with one day's records from its archive and a late
+// plain file, a record written to both once.
+func readDay(fs []dayFile, each func(Record)) {
+	fs = slices.Clone(fs)
+	sort.Slice(fs, func(i, j int) bool {
+		gi := strings.HasSuffix(fs[i].path, ".jsonl.gz")
+		gj := strings.HasSuffix(fs[j].path, ".jsonl.gz")
+		if gi != gj {
+			return gi
+		}
+		return fs[i].path < fs[j].path
+	})
+	seen := map[int64]bool{}
+	for _, d := range fs {
+		read(d.path, func(r Record) {
+			if r.Key != 0 {
+				if seen[r.Key] {
+					return
+				}
+				seen[r.Key] = true
+			}
+			each(r)
+		})
 	}
-	return size
+}
+
+func dayKey(fs []dayFile) string {
+	var key strings.Builder
+	for _, d := range fs {
+		key.WriteString(d.path)
+		key.WriteByte(':')
+		key.WriteString(strconv.FormatInt(d.size, 10))
+		key.WriteByte(':')
+		key.WriteString(strconv.FormatInt(d.mod, 10))
+		key.WriteByte('|')
+	}
+	return key.String()
 }
 
 // at is where memory has the record of key, -1 where it hasn't.
@@ -471,12 +673,19 @@ func List(before int64, limit int, f Filter) ([]Record, bool) {
 	}
 	var out []Record
 	fs := files(Dir())
-	for i := len(fs) - 1; i >= 0; i-- {
-		if before > 0 && time.Unix(0, before).Local().Format(dayForm) < fs[i].day {
+	for i := len(fs) - 1; i >= 0; {
+		dayName := fs[i].day
+		j := i
+		for j >= 0 && fs[j].day == dayName {
+			j--
+		}
+		group := fs[j+1 : i+1]
+		i = j
+		if before > 0 && time.Unix(0, before).Local().Format(dayForm) < dayName {
 			continue
 		}
 		var day []Record
-		read(fs[i].path, func(r Record) {
+		readDay(group, func(r Record) {
 			if (before == 0 || r.Key < before) && f.takes(r) {
 				day = append(day, r)
 			}
@@ -517,7 +726,13 @@ func Get(key int64) (Record, bool) {
 	day := time.Unix(0, key).Local().Format(dayForm)
 	var got Record
 	ok := false
-	read(filepath.Join(Dir(), day+".jsonl"), func(r Record) {
+	var onDay []dayFile
+	for _, f := range files(Dir()) {
+		if f.day == day {
+			onDay = append(onDay, f)
+		}
+	}
+	readDay(onDay, func(r Record) {
 		if r.Key == key {
 			got, ok = r, true
 		}

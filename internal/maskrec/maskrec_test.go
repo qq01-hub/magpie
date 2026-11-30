@@ -1,6 +1,8 @@
 package maskrec
 
 import (
+	"compress/gzip"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -8,6 +10,46 @@ import (
 	"testing"
 	"time"
 )
+
+func writeRecords(t *testing.T, path string, records ...Record) {
+	t.Helper()
+	var b strings.Builder
+	for _, r := range records {
+		line, err := json.Marshal(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.Write(line)
+		b.WriteByte('\n')
+	}
+	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func writeGzipRecords(t *testing.T, path string, records ...Record) {
+	t.Helper()
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	z := gzip.NewWriter(f)
+	for _, r := range records {
+		line, err := json.Marshal(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := z.Write(append(line, '\n')); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func sandbox(t *testing.T, now time.Time) string {
 	t.Helper()
@@ -147,6 +189,109 @@ func TestPrune(t *testing.T) {
 	Add(Record{Time: now, N: 1, Values: []Value{{Placeholder: "{{X_aaaaaaaa}}", Kind: "X", By: "rule"}}})
 	if _, err := os.Stat(old); !os.IsNotExist(err) {
 		t.Fatalf("old day kept: %v", err)
+	}
+}
+
+// A completed day is gzipped, while today's file stays plain for appends.
+// A late record for the completed day joins the archive on the next prune.
+func TestPruneArchivesCompletedDays(t *testing.T) {
+	now := time.Date(2026, 10, 20, 15, 0, 0, 0, time.Local)
+	dir := sandbox(t, now)
+	yesterday := now.AddDate(0, 0, -1)
+	old := Add(Record{Time: yesterday, What: "chat", N: 1, Values: []Value{{Placeholder: "{{X_aaaaaaaa}}", Kind: "X", By: "rule"}}})
+	today := Add(Record{Time: now, What: "chat", N: 1, Values: []Value{{Placeholder: "{{Y_bbbbbbbb}}", Kind: "Y", By: "rule"}}})
+
+	prune(dir, now)
+
+	plain := filepath.Join(dir, yesterday.Format(dayForm)+".jsonl")
+	if _, err := os.Stat(plain); !os.IsNotExist(err) {
+		t.Fatalf("completed day's plain file kept: %v", err)
+	}
+	archive := plain + ".gz"
+	if _, err := os.Stat(archive); err != nil {
+		t.Fatalf("completed day not gzipped: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, now.Format(dayForm)+".jsonl")); err != nil {
+		t.Fatalf("today's plain file went: %v", err)
+	}
+
+	late := Record{Time: yesterday, What: "chat", N: 1, Values: []Value{{Placeholder: "{{Z_cccccccc}}", Kind: "Z", By: "rule"}}}
+	late.Key = old.Key + 1
+	writeRecords(t, plain, late)
+	prune(dir, now)
+	if _, err := os.Stat(plain); !os.IsNotExist(err) {
+		t.Fatalf("late plain file kept after merging: %v", err)
+	}
+	store.mu.Lock()
+	store.snips = nil
+	store.days = nil
+	store.mu.Unlock()
+	for _, key := range []int64{old.Key, late.Key, today.Key} {
+		if _, ok := Get(key); !ok {
+			t.Fatalf("record %d is gone after archiving", key)
+		}
+	}
+}
+
+// Archived and late plain files for one day are read as one, without
+// counting a record twice when a late write beside the archive has it.
+func TestArchiveAndLatePlainDedupe(t *testing.T) {
+	now := time.Date(2026, 10, 20, 15, 0, 0, 0, time.Local)
+	dir := sandbox(t, now)
+	day := now.AddDate(0, 0, -1).Format(dayForm)
+	a := Record{Key: 11, Time: now.AddDate(0, 0, -1), Agent: "a", N: 1, Values: []Value{{Placeholder: "{{A_aaaaaaaa}}", Kind: "A", By: "rule"}}}
+	b := Record{Key: 12, Time: now.AddDate(0, 0, -1), Agent: "b", N: 1, Values: []Value{{Placeholder: "{{B_bbbbbbbb}}", Kind: "B", By: "rule"}}}
+	c := Record{Key: 13, Time: now.AddDate(0, 0, -1), Agent: "c", N: 1, Values: []Value{{Placeholder: "{{C_cccccccc}}", Kind: "C", By: "rule"}}}
+	writeGzipRecords(t, filepath.Join(dir, day+".jsonl.gz"), a, b)
+	writeRecords(t, filepath.Join(dir, day+".jsonl"), b, c)
+	store.mu.Lock()
+	store.snips = nil
+	store.days = nil
+	store.mu.Unlock()
+
+	rs, more := List(0, 10, Filter{})
+	if more || len(rs) != 3 || rs[0].Key != c.Key || rs[2].Key != a.Key {
+		t.Fatalf("listed %+v, more %v", rs, more)
+	}
+	if sum := Sum(2); sum.Requests != 3 || sum.N != 3 {
+		t.Fatalf("summed across formats: %+v", sum)
+	}
+	if got, ok := Get(a.Key); !ok || got.Agent != "a" {
+		t.Fatalf("archived record: %+v %v", got, ok)
+	}
+}
+
+// Both archived and plain completed days count against the byte budget.
+func TestPruneCountsArchivesAgainstBytes(t *testing.T) {
+	now := time.Date(2026, 10, 20, 15, 0, 0, 0, time.Local)
+	dir := sandbox(t, now)
+	old := filepath.Join(dir, now.AddDate(0, 0, -2).Format(dayForm)+".jsonl.gz")
+	f, err := os.Create(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Truncate(keepBytes); err != nil {
+		f.Close()
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	writeGzipRecords(t, filepath.Join(dir, now.AddDate(0, 0, -1).Format(dayForm)+".jsonl.gz"), Record{Key: 1})
+	writeRecords(t, filepath.Join(dir, now.Format(dayForm)+".jsonl"), Record{Key: 2})
+
+	prune(dir, now)
+
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Fatalf("old archive kept over the byte budget: %v", err)
+	}
+	for _, path := range []string{
+		filepath.Join(dir, now.AddDate(0, 0, -1).Format(dayForm)+".jsonl.gz"),
+		filepath.Join(dir, now.Format(dayForm)+".jsonl"),
+	} {
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("a day within the budget went: %v", err)
+		}
 	}
 }
 
