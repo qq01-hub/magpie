@@ -99,11 +99,26 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const pill = page.locator('#view-library .lib-health[data-server="filesystem"]');
         await page.waitForFunction(() => document.querySelector('#view-library .lib-health[data-server="filesystem"]')?.classList.contains("has-list"));
         const list = page.locator('#view-library .lib-tools[data-server="filesystem"]');
+        // A moving view that also scales makes a reading before it settles
+        // differ by more than the row's real movement, as WebKit did (#8304)
+        if (engine === "webkit") {
+          await page.addStyleTag({
+            content: "@keyframes test-view-settle { from { transform: translateY(-3px) scale(.97); } } #view-library { animation: test-view-settle 1s ease-out !important; }",
+          });
+        }
         // the row's chips and switch: where each is, from the row's top, and
         // whether it is beside the name's column or on a line under it
         const marks = () => page.evaluate(async () => {
-          // after the frame's layout and resize observers, as it is painted
-          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const view = document.querySelector("#view-library");
+          // as it is painted, then once its own top has stopped moving
+          let top;
+          for (let i = 0; i < 120; i++) {
+            await new Promise((r) => requestAnimationFrame(r));
+            const now = view.getBoundingClientRect().top;
+            if (now === top) break;
+            top = now;
+            if (i === 119) throw new Error(`the Library view is still moving near ${now}`);
+          }
           const row = document.querySelector('#view-library .lib-row[data-server="filesystem"]'), who = row.querySelector(":scope > .who");
           const r = row.getBoundingClientRect(), w = who.getBoundingClientRect(), box = who.querySelector(".lib-tools");
           return { under: box.hidden ? null : box.getBoundingClientRect().bottom - r.top, at: [...row.children].filter((c) => c !== who).map((c) => {
