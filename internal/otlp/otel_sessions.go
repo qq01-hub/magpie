@@ -110,13 +110,54 @@ func (e *otelExporter) offerSession(s sessions.TraceSpan, config settings.OTel) 
 	}
 }
 
+func (e *otelExporter) newSessionReader(started time.Time) *sessions.TraceReader {
+	reader := sessions.NewTraceReader(started)
+	reader.SetSessionIndex(&e.identities)
+	return reader
+}
+
+func (e *otelExporter) pollSessions(ctx context.Context, reader *sessions.TraceReader, config settings.OTel) {
+	spans := reader.Poll(config.Bodies)
+	available := &sessionAvailability{config: config, agents: map[string]time.Time{}, seen: map[observedSession]time.Time{}}
+	if previous := e.sessions.Load(); previous != nil {
+		for agent, at := range previous.agents {
+			if time.Since(at) < 5*time.Minute {
+				available.agents[agent] = at
+			}
+		}
+		for key, at := range previous.seen {
+			if time.Since(at) < 5*time.Minute {
+				available.seen[key] = at
+			}
+		}
+	}
+	for _, identity := range reader.VisibleSessions() {
+		available.seen[observedSession{identity.Agent, identity.ID}] = time.Now()
+	}
+	for _, s := range spans {
+		if s.End.After(available.agents[s.Agent]) {
+			available.agents[s.Agent] = s.End
+		}
+		key := observedSession{s.Agent, s.Session}
+		if s.Session != "" && s.End.After(available.seen[key]) {
+			available.seen[key] = s.End
+		}
+	}
+	e.sessions.Store(available)
+	for _, s := range spans {
+		if ctx.Err() != nil {
+			return
+		}
+		e.offerSession(s, config)
+	}
+}
+
 func (e *otelExporter) watchSessions(ctx context.Context, started time.Time, every time.Duration) {
 	var reader *sessions.TraceReader
 	var prior settings.OTel
 	written := filememo.Written() // before each look, so a save during it isn't missed
 	if config, err := settings.OTelExport(); err == nil && config.Enabled && config.Sessions {
-		reader = sessions.NewTraceReader(started)
-		reader.SetSessionIndex(&e.identities)
+		reader = e.newSessionReader(started)
 		prior = config
 	}
 	// while sessions aren't exported, a save here turns them on at once
@@ -124,11 +165,13 @@ func (e *otelExporter) watchSessions(ctx context.Context, started time.Time, eve
 	// woke an idle magpie that exports nothing)
 	wait := every
 	for {
+		var polled chan struct{}
 		select {
 		case <-ctx.Done():
 			return
 		case <-beat.Next(wait):
 		case <-written:
+		case polled = <-e.sessionWake:
 		}
 		written = filememo.Written()
 		config, err := settings.OTelExport()
@@ -136,47 +179,20 @@ func (e *otelExporter) watchSessions(ctx context.Context, started time.Time, eve
 			reader = nil
 			e.sessions.Store(nil)
 			wait = filememo.OthersEvery()
+			if polled != nil {
+				close(polled)
+			}
 			continue
 		}
 		wait = every
 		if reader == nil || !reflect.DeepEqual(config, prior) {
-			reader = sessions.NewTraceReader(time.Now())
-			reader.SetSessionIndex(&e.identities)
+			reader = e.newSessionReader(time.Now())
 			prior = config
 			e.sessions.Store(nil)
 		}
-		spans := reader.Poll(config.Bodies)
-		available := &sessionAvailability{config: config, agents: map[string]time.Time{}, seen: map[observedSession]time.Time{}}
-		if previous := e.sessions.Load(); previous != nil {
-			for agent, at := range previous.agents {
-				if time.Since(at) < 5*time.Minute {
-					available.agents[agent] = at
-				}
-			}
-			for key, at := range previous.seen {
-				if time.Since(at) < 5*time.Minute {
-					available.seen[key] = at
-				}
-			}
-		}
-		for _, identity := range reader.VisibleSessions() {
-			available.seen[observedSession{identity.Agent, identity.ID}] = time.Now()
-		}
-		for _, s := range spans {
-			if s.End.After(available.agents[s.Agent]) {
-				available.agents[s.Agent] = s.End
-			}
-			key := observedSession{s.Agent, s.Session}
-			if s.Session != "" && s.End.After(available.seen[key]) {
-				available.seen[key] = s.End
-			}
-		}
-		e.sessions.Store(available)
-		for _, s := range spans {
-			if ctx.Err() != nil {
-				return
-			}
-			e.offerSession(s, config)
+		e.pollSessions(ctx, reader, config)
+		if polled != nil {
+			close(polled)
 		}
 	}
 }

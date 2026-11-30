@@ -116,12 +116,19 @@ func TestOTelSessionWatcherExportsNewInteractionWithoutGatewayDuplicates(t *test
 		received <- b
 		io.WriteString(w, `{}`)
 	}))
-	defer collector.Close()
+	t.Cleanup(collector.Close)
 	otelConfig(t, settings.OTel{Endpoint: collector.URL})
 	t.Setenv("MAGPIE_OTEL_SESSIONS", "true")
 	t.Setenv("MAGPIE_OTEL_BODIES", "false")
+	sessionsEvery := OTelSessionsEvery
+	OTelSessionsEvery = time.Hour
+	t.Cleanup(func() { OTelSessionsEvery = sessionsEvery })
 	stop := StartOTel()
 	t.Cleanup(stop)
+	e := otel.Load()
+	if e == nil {
+		t.Fatal("exporter did not start")
+	}
 	now := time.Now()
 	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0600)
 	if err != nil {
@@ -142,53 +149,72 @@ func TestOTelSessionWatcherExportsNewInteractionWithoutGatewayDuplicates(t *test
 	if err := os.Chtimes(path, coarse, coarse); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(6 * time.Second)
-	for !OTelSessionAgent("pi") && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
+	// The watcher is clock-driven in production. Request one pass and wait for
+	// its completion so the fixture cannot race a sampling point or first tick.
+	polled := make(chan struct{})
+	e.sessionWake <- polled
+	deadline, ok := t.Deadline()
+	if !ok {
+		t.Fatal("test has no deadline")
+	}
+	timer := time.NewTimer(time.Until(deadline))
+	defer timer.Stop()
+	select {
+	case <-polled:
+	case <-timer.C:
+		t.Fatal("session watcher did not poll before the test deadline")
 	}
 	if !OTelSessionAgent("pi") {
 		t.Fatal("reader did not become available")
 	}
 	usage.Append(Record{Time: time.Now(), Agent: "pi", Local: true, Model: "gateway-duplicate", Input: 999, Status: 200})
-	select {
-	case b := <-received:
-		text := string(b)
-		if strings.Contains(text, "PRIVATE-") || strings.Contains(text, "gateway-duplicate") || strings.Contains(text, `"intValue":"999"`) {
-			t.Fatalf("history, bodies or duplicate exported: %s", text)
-		}
-		if !strings.Contains(text, `"stringValue":"pi interaction"`) || !strings.Contains(text, `"key":"parentSpanId"`) && !strings.Contains(text, `"parentSpanId"`) {
-			t.Fatalf("no hierarchy: %s", text)
-		}
-		if strings.Count(text, `"key":"gen_ai.usage.input_tokens"`) != 1 {
-			t.Fatalf("duplicate model usage: %s", text)
-		}
-		var wire struct {
-			ResourceSpans []struct {
-				ScopeSpans []struct {
-					Spans []struct {
-						SpanID string `json:"spanId"`
-					}
-				}
-			}
-		}
-		if err := json.Unmarshal(b, &wire); err != nil {
-			t.Fatal(err)
-		}
-		ids := map[string]bool{}
-		for _, resource := range wire.ResourceSpans {
-			for _, scope := range resource.ScopeSpans {
-				for _, span := range scope.Spans {
-					if ids[span.SpanID] {
-						t.Fatalf("duplicate span %s: %s", span.SpanID, text)
-					}
-					ids[span.SpanID] = true
-				}
-			}
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("session watcher did not export")
-	}
 	stop()
+	var bodies [][]byte
+	for {
+		select {
+		case b := <-received:
+			bodies = append(bodies, b)
+			continue
+		default:
+		}
+		break
+	}
+	if len(bodies) != 1 {
+		t.Fatalf("collector received %d exports", len(bodies))
+	}
+	text := string(bodies[0])
+	if strings.Contains(text, "PRIVATE-") || strings.Contains(text, "gateway-duplicate") || strings.Contains(text, `"intValue":"999"`) {
+		t.Fatalf("history, bodies or duplicate exported: %s", text)
+	}
+	if !strings.Contains(text, `"stringValue":"pi interaction"`) || !strings.Contains(text, `"key":"parentSpanId"`) && !strings.Contains(text, `"parentSpanId"`) {
+		t.Fatalf("no hierarchy: %s", text)
+	}
+	if strings.Count(text, `"key":"gen_ai.usage.input_tokens"`) != 1 {
+		t.Fatalf("duplicate model usage: %s", text)
+	}
+	var wire struct {
+		ResourceSpans []struct {
+			ScopeSpans []struct {
+				Spans []struct {
+					SpanID string `json:"spanId"`
+				}
+			}
+		}
+	}
+	if err := json.Unmarshal([]byte(text), &wire); err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]bool{}
+	for _, resource := range wire.ResourceSpans {
+		for _, scope := range resource.ScopeSpans {
+			for _, span := range scope.Spans {
+				if ids[span.SpanID] {
+					t.Fatalf("duplicate span %s: %s", span.SpanID, text)
+				}
+				ids[span.SpanID] = true
+			}
+		}
+	}
 }
 
 func TestSessionTracingRetainsRemoteGatewayTraces(t *testing.T) {
