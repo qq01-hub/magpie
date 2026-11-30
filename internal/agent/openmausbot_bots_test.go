@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -143,7 +144,8 @@ func TestOpenMausBotBotsMoveToTheAPIEngine(t *testing.T) {
 	if want := strings.Replace(c.routines, `"model":"`+gemini+`","effort":"low"`, `"model":"antigravity/gemini-3.8-flash","variant":"low"`, 1); routines != want {
 		t.Errorf("routines:\n got %s\nwant %s", routines, want)
 	}
-	if st, err := os.Stat(filepath.Join(dir, "bots.json")); err != nil || st.Mode().Perm() != 0o600 {
+	// NTFS has no Unix permission bits and reports writable files as 0666
+	if st, err := os.Stat(filepath.Join(dir, "bots.json")); err != nil || runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
 		t.Errorf("bots.json's mode not kept: %v %v", st.Mode(), err)
 	}
 	if ombBotsPending(path, dir) {
