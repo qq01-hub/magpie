@@ -37,6 +37,9 @@ type lastWindow struct {
 	Span  time.Duration `json:"span,omitempty"`
 	Model string        `json:"model,omitempty"`
 	Aside bool          `json:"aside,omitempty"`
+	// Outlasts is a pointer so a new peer can tell zero from a peer that
+	// predates the field.
+	Outlasts *float64 `json:"outlasts,omitempty"`
 	// the models a plugin's window counts, or those it doesn't: agy-cli's
 	// pools ("Claude & GPT"), so one is kept and read back as it was told
 	Models    []string `json:"models,omitempty"`
@@ -92,7 +95,7 @@ func keepLast(q SubscriptionQuota, user string) SubscriptionQuota {
 			if w.matches != nil && w.models == nil && w.notModels == nil {
 				return q // a pool that can't be written down isn't kept
 			}
-			e.Spans = append(e.Spans, lastWindow{w.Span, w.Model, w.Aside, w.models, w.notModels})
+			e.Spans = append(e.Spans, lastWindow{Span: w.Span, Model: w.Model, Aside: w.Aside, Models: w.models, NotModels: w.notModels})
 		}
 		e.Q.Error = ""
 		e.Q.AsOf = nil

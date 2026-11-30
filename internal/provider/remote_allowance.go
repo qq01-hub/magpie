@@ -21,18 +21,23 @@ import (
 // cards with Routing beside the windows (ToldRouting), and the cards
 // read are given them back (withRouting). A card from a magpie too old
 // to tell them isn't weighed: a "7 days · Opus" window would count
-// against Sonnet, a five hours as a week.
+// against Sonnet, a five hours as a week. A card with Routing but no
+// Outlasts also isn't weighed: an old peer can't distinguish zero from
+// not told, so its pace would charge every credit at the reset (#8352).
 
 // ToldRouting is cs, each card with its windows' Routing, for another
 // magpie: the gateway's answer of RemoteCardsPath.
 func ToldRouting(cs []SubscriptionQuota) []SubscriptionQuota {
 	out := make([]SubscriptionQuota, len(cs))
 	for i, q := range cs {
-		if len(q.Windows) > 0 {
+		if len(q.Windows) > 0 && (q.From == "" || q.routable) {
 			q.Routing = make([]lastWindow, len(q.Windows))
 			for j, w := range q.Windows {
-				q.Routing[j] = lastWindow{Span: w.Span, Model: w.Model, Aside: w.Aside}
+				outlasts := w.Outlasts
+				q.Routing[j] = lastWindow{Span: w.Span, Model: w.Model, Aside: w.Aside, Outlasts: &outlasts}
 			}
+		} else {
+			q.Routing = nil
 		}
 		out[i] = q
 	}
@@ -45,11 +50,16 @@ func ToldRouting(cs []SubscriptionQuota) []SubscriptionQuota {
 func withRouting(cs []SubscriptionQuota) []SubscriptionQuota {
 	out := make([]SubscriptionQuota, len(cs))
 	for i, q := range cs {
-		if len(q.Routing) == len(q.Windows) && len(q.Windows) > 0 {
+		told := len(q.Routing) == len(q.Windows) && len(q.Windows) > 0
+		for _, r := range q.Routing {
+			told = told && r.Outlasts != nil
+		}
+		if told {
 			ws := make([]QuotaWindow, len(q.Windows))
 			for j, w := range q.Windows {
 				r := q.Routing[j]
 				w.Span, w.Model, w.Aside = r.Span, r.Model, r.Aside
+				w.Outlasts = *r.Outlasts
 				if w.Span == 0 {
 					w.Span = windowSpan(w)
 				}
