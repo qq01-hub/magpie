@@ -1255,6 +1255,46 @@ func TestShimGoesThroughOnboarding(t *testing.T) {
 	}
 }
 
+// shimCaseNotUp says whether a run ended before the case could be exercised.
+// A no-prompt verdict stays not up even when its late screen dump matches.
+func shimCaseNotUp(stderr, screen string) bool {
+	return strings.Contains(stderr, "claude-tui: Claude Code showed no prompt in the ") ||
+		screen != "" && !strings.Contains(stderr, screen)
+}
+
+func TestShimCaseNotUp(t *testing.T) {
+	const noPrompt = "claude-tui: Claude Code showed no prompt in the 3s its caller waits for it"
+	for _, c := range []struct {
+		name, stderr, screen string
+		want                 bool
+	}{
+		{
+			name:   "target screen drawn after no prompt",
+			stderr: noPrompt + "\nclaude-tui: screen| Yes, I trust this folder",
+			screen: "trust this folder",
+			want:   true,
+		},
+		{
+			name:   "case screen drawn after deadline verdict",
+			stderr: "claude-tui: Claude Code asked whether to trust it\nclaude-tui: screen| Yes, I trust this folder",
+			screen: "trust this folder",
+			want:   false,
+		},
+		{
+			name:   "case screen not drawn",
+			stderr: "claude-tui: Claude Code asked whether to trust it",
+			screen: "trust this folder",
+			want:   true,
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := shimCaseNotUp(c.stderr, c.screen); got != c.want {
+				t.Fatalf("not up = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
 // A one-off run's caller (a /usage read, a test's "hi") tells the helper
 // when it stops waiting (DeadlineEnv), and the helper ends then on its
 // own, saying what Claude Code hadn't done and what it last drew. Killed
@@ -1304,8 +1344,7 @@ func TestShimEndsAtItsCallersDeadline(t *testing.T) {
 				if err == nil || strings.Contains(out, `"type":"result"`) {
 					t.Fatalf("ended %v, wrote %q", err, out)
 				}
-				notUp := c.screen == "" && strings.Contains(stderr, "claude-tui: Claude Code showed no prompt in the ") ||
-					c.screen != "" && !strings.Contains(stderr, c.screen)
+				notUp := shimCaseNotUp(stderr, c.screen)
 				if notUp && wait < 12*time.Second {
 					t.Logf("not up in %s, again with %s: %q", wait, 2*wait, stderr)
 					continue
