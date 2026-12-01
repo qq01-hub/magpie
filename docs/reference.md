@@ -1655,8 +1655,10 @@ entry is an ordinary keyed one, and its `ctx` has no `getAuth`.
 A plugin can also be gateway middleware: `onRequest(body, ctx)` sees each
 request an agent sends before it is routed, `onProvider(body, ctx)` the
 body each provider it is tried on is sent (`ctx.provider` has its `id`,
-`name`, `account` and `model`; each try starts from what `onRequest`
-left), `onAccount(account, ctx)` each subscription account a try is
+`name`, `account`, `model` and optional `origin`; `origin` is the selected
+upstream's `scheme://host[:port]` with URL credentials, path, query and
+fragment omitted, and is absent when the transport has no host-visible
+endpoint; each try starts from what `onRequest` left), `onAccount(account, ctx)` each subscription account a try is
 about to go to (`account.ref` is an anonymous id, stable per install and
 per middleware; `{skip: true}` passes the account over for that request),
 `onEvent(event, ctx)` each

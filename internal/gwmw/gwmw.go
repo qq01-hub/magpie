@@ -81,11 +81,14 @@ type To struct {
 	Name    string `json:"name"`
 	Account string `json:"account,omitempty"` // the subscription's kind (claude, antigravity, …); empty for a key
 	Model   string `json:"model"`             // the model asked of it, by its id there
+	// Origin is the selected upstream's scheme and host, without userinfo,
+	// path, query or fragment. It is empty when the transport has no
+	// host-visible endpoint, as for provider plugins.
+	Origin string `json:"origin,omitempty"`
 }
 
-// Tried is a Run that also changes the body each provider the request is
-// tried on is sent: Tried is that try's body, in the agent's API, and
-// changes no other try's.
+// Tried is a Run that also changes each body sent upstream: Tried is one
+// actual send's body, in the agent's API, and changes no other send's.
 type Tried interface {
 	Tried(body []byte, to To) []byte
 }

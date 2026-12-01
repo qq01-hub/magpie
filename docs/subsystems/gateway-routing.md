@@ -4234,10 +4234,10 @@ The system prompt the user gave one model (`provider.ModelSystemPrompt`,
 liucl on X) is added to every request for that model, after the agent's own
 (`withModelSystem` in
 [`model_system.go`](../../internal/gateway/model_system.go)). It is added
-in the agent's protocol in `serve`'s candidate loop, after `triedOn` and
-before any translation or a plugin's fetch, so chat, Messages, Responses,
-Gemini and a plugin's model all get it once, on the candidate that serves
-it: a fallback to another model gets that model's own, or none.
+in the agent's protocol before any translation or a plugin's fetch, after
+`onProvider`, so chat, Messages, Responses, Gemini and a plugin's model all
+get it once, on the candidate that serves it: a fallback to another model
+gets that model's own, or none.
 `count_tokens` adds it too (`countOn`), so the count is of what is sent.
 
 It is only ever appended. Codex's `base_instructions`, Claude Code's

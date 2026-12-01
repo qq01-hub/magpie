@@ -4673,11 +4673,6 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 				attemptBody, _ = textOnlyBody(from, body) // omit images in prior turns and tool results
 			}
 		}
-		// a middleware's onProvider changes what this provider is sent
-		attemptBody = triedOn(r.Context(), c.p, c.model, attemptBody)
-		// the system prompt the user gave this model goes after the
-		// agent's own (model_system.go)
-		attemptBody = withModelSystem(r, c.p, c.model, from, attemptBody)
 		if !s.fits(c.p.ID, webpRefused, from) {
 			// a provider that took a webp picture for one it can't read
 			// (webp.go) has every one of its requests' webps written again
@@ -6699,6 +6694,12 @@ func (s *Server) attempt(w http.ResponseWriter, r *http.Request, from provider.P
 	// vendor counted alone, for the ledger, prices, routing and every other
 	// reader of call.Usage
 	defer func() { call.Usage = call.Usage.real() }()
+	applyMiddleware := func(proto provider.Protocol, base []byte) []byte {
+		body := s.triedOn(r.Context(), p, proto, model, base)
+		// the model's system prompt is added after onProvider, as before
+		// #8519, so middleware cannot drop or rewrite the user's addition.
+		return withModelSystem(r, p, model, from, body)
+	}
 	// Normalize for the actual destination, separately on each fallback.
 	// A call naming no function, and its answer, go to nobody
 	// (nameless_calls.go, #7565), relayed or translated.
@@ -6745,6 +6746,7 @@ func (s *Server) attempt(w http.ResponseWriter, r *http.Request, from provider.P
 			msg := nameOnce(p, err.Error())
 			return writeError(w, from, http.StatusBadGateway, msg), msg
 		}
+		body = applyMiddleware(provider.Anthropic, body)
 		return s.serveClaudeSubscription(w, r, from, p, model, body, &call.Usage)
 	}
 	// Copilot's Auto (all a Student plan may pick) is asked which model it
@@ -6895,7 +6897,10 @@ func (s *Server) attempt(w http.ResponseWriter, r *http.Request, from provider.P
 	if (keep || sealed) && relayable {
 		relay, ownAPI = true, false
 	}
+	var sentBase []byte
 	if relay {
+		sentBase = body
+		body = applyMiddleware(from, sentBase)
 		call.To = from
 		// a web search magpie ran for the model, replayed to a provider
 		// that runs none: left out, as a translation leaves it, since the
@@ -6949,6 +6954,10 @@ func (s *Server) attempt(w http.ResponseWriter, r *http.Request, from provider.P
 	if id := prevLost(r); id != "" {
 		return writePrevNotFound(w, id)
 	}
+	if sentBase == nil {
+		sentBase = body
+	}
+	body = applyMiddleware(to[0], sentBase)
 	call.To = to[0]
 	return s.translate(w, r, p, from, to[0], model, body, &call.Usage)
 }

@@ -2953,6 +2953,28 @@ func HostOf(u string) string {
 	return strings.ToLower(u)
 }
 
+// EndpointOrigin is the scheme and host of the endpoint asked for proto, without
+// userinfo, path, query or fragment. It is empty when the protocol has no
+// HTTP endpoint, as for a provider plugin whose transport stays in the
+// plugin host.
+func (p Provider) EndpointOrigin(proto Protocol) string {
+	u, err := url.Parse(strings.TrimSpace(p.Base(proto)))
+	if err != nil || u.Hostname() == "" {
+		return ""
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return ""
+	}
+	host := strings.ToLower(u.Hostname())
+	if port := u.Port(); port != "" {
+		host = net.JoinHostPort(host, port)
+	} else if strings.Contains(host, ":") {
+		host = "[" + host + "]"
+	}
+	return scheme + "://" + host
+}
+
 // Mask hides all but the ends of a secret.
 func Mask(s string) string {
 	if len(s) <= 8 {

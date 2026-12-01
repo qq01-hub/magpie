@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"bytes"
 	"context"
 	"net"
 	"net/http"
@@ -99,14 +100,22 @@ type mwRuns struct {
 
 // triedOn is body as it goes to model on p, in the agent's API: what each
 // middleware of the request that is also gwmw.Tried (the JS chain's
-// onProvider) made of it for that provider. Each try starts from the body
-// it is given, so a change for one provider never reaches another's.
-func triedOn(ctx context.Context, p provider.Provider, model string, body []byte) []byte {
+// onProvider) made of it for that provider. proto is the upstream API this
+// actual send selected, so the origin and the request can't disagree. Each
+// send starts from the body it is given, so a change for one endpoint never
+// reaches another's.
+func (s *Server) triedOn(ctx context.Context, p provider.Provider, proto provider.Protocol, model string, body []byte) []byte {
 	runs, _ := ctx.Value(triedKey{}).(mwRuns)
 	if len(runs.tried) == 0 {
 		return body
 	}
-	to := gwmw.To{ID: p.ID, Name: p.Name, Account: accountAgent(p), Model: model}
+	// only a middleware can rewrite the bytes, so a request without one
+	// reaches this point with its original backing array
+	body = bytes.Clone(body)
+	to := gwmw.To{
+		ID: p.ID, Name: p.Name, Account: accountAgent(p), Model: model,
+		Origin: p.EndpointOrigin(proto),
+	}
 	for _, t := range runs.tried {
 		body = t.Tried(body, to)
 	}
