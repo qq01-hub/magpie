@@ -51,6 +51,42 @@ func TestCodexCatalogKeepsOwnEntries(t *testing.T) {
 	}
 }
 
+// A vendor's Codex-shaped row can say its model isn't in that vendor's API.
+// Once magpie serves it through Codex, that field describes magpie's API and
+// must list the model (#8381).
+func TestCodexCatalogListsVendorEntriesInAPI(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
+	raw := json.RawMessage(`{
+		"slug":"glm-4.6",
+		"display_name":"GLM 4.6",
+		"base_instructions":"Be useful.",
+		"supported_reasoning_levels":[{"effort":"high"}],
+		"shell_type":"shell_command",
+		"visibility":"list",
+		"supported_in_api":false,
+		"priority":1,
+		"support_verbosity":false,
+		"truncation_policy":{"mode":"tokens","limit":10000},
+		"experimental_supported_tools":[],
+		"input_modalities":["text"]
+	}`)
+	var got struct {
+		Models []struct {
+			Slug        string `json:"slug"`
+			SupportedIn bool   `json:"supported_in_api"`
+		} `json:"models"`
+	}
+	if err := json.Unmarshal(Catalog([]catalog.Model{{
+		ID: "relay/glm-4.6", Name: "GLM 4.6", Codex: raw,
+	}}), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Models) != 1 || got.Models[0].Slug != "relay/glm-4.6" || !got.Models[0].SupportedIn {
+		t.Fatalf("vendor entry: %+v", got.Models)
+	}
+}
+
 // A model that takes images says so, and Codex lets images be attached.
 func TestCodexCatalogImages(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())

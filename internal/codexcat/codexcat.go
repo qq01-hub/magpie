@@ -1275,6 +1275,10 @@ func listedEntry(m catalog.Model, priority int, work settings.Settings, autoRevi
 		return nil, false
 	}
 	e := ownEntry(raw, m.ID, shownName(m), priority)
+	// The vendor's field says whether the model is in that vendor's API. In
+	// this catalog it is in magpie's API, whatever the vendor wrote (#8381):
+	// Codex otherwise hides every such model from its picker.
+	e["supported_in_api"] = true
 	desc, _ := e["description"].(string)
 	// another magpie's entry ends so already: said once
 	e["description"] = cmp.Or(strings.TrimSuffix(strings.TrimSpace(desc), " via magpie"), m.Name) + " via magpie"
