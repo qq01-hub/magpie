@@ -23,7 +23,16 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         page.setDefaultTimeout(5000);
         page.setDefaultNavigationTimeout(60000);
         const errors = [];
-        page.on("pageerror", (e) => errors.push(e.message));
+        let reloading = false;
+        const reload = async () => {
+          reloading = true;
+          try { await page.reload(); } finally { reloading = false; }
+        };
+        page.on("pageerror", (e) => {
+          // On reload WebKit reports the old page's interrupted settings reads.
+          if (engine === "webkit" && reloading && /(?:https?:\/\/|\/)magpie\.test\/api\/(?:autobackup|datafolder) due to access control checks\.$/.test(e.message)) return;
+          errors.push(e.message);
+        });
         const fields = [
           { key: "model", label: "executor", value: "", options },
           { key: "planner", label: "planner", value: "", options: [{ value: "off", label: "off" }, ...options] },
@@ -90,12 +99,12 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         for (const f of fields) {
           const selected = f.value;
           f.value = "";
-          await page.reload();
+          await reload();
           await open();
           assert.equal(await row.locator(`.field[data-key="${f.key}"] > .k`).count(), 1, "a connected default role must be labelled once");
           f.value = selected;
         }
-        await page.reload();
+        await reload();
         await open();
         for (const f of fields) {
           const field = row.locator(`.field[data-key="${f.key}"]`);
