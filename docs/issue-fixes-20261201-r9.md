@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 23/200 个 Issue
+已修复并回复 24/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -29,3 +29,4 @@
 | [#8487](https://github.com/yetone/magpie/issues/8487#issuecomment-7319559238) | 技能页在关闭自动更新或列表为空时也能找到开关 | [eacaec9fb](https://github.com/qq01-hub/magpie/commit/eacaec9fb8958adb5c8b814e3d1914298c400f3e) |
 | [#8443](https://github.com/yetone/magpie/issues/8443#issuecomment-7319619377) | Artifacts 列表保留使用教程，可复制图表示例 | [938be26e4](https://github.com/qq01-hub/magpie/commit/938be26e4b696fe7b379a5b5e159d737801a6176) |
 | [#8426](https://github.com/yetone/magpie/issues/8426#issuecomment-7319694660) | 勾选或取消仓库中的技能时保留滚动位置 | [8d448259d](https://github.com/qq01-hub/magpie/commit/8d448259de9e13d45fb13fd0dac6b2dbcd79e909) |
+| [#8464](https://github.com/yetone/magpie/issues/8464#issuecomment-7319703348) | 小米 MiMo 显示可用余额和三个区域的 Token Plan 额度 | [4c03983d8](https://github.com/qq01-hub/magpie/commit/4c03983d8e6ebc8be37fe2984ecafe947fe3d2dd) |
