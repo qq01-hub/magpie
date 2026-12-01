@@ -6299,7 +6299,11 @@ const setupPaste = (q) => {
   q.addEventListener("paste", (e) => window.pastedProvider?.(e.clipboardData?.getData("text") || "") && e.preventDefault());
   q.addEventListener("input", (e) => /^insertFrom(Paste|Drop)/.test(e.inputType) && pasteLoad().then(() => window.pastedProvider?.(q.value) && (q.value = "", q.dispatchEvent(new Event("input")))));
 };
+// The provider row's model buttons and picker are page-specific, so they
+// live in agentmodelpick.js and never enter the core script budget.
+const agentModelPick = () => (agentModelPick.p ||= import("./agentmodelpick.js"));
 function renderProviders(quiet) {
+  if (!window.agentModelUses) return void agentModelPick().then(() => renderProviders(quiet), statusErr);
   pasteLoad();
   // an editor waits for advgroups.js, so its rows never move after it draws (#7051)
   advMod();
@@ -6352,29 +6356,7 @@ function renderProviders(quiet) {
     const sub = el("div", "sub", (p.account ? t(lapsed ? "{user} is signed out" : "signed in as {user}", { user: p.account.user }) : p.host) + " · " + models), ru = p.remoteUpdate;
     if (ru) sub.append(" · ", Object.assign(el("span", "rup", t(ru.say, ru)), { title: t(ru.tip, ru) }));
     who.append(name, sub);
-    const using = p.agents.filter((a) => a.current);
-    const uses = el("div", "uses");
-    const signInAgain = lapsed ? t("Current provider needs sign-in again") : "";
-    if (lapsed) {
-      uses.classList.add("lapsed");
-      uses.append(el("span", "use-warn", signInAgain));
-    }
-    for (const a of using) {
-      const b = el("button", "use");
-      b.title = a.group ? t("{name} · {model}, through the routing group {group} — click to change", { name: a.name, model: a.model, group: a.group })
-        : t("{name} · {model} — click to change", { name: a.name, model: a.model });
-      if (lapsed) {
-        const label = t("{agent} · Change model", { agent: a.name });
-        b.classList.add("use-labelled");
-        b.title += "\n" + signInAgain;
-        b.setAttribute("aria-label", label);
-        b.append(icon(a.icon), el("span", "use-label", label));
-      } else {
-        b.append(icon(a.icon));
-      }
-      b.onclick = (ev) => pickForAgent(a, p, b, ev);
-      uses.append(b);
-    }
+    const uses = window.agentModelUses(p, lapsed);
     let key;
     if (p.account && lapsed) {
       key = el("span", "key acct none", t("Signed out"));
@@ -7184,31 +7166,6 @@ function renderArchive() {
     err.textContent = t(a.bucket ? "Upload failed" : "Not saved");
     err.title = t(a.bucket ? "Last upload failed: {e}" : "Last save failed: {e}", { e: a.error });
   } else err?.remove();
-}
-
-// An agent's model field, and whether any of its options come from provider p.
-function modelField(a) {
-  const agent = state.agents.find((x) => x.id === a.id);
-  return agent?.fields.find((f) => f.key === "model") || null;
-}
-function ofProvider(p) { return new RegExp(`^(magpie/)?${p.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/`); }
-
-// Pick one of this provider's models for an agent, straight from the row.
-function pickForAgent(a, p, btn, ev) {
-  const agent = state.agents.find((x) => x.id === a.id);
-  const field = modelField(a);
-  if (!field) return;
-  // on a routing group: the whole picker, the group first, not only this
-  // provider's models — picking one would take the agent off the group
-  if (a.group) return openPicker(agent, field, btn, ev);
-  const pre = ofProvider(p);
-  if (!field.options.some((o) => pre.test(o.value))) {
-    ev.stopPropagation();
-    status(t("{p} exposes no models yet — pick some below", { p: p.name }), "warn");
-    reEdit(p.id);
-    return;
-  }
-  openPicker(agent, field, btn, ev, (o) => pre.test(o.value));
 }
 
 // shinePartners: a hairline of light runs once round the Partners heading
@@ -9608,7 +9565,7 @@ function drawEditor(p, presetID) {
         c.append(icon(a.icon), el("span", "n", a.name), el("span", "m", a.group || a.model));
         c.title = a.group ? t("{agent} is on the routing group {group}, {model} here among its members — click to change", { agent: a.name, group: a.group, model: a.model })
           : t("{agent} is on {model} — click to change", { agent: a.name, model: a.model });
-        c.onclick = (ev) => pickForAgent(a, p, c, ev);
+        c.onclick = (ev) => window.pickForAgent(a, p, c, ev);
         chips.append(c);
       }
       ed.append(...field(t("Agents"), chips, ""));
