@@ -4233,14 +4233,26 @@ text already masked.
 ## A model's own system prompt
 
 The system prompt the user gave one model (`provider.ModelSystemPrompt`,
-liucl on X) is added to every request for that model, after the agent's own
-(`withModelSystem` in
-[`model_system.go`](../../internal/gateway/model_system.go)). It is added
-in the agent's protocol before any translation or a plugin's fetch, after
-`onProvider`, so chat, Messages, Responses, Gemini and a plugin's model all
-get it once, on the candidate that serves it: a fallback to another model
-gets that model's own, or none.
+liucl on X) and the global final-answer rule (`settings.ConciseOutput`,
+#8530) are added to requests after the agent's own (`withModelSystem` in
+[`model_system.go`](../../internal/gateway/model_system.go)). They are added
+in the agent's protocol after `onProvider` and
+before any translation or a plugin's fetch, so chat, Messages, Responses,
+Gemini and a plugin's model all get it once, on the candidate that serves
+it: a fallback to another model gets that model's own prompt when one is
+set, plus the global rule when it is on and the caller has not chosen a
+verbosity of its own.
 `count_tokens` adds it too (`countOn`), so the count is of what is sent.
+
+The model's own prompt comes first when both are on. `ConciseOutput` then
+adds one fixed, short rule for the final answer: lead with the result and
+omit greetings, restatement, process narration and repeated summaries,
+while keeping code, commands, paths, URLs, numbers, caveats, assumptions
+and necessary steps complete. It changes no model, route, reasoning
+setting, output limit or provider parameter. A Responses caller's explicit
+`text.verbosity` (`low` or `high`) or a Chat caller's explicit `verbosity`
+is already that instruction, so the global rule yields to it. The model's
+user-written system prompt is still added.
 
 It is only ever appended. Codex's `base_instructions`, Claude Code's
 identity block and any agent's own prompt stay first and unchanged:
@@ -4257,7 +4269,9 @@ identity block and any agent's own prompt stay first and unchanged:
 
 Empty is the default and sends the body byte for byte as before. magpie's
 own asks (search and vision side calls, Codex titles, the router's
-classifier) get none. `TestModelSystemAfterTheAgentsPrompt`,
+classifier) get none. `TestConciseOutputAfterTheAgentsPrompt`,
+`TestConciseOutputYieldsToCallerVerbosity`,
+`TestModelSystemAfterTheAgentsPrompt`,
 `TestModelSystemNoneLeavesTheBody`, `TestModelSystemNotOnMagpiesOwnAsks`,
 `TestModelSystemReachesItsModelOnEveryRoute`,
 `TestModelSystemOtherModelSentAsBefore`,
@@ -4282,8 +4296,8 @@ go test -tags nogui ./internal/gateway ./internal/gui -run 'TestBare(ModelIDs|ID
 node --test internal/gui/tests/bare-ids.test.cjs
 go test -tags nogui ./internal/gateway -run 'TestTextWritten|TestGLMTextCall|TestPluginTextWrittenCall|TestQuietWholeReplyStreamed|TestDSMLAlma'
 go test -tags nogui ./internal/gateway -run 'TestAutoMode|TestClaudeBridgeSafeguard|TestSafeguardsRefused'
-go test -tags nogui ./internal/gateway ./internal/gui -run 'TestModelSystem|TestProviderSaveModelPrefs'
-node --test internal/gui/tests/model-system-prompt.test.cjs
+go test -tags nogui ./internal/gateway ./internal/gui -run 'TestModelSystem|TestConciseOutput|TestProviderSaveModelPrefs'
+node --test internal/gui/tests/model-system-prompt.test.cjs internal/gui/tests/concise-output-setting.test.cjs
 go test -tags nogui ./internal/gateway -run 'TestCreditsExhaustedIsOutOfCredit|TestOutOfCreditLeavesFreeModels'
 go test -tags nogui ./internal/gateway ./internal/usage -run 'TestRetriedRequestCountsOnce|TestRequestsCountedOnceWithTheirRetries'
 go test -tags nogui ./internal/gateway -run 'TestRemoteMagpie|TestRedactedKinds|TestKeyLimitTellsOnlyTheCaller'
