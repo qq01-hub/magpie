@@ -427,6 +427,19 @@ func (rs *responsesSocket) keep(id string, prior, fresh, reply []json.RawMessage
 	}
 }
 
+// interruptedCalls are completed tool calls the client may have run before
+// an interrupt. Their results can name these calls, while a discarded reply's
+// message output must not be replayed
+func interruptedCalls(items []json.RawMessage) []json.RawMessage {
+	var calls []json.RawMessage
+	for _, item := range items {
+		if topGet(item, "call_id").String() != "" {
+			calls = append(calls, item)
+		}
+	}
+	return calls
+}
+
 // ownItems are items copied into one buffer of their own.
 func ownItems(items []json.RawMessage) []json.RawMessage {
 	n := 0
@@ -524,10 +537,9 @@ func (rs *responsesSocket) turn(ctx context.Context, t *socketTurnRun, frame []b
 		interruptedID := t.interruptedID
 		t.mu.Unlock()
 		if interruptedID != "" {
-			// The interrupt acknowledgement sends an empty output, so keep only
-			// the input so naming this response continues the conversation
-			// without replaying discarded partial output
-			rs.keep(interruptedID, held, fresh, nil)
+			// A continuation can carry results for calls the client already ran,
+			// so those calls stay beside the input while other output is discarded
+			rs.keep(interruptedID, held, fresh, interruptedCalls(out.items))
 		}
 		return
 	}

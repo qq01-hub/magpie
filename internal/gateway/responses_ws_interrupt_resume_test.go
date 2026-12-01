@@ -120,3 +120,78 @@ func TestResponsesSocketInterruptedResponseContinues(t *testing.T) {
 		})
 	}
 }
+
+func TestResponsesSocketInterruptedResponseKeepsCompletedToolCalls(t *testing.T) {
+	for _, completed := range []bool{false, true} {
+		name := "before_response_completed"
+		if completed {
+			name = "after_response_completed"
+		}
+		t.Run(name, func(t *testing.T) {
+			fresh(t)
+			u := &respUp{}
+			gone := make(chan struct{}, 1)
+			u.reply = func(w http.ResponseWriter, r *http.Request, n int) {
+				call := `{"type":"custom_tool_call","id":"ctc_1","call_id":"call_repro_exec","name":"exec","input":"{}","status":"completed"}`
+				events := []string{
+					`data: {"type":"response.created","response":{"id":"resp_interrupted","object":"response","status":"in_progress","output":[]}}`,
+					`data: {"type":"response.output_item.done","output_index":0,"item":` + call + `}`,
+				}
+				if completed {
+					events = append(events, `data: {"type":"response.completed","response":{"id":"resp_interrupted","object":"response","status":"completed","output":[`+call+`],"usage":{"input_tokens":5,"output_tokens":2,"total_tokens":7}}}`)
+				}
+				w.Header().Set("Content-Type", "text/event-stream")
+				io.WriteString(w, sse(events...))
+				w.(http.Flusher).Flush()
+				<-r.Context().Done()
+				gone <- struct{}{}
+			}
+			sockUp(t, u)
+			_, ts := sockServer(t)
+			c, _, err := dialSock(t, ts, CodexPath+"/responses", http.Header{"User-Agent": {"codex_cli_rs/0.166.0"}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.send(create("", userHi))
+			if _, err := c.until("response.output_item.done"); err != nil {
+				t.Fatal(err)
+			}
+			if completed {
+				if _, err := c.until("response.completed"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			c.send(`{"type":"response.interrupt","response_id":"resp_interrupted","mode":"discard_partial_items"}`)
+			if _, err := c.until("response.incomplete"); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case <-gone:
+			case <-time.After(30 * time.Second):
+				t.Fatal("upstream did not cancel")
+			}
+			u.mu.Lock()
+			u.reply = nil
+			u.mu.Unlock()
+			output := `{"type":"custom_tool_call_output","call_id":"call_repro_exec","output":"ok"}`
+			got := c.turn(create("resp_interrupted", output+","+userMore))
+			if last(got).Get("type").String() != "response.completed" {
+				t.Fatalf("interrupted response could not continue: %v", got)
+			}
+			body := u.body(1)
+			input := gjson.GetBytes(body, "input").Array()
+			want := []string{"message", "custom_tool_call", "custom_tool_call_output", "message"}
+			if len(input) != len(want) {
+				t.Fatalf("input count=%d, want %d: %s", len(input), len(want), body)
+			}
+			for i, typ := range want {
+				if input[i].Get("type").String() != typ {
+					t.Fatalf("input %d type=%q, want %q: %s", i, input[i].Get("type").String(), typ, body)
+				}
+			}
+			if input[1].Get("call_id").String() != "call_repro_exec" || input[2].Get("call_id").String() != "call_repro_exec" {
+				t.Fatalf("tool call and output do not pair: %s", body)
+			}
+		})
+	}
+}
