@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 19/200 个 Issue
+已修复并回复 20/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -25,3 +25,4 @@
 | [#8470](https://github.com/yetone/magpie/issues/8470#issuecomment-7319392178) | 固定供应商缓存测试的时钟，覆盖同大小、同修改时间的外部写入 | [675b55b86](https://github.com/qq01-hub/magpie/commit/675b55b86d221f2a57b071aa4069c0b3bc559943) |
 | [#8475](https://github.com/yetone/magpie/issues/8475#issuecomment-7319405576) | 插件临时回退模型列表后，五分钟再查询一次 | [f40cdf31f](https://github.com/qq01-hub/magpie/commit/f40cdf31ffdbeaf875d1590dd38a2c5e8c69fd4b) |
 | [#8451](https://github.com/yetone/magpie/issues/8451#issuecomment-7319541354) | WebKit 重载 Reasonix 设置页时识别两项中断的读取 | [3432fc946](https://github.com/qq01-hub/magpie/commit/3432fc9469ec1973cc08d27e238ed5cee0c77b91) |
+| [#8437](https://github.com/yetone/magpie/issues/8437#issuecomment-7319549730) | 面板排列测试等待对应保存请求完成 | [244c8edad](https://github.com/qq01-hub/magpie/commit/244c8edadf04e6d77190a6c36175ae81c47d9d0a) |
