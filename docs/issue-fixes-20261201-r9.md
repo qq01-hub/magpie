@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 6/200 个 Issue
+已修复并回复 7/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -12,3 +12,4 @@
 | [#8510](https://github.com/yetone/magpie/issues/8510#issuecomment-7317394329) | 脚本加载检查识别静态模块依赖及相对页面的导入 | [f0fbd2533](https://github.com/qq01-hub/magpie/commit/f0fbd253355fb6d9e93b1879cebf299b426192ae) |
 | [#8477](https://github.com/yetone/magpie/issues/8477#issuecomment-7317420978) | WebSocket 测试的完成信号只关闭一次 | [b17cc5a06](https://github.com/qq01-hub/magpie/commit/b17cc5a06603f5e81042725f35d8570ade162f66) |
 | [#8495](https://github.com/yetone/magpie/issues/8495#issuecomment-7317902376) | Dim 测试删除 SQLite 文件前归还缓存的读取句柄 | [b29dd614f](https://github.com/qq01-hub/magpie/commit/b29dd614f84584ec3b6c06e756796bc981c8bba8) |
+| [#8502](https://github.com/yetone/magpie/issues/8502#issuecomment-7318126730) | 远端资源库超时后逐步延长自动重试间隔 | [31887dd58](https://github.com/qq01-hub/magpie/commit/31887dd5864527a7919882d5b1a7dfb65cebd19a) |
