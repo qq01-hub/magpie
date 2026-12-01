@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 29/200 个 Issue
+已修复并回复 30/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -35,3 +35,4 @@
 | [#8452](https://github.com/yetone/magpie/issues/8452#issuecomment-7320245245) | 路由详情测试等待所选请求的解释绘制 | [7de8d062f](https://github.com/qq01-hub/magpie/commit/7de8d062ff89609edf78181b6e9f711cf8ba5839) |
 | [#8406](https://github.com/yetone/magpie/issues/8406#issuecomment-7320379296) | Windows 测试使用原生工作区路径，仅跳过套接字文件交接 | [49ffc1c46](https://github.com/qq01-hub/magpie/commit/49ffc1c462440d0c0782fc1e4fa1c3230c61d6d5) |
 | [#8471](https://github.com/yetone/magpie/issues/8471#issuecomment-7320387106) | 托盘重启测试使用虚拟时钟检查等待上下界 | [04d3327e3](https://github.com/qq01-hub/magpie/commit/04d3327e3b811a04633b9459320e42e453b267f8) |
+| [#8504](https://github.com/yetone/magpie/issues/8504#issuecomment-7320500619) | omp 配置采用模型及路由组的图片上限，并跟随运行时更新 | [744cac62e](https://github.com/qq01-hub/magpie/commit/744cac62edff5138272d66938071535857969f51) |
