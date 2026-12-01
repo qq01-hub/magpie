@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 42/200 个 Issue
+已修复并回复 43/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -48,3 +48,4 @@
 | [#8394](https://github.com/yetone/magpie/issues/8394#issuecomment-7321680564) | 供应商退出登录后，标明给哪个智能体换模型 | [e3b94357f](https://github.com/qq01-hub/magpie/commit/e3b94357f51f14b57edb2329ab36fe6c6836ce00) |
 | [#8472](https://github.com/yetone/magpie/issues/8472#issuecomment-7321899518) | 在独立进程测量状态写入的分配量，保留五次平均值和阈值 | [8e79a6fed](https://github.com/qq01-hub/magpie/commit/8e79a6fed3c4f0a087ff633669dbaf702fa13633) |
 | [#8489](https://github.com/yetone/magpie/issues/8489#issuecomment-7322011984) | 终端助手等待工具就绪时，允许繁忙机器晚于十秒返回 | [eb6f2288a](https://github.com/qq01-hub/magpie/commit/eb6f2288a7af89df8f1255a1e426913b4b54e8e4) |
+| [#8381](https://github.com/yetone/magpie/issues/8381#issuecomment-7322312629) | 在 Codex 目录中标记所选供应商模型可通过 Magpie API 使用 | [cbd513769](https://github.com/qq01-hub/magpie/commit/cbd513769056517343eb091b7c301e7a24186ef3) |
