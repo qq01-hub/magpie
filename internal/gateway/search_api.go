@@ -414,6 +414,9 @@ func (s *Server) askSearchAPI(ctx context.Context, a provider.SearchAPI, query s
 		// (api-docs.deepseek.com/guides/search); its page text is its
 		// summary, so need_content is left false
 		post("/v1/tools/search", map[string]any{"query": firstRunes(query, deepseekQueryMax), "count": n})
+	case "ollama":
+		// Ollama takes at most 10 results a call; the reply is cut to n below
+		post("/api/web_search", map[string]any{"query": query, "max_results": min(n, 10)})
 	case "volcengine":
 		// Doubao Search Custom (volcengine.com/docs/87772/2272953): a
 		// query of 1 to 100 characters, web pages only, and only those
@@ -616,7 +619,7 @@ func readSearchAPI(vendor string, b []byte) ([]foundPage, error) {
 		Date        string `json:"date"`    // deepseek: RFC 3339, or null; tinyfish: news and some web pages
 	}
 	var out struct {
-		Results []result `json:"results"` // tavily, exa, searxng, deepseek, tinyfish
+		Results []result `json:"results"` // tavily, exa, searxng, deepseek, ollama, tinyfish
 		Web     struct {
 			Results []result `json:"results"`
 		} `json:"web"` // brave
