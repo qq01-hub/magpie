@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 15/200 个 Issue
+已修复并回复 16/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -21,3 +21,4 @@
 | [#8492](https://github.com/yetone/magpie/issues/8492#issuecomment-7318768643) | 等待路由的请求在解析后补上模型名 | [47b4bb257](https://github.com/qq01-hub/magpie/commit/47b4bb2576ef79f3d882d09a30ec4e50a03afdfa) |
 | [#8496](https://github.com/yetone/magpie/issues/8496#issuecomment-7318853445) | 保存调用记录的测试按平台检查文件权限 | [54d815487](https://github.com/qq01-hub/magpie/commit/54d8154879b822204701a2bf40bb08dc8cd9be6c) |
 | [#8516](https://github.com/yetone/magpie/issues/8516#issuecomment-7319071357) | 预览图片仅在实际渲染脚本与缓存版本一致时写入 | [04ba5a13d](https://github.com/qq01-hub/magpie/commit/04ba5a13d642d5f3bd739408fcc9dafd5fa3f1ac) |
+| [#8417](https://github.com/yetone/magpie/issues/8417#issuecomment-7319080829) | 终端测试按截止时的结果判断是否需要重试 | [8d991901b](https://github.com/qq01-hub/magpie/commit/8d991901b077d76d80c6362b81b8f0d03ef92154) |
