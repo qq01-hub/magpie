@@ -6354,11 +6354,24 @@ function renderProviders(quiet) {
     who.append(name, sub);
     const using = p.agents.filter((a) => a.current);
     const uses = el("div", "uses");
+    const signInAgain = lapsed ? t("Current provider needs sign-in again") : "";
+    if (lapsed) {
+      uses.classList.add("lapsed");
+      uses.append(el("span", "use-warn", signInAgain));
+    }
     for (const a of using) {
       const b = el("button", "use");
       b.title = a.group ? t("{name} · {model}, through the routing group {group} — click to change", { name: a.name, model: a.model, group: a.group })
         : t("{name} · {model} — click to change", { name: a.name, model: a.model });
-      b.append(icon(a.icon));
+      if (lapsed) {
+        const label = t("{agent} · Change model", { agent: a.name });
+        b.classList.add("use-labelled");
+        b.title += "\n" + signInAgain;
+        b.setAttribute("aria-label", label);
+        b.append(icon(a.icon), el("span", "use-label", label));
+      } else {
+        b.append(icon(a.icon));
+      }
       b.onclick = (ev) => pickForAgent(a, p, b, ev);
       uses.append(b);
     }
