@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 20/200 个 Issue
+已修复并回复 21/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -26,3 +26,4 @@
 | [#8475](https://github.com/yetone/magpie/issues/8475#issuecomment-7319405576) | 插件临时回退模型列表后，五分钟再查询一次 | [f40cdf31f](https://github.com/qq01-hub/magpie/commit/f40cdf31ffdbeaf875d1590dd38a2c5e8c69fd4b) |
 | [#8451](https://github.com/yetone/magpie/issues/8451#issuecomment-7319541354) | WebKit 重载 Reasonix 设置页时识别两项中断的读取 | [3432fc946](https://github.com/qq01-hub/magpie/commit/3432fc9469ec1973cc08d27e238ed5cee0c77b91) |
 | [#8437](https://github.com/yetone/magpie/issues/8437#issuecomment-7319549730) | 面板排列测试等待对应保存请求完成 | [244c8edad](https://github.com/qq01-hub/magpie/commit/244c8edadf04e6d77190a6c36175ae81c47d9d0a) |
+| [#8487](https://github.com/yetone/magpie/issues/8487#issuecomment-7319559238) | 技能页在关闭自动更新或列表为空时也能找到开关 | [eacaec9fb](https://github.com/qq01-hub/magpie/commit/eacaec9fb8958adb5c8b814e3d1914298c400f3e) |
