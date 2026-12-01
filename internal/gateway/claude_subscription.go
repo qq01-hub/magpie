@@ -3521,7 +3521,7 @@ func (b *subscriptionBridge) retryBranch(req *Request, owner string) *savedSessi
 	}
 	for _, s := range shelved {
 		s.mu.Lock()
-		gone, sid, sessions := s.gone, s.session, slices.Clone(s.sessions)
+		gone, sid, conv, sessions := s.gone, s.session, s.conv, slices.Clone(s.sessions)
 		backKey, backLine, backMsg := s.backKey, s.backLine, s.backMsg
 		started, told := s.started, s.told
 		tui, appended, lean, prefix := s.tui, s.appended, s.lean, s.cachePrefix
@@ -3529,7 +3529,7 @@ func (b *subscriptionBridge) retryBranch(req *Request, owner string) *savedSessi
 		if started.IsZero() {
 			started = s.at
 		}
-		if gone || sid == "" || backLine == "" && backMsg == "" || len(sessions) == 0 ||
+		if gone || sid == "" || conv == "" || !slices.Contains(keys, conv) || backLine == "" && backMsg == "" || len(sessions) == 0 ||
 			told != want || lean != req.leanPrompt || !tui && wantTUI(req) {
 			continue
 		}

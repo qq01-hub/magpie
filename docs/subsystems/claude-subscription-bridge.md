@@ -2351,8 +2351,9 @@ and wrote 3.5k. `TestClaudeCallsMadeBeforeARestartBranchOffTheSavedSession`
 (on the shelf, resumed since, and a file with no lines),
 `TestClaudeShelfEntryLinesBounded`.
 `retryBranch` reads the same file. It chooses the latest shelf entry of
-the owner whose `told`, mode and system prompt match the request, and
-whose saved `backLine`/`backMsg` cut the conversation before the turn.
+the owner whose `convKey` is one the request's conversation carries, and
+whose `told`, mode and system prompt match the request, and whose saved
+`backLine`/`backMsg` cut the conversation before the turn.
 `TestClaudeRestartEndedAnswerBranches`,
 `TestClaudeRestartParkedResultsBranch` and
 `TestClaudeRestartRetryBranches` hold the restart paths.

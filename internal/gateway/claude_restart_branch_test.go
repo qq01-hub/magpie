@@ -136,3 +136,79 @@ func TestClaudeRestartRetryBranches(t *testing.T) {
 		t.Fatalf("the retry was told %d messages, want its turn alone", len(got.since))
 	}
 }
+
+// A shelf may hold another run of the same account, mode and history that
+// belongs to a different or empty conversation. A newer one must not take
+// the retry from the run whose conversation the request carries.
+func TestClaudeRestartRetryKeepsConversationBoundary(t *testing.T) {
+	user := func(text string) Message {
+		return Message{Role: "user", Parts: []Part{{Kind: Text, Text: text}}}
+	}
+	req := &Request{Messages: []Message{
+		user("the conversation so far"),
+		{Role: "assistant", Parts: []Part{{Kind: Text, Text: "turn 1"}}},
+		user("and run the tests"),
+	}}
+	own := "claude\x00u"
+	keys := conversationKeys(own, req.Messages)
+	if len(keys) == 0 {
+		t.Fatal("the request has no conversation key")
+	}
+	validConv := keys[len(keys)-1]
+	otherConv := ""
+	if other := conversationKeys(own, []Message{user("another conversation")}); len(other) > 0 {
+		otherConv = other[len(other)-1]
+	}
+	for _, c := range []struct {
+		name string
+		conv string
+	}{
+		{"wrong", otherConv},
+		{"empty", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cleanShelfForTest(t)
+			b := newSubscriptionBridge()
+			makeSession := func(token, conv string, started time.Time) (*subscriptionRun, string) {
+				t.Helper()
+				dir := filepath.Join(t.TempDir(), "projects", "p")
+				if err := os.MkdirAll(dir, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				sid := "retry-" + token
+				lines := []string{
+					`{"type":"user","uuid":"u1","sessionId":"` + sid + `"}`,
+					`{"type":"assistant","uuid":"` + token + `-line","sessionId":"` + sid + `","message":{"id":"` + token + `-msg","content":[{"type":"text","text":"` + token + `"}]}}`,
+				}
+				if err := os.WriteFile(filepath.Join(dir, sid+".jsonl"), []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				run := &subscriptionRun{
+					bridge: b, token: token, sessionID: sid, sessions: []string{dir},
+					convKey: conv, told: historyKey(req.Messages), lean: req.leanPrompt,
+					backLine: token + "-line", backMsg: token + "-msg", started: started, tui: true,
+				}
+				run.owner.Store(&own)
+				parked(run)
+				return run, dir
+			}
+
+			started := time.Now()
+			valid, validDir := makeSession("valid", validConv, started)
+			newer, _ := makeSession("newer", c.conv, started.Add(time.Minute))
+			b.runs[valid.token] = valid
+			b.runs[newer.token] = newer
+			b.abortAll()
+
+			next := newSubscriptionBridge()
+			t.Cleanup(next.abortAll)
+			got := next.retryBranch(req, own)
+			if got == nil {
+				t.Fatal("the retry found no saved branch after the restart")
+			}
+			if len(got.sessions) != 1 || got.sessions[0] != validDir {
+				t.Fatalf("the retry used sessions %v, want the request's conversation in %s", got.sessions, validDir)
+			}
+		})
+	}
+}
