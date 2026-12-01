@@ -358,15 +358,21 @@ func CodexIdentities() map[string]CodexIdentity { return codexIdentitiesOf(codex
 // codexIdentitiesOf is CodexIdentities with codex the rollouts codexFiles
 // found.
 func codexIdentitiesOf(codex []file) map[string]CodexIdentity {
+	return codexIdentitiesOfFiles(append(slices.Clip(codex), wslFiles("codex")...))
+}
+
+// codexIdentitiesOfFiles is the native thread identities of files, without
+// adding another listing's rollouts: a time window supplies both its local
+// and WSL Codex files already.
+func codexIdentitiesOfFiles(files []file) map[string]CodexIdentity {
 	storeMu.RLock()
 	defer storeMu.RUnlock()
 	mu.Lock()
 	defer mu.Unlock()
 	loadCache()
 	defer useDBs()()
-	want := append(slices.Clip(codex), wslFiles("codex")...)
-	refresh(want, nil)
-	return codexIdentitySnapshot(want)
+	refresh(files, nil)
+	return codexIdentitySnapshot(files)
 }
 
 func setSessionCodexIdentity(s *Session, identities map[string]CodexIdentity) {

@@ -1,8 +1,14 @@
 package usage
 
 import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/yetone/magpie/internal/sessions"
 )
 
 // x_iucai on X: a reader of the feed that has read every change polls with
@@ -56,5 +62,55 @@ func TestCaughtUpFeedReadsNoLedger(t *testing.T) {
 	t.Logf("a caught-up poll: %.0f allocations over 10 rows, %.0f over 4000", allocs[0], allocs[1])
 	if grown := allocs[1] - allocs[0]; grown > 1000 {
 		t.Fatalf("a caught-up poll over 4000 rows made %.0f allocations more than over 10: it read the ledger again", grown)
+	}
+}
+
+// feedStateKey reads a zero-time request state, because the feed covers the
+// whole ledger. That must not turn a caught-up poll into another parse of
+// every historical Codex rollout: refresh keeps unchanged files.
+func TestCaughtUpFeedDoesNotReparseCodexHistory(t *testing.T) {
+	var allocs [2]float64
+	for i, events := range []int{10, 2000} {
+		pageHome(t)
+		settleLogClock(t)
+		now := holdClock(t, time.Date(2026, 9, 30, 12, 0, 0, 0, time.Local))
+		ResetFeedForTest()
+		t.Cleanup(ResetFeedForTest)
+		old := LogCalls
+		LogCalls = nil
+		t.Cleanup(func() { LogCalls = old })
+		dir := filepath.Join(sessions.CodexDir(), "sessions", "2026", "09", "29")
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		var body strings.Builder
+		body.WriteString(`{"type":"session_meta","payload":{"id":"history","source":"cli"}}` + "\n")
+		for k := range events {
+			fmt.Fprintf(&body, `{"timestamp":"2026-09-29T00:00:00Z","type":"token_usage_record","payload":{"response_id":"r-%04d","turn_id":"turn","usage":{"input_tokens":10,"cached_input_tokens":0,"output_tokens":1,"reasoning_output_tokens":0}}}`+"\n", k)
+		}
+		path := filepath.Join(dir, "rollout-2026-09-29T00-00-00-history.jsonl")
+		if err := os.WriteFile(path, []byte(body.String()), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, now.Add(-time.Hour), now.Add(-time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		cursor := FeedStart
+		for {
+			p := feedRead(t, cursor, 100)
+			cursor = p.Next
+			if !p.More {
+				break
+			}
+		}
+		allocs[i] = testing.AllocsPerRun(5, func() {
+			if p := feedRead(t, cursor, 100); len(p.Items) != 0 || p.Next != cursor {
+				t.Fatalf("nothing changed: %d items, next %q for %q", len(p.Items), p.Next, cursor)
+			}
+		})
+	}
+	t.Logf("a caught-up poll: %.0f allocations over 10 events, %.0f over 2000", allocs[0], allocs[1])
+	if grown := allocs[1] - allocs[0]; grown > 200 {
+		t.Fatalf("a caught-up poll over 2000 unchanged events made %.0f allocations more than over 10: it parsed the rollout again", grown)
 	}
 }

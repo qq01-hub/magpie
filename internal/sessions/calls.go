@@ -1407,12 +1407,13 @@ func CallSourcesAndCodexIdentities() ([]CallSource, map[string]CodexIdentity) {
 // periods beside the one being asked for.
 func CallSourcesAndCodexIdentitiesSince(since time.Time) ([]CallSource, map[string]CodexIdentity) {
 	codex := codexFiles()
+	codexWSL := wslFiles("codex")
 	// the listing is let go once its sources are taken: made new on each
 	// Requests and effort ask, it was ~100 MB of a minute of polls (#2278)
 	fs := callSourcesInto(listingBuf(), codex)
 	sources := callSourcesOf(fs)
 	putListingBuf(fs)
-	return sources, codexIdentitiesOf(codexFilesSince(codex, since))
+	return sources, codexIdentitiesSince(append(slices.Clip(codex), codexWSL...), since)
 }
 
 // codexFilesSince is files written since since, or files itself for zero.
@@ -1428,6 +1429,43 @@ func codexFilesSince(files []file, since time.Time) []file {
 		}
 	}
 	return recent
+}
+
+// codexIdentitiesSince is the identities of files written since since, with
+// the older rollouts their parent chains still need. A Today child that
+// names yesterday's subagent and that one names an earlier root must carry
+// the same role and root as it does in the whole history.
+func codexIdentitiesSince(files []file, since time.Time) map[string]CodexIdentity {
+	if since.IsZero() {
+		return codexIdentitiesOfFiles(files)
+	}
+	want := codexFilesSince(files, since)
+	seen := make(map[string]bool, len(want))
+	for _, f := range want {
+		seen[f.path] = true
+	}
+	for {
+		identities := codexIdentitiesOfFiles(want)
+		missing := map[string]bool{}
+		for _, identity := range identities {
+			if identity.Role == codexRoleSubagent && identity.ParentSession != "" {
+				if _, ok := identities[identity.ParentSession]; !ok {
+					missing[identity.ParentSession] = true
+				}
+			}
+		}
+		added := 0
+		for _, f := range files {
+			if !seen[f.path] && missing[strings.TrimPrefix(f.key, "codex:")] {
+				seen[f.path] = true
+				want = append(want, f)
+				added++
+			}
+		}
+		if added == 0 {
+			return identities
+		}
+	}
 }
 
 // listingBufs are listings a read takes and lets go of before it ends,
