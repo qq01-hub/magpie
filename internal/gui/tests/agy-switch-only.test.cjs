@@ -177,7 +177,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const { page, errors, tr } = await open(engine, lang, width, w, "providers", t);
         const prow = page.locator(".row.provider", { hasText: "Antigravity CLI" }).first();
         await prow.waitFor({ timeout: 60000 });
-        await prow.click();
+        await prow.click({ timeout: 30000 });
         const wait = page.locator(".editor .accts .auto-switch .as-wait");
         await wait.waitFor();
         assert.equal(await wait.textContent(), await tr(K.waits, { from: "work@example.com", to: "home@example.com" }));
@@ -207,7 +207,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert.ok(wide <= 0, `the page scrolls sideways by ${wide}px`);
         const top = await scrolled();
         const who = page.locator(`${row("antigravity")} .ag-st button.ag-who`);
-        await who.click();
+        await who.click({ timeout: 30000 });
         const menu = page.locator(".proto-menu");
         await menu.waitFor();
         assert.equal(await menu.locator(".pm-head").textContent(), await tr(K.head));
