@@ -14,8 +14,8 @@ let tgApiDraft = null;
 const barkSaved = (ns) => { prefs = ns; if (state) state.settings = ns; renderSettings(); status(t("Saved"), "ok", 1500); };
 
 // a field of a chat channel's draft, kept across a repaint
-function chatField(k, placeholder, type, label) {
-  const i = input(chatDraft[k], placeholder, type);
+function chatField(k, label, type) {
+  const i = input(chatDraft[k], label, type);
   i.className = "words chat-" + k;
   i.setAttribute("aria-label", label);
   i.oninput = () => { chatDraft[k] = i.value; };
@@ -24,13 +24,14 @@ function chatField(k, placeholder, type, label) {
 
 // one chat channel's row: its fields and Save while it isn't set; once it
 // is, what can be shown of it, Test and Remove
-function chatPaint(to, sent, set, shown, fields, keys) {
+function chatPaint(to, sent, set, shown, specs) {
   const box = $("#" + to + "Box");
-  box.replaceChildren();
+  const keys = specs.map(([key]) => key);
   const save = (body, done) => writingPrefs(api("settings/alert-channels", body))
     .then((ns) => { if (done) for (const k of keys) chatDraft[k] = ""; barkSaved(ns); })
     .catch((e) => statusTErr(e));
   if (set) {
+    box.replaceChildren();
     const test = el("button", "text bark-test", t("Test"));
     test.onclick = () => {
       test.disabled = true;
@@ -42,6 +43,18 @@ function chatPaint(to, sent, set, shown, fields, keys) {
     box.append(el("code", "bark-key", "••••••••"), test, x);
     return;
   }
+  // A settings refresh can land while the user is typing or pressing Enter.
+  const previous = box.querySelector(".bark-save");
+  if (previous) {
+    for (const [key, label] of specs) {
+      const field = box.querySelector(".chat-" + key);
+      field.placeholder = label;
+      field.setAttribute("aria-label", label);
+    }
+    previous.textContent = t("Save");
+    return;
+  }
+  const fields = specs.map(([key, label, type]) => chatField(key, label, type));
   const go = el("button", "text bark-save", t("Save"));
   go.onclick = () => {
     const empty = fields.find((i) => !i.value.trim());
@@ -49,7 +62,7 @@ function chatPaint(to, sent, set, shown, fields, keys) {
     save(Object.fromEntries(keys.map((k, n) => [k, fields[n].value.trim()])), true);
   };
   for (const i of fields) i.addEventListener("keydown", (e) => { if (e.key === "Enter") go.onclick(); });
-  box.append(...fields, go);
+  box.replaceChildren(...fields, go);
 }
 
 window.barkPaint = function (s) {
@@ -88,16 +101,16 @@ window.barkPaint = function (s) {
     box.append(srv, key, go);
   }
   chatPaint("telegram", t("Sent to Telegram"), !!s.telegramSet, s.telegramChat || "", [
-    chatField("telegramToken", t("Bot token"), "password", t("Bot token")),
-    chatField("telegramChat", t("Chat ID"), "text", t("Chat ID")),
-  ], ["telegramToken", "telegramChat"]);
+    ["telegramToken", t("Bot token"), "password"],
+    ["telegramChat", t("Chat ID"), "text"],
+  ]);
   chatPaint("discord", t("Sent to Discord"), !!s.discordSet, "", [
-    chatField("discordWebhook", t("Webhook URL"), "password", t("Webhook URL")),
-  ], ["discordWebhook"]);
+    ["discordWebhook", t("Webhook URL"), "password"],
+  ]);
   chatPaint("pushover", t("Sent to Pushover"), !!s.pushoverSet, "", [
-    chatField("pushoverUser", t("User key"), "password", t("User key")),
-    chatField("pushoverToken", t("API token"), "password", t("API token")),
-  ], ["pushoverUser", "pushoverToken"]);
+    ["pushoverUser", t("User key"), "password"],
+    ["pushoverToken", t("API token"), "password"],
+  ]);
   tgApiPaint(s);
   // the daily summary, with its time of day, once there is somewhere for it
   // to go; taking the last one away turns it off
