@@ -1259,6 +1259,10 @@ func (s *Server) codexUpstreamOn(w http.ResponseWriter, r *http.Request, rest st
 	effort := "" // the reasoning Codex asked for, which goes on as it is
 	var res *http.Response
 	var refusal []byte // what OpenAI said, of a request it turned away
+	ledgerProtocol := provider.Protocol("")
+	if rest == "/responses" || rest == "/responses/compact" {
+		ledgerProtocol = provider.Responses
+	}
 	// Non-turn endpoints have no live route or token sniffer, but a failure
 	// still belongs in Usage Requests and Recent calls (#7547).
 	end := func(status int, msg string, tokens, out int) {
@@ -1270,7 +1274,9 @@ func (s *Server) codexUpstreamOn(w http.ResponseWriter, r *http.Request, rest st
 			Millis: time.Since(start).Milliseconds(), Error: msg, headers: headerLogOf(r.Context())}
 		s.record(call)
 		servedProvider, servedAccount := codexServed(base, r.Header, on)
+		upstreamHost, upstreamProtocol := upstreamTarget(base, ledgerProtocol)
 		rec := usage.Record{Time: start, Agent: call.Agent, Provider: servedProvider, Host: provider.HostOf(base),
+			UpstreamHost: upstreamHost, UpstreamProtocol: upstreamProtocol,
 			ProviderAccount: servedAccount, Model: call.Model, Requested: call.Model, Millis: call.Millis,
 			Masking: maskingMs(r.Context(), 0), Status: status, Session: sessionOf(r.Header), NativeSession: nativeSessionOf(r.Header),
 			Kind: kind, Endpoint: r.URL.Path}
@@ -1412,7 +1418,9 @@ func (s *Server) codexUpstreamOn(w http.ResponseWriter, r *http.Request, rest st
 			try.Net = nt.timing(try.Start, 0)
 		})
 		servedProvider, servedAccount := codexServed(base, r.Header, on)
+		upstreamHost, upstreamProtocol := upstreamTarget(base, ledgerProtocol)
 		rec := usage.Record{RouteID: tr.ID, Time: began, Agent: callerOf(r).agent, Provider: servedProvider, Host: provider.HostOf(base),
+			UpstreamHost: upstreamHost, UpstreamProtocol: upstreamProtocol,
 			ProviderAccount: servedAccount, Model: modelOf(body), Requested: modelOf(body), Effort: effort,
 			Millis: time.Since(began).Milliseconds(), Status: status, Session: sessionOf(r.Header), NativeSession: nativeSessionOf(r.Header),
 			Kind: kind, Endpoint: r.URL.Path, HandedOn: true,
@@ -1886,8 +1894,10 @@ func (s *Server) codexUpstreamOn(w http.ResponseWriter, r *http.Request, rest st
 	call.Masked = s.trace.maskedOf(tr)
 	s.record(call)
 	servedProvider, servedAccount := codexServed(base, r.Header, on)
+	upstreamHost, upstreamProtocol := upstreamTarget(base, ledgerProtocol)
 	rec := usage.Record{RouteID: tr.ID, Time: start, Agent: call.Agent,
-		Provider: servedProvider, Host: provider.HostOf(base), ProviderAccount: servedAccount, Model: call.Model,
+		Provider: servedProvider, Host: provider.HostOf(base), UpstreamHost: upstreamHost, UpstreamProtocol: upstreamProtocol,
+		ProviderAccount: servedAccount, Model: call.Model,
 		Requested: call.Model, Served: served,
 		Input: uu.Input, Output: uu.Output, CacheRead: uu.CacheRead, CacheWrite: uu.CacheWrite,
 		Reasoning: uu.Reasoning, Effort: effort, Millis: call.Millis, Masking: maskingMs(r.Context(), 0),

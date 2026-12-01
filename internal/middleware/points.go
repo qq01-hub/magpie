@@ -285,36 +285,39 @@ func (m *mw) order(h moejs.Hook, pool string, seats []routes.Seat) ([]int, error
 // which model, how much and how it went. Never a body, a prompt, an
 // error's text, a session or a request id.
 type usageRow struct {
-	Time            int64    `json:"time"` // unix ms
-	Operation       string   `json:"operation,omitempty"`
-	Agent           string   `json:"agent"`
-	Provider        string   `json:"provider"`
-	ProviderAccount string   `json:"providerAccount,omitempty"`
-	ProviderKeyID   string   `json:"providerKeyId,omitempty"`
-	ProviderKeyName string   `json:"providerKeyName,omitempty"`
-	CallerKeyID     string   `json:"callerKeyId,omitempty"`
-	CallerKeyName   string   `json:"callerKeyName,omitempty"`
-	Model           string   `json:"model"`
-	Requested       string   `json:"requested,omitempty"`
-	Served          string   `json:"served,omitempty"`
-	Input           int      `json:"input"`
-	Output          int      `json:"output"`
-	CacheRead       int      `json:"cacheRead"`
-	CacheWrite      int      `json:"cacheWrite"`
-	Reasoning       int      `json:"reasoning"`
-	Ms              int64    `json:"ms"`
-	TTFTMs          int64    `json:"ttftMs"`
-	Status          int      `json:"status"`
-	ErrType         string   `json:"errType,omitempty"`
-	Kind            string   `json:"kind,omitempty"`
-	Rejected        bool     `json:"rejected"`
-	Tries           int      `json:"tries,omitempty"`
-	Cost            *float64 `json:"cost"` // USD; null when no price is known
+	Time             int64    `json:"time"` // unix ms
+	Operation        string   `json:"operation,omitempty"`
+	Agent            string   `json:"agent"`
+	Provider         string   `json:"provider"`
+	UpstreamHost     string   `json:"upstreamHost,omitempty"`
+	UpstreamProtocol string   `json:"upstreamProtocol,omitempty"`
+	ProviderAccount  string   `json:"providerAccount,omitempty"`
+	ProviderKeyID    string   `json:"providerKeyId,omitempty"`
+	ProviderKeyName  string   `json:"providerKeyName,omitempty"`
+	CallerKeyID      string   `json:"callerKeyId,omitempty"`
+	CallerKeyName    string   `json:"callerKeyName,omitempty"`
+	Model            string   `json:"model"`
+	Requested        string   `json:"requested,omitempty"`
+	Served           string   `json:"served,omitempty"`
+	Input            int      `json:"input"`
+	Output           int      `json:"output"`
+	CacheRead        int      `json:"cacheRead"`
+	CacheWrite       int      `json:"cacheWrite"`
+	Reasoning        int      `json:"reasoning"`
+	Ms               int64    `json:"ms"`
+	TTFTMs           int64    `json:"ttftMs"`
+	Status           int      `json:"status"`
+	ErrType          string   `json:"errType,omitempty"`
+	Kind             string   `json:"kind,omitempty"`
+	Rejected         bool     `json:"rejected"`
+	Tries            int      `json:"tries,omitempty"`
+	Cost             *float64 `json:"cost"` // USD; null when no price is known
 }
 
 func rowOf(r usage.Record, cost func(usage.Record) (float64, bool)) usageRow {
 	row := usageRow{
 		Time: r.Time.UnixMilli(), Operation: r.Operation, Agent: r.Agent, Provider: r.Provider,
+		UpstreamHost: r.UpstreamHost, UpstreamProtocol: r.UpstreamProtocol,
 		ProviderAccount: r.ProviderAccount, ProviderKeyID: r.ProviderKeyID, ProviderKeyName: r.ProviderKeyName,
 		CallerKeyID: r.CallerKeyID, CallerKeyName: r.CallerKeyName,
 		Model: r.Model, Requested: r.Requested, Served: r.Served,

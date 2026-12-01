@@ -17,8 +17,14 @@ import (
 
 // #7547: Codex received the backend's compaction refusal, but neither
 // Usage Requests nor Recent calls had a row explaining that failure.
-func TestCodexBackendFailureOutsideResponsesIsRecorded(t *testing.T) {
-	for _, endpoint := range []string{"/responses/compact", "/memories"} {
+func TestCodexBackendFailureIsRecorded(t *testing.T) {
+	for _, endpoint := range []struct {
+		path, body, model, protocol string
+	}{
+		{"/responses/compact", `{"model":"gpt-6.1-sol","input":[]}`, "gpt-6.1-sol", "responses"},
+		{"/memories", `{"model":"gpt-6.1-sol","input":[]}`, "gpt-6.1-sol", ""},
+		{"/images/generations", `{"model":"gpt-image-2","prompt":"a magpie"}`, "gpt-image-2", ""},
+	} {
 		for _, tc := range []struct {
 			name, body, why, errType string
 			status                   int
@@ -27,7 +33,7 @@ func TestCodexBackendFailureOutsideResponsesIsRecorded(t *testing.T) {
 			{"empty", "", "502", "", 502},
 			{"plain", "temporarily unavailable", "temporarily unavailable", "", 503},
 		} {
-			t.Run(endpoint+"/"+tc.name, func(t *testing.T) {
+			t.Run(endpoint.path+"/"+tc.name, func(t *testing.T) {
 				setup(t, provider.Chat, &fake{t: t})
 				chatgpt(t, func(w http.ResponseWriter, r *http.Request) {
 					io.Copy(io.Discard, r.Body)
@@ -37,7 +43,7 @@ func TestCodexBackendFailureOutsideResponsesIsRecorded(t *testing.T) {
 					io.WriteString(w, tc.body)
 				})
 				s := New()
-				req := httptest.NewRequest(http.MethodPost, CodexPath+endpoint, strings.NewReader(`{"model":"gpt-6.1-sol","input":[]}`))
+				req := httptest.NewRequest(http.MethodPost, CodexPath+endpoint.path, strings.NewReader(endpoint.body))
 				req.Header.Set("Authorization", "Bearer chatgpt-token")
 				req.Header.Set("Session_id", "backend-failure-session")
 				req.Header.Set("User-Agent", "codex_cli_rs/0.160.0")
@@ -54,11 +60,14 @@ func TestCodexBackendFailureOutsideResponsesIsRecorded(t *testing.T) {
 					t.Errorf("Usage Requests has %d rows, want one failure: %+v", len(rows), rows)
 				} else {
 					u := rows[0]
-					if u.Status != tc.status || !strings.Contains(u.Error, tc.why) || u.ErrType != tc.errType || u.Endpoint != CodexPath+endpoint || u.RequestID != "backend-failure-request" {
+					if u.Status != tc.status || !strings.Contains(u.Error, tc.why) || u.ErrType != tc.errType || u.Endpoint != CodexPath+endpoint.path || u.RequestID != "backend-failure-request" {
 						t.Errorf("failure details missing from Usage Requests: %+v", u)
 					}
-					if u.Provider != "openai" || u.Model != "gpt-6.1-sol" || u.Agent != "codex_cli_rs" || u.NativeSession != "backend-failure-session" || u.Input != 0 || u.Output != 0 {
+					if u.Provider != "openai" || u.Model != endpoint.model || u.Agent != "codex_cli_rs" || u.NativeSession != "backend-failure-session" || u.Input != 0 || u.Output != 0 {
 						t.Errorf("failure attribution or tokens: %+v", u)
+					}
+					if u.UpstreamHost != provider.HostOf(provider.CodexBase) || u.UpstreamProtocol != endpoint.protocol {
+						t.Errorf("failure upstream target: %+v", u)
 					}
 					if u.PlainBytes == 0 || u.UpBytes == 0 || u.DownBytes != len(tc.body) {
 						t.Errorf("failure network bytes missing: %+v", u)
@@ -67,7 +76,7 @@ func TestCodexBackendFailureOutsideResponsesIsRecorded(t *testing.T) {
 				calls := s.Recent()
 				if len(calls) != 1 {
 					t.Errorf("Recent calls has %d rows, want one failure: %+v", len(calls), calls)
-				} else if c := calls[0]; c.Status != tc.status || !strings.Contains(c.Error, tc.why) || c.Agent != "codex_cli_rs" || c.Model != "gpt-6.1-sol" {
+				} else if c := calls[0]; c.Status != tc.status || !strings.Contains(c.Error, tc.why) || c.Agent != "codex_cli_rs" || c.Model != endpoint.model {
 					t.Errorf("failure details missing from Recent calls: %+v", c)
 				}
 				if routes := s.Trace(t.Context(), 0, 0).Routes; len(routes) != 0 {
@@ -172,7 +181,8 @@ func TestCodexBackendResponseFailureIsRecordedOnce(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("response %d %s", rec.Code, rec.Body)
 	}
-	if rows := usage.Load(time.Time{}); len(rows) != 1 || !strings.Contains(rows[0].Error, "cannot complete this request") {
+	if rows := usage.Load(time.Time{}); len(rows) != 1 || !strings.Contains(rows[0].Error, "cannot complete this request") ||
+		rows[0].UpstreamHost != provider.HostOf(provider.CodexBase) || rows[0].UpstreamProtocol != string(provider.Responses) {
 		t.Errorf("turn failure must have exactly one ledger row: %+v", rows)
 	}
 	if calls := s.Recent(); len(calls) != 1 || !strings.Contains(calls[0].Error, "cannot complete this request") {

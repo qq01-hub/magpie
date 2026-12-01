@@ -35,6 +35,7 @@ func advisorRows(rec usage.Record, u Usage) []usage.Record {
 		}
 		model := cmp.Or(a.model, c.served)
 		out = append(out, usage.Record{RouteID: rec.RouteID, Time: rec.Time, Agent: rec.Agent, Via: rec.Via, Provider: rec.Provider, Host: rec.Host,
+			UpstreamHost: rec.UpstreamHost, UpstreamProtocol: rec.UpstreamProtocol,
 			ProviderKeyID: rec.ProviderKeyID, ProviderKeyName: rec.ProviderKeyName, ProviderAccount: rec.ProviderAccount,
 			Model: model, Requested: model, Served: c.served,
 			Input: b.Input, Output: b.Output, CacheRead: b.CacheRead, CacheWrite: b.CacheWrite, CacheWrite1h: b.CacheWrite1h, Reasoning: b.Reasoning,

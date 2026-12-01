@@ -10,6 +10,23 @@ import (
 	"github.com/yetone/magpie/internal/provider"
 )
 
+func TestRecordUpstreamTargetIsOptional(t *testing.T) {
+	var old Record
+	if err := json.Unmarshal([]byte(`{"t":"2026-12-02T00:00:00Z","agent":"codex","provider":"relay","model":"m","cache_read":0,"cache_write":0,"ms":1,"status":200}`), &old); err != nil {
+		t.Fatal(err)
+	}
+	if old.UpstreamHost != "" || old.UpstreamProtocol != "" {
+		t.Fatalf("old row guessed its upstream: %+v", old)
+	}
+	b, err := json.Marshal(old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "upstream_host") || strings.Contains(string(b), "upstream_protocol") {
+		t.Fatalf("unknown upstream was written: %s", b)
+	}
+}
+
 func TestSummarize(t *testing.T) {
 	now := time.Date(2026, 9, 23, 15, 30, 0, 0, time.UTC)
 	recs := []Record{

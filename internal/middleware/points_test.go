@@ -239,6 +239,7 @@ func TestOnUsageRows(t *testing.T) {
 	o := serve(t)
 	cost := 0.5
 	o.Ledger(usage.Record{Time: time.Now(), Provider: "p1", Model: "m", Input: 10, Output: 5, Status: 200,
+		UpstreamHost: "api.example.com:8443", UpstreamProtocol: "responses",
 		Error: "secret error", RequestID: "rid", Session: "sess", Endpoint: "/v1/messages", OwnCost: &cost, CallerKeyName: "k"})
 	until(t, "the row given", func() bool { return States()[e.Spec].Rows == 1 })
 	order(t, "x/seen", 2)
@@ -252,9 +253,10 @@ func TestOnUsageRows(t *testing.T) {
 		t.Fatal(last, err)
 	}
 	keys := strings.Split(seen[0][0].(string), ",")
-	want := []string{"agent", "cacheRead", "cacheWrite", "callerKeyName", "cost", "input", "model", "ms", "output", "provider", "reasoning", "rejected", "status", "time", "ttftMs"}
+	want := []string{"agent", "cacheRead", "cacheWrite", "callerKeyName", "cost", "input", "model", "ms", "output", "provider", "reasoning", "rejected", "status", "time", "ttftMs", "upstreamHost", "upstreamProtocol"}
 	sort.Strings(want)
-	if !slices.Equal(keys, want) || seen[0][1] != "p1" || seen[0][2] != float64(10) || seen[0][3] != 0.5 || seen[0][4] != float64(1) {
+	if !slices.Equal(keys, want) || seen[0][1] != "p1" || seen[0][2] != float64(10) || seen[0][3] != 0.5 || seen[0][4] != float64(1) ||
+		!slices.Contains(keys, "upstreamHost") || !slices.Contains(keys, "upstreamProtocol") {
 		t.Fatalf("row %v", seen)
 	}
 	if st := States()[e.Spec]; !st.Usage || st.Dropped != 0 {
@@ -266,13 +268,16 @@ func TestOnUsageRows(t *testing.T) {
 // row, whatever it holds.
 func TestUsageRowAllowList(t *testing.T) {
 	r := usage.Record{Time: time.Now(), Provider: "p", Model: "m", Error: "body text DB_PASSWORD", RequestID: "rid-x",
-		ResponseID: "resp-x", Session: "sess-x", NativeSession: "native-x", Endpoint: "/v1/x", Host: "host-x", Stop: "stop-x",
-		Subagent: "sub-x", SessionAccount: "acct-x"}
+		ResponseID: "resp-x", Session: "sess-x", NativeSession: "native-x", Endpoint: "/v1/x", Host: "host-x as acct-x", Stop: "stop-x",
+		Subagent: "sub-x", SessionAccount: "acct-x", UpstreamHost: "api.example.com:8443", UpstreamProtocol: "responses"}
 	b, _ := json.Marshal(rowOf(r, nil))
 	for _, s := range []string{"DB_PASSWORD", "rid-x", "resp-x", "sess-x", "native-x", "/v1/x", "host-x", "stop-x", "sub-x", "acct-x"} {
 		if strings.Contains(string(b), s) {
 			t.Fatalf("%s in %s", s, b)
 		}
+	}
+	if !strings.Contains(string(b), `"upstreamHost":"api.example.com:8443"`) || !strings.Contains(string(b), `"upstreamProtocol":"responses"`) {
+		t.Fatalf("upstream target missing from %s", b)
 	}
 	if !strings.Contains(string(b), `"cost":null`) {
 		t.Fatal("an unpriced row has a cost:", string(b))

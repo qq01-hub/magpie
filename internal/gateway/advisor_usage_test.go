@@ -155,7 +155,9 @@ func TestAdvisorCallHasItsOwnRow(t *testing.T) {
 			}
 			a := advised[0]
 			if a.Provider != "relay" || a.Model != "claude-opus-5.5" || a.Served != "claude-opus-5-5" || a.Input != 823 || a.Output != 1612 ||
-				a.CacheRead+a.CacheWrite != 0 || a.Status != 200 || a.HandedOn || a.Session != own[0].Session || a.Agent != own[0].Agent {
+				a.CacheRead+a.CacheWrite != 0 || a.Status != 200 || a.HandedOn || a.Session != own[0].Session || a.Agent != own[0].Agent ||
+				a.UpstreamHost != provider.HostOf(srv.URL) || a.UpstreamProtocol != string(provider.Anthropic) ||
+				own[0].UpstreamHost != a.UpstreamHost || own[0].UpstreamProtocol != a.UpstreamProtocol {
 				t.Fatalf("the advisor's row: %+v", a)
 			}
 			var models []string
