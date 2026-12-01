@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 10/200 个 Issue
+已修复并回复 11/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -16,3 +16,4 @@
 | [#8485](https://github.com/yetone/magpie/issues/8485#issuecomment-7318276927) | 文件缓存测试固定时钟，保留同一文件连续重写断言 | [bf3f2656f](https://github.com/qq01-hub/magpie/commit/bf3f2656ffe49e63adde002d98321c2f2fffaa64) |
 | [#8488](https://github.com/yetone/magpie/issues/8488#issuecomment-7318287435) | 接入 Ollama 网页搜索，在 CLI 帮助及供应商列表中列出 | [a9ce07d77](https://github.com/qq01-hub/magpie/commit/a9ce07d7764ab23ce1d369f49743f039612982da) |
 | [#8467](https://github.com/yetone/magpie/issues/8467#issuecomment-7318299380) | 下载测试分别验证总超时与停滞超时 | [f689f051e](https://github.com/qq01-hub/magpie/commit/f689f051e83ef3709051f722fd8a956746667cdf) |
+| [#8506](https://github.com/yetone/magpie/issues/8506#issuecomment-7318747687) | 官方 Kimi 和 Moonshot 主机回放工具轮的推理内容 | [b27aee457](https://github.com/qq01-hub/magpie/commit/b27aee457e28ded585e7debe4d2deeac0f084b7d) |
