@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 56/200 个 Issue
+已修复并回复 57/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -62,3 +62,4 @@
 | [#8497](https://github.com/yetone/magpie/issues/8497#issuecomment-7323913432) | 顶部插件开关按实际高度排列，避免遮住模型列表 | [41fac9462](https://github.com/qq01-hub/magpie/commit/41fac94625c272f190a9a627f42516216bd010b6) |
 | [#8521](https://github.com/yetone/magpie/issues/8521#issuecomment-7324250343) | onUsage 记录每次请求的上游主机与实际协议 | [425bcd415](https://github.com/qq01-hub/magpie/commit/425bcd4158f4299a4813caaa9740d8b1a0482919) |
 | [#8277](https://github.com/yetone/magpie/issues/8277#issuecomment-7324569831) | 等待后台模型列表就绪后再检查 Codex 上下文设置 | [2bc7eb062](https://github.com/qq01-hub/magpie/commit/2bc7eb062018e128a3923e270a890c0be35e4902) |
+| [#8519](https://github.com/yetone/magpie/issues/8519#issuecomment-7324856047) | onProvider 取得每次实际发送所用的上游来源地址 | [189bb00ec](https://github.com/qq01-hub/magpie/commit/189bb00ec8dea2133f999d21cf53c4679ffcf209) |
