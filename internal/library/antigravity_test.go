@@ -155,6 +155,20 @@ func TestAntigravityAppTarget(t *testing.T) {
 	}
 }
 
+func TestAntigravityReadsSharedSkills(t *testing.T) {
+	h, _ := antigravity(t)
+	write(t, filepath.Join(h, ".gemini/antigravity/agyhub_summaries_proto.pb"), "x")
+	for _, id := range []string{"agy", "antigravity"} {
+		tg := targetByID(id)
+		if tg == nil {
+			t.Fatalf("%s isn't a target", id)
+		}
+		if !tg.readsSharedDir() {
+			t.Errorf("%s doesn't read ~/.agents/skills", id)
+		}
+	}
+}
+
 // vizmoe42 on X: agy switched on in Instructions, and no GEMINI.md in
 // ~/.gemini/config. The Antigravity app, here too and switched off, reads
 // the same file, and its write took agy's part out again at once. One
