@@ -1,6 +1,8 @@
 # Magpie · R8 修复小记
 
-R8 已合入并回复 11/50 个 Issue
+R8 已结束，共合入 12 项修复，其中 11 项已在上游原帖回复并逐条核对，表中的 Issue 链接直达回帖
+
+另有 [#7474](https://github.com/yetone/magpie/issues/7474) 已合入，保留了 Eason412 的原作者署名，修复 Claude Code 系统提示重复发送的问题，收尾时尚未回帖 [修复提交](https://github.com/qq01-hub/magpie/commit/6d7c78164f217a6d86136974f3662971987eadc9)
 
 [R7 汇总](https://github.com/qq01-hub/magpie/blob/75ef849f1bdab709c940c827e1454a8e50c1d165/docs/issue-fixes-20261130-r7.md)
 
