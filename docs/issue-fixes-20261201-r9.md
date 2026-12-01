@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 51/200 个 Issue
+已修复并回复 52/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -57,3 +57,4 @@
 | [#8494](https://github.com/yetone/magpie/issues/8494#issuecomment-7323589585) | 用量概览合并并发汇总，两秒内复用结果 | [235772735](https://github.com/qq01-hub/magpie/commit/2357727357fff03b19315fcfd1e656152e112cd4) |
 | [#8414](https://github.com/yetone/magpie/issues/8414#issuecomment-7323627498) | Claude 账号进入超额用量后默认使用五分钟缓存 | [3966e1c1f](https://github.com/qq01-hub/magpie/commit/3966e1c1f0be8fa1987fec15193c06acc8dc9656) |
 | [#8276](https://github.com/yetone/magpie/issues/8276#issuecomment-7323637350) | 按下一轮输入控制测试替身的延迟会话行 | [5120bddcf](https://github.com/qq01-hub/magpie/commit/5120bddcfe166bcf37988221fe9ba7cdf696ac27) |
+| [#8523](https://github.com/yetone/magpie/issues/8523#issuecomment-7323812266) | Codex Desktop 接入前说明共享模型列表影响，支持取消 | [56238c6b5](https://github.com/qq01-hub/magpie/commit/56238c6b529aa8bdd69542eacd21f8bd94a647f2) |
