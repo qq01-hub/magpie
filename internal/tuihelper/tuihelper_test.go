@@ -5,6 +5,8 @@ package tuihelper
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"os"
 	"strconv"
@@ -52,28 +54,61 @@ func send(t *testing.T, w io.Writer, v any) {
 	}
 }
 
-// until reads lines until one passes ok, failing after 10s or when the
-// helper says it is done first.
+// The wait covers starting another test binary and its tool server. It returns
+// as soon as the line arrives; the cap only turns a real hang into a failure
+// and stays below this test's own deadline.
+const outputWait = 2 * time.Minute
+
 func until(t *testing.T, lines <-chan out, what string, ok func(out) bool) out {
 	t.Helper()
-	end := time.After(10 * time.Second)
+	limit := outputWait
+	if deadline, ok := t.Deadline(); ok {
+		limit = min(limit, time.Until(deadline)*9/10)
+	}
+	o, err := waitOut(lines, ok, limit)
+	if err != nil {
+		t.Fatalf("%s: %v", what, err)
+	}
+	return o
+}
+
+func waitOut(lines <-chan out, ok func(out) bool, limit time.Duration) (out, error) {
+	end := time.After(limit)
 	for {
 		select {
 		case o, open := <-lines:
 			if !open {
-				t.Fatalf("%s: the helper ended first", what)
+				return out{}, errors.New("the helper ended first")
 			}
 			if ok(o) {
-				return o
+				return o, nil
 			}
 		case <-end:
-			t.Fatalf("%s: not in 10s", what)
+			return out{}, fmt.Errorf("not in %s", limit)
 		}
 	}
 }
 
 func shows(s string) func(out) bool {
 	return func(o out) bool { return o.Screen != nil && strings.Contains(*o.Screen, s) }
+}
+
+// A loaded full suite passed the old 10s limit before the agent's screen
+// arrived (#8489). An injected late line still reaches the bounded wait.
+func TestWaitOutTakesLateAgentScreen(t *testing.T) {
+	lines := make(chan out)
+	go func() {
+		time.Sleep(20 * time.Millisecond)
+		screen := "ready with 1 tools"
+		lines <- out{Screen: &screen}
+	}()
+	got, err := waitOut(lines, shows("ready with 1 tools"), outputWait)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !shows("ready with 1 tools")(got) {
+		t.Fatalf("got %+v", got)
+	}
 }
 
 // A program started is told on, what it draws comes as screens, what is
