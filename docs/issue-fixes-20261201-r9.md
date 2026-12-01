@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 13/200 个 Issue
+已修复并回复 14/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -19,3 +19,4 @@
 | [#8506](https://github.com/yetone/magpie/issues/8506#issuecomment-7318747687) | 官方 Kimi 和 Moonshot 主机回放工具轮的推理内容 | [b27aee457](https://github.com/qq01-hub/magpie/commit/b27aee457e28ded585e7debe4d2deeac0f084b7d) |
 | [#8456](https://github.com/yetone/magpie/issues/8456#issuecomment-7318758303) | 中转返回不识别模型时切换到路由组下一成员 | [f50bc14c1](https://github.com/qq01-hub/magpie/commit/f50bc14c11eab4b9716c9e43bd9cc85f2533f3d1) |
 | [#8492](https://github.com/yetone/magpie/issues/8492#issuecomment-7318768643) | 等待路由的请求在解析后补上模型名 | [47b4bb257](https://github.com/qq01-hub/magpie/commit/47b4bb2576ef79f3d882d09a30ec4e50a03afdfa) |
+| [#8496](https://github.com/yetone/magpie/issues/8496#issuecomment-7318853445) | 保存调用记录的测试按平台检查文件权限 | [54d815487](https://github.com/qq01-hub/magpie/commit/54d8154879b822204701a2bf40bb08dc8cd9be6c) |
