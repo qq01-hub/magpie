@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 44/200 个 Issue
+已修复并回复 45/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -50,3 +50,4 @@
 | [#8489](https://github.com/yetone/magpie/issues/8489#issuecomment-7322011984) | 终端助手等待工具就绪时，允许繁忙机器晚于十秒返回 | [eb6f2288a](https://github.com/qq01-hub/magpie/commit/eb6f2288a7af89df8f1255a1e426913b4b54e8e4) |
 | [#8381](https://github.com/yetone/magpie/issues/8381#issuecomment-7322312629) | 在 Codex 目录中标记所选供应商模型可通过 Magpie API 使用 | [cbd513769](https://github.com/qq01-hub/magpie/commit/cbd513769056517343eb091b7c301e7a24186ef3) |
 | [#8289](https://github.com/yetone/magpie/issues/8289#issuecomment-7322396688) | 设置页重绘时保留 Telegram API 保存点击，支持拖开取消 | [f75df89fb](https://github.com/qq01-hub/magpie/commit/f75df89fbf08a4fba0ba8bdd8a2325e83b2edbfc) |
+| [#8503](https://github.com/yetone/magpie/issues/8503#issuecomment-7322593491) | 请求页按时间窗读取 Codex 会话身份，切换后复用页面 | [f72e33098](https://github.com/qq01-hub/magpie/commit/f72e33098df352a9a3aebea322c0fdbd00dd437b) |
