@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 34/200 个 Issue
+已修复并回复 35/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -40,3 +40,4 @@
 | [#8479](https://github.com/yetone/magpie/issues/8479#issuecomment-7320572768) | 会话迁移测试从会话页进入预览和确认流程 | [f78af8b1c](https://github.com/qq01-hub/magpie/commit/f78af8b1c16ba2fba1e1836d682ed9a76ccc2d9e) |
 | [#8493](https://github.com/yetone/magpie/issues/8493#issuecomment-7320692629) | 上传读完后再计时，稳定网关 504 测试 | [6fb95ec2b](https://github.com/qq01-hub/magpie/commit/6fb95ec2b15bebbefa5ca90f241fb99b76f6e87a) |
 | [#8403](https://github.com/yetone/magpie/issues/8403#issuecomment-7320789653) | 用量图默认用蓝色和琥珀色区分前两个额度窗口 | [cb489a817](https://github.com/qq01-hub/magpie/commit/cb489a817371ac162abebd5f7c55926c3f731bb9) |
+| [#8465](https://github.com/yetone/magpie/issues/8465#issuecomment-7320814336) | 给 Infinitary 的请求显示应用名称和图标 | [ada668d92](https://github.com/qq01-hub/magpie/commit/ada668d9205418e2bc627aac59fe788fa517e896) |
