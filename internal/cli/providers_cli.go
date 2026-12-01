@@ -76,6 +76,9 @@ const providerUsage = `usage:
                                           image-files=off sends DeepSeek's API an agent's images inline on every
                                           turn; image-files=on, the default, uploads each once (for a day)
                                           and names it by its file id
+                                          stepfun-reasoning=off keeps StepFun's generic reasoning field on
+                                          step-5 and step-5-preview; stepfun-reasoning=on, the default,
+                                          asks for deepseek-style reasoning_content
                                           addresses=<url>[,<url>…], on a Remote magpie, its other addresses (the same
                                           computer through Tailscale, EasyTier…): a request goes to the one that
                                           last answered, and on to the next when it takes no connection;
@@ -1454,6 +1457,17 @@ func applyPairs(p *provider.Provider, pairs []string) error {
 				p.ImageFilesOff = false
 			default:
 				return fmt.Errorf("image-files=on|off, not %q", v)
+			}
+		case "stepfun-reasoning":
+			// off keeps StepFun's generic reasoning field; on asks its
+			// step-5 models for the deepseek-style reasoning_content field
+			switch strings.ToLower(v) {
+			case "off", "no", "general":
+				p.StepFunReasoningFormatOff = true
+			case "on", "yes", "deepseek", "default":
+				p.StepFunReasoningFormatOff = false
+			default:
+				return fmt.Errorf("stepfun-reasoning=on|off, not %q", v)
 			}
 		case "addresses":
 			// a Remote magpie's other addresses (Provider.Addresses,

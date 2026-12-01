@@ -68,12 +68,22 @@ var stepfunSites = map[string]struct{ platform, app string }{
 // "ai" or "com", or "" for another vendor.
 func StepFunSite(p Provider) string {
 	for _, base := range []string{p.Chat, p.Anthropic, p.Responses} {
-		switch hostOf(base) {
+		switch strings.ToLower(hostnameOf(base)) {
 		case "api.stepfun.ai":
 			return "ai"
 		case "api.stepfun.com":
 			return "com"
 		}
+	}
+	return ""
+}
+
+func stepFunChatSite(p Provider) string {
+	switch strings.ToLower(hostnameOf(p.Chat)) {
+	case "api.stepfun.ai":
+		return "ai"
+	case "api.stepfun.com":
+		return "com"
 	}
 	return ""
 }

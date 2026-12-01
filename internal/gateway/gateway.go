@@ -7270,6 +7270,7 @@ func (s *Server) forwardOnce(ctx context.Context, p provider.Provider, to provid
 			extra = s.withoutRefusedShapes(p, adaptiveThinking(extra))
 		}
 		body = extra
+		body = p.WithStepFunReasoningFormat(body, to)
 	}
 	if !countsTokens(path) {
 		// the tier it goes at, the user's own fields in it (#1784), and a

@@ -341,6 +341,12 @@ type Provider struct {
 	// conversation's ids (extrabody.go, conversation.go). Signed-in agent accounts ignore it, as Headers.
 	ExtraBody ExtraBody `json:"extraBody,omitempty"`
 
+	// StepFunReasoningFormatOff has StepFun's official Chat Completions
+	// API keep its own reasoning field for step-5 and step-5-preview. By
+	// default those models are asked for deepseek-style, whose
+	// reasoning_content conventional clients read (#8408).
+	StepFunReasoningFormatOff bool `json:"stepFunReasoningFormatOff,omitempty"`
+
 	// ReplyHeaders are headers of the vendor's reply passed on to the
 	// agent, beside DefaultReplyHeaders, whatever their case (#4145): a
 	// relay's own request id (X-Oneapi-Request-Id), for the agent's side
