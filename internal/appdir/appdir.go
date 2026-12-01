@@ -20,6 +20,9 @@
 // keychain, the folders the OS reads for autostart and link handling, and
 // temporary folders.
 //
+// Installed Linux keeps downloaded runtimes under
+// Config()/runtimes so clearing the cache leaves them available (Runtime)
+//
 // A data folder in a folder every app or download shares (/Applications on
 // a Mac; the home folder, Downloads, Desktop and Documents everywhere) is
 // taken for magpie's own only when it already holds magpie's files and the

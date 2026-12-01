@@ -22,7 +22,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/yetone/magpie/internal/catalog"
+	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/lazyre"
 	"github.com/yetone/magpie/internal/steady"
 	"github.com/yetone/magpie/internal/update"
@@ -49,8 +49,9 @@ type bunState struct {
 // nor takes its state, whose Bad may list versions only the wrong build
 // failed (#1877). Everywhere else they stay in bun itself, where a Bun
 // downloaded before is.
+// appdir.Runtime moves an installed Linux's old cache folder on first use
 func bunRoot() string {
-	root := filepath.Join(filepath.Dir(catalog.CachePath()), "bun")
+	root := appdir.Runtime("bun")
 	if t, err := bunTarget(); err == nil && strings.Contains(t, "-musl") {
 		root = filepath.Join(root, "musl")
 	}
