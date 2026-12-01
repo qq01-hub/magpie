@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 32/200 个 Issue
+已修复并回复 33/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -38,3 +38,4 @@
 | [#8504](https://github.com/yetone/magpie/issues/8504#issuecomment-7320500619) | omp 配置采用模型及路由组的图片上限，并跟随运行时更新 | [744cac62e](https://github.com/qq01-hub/magpie/commit/744cac62edff5138272d66938071535857969f51) |
 | [#8480](https://github.com/yetone/magpie/issues/8480#issuecomment-7320565347) | 会话搜索测试直接打开会话页，保留输入法和防抖检查 | [120e52e00](https://github.com/qq01-hub/magpie/commit/120e52e00a4608136c0e756f51c90f25594ca1ac) |
 | [#8479](https://github.com/yetone/magpie/issues/8479#issuecomment-7320572768) | 会话迁移测试从会话页进入预览和确认流程 | [f78af8b1c](https://github.com/qq01-hub/magpie/commit/f78af8b1c16ba2fba1e1836d682ed9a76ccc2d9e) |
+| [#8493](https://github.com/yetone/magpie/issues/8493#issuecomment-7320692629) | 上传读完后再计时，稳定网关 504 测试 | [6fb95ec2b](https://github.com/qq01-hub/magpie/commit/6fb95ec2b15bebbefa5ca90f241fb99b76f6e87a) |
