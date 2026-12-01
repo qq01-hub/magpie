@@ -77,6 +77,11 @@ func State(p usage.Period) Usage { return stateOf(usage.Summarize(p)) }
 // them, and SessionCount says how many there are.
 const PageSessions = 100
 
+// usagePageSummaryTTL is how long the page's summary may stand while the
+// ledger is being written. Its calls, costs, sessions and chart totals are
+// at most this far behind the log.
+const usagePageSummaryTTL = 2 * time.Second
+
 // Page is State with the top PageSessions sessions only, which is what the
 // Usage page asks for: over a long history (Vantiboo1ean, ~750k requests)
 // State sent the page every one of ~84k sessions (22 MB) and worked the
@@ -86,8 +91,11 @@ func Page(p usage.Period) Usage { return PageIn(p, nil) }
 // PageIn is Page with the period's days and the chart's hours in zone, the
 // reader's (ZoneOf); nil is this computer's.
 func PageIn(p usage.Period, zone *time.Location) Usage {
-	return stateOf(usage.SummarizeTopIn(p, PageSessions, zone))
+	return stateOf(pageSummary(p, zone))
 }
+
+// summarizePage is separated for the page cache's tests.
+var summarizePage = usage.SummarizeTopIn
 
 // ZoneOf is the reader's time zone, which the Usage page names in ?tz= (its
 // browser's IANA name, as Intl gives it) for its days and hours to be the
