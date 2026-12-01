@@ -229,6 +229,11 @@ var others = []*Agent{
 	// ("Kettu/0.169.0 (...)"), so its Codex turns are Kettu's and were drawn
 	// as the cube. Its icon is the app's own build/icon.png, inside an SVG.
 	{ID: "kettu", Name: "Kettu", Icon: "kettu-color", UA: []string{"kettu"}},
+	// Infinitary's desktop app embeds Pi, and its custom API transport sends
+	// no User-Agent of its own. Its custom API key can name it with
+	// gateway.TokenFor's key for this id. A later Infinitary/<version> is the
+	// app's too. Its icon is the app's own app-icon.svg.
+	{ID: "infinitary", Name: "Infinitary", Icon: "infinitary-color", UA: []string{"infinitary"}},
 	// Raft (slock's raft-computer) runs Pi in each of its agents' folders;
 	// Sessions lists those as Raft's (internal/sessions/raft.go), while
 	// their requests say "pi (…)" and are Pi's
