@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 38/200 个 Issue
+已修复并回复 39/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -44,3 +44,4 @@
 | [#8473](https://github.com/yetone/magpie/issues/8473#issuecomment-7320852655) | 插件容量测试先等宿主就绪，再验证名额和释放 | [421cbadf4](https://github.com/qq01-hub/magpie/commit/421cbadf43fc3f6ea0993bbd5ea24e24915fb9a8) |
 | [#8478](https://github.com/yetone/magpie/issues/8478#issuecomment-7320996318) | 隐私页测试等会话权限列表返回后再检查标题和开关 | [e27e062e0](https://github.com/qq01-hub/magpie/commit/e27e062e0eb4c79f85e2bb94640c80f3c0192d4c) |
 | [#8346](https://github.com/yetone/magpie/issues/8346#issuecomment-7321456423) | 缩短德语额度倒计时，保持账户状态单行显示 | [31449bea6](https://github.com/qq01-hub/magpie/commit/31449bea65597d1d2f5a346931d7a75e8cedcb4b) |
+| [#8507](https://github.com/yetone/magpie/issues/8507#issuecomment-7321586848) | CLI 和 TUI 支持设置供应商配额组 | [61ed091a2](https://github.com/qq01-hub/magpie/commit/61ed091a21c2a50523b975f6c1974dbebb660370) |
