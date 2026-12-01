@@ -7931,7 +7931,7 @@ function pluginOptionsField(sub, top) {
   const all = sub?.plugin?.options || [];
   const opts = all.filter((o) => (o.placement === "top") === !!top);
   if (!opts.length) return [];
-  const first = top || !all.some((o) => o.placement === "top");
+  const first = top || opts.length === all.length;
   const now = (o) => (draft.pluginOptions && o.key in draft.pluginOptions ? draft.pluginOptions[o.key] : !!o.on);
   const set = (o, on) => {
     const own = { ...draft.pluginOptions };
@@ -7959,7 +7959,7 @@ function pluginOptionsField(sub, top) {
     row.append(text, draw());
     box.append(row);
   }
-  box.classList.toggle("top", !!top);
+  box.classList.toggle("plugin-top", !!top);
   return field(t("Plugin options"), box, first ? t("{plugin} declares these and reads them as it works; nothing runs on its own when one changes.", { plugin: sub.plugin.name || sub.plugin.pid }) : "");
 }
 // a plugin option's words in the window's language (plugins#590)
