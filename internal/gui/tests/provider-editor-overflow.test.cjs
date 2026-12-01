@@ -1,6 +1,7 @@
 // #8121: a desktop provider editor must show every word and keep its
 // fields inside the scrolling body, including German at 420px
 const assert = require("node:assert/strict");
+const { EventEmitter } = require("node:events");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { test } = require("node:test");
@@ -9,6 +10,16 @@ const { provPrefsProviders, inEditor } = require("./reader.cjs");
 
 const assets = path.resolve(__dirname, "../assets");
 const NAMES = { codex: "Codex", claude: "Claude Code", "agy-cli": "Antigravity CLI" };
+
+function watchPageErrors(page, engine) {
+  const errors = [];
+  page.on("pageerror", (e) => {
+    if (engine === "webkit" && e.message === "ResizeObserver loop completed with undelivered notifications.") return;
+    if (engine === "webkit" && /due to access control checks/.test(e.message)) return;
+    errors.push(e.message);
+  });
+  return errors;
+}
 
 function serve(lang, web) {
   // Verdana, a wide interface font macOS and Windows install, picked as the
@@ -40,11 +51,7 @@ async function open(t, engine, lang, width, web = false) {
   page.setDefaultTimeout(8000);
   page.setDefaultNavigationTimeout(60000);
   await page.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "Linux x86_64" }));
-  const errors = [];
-  page.on("pageerror", (e) => {
-    if (engine === "webkit" && /due to access control checks/.test(e.message)) return;
-    errors.push(e.message);
-  });
+  const errors = watchPageErrors(page, engine);
   await page.route("**/*", serve(lang, web));
   return { page, errors };
 }
@@ -65,6 +72,17 @@ async function screenshot(page, name) {
   if (!process.env.ARTIFACT_DIR) return;
   await fs.mkdir(process.env.ARTIFACT_DIR, { recursive: true });
   await page.screenshot({ path: path.join(process.env.ARTIFACT_DIR, name + ".png") });
+}
+
+for (const engine of ["webkit", "chromium"]) {
+  test(`${engine}: page error watcher keeps unexpected messages`, () => {
+    const page = new EventEmitter();
+    const errors = watchPageErrors(page, engine);
+    const notice = "ResizeObserver loop completed with undelivered notifications.";
+    const unexpected = [notice + " Another error followed", "ReferenceError: the provider editor broke"];
+    for (const message of [notice, ...unexpected]) page.emit("pageerror", new Error(message));
+    assert.deepEqual(errors, engine === "webkit" ? unexpected : [notice, ...unexpected]);
+  });
 }
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
