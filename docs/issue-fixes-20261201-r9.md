@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 40/200 个 Issue
+已修复并回复 41/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -46,3 +46,4 @@
 | [#8346](https://github.com/yetone/magpie/issues/8346#issuecomment-7321456423) | 缩短德语额度倒计时，保持账户状态单行显示 | [31449bea6](https://github.com/qq01-hub/magpie/commit/31449bea65597d1d2f5a346931d7a75e8cedcb4b) |
 | [#8507](https://github.com/yetone/magpie/issues/8507#issuecomment-7321586848) | CLI 和 TUI 支持设置供应商配额组 | [61ed091a2](https://github.com/qq01-hub/magpie/commit/61ed091a21c2a50523b975f6c1974dbebb660370) |
 | [#8394](https://github.com/yetone/magpie/issues/8394#issuecomment-7321680564) | 供应商退出登录后，标明给哪个智能体换模型 | [e3b94357f](https://github.com/qq01-hub/magpie/commit/e3b94357f51f14b57edb2329ab36fe6c6836ce00) |
+| [#8472](https://github.com/yetone/magpie/issues/8472#issuecomment-7321899518) | 在独立进程测量状态写入的分配量，保留五次平均值和阈值 | [8e79a6fed](https://github.com/qq01-hub/magpie/commit/8e79a6fed3c4f0a087ff633669dbaf702fa13633) |
