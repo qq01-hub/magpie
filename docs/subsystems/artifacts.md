@@ -803,10 +803,12 @@ menu to open one, installs it as an app ([Install as app](#install-as-app)), sha
 is copied) or copies the shared link and stops sharing it, and deletes it
 after asking. `POST /api/artifacts/share {id}` answers `{url, version}`
 and `POST /api/artifacts/unshare {id}` takes the link down; the list
-carries `shared` and `sharedVersion`. A find field shows once there are 8 or more. With
-none yet, the page says what one is, offers three things to ask an agent
-for in plain words (a click copies one; only its glyph turns to a
-check), and names
+carries `shared` and `sharedVersion`. A Usage tutorial button stays above
+the list whether or not artifacts exist. It opens the guide to creating,
+viewing and editing a page, with a copyable prompt for an interactive
+chart. A find field shows once there are 8 or more. With none yet, the
+page also says what one is, offers three things to ask an agent for in
+plain words (a click copies one; only its glyph turns to a check), and names
 the agents Magpie Artifacts is ticked on (more than three as a count, the
 names on hover), with the way to its server in the Library (`magpie.call("library",
 "server", …)`); for that, `GET /api/artifacts` with an empty list carries

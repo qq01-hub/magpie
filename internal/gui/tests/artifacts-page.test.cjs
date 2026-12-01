@@ -10,7 +10,8 @@
 // link, opens an earlier version, shares it on usemagpie.ai and stops
 // sharing it, and deletes it after asking. With none
 // there it says what one is, offers asks to copy, and which agents can
-// make one. In every language, both engines, a window and a narrow
+// make one. A Usage tutorial stays available after pages exist and copies
+// an interactive chart prompt. In every language, both engines, a window and a narrow
 // browser, with no sideways scroll. No backend: the API is faked here.
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
@@ -35,15 +36,20 @@ const artifacts = [
 
 const words = {
   en: { nav: "Artifacts", install: "Install as app", page: "Saved from the page", versions: "2 versions", empty: "No artifacts yet", copy: "Copy link", earlier: "Earlier versions", del: "Delete", v1: "Version 1",
-    share: "Share…", shareGo: "Share", shared: "Shared", copyShared: "Copy shared link", openShared: "Open shared page", stop: "Stop sharing", ask: "Make a one-page report of this week's git commits, with a chart", can: "Agents that can make one: ", turnOn: "Turn it on in the Library", manage: "Manage", many: "25 agents can make one" },
+    share: "Share…", shareGo: "Share", shared: "Shared", copyShared: "Copy shared link", openShared: "Open shared page", stop: "Stop sharing", ask: "Make a one-page report of this week's git commits, with a chart", can: "Agents that can make one: ", turnOn: "Turn it on in the Library", manage: "Manage", many: "25 agents can make one",
+    guide: "Usage tutorial", guideTitle: "Using Artifacts", create: "Create", view: "View", edit: "Edit", guideAsk: "Make an interactive chart of this month's budget, with filters for category and month", close: "Close" },
   zh: { nav: "Artifacts", install: "安装为应用", page: "由页面保存", versions: "2 个版本", empty: "还没有 Artifact", copy: "复制链接", earlier: "之前的版本", del: "删除", v1: "版本 1",
-    share: "分享…", shareGo: "分享", shared: "已分享", copyShared: "复制分享链接", openShared: "打开分享页", stop: "停止分享", ask: "把这周的 git 提交做成一页带图表的周报", can: "可以做 Artifact 的 Agent：", turnOn: "在资源库中开启", manage: "管理", many: "25 个 Agent 可以做 Artifact" },
+    share: "分享…", shareGo: "分享", shared: "已分享", copyShared: "复制分享链接", openShared: "打开分享页", stop: "停止分享", ask: "把这周的 git 提交做成一页带图表的周报", can: "可以做 Artifact 的 Agent：", turnOn: "在资源库中开启", manage: "管理", many: "25 个 Agent 可以做 Artifact",
+    guide: "使用教程", guideTitle: "Artifacts 使用教程", create: "创建", view: "查看", edit: "编辑", guideAsk: "把这个月的预算做成可交互图表，可以按分类和月份筛选", close: "关闭" },
   "zh-TW": { nav: "Artifacts", install: "安裝為應用程式", page: "由頁面儲存", versions: "2 個版本", empty: "還沒有 Artifact", copy: "複製連結", earlier: "之前的版本", del: "刪除", v1: "版本 1",
-    share: "分享…", shareGo: "分享", shared: "已分享", copyShared: "複製分享連結", openShared: "開啟分享頁", stop: "停止分享", ask: "把這週的 git 提交做成一頁帶圖表的週報", can: "可以做 Artifact 的 Agent：", turnOn: "在資源庫中開啟", manage: "管理", many: "25 個 Agent 可以做 Artifact" },
+    share: "分享…", shareGo: "分享", shared: "已分享", copyShared: "複製分享連結", openShared: "開啟分享頁", stop: "停止分享", ask: "把這週的 git 提交做成一頁帶圖表的週報", can: "可以做 Artifact 的 Agent：", turnOn: "在資源庫中開啟", manage: "管理", many: "25 個 Agent 可以做 Artifact",
+    guide: "使用教學", guideTitle: "Artifacts 使用教學", create: "建立", view: "檢視", edit: "編輯", guideAsk: "把這個月的預算做成可互動圖表，可以依分類和月份篩選", close: "關閉" },
   ja: { nav: "Artifacts", install: "アプリとしてインストール", page: "ページから保存", versions: "2 個のバージョン", empty: "Artifact はまだありません", copy: "リンクをコピー", earlier: "以前のバージョン", del: "削除", v1: "バージョン 1",
-    share: "共有…", shareGo: "共有", shared: "共有中", copyShared: "共有リンクをコピー", openShared: "共有ページを開く", stop: "共有を停止", ask: "今週の git コミットをグラフ付きの 1 ページのレポートにして", can: "Artifact を作れるエージェント：", turnOn: "ライブラリでオンにする", manage: "管理", many: "25 個のエージェントが Artifact を作れます" },
+    share: "共有…", shareGo: "共有", shared: "共有中", copyShared: "共有リンクをコピー", openShared: "共有ページを開く", stop: "共有を停止", ask: "今週の git コミットをグラフ付きの 1 ページのレポートにして", can: "Artifact を作れるエージェント：", turnOn: "ライブラリでオンにする", manage: "管理", many: "25 個のエージェントが Artifact を作れます",
+    guide: "使い方", guideTitle: "Artifact の使い方", create: "作成", view: "表示", edit: "編集", guideAsk: "今月の予算を、カテゴリと月で絞り込めるインタラクティブなグラフにして", close: "閉じる" },
   de: { nav: "Artifacts", install: "Als App installieren", page: "Von der Seite gespeichert", versions: "2 Versionen", empty: "Noch keine Artifacts", copy: "Link kopieren", earlier: "Frühere Versionen", del: "Löschen", v1: "Version 1",
-    share: "Teilen …", shareGo: "Teilen", shared: "Geteilt", copyShared: "Geteilten Link kopieren", openShared: "Geteilte Seite öffnen", stop: "Nicht mehr teilen", ask: "Mach aus den Git-Commits dieser Woche einen einseitigen Bericht mit Diagramm", can: "Agents, die eines erstellen können: ", turnOn: "In der Bibliothek einschalten", manage: "Verwalten", many: "25 Agents können eines erstellen" },
+    share: "Teilen …", shareGo: "Teilen", shared: "Geteilt", copyShared: "Geteilten Link kopieren", openShared: "Geteilte Seite öffnen", stop: "Nicht mehr teilen", ask: "Mach aus den Git-Commits dieser Woche einen einseitigen Bericht mit Diagramm", can: "Agents, die eines erstellen können: ", turnOn: "In der Bibliothek einschalten", manage: "Verwalten", many: "25 Agents können eines erstellen",
+    guide: "Anleitung", guideTitle: "Artifacts verwenden", create: "Erstellen", view: "Anzeigen", edit: "Bearbeiten", guideAsk: "Erstelle ein interaktives Diagramm des Budgets dieses Monats mit Filtern nach Kategorie und Monat", close: "Schließen" },
 };
 const LINK = "https://usemagpie.ai/a/abcdefghijklmnop";
 
@@ -124,7 +130,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert.ok((await rows.nth(1).locator(".sub").textContent()).startsWith("Claude Code · "), where);
         assert.ok(!(await rows.nth(1).locator(".sub").textContent()).includes(w.versions.slice(2)), `${where}: one version says no count`);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${where}: scrolls sideways`);
-        assert.ok(await page.locator("#view-artifacts .art-head").isHidden(), `${where}: a find field for two`);
+        assert.ok(await page.locator("#view-artifacts #artQ").isHidden(), `${where}: a find field for two`);
 
         await rows.nth(0).locator(".name").click();
         await until(() => got.opened.length);
@@ -307,6 +313,42 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.locator('#nav button[data-view="agents"]').waitFor();
         assert.ok(await page.locator('#nav button[data-view="artifacts"]').isHidden(), "the button shows with the Library off");
         assert.ok(await page.locator("#view-artifacts").isHidden(), "the page shows with the Library off");
+        await context.close();
+      }
+    });
+
+    test(`${engine} ${lang}: Artifacts keeps a usage tutorial after there are pages`, async (t) => {
+      const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
+      t.after(() => browser.close());
+      for (const [web, width] of [[false, 1000], [true, 420]]) {
+        const where = `${web ? "browser" : "window"} ${width}px`;
+        const { context, page, errors, got } = await openPage(browser, { lang, web, width, items: artifacts });
+        await page.locator("#view-artifacts .art-row").first().waitFor();
+        const opener = page.locator("#view-artifacts .art-guide-open");
+        await opener.waitFor();
+        assert.equal(await opener.textContent(), w.guide, where);
+        await opener.click();
+        const dialog = page.locator("dialog.art-guide");
+        await dialog.waitFor();
+        assert.equal(await dialog.locator("h2").textContent(), w.guideTitle, where);
+        assert.deepEqual(await dialog.locator(".art-guide-step b").allTextContents(), [w.create, w.view, w.edit], where);
+        const ask = dialog.locator(".art-guide-ask");
+        assert.equal(await ask.textContent(), w.guideAsk, where);
+        await ask.click();
+        await until(() => got.copied.length);
+        assert.deepEqual(got.copied, [w.guideAsk], `${where}: copies the chart prompt`);
+        await until(async () => (await ask.locator("path").getAttribute("d")) === (await page.evaluate(() => CHECK)));
+        assert.equal(await ask.locator("path").getAttribute("d"), await page.evaluate(() => CHECK), where);
+        await dialog.locator(".art-guide-close").click();
+        await dialog.waitFor({ state: "detached" });
+        await opener.focus();
+        await page.keyboard.press("Enter");
+        await dialog.waitFor();
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "detached" });
+        assert.ok(await opener.evaluate((button) => button === document.activeElement), `${where}: focus returns to the tutorial button`);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${where}: scrolls sideways`);
+        assert.deepEqual(errors, [], where);
         await context.close();
       }
     });

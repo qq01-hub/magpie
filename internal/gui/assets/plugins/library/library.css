@@ -1148,7 +1148,30 @@ input.lib-memq:focus, input.lib-memtags:focus, input.lib-memwhy:focus { border-c
 
 /* Work › Artifacts (artifacts.js): a list of the pages agents made */
 #view-artifacts { gap: 10px; padding-top: 12px; }
-.art-head[hidden] { display: none; }
+.art-head {
+  position: sticky; top: 0; z-index: 4;
+  display: flex; align-items: center; gap: 8px; flex: none;
+  min-height: 32px; padding: 2px 0 4px;
+}
+.art-head::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  inset: 0 -4px; border-radius: 0 0 11px 11px;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  -webkit-backdrop-filter: saturate(1.6) blur(16px); backdrop-filter: saturate(1.6) blur(16px);
+  box-shadow: 0 1px 0 var(--line-2);
+}
+body.window .art-head { top: -2px; margin: -2px 0 0; padding-top: 4px; }
+.art-head .sess-filter { flex: 1; min-width: 0; }
+.art-guide-open {
+  flex: none; margin-left: auto; height: 28px; padding: 0 11px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); color: var(--fg-2); font: inherit; font-size: 12px;
+  cursor: pointer; transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .art-guide-open:hover { background: var(--pill-hover); color: var(--fg); border-color: var(--line-2); }
+}
+.art-guide-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .art-row { cursor: pointer; transition: background-color .15s ease; }
 @media (hover: hover) and (pointer: fine) { .art-row:hover { background: var(--card-2); } }
 .art-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -1161,6 +1184,27 @@ input.lib-memq:focus, input.lib-memtags:focus, input.lib-memwhy:focus { border-c
 .art-ask:active { transform: scale(.97); }
 .art-ask:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .art-who { margin-top: 16px; font-size: 12px; }
+.art-guide { width: min(500px, calc(100vw - 32px)); }
+.art-guide .art-guide-lead { margin-bottom: 16px; }
+.art-guide-steps {
+  display: grid; gap: 10px; margin: 0 0 18px; padding: 0;
+  list-style: none; text-align: left;
+}
+.art-guide-step {
+  display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 10px;
+  align-items: baseline; color: var(--fg-2); font-size: 13px; line-height: 1.5;
+}
+.art-guide-step b { color: var(--fg); font-size: 12px; }
+.art-guide-try {
+  display: grid; gap: 8px; margin-bottom: 20px; padding: 12px;
+  border-radius: 10px; background: var(--card-2); text-align: left;
+}
+.art-guide-try > b { font-size: 12px; }
+.art-guide .art-guide-ask { width: 100%; margin: 0; }
+.art-guide .bar { margin-top: 0; }
+@media (pointer: coarse) {
+  .art-guide-open, .art-guide .bar button { min-height: 44px; min-width: 44px; }
+}
 
 /* MCP calls (the owner, 11-27). A server's week on its row: its bars and
    count, quiet until hovered; a click opens the view on that server */

@@ -7,7 +7,7 @@
 // usemagpie.ai (or stops sharing it), or deletes it with every version. The library plugin adds the page (client.js), since the
 // library is what gives agents the server; this file is loaded before it.
 function artifactsPage() {
-  let main = null, list = [], q = "", loaded = false, makers = null;
+  let main = null, list = [], q = "", loaded = false, makers = null, guideDialog = null;
   const DOC = "M4.5 2.5h5l3 3v8h-8zM9.5 2.5v3h3M6.5 8.5h4M6.5 11h3";
   const BIN = "M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v4M9 7v4";
   const LINK = "M6.75 9.25l2.5-2.5M7.5 4.5l1-1a2.5 2.5 0 013.5 3.5l-1 1M8.5 11.5l-1 1A2.5 2.5 0 014 9l1-1";
@@ -119,10 +119,76 @@ function artifactsPage() {
     } catch (e) { statusErr(e); }
   }
 
+  function askButton(prompt) {
+    const b = el("button", "art-ask", t(prompt));
+    b.type = "button";
+    b.append(svg(COPY_ICON, 13, 1.4));
+    b.title = t("Copy");
+    b.onclick = async () => {
+      await copy(t(prompt), t("Prompt"));
+      b.lastChild.replaceWith(svg(CHECK, 13, 1.7));
+      clearTimeout(b.copiedT);
+      b.copiedT = setTimeout(() => b.lastChild.replaceWith(svg(COPY_ICON, 13, 1.4)), 1200);
+    };
+    return b;
+  }
+
+  function openGuide() {
+    if (guideDialog?.isConnected) {
+      guideDialog.querySelector(".art-guide-close").focus(NO_SCROLL);
+      return;
+    }
+    const previousFocus = document.activeElement;
+    const dialog = el("dialog", "action-confirm art-guide");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-labelledby", "artGuideTitle");
+    dialog.setAttribute("aria-describedby", "artGuideLead");
+    const heading = el("h2", "", t("Using Artifacts"));
+    heading.id = "artGuideTitle";
+    const lead = el("p", "art-guide-lead", t("Artifacts are pages an agent makes for you: reports, charts, diagrams, prototypes and small tools. They stay on this computer with every version."));
+    lead.id = "artGuideLead";
+    const steps = el("ol", "art-guide-steps");
+    for (const [name, text] of [
+      ["Create", "Ask an agent for the page you want. When it is ready, the page is saved here"],
+      ["View", "Open any row to view the page. Its menu has earlier versions"],
+      ["Edit", "Ask the agent to change the page. Each change is kept as another version"],
+    ]) {
+      const step = el("li", "art-guide-step");
+      step.append(el("b", "", t(name)), el("span", "", t(text)));
+      steps.append(step);
+    }
+    const prompt = "Make an interactive chart of this month's budget, with filters for category and month";
+    const example = el("div", "art-guide-try");
+    example.append(el("b", "", t("Try this prompt")), askButton(prompt));
+    example.lastChild.classList.add("art-guide-ask");
+    const close = el("button", "text primary art-guide-close", t("Close"));
+    close.type = "button";
+    const bar = el("div", "bar");
+    bar.append(el("span", "grow"), close);
+    dialog.append(heading, lead, steps, example, bar);
+    const finish = () => {
+      if (dialog.open) dialog.close();
+      dialog.remove();
+      guideDialog = null;
+      if (previousFocus?.isConnected) previousFocus.focus(NO_SCROLL);
+    };
+    close.onclick = finish;
+    dialog.addEventListener("cancel", (event) => { event.preventDefault(); finish(); });
+    const onBackdrop = backdropClick(dialog, (event) => {
+      const rect = dialog.getBoundingClientRect();
+      return event.target === dialog && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom);
+    });
+    dialog.addEventListener("click", (event) => { if (onBackdrop(event)) finish(); });
+    guideDialog = dialog;
+    document.body.append(dialog);
+    dialog.showModal();
+    close.focus(NO_SCROLL);
+  }
+
   function draw() {
     if (!main) return;
     const box = main.querySelector("#artList"), find = main.querySelector("#artQ");
-    find.closest(".art-head").hidden = list.length < 8;
+    find.hidden = list.length < 8;
     const words = q.trim().toLocaleLowerCase();
     const shown = words ? list.filter((a) => (a.title + " " + (a.description || "")).toLocaleLowerCase().includes(words)) : list;
     if (!loaded) return;
@@ -148,21 +214,9 @@ function artifactsPage() {
     const e = el("div", "empty-state art-empty");
     e.append(el("b", "", t("No artifacts yet")), el("span", "", t("Ask an agent for a page instead of text: a report, a chart, a prototype or a small tool. It's kept here with every version, to open or share.")));
     const asks = el("div", "art-asks");
-    for (const k of ASKS) {
-      const b = el("button", "art-ask", t(k));
-      b.type = "button";
-      b.append(svg(COPY_ICON, 13, 1.4));
-      b.title = t("Copy");
-      // the glyph alone turns to a check a moment: flashCopied is for a
-      // button that is only its glyph, and wiped the words (owner, 11-24)
-      b.onclick = async () => {
-        await copy(t(k), t("Prompt"));
-        b.lastChild.replaceWith(svg(CHECK, 13, 1.7));
-        clearTimeout(b.copiedT);
-        b.copiedT = setTimeout(() => b.lastChild.replaceWith(svg(COPY_ICON, 13, 1.4)), 1200);
-      };
-      asks.append(b);
-    }
+    // the glyph alone turns to a check a moment: flashCopied is for a
+    // button that is only its glyph, and wiped the words (owner, 11-24)
+    for (const k of ASKS) asks.append(askButton(k));
     e.append(asks);
     if (makers) {
       const who = el("div", "art-who");
@@ -197,16 +251,28 @@ function artifactsPage() {
     key: "artifacts",
     title: "Artifacts",
     html: `
-  <div class="art-head" hidden><input class="sess-filter" id="artQ" type="search" spellcheck="false" autocomplete="off" placeholder="Find an artifact" aria-label="Find an artifact" data-tp></div>
+  <div class="art-head">
+    <input class="sess-filter" id="artQ" type="search" spellcheck="false" autocomplete="off" placeholder="Find an artifact" aria-label="Find an artifact" data-tp hidden>
+    <button class="art-guide-open" type="button">Usage tutorial</button>
+  </div>
   <div class="list art-list" id="artList"></div>
 `,
     mount(m) {
       main = m;
       main.querySelector("#artQ").oninput = (e) => { q = e.target.value; draw(); };
+      const guide = main.querySelector(".art-guide-open");
+      guide.textContent = guide.title = t("Usage tutorial");
+      guide.setAttribute("aria-label", t("Usage tutorial"));
+      guide.onclick = openGuide;
     },
     open() { return load(); },
     refresh() { return load(); },
     reload() { return load(); },
-    relang() { draw(); },
+    relang() {
+      const guide = main.querySelector(".art-guide-open");
+      guide.textContent = guide.title = t("Usage tutorial");
+      guide.setAttribute("aria-label", t("Usage tutorial"));
+      draw();
+    },
   };
 }

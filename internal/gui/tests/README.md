@@ -229,8 +229,10 @@ artifact newest first naming the agent and, with more than one, its
 versions; a click opens the newest, the menu copies its link, opens an
 earlier version from the app's menu (none with one version) and deletes it
 after asking, with no click opening the row twice. None says so, and a
-find field shows from 8. Every language, both engines, a window at 1000
-and 560 and a browser at 420, with no sideways scroll and the API faked.
+find field shows from 8. A Usage tutorial stays available after pages
+exist, explains creating, viewing and editing, and copies an interactive
+chart prompt. Every language, both engines, a window at 1000 and 560 and a
+browser at 420, with no sideways scroll and the API faked.
 
 `artifact-runtime.test.cjs` checks the page runtime (internal/artifact/runtime.js)
 as a page written for claude.ai's meets it: window.claude before the page's
