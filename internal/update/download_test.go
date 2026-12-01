@@ -334,13 +334,15 @@ func TestDownloadStallEveryTimeSaysSo(t *testing.T) {
 
 // A download still moving, however slowly, is never ended by a total time
 // (#5572: the 83 MB Windows exe under ~140 KB/s failed at the client's 10
-// minutes). Here the feed's client gives up after 300ms and the body
-// takes ~1.2s, a byte every 100ms well inside the stall's while: one try
-// reads it whole, with no break and no retry.
+// minutes). Here the feed's client gives up after 300ms, the first block
+// arrives at once, and the next is held for 2s as a loaded runner can do:
+// the body is still moving, so its stall clock leaves it to complete in
+// one try. With a stall of 1s this reproduced the loaded-runner failure;
+// the test's stall is far enough away for scheduling not to decide it.
 func TestDownloadSlowButMovingOutlastsTheClientTimeout(t *testing.T) {
 	quickRetries(t)
 	oldStall, oldClient := stallAfter, client
-	stallAfter = time.Second
+	stallAfter = 30 * time.Second
 	client = &http.Client{Timeout: 300 * time.Millisecond, Transport: oldClient.Transport}
 	t.Cleanup(func() { stallAfter, client = oldStall, oldClient })
 	const chunk, chunks = 4 << 10, 12
@@ -358,7 +360,9 @@ func TestDownloadSlowButMovingOutlastsTheClientTimeout(t *testing.T) {
 				return
 			}
 			w.(http.Flusher).Flush()
-			time.Sleep(100 * time.Millisecond)
+			if i == 0 {
+				time.Sleep(2 * time.Second)
+			}
 		}
 	}))
 	defer srv.Close()
