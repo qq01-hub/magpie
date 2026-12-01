@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 27/200 个 Issue
+已修复并回复 28/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -33,3 +33,4 @@
 | [#8518](https://github.com/yetone/magpie/issues/8518#issuecomment-7319956537) | Codex 桌面目录采用 Agent 设置的原生模型窗口 | [ecd2201e5](https://github.com/qq01-hub/magpie/commit/ecd2201e529c289b7663df66bc298fef4cf41987) |
 | [#8436](https://github.com/yetone/magpie/issues/8436#issuecomment-7319965425) | 套餐名称测试等待全部账号汇总条绘制 | [fd2734452](https://github.com/qq01-hub/magpie/commit/fd2734452ee3a14fff667baef75290acfdd8ff07) |
 | [#8452](https://github.com/yetone/magpie/issues/8452#issuecomment-7320245245) | 路由详情测试等待所选请求的解释绘制 | [7de8d062f](https://github.com/qq01-hub/magpie/commit/7de8d062ff89609edf78181b6e9f711cf8ba5839) |
+| [#8406](https://github.com/yetone/magpie/issues/8406#issuecomment-7320379296) | Windows 测试使用原生工作区路径，仅跳过套接字文件交接 | [49ffc1c46](https://github.com/qq01-hub/magpie/commit/49ffc1c462440d0c0782fc1e4fa1c3230c61d6d5) |
