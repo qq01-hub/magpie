@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 54/200 个 Issue
+已修复并回复 55/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -60,3 +60,4 @@
 | [#8523](https://github.com/yetone/magpie/issues/8523#issuecomment-7323812266) | Codex Desktop 接入前说明共享模型列表影响，支持取消 | [56238c6b5](https://github.com/qq01-hub/magpie/commit/56238c6b529aa8bdd69542eacd21f8bd94a647f2) |
 | [#8522](https://github.com/yetone/magpie/issues/8522#issuecomment-7323847321) | Claude 重启后恢复已结束或等待工具结果的会话 | [b11a6c7f4](https://github.com/qq01-hub/magpie/commit/b11a6c7f48841992e7efcd147bec99c5e526e051) |
 | [#8497](https://github.com/yetone/magpie/issues/8497#issuecomment-7323913432) | 顶部插件开关按实际高度排列，避免遮住模型列表 | [41fac9462](https://github.com/qq01-hub/magpie/commit/41fac94625c272f190a9a627f42516216bd010b6) |
+| [#8521](https://github.com/yetone/magpie/issues/8521#issuecomment-7324250343) | onUsage 记录每次请求的上游主机与实际协议 | [425bcd415](https://github.com/qq01-hub/magpie/commit/425bcd4158f4299a4813caaa9740d8b1a0482919) |
