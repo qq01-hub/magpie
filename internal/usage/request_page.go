@@ -768,6 +768,9 @@ type pageKey struct {
 	// Zone(""), which Settings' time zone and day start move: a page
 	// asked for with no zone before a change is not served after it
 	Zone *time.Location
+	// state names the request state a page was built from, including its
+	// Codex identity window; switching from Today to All and back keeps both
+	state string
 }
 type requestIndex struct {
 	sync.Mutex
@@ -899,11 +902,10 @@ func recordHash(path string, n int64) string {
 // requestState is what the calls read at now depend on: the gateway log's
 // snapshot, the agents' call files, other computers' days, Codex's thread
 // identities and what prices and names a call. A change to meta drops the
-// request index's chunks; a change to key, its pages. Codex's thread
-// identities are in key alone: a chunk's rows don't hold them, the page
-// gives them to its rows as it is built, and every new Codex thread, a
-// subagent's too, dropped every chunk, so the next page read the whole
-// history again (#3493).
+// request index's chunks. Codex's thread identities are in key: a chunk's
+// rows don't hold them, the page gives them to its rows as it is built. A
+// page keeps its key, so periods with different identity windows share
+// chunks without evicting each other's pages (#3493).
 type requestState struct {
 	sources         []sessions.CallSource
 	codexIdentities map[string]sessions.CodexIdentity
@@ -1035,8 +1037,10 @@ func queryPageOf(p Period, f Filter, offset, limit int, readSource func(sessions
 	idx.Lock()
 	idx.keepWhileAsked()
 	idx.adopt(st)
-	q := pageKey{p, f, offset, limit, now.Format(time.DateOnly), now.Location()}
-	if page, ok := idx.pages[q]; ok {
+	q := pageKey{Period: p, Filter: f, Offset: offset, Limit: limit, Date: now.Format(time.DateOnly), Zone: now.Location()}
+	pageQ := q
+	pageQ.state = st.key
+	if page, ok := idx.pages[pageQ]; ok {
 		idx.Unlock()
 		return page
 	}
@@ -1133,10 +1137,10 @@ func queryPageOf(p Period, f Filter, offset, limit int, readSource func(sessions
 			shared.pageOld[pk] = cache.pageOldNext
 		}
 	}
-	if len(shared.pages) >= 16 {
+	if shared.pages == nil || len(shared.pages) >= 16 {
 		shared.pages = map[pageKey]RequestPage{}
 	}
-	shared.pages[q] = page
+	shared.pages[pageQ] = page
 	if p == heatmapPeriod {
 		if shared.heats == nil || len(shared.heats) >= 16 {
 			shared.heats = map[pageKey]heatPage{}
@@ -1445,10 +1449,7 @@ func (idx *requestIndex) adopt(st requestState) {
 		idx.pairs = nil
 		idx.key = ""
 	}
-	if idx.key != st.key {
-		idx.pages = map[pageKey]RequestPage{}
-		idx.key = st.key
-	}
+	idx.key = st.key
 }
 
 // use is c, a chunk of idx's, as used by this read. Both the map and the

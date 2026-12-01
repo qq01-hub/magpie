@@ -50,3 +50,35 @@ func TestRequestStateReadsCodexIdentitiesSinceThePeriod(t *testing.T) {
 		t.Errorf("today child identity = %+v", got)
 	}
 }
+
+// Today and All read identities from different windows. Their pages must not
+// evict each other: switching the Requests view back to Today with nothing
+// changed is the same page, not another full build.
+func TestRequestPagesKeepAcrossIdentityWindows(t *testing.T) {
+	pageHome(t)
+	settleLogClock(t)
+	now := holdClock(t, time.Date(2026, 9, 30, 12, 0, 0, 0, time.Local))
+	historyLog(t, 10)
+	path := filepath.Join(sessions.CodexDir(), "sessions", "rollout-2026-09-28T00-00-00-old.jsonl")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	line := `{"timestamp":"2026-09-28T00:00:00Z","type":"session_meta","payload":{"id":"old","source":"cli"}}` + "\n"
+	if err := os.WriteFile(path, []byte(line), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	old := now.AddDate(0, 0, -2)
+	if err := os.Chtimes(path, old, old); err != nil {
+		t.Fatal(err)
+	}
+
+	builds := 0
+	building = func() { builds++ }
+	t.Cleanup(func() { building = nil })
+	QueryPage(Today, Filter{}, 0, 100)
+	QueryPage(All, Filter{}, 0, 100)
+	QueryPage(Today, Filter{}, 0, 100)
+	if builds != 2 {
+		t.Fatalf("Today, All and Today built %d pages, want one of each range", builds)
+	}
+}
