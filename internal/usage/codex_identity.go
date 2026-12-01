@@ -640,7 +640,7 @@ func keptCodexModelEffort(p Period) map[string][]sessions.ModelEffort {
 	}
 	codexEffort.Unlock()
 	now := localNow()
-	st := readRequestState(now)
+	st := readRequestStateSince(now, p.Since(now))
 	codexEffort.Lock()
 	e := codexEffort.periods[p]
 	if e == nil {

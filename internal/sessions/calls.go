@@ -1398,13 +1398,36 @@ func CallSources() []CallSource { return callSourcesOf(callSources()) }
 // rebuild, and the walk lstat()s each rollout: twice over 12k rollouts was
 // ~150ms of each rebuild.
 func CallSourcesAndCodexIdentities() ([]CallSource, map[string]CodexIdentity) {
+	return CallSourcesAndCodexIdentitiesSince(time.Time{})
+}
+
+// CallSourcesAndCodexIdentitiesSince is CallSourcesAndCodexIdentities with
+// identities from the Codex rollouts written since since. CallSources still
+// lists every file, because the Requests index keeps the chunks of wider
+// periods beside the one being asked for.
+func CallSourcesAndCodexIdentitiesSince(since time.Time) ([]CallSource, map[string]CodexIdentity) {
 	codex := codexFiles()
 	// the listing is let go once its sources are taken: made new on each
 	// Requests and effort ask, it was ~100 MB of a minute of polls (#2278)
 	fs := callSourcesInto(listingBuf(), codex)
 	sources := callSourcesOf(fs)
 	putListingBuf(fs)
-	return sources, codexIdentitiesOf(codex)
+	return sources, codexIdentitiesOf(codexFilesSince(codex, since))
+}
+
+// codexFilesSince is files written since since, or files itself for zero.
+func codexFilesSince(files []file, since time.Time) []file {
+	if since.IsZero() {
+		return files
+	}
+	cutoff := modOf(since)
+	var recent []file
+	for _, f := range files {
+		if !f.mod.Before(cutoff) {
+			recent = append(recent, f)
+		}
+	}
+	return recent
 }
 
 // listingBufs are listings a read takes and lets go of before it ends,

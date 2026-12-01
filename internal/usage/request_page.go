@@ -915,7 +915,11 @@ type requestState struct {
 }
 
 func readRequestState(now time.Time) requestState {
-	sources, codexIdentities := sessions.CallSourcesAndCodexIdentities()
+	return readRequestStateSince(now, time.Time{})
+}
+
+func readRequestStateSince(now, since time.Time) requestState {
+	sources, codexIdentities := sessions.CallSourcesAndCodexIdentitiesSince(since)
 	slices.SortFunc(sources, func(a, b sessions.CallSource) int {
 		if n := a.Modified.Compare(b.Modified); n != 0 {
 			return n
@@ -1024,7 +1028,7 @@ func queryPageOf(p Period, f Filter, offset, limit int, readSource func(sessions
 	if LogCalls != nil {
 		return pageFromLedgerAt(p, f, offset, limit, LedgerOfAt(p, Filter{}, now), now)
 	}
-	st := readRequestState(now)
+	st := readRequestStateSince(now, p.Since(now))
 	codexIdentities, snapshot, someShared := st.codexIdentities, st.snapshot, st.someShared
 	version, key := snapshot.version, st.key
 	idx := &requestCache
