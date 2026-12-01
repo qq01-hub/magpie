@@ -301,7 +301,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           if (lang === "en") assert.equal(await note.textContent(), "Agents don't use these until you keep them.");
           else assert.doesNotMatch(await note.textContent(), /Agents don't/);
           await guessed.click();
-          await page.locator(`${view} .lib-memdetail .lib-acts button`).nth(1).click();
+          const approve = page.locator(`${view} .lib-memdetail .lib-acts button`).nth(1);
+          if (lang === "zh") assert.equal(await approve.textContent(), "确认使用");
+          await approve.click();
           await page.waitForFunction(() => document.querySelectorAll("#view-library .lib-mems .lib-mem").length === 0);
           assert.equal(await note.count(), 0, "the note stays over an empty list");
           s = sent.findLast((x) => x.path === "/api/memory");

@@ -1618,7 +1618,7 @@ magpie.plugin("library", (ctx) => {
         if (ok) { memPicked.clear(); memAnchor = null; memSure = false; render(); }
       };
       // what the status shown moves them to: kept, archived or brought back
-      const to = memStatus === "candidate" ? ["active", t("Keep"), t("{n} kept", { n })]
+      const to = memStatus === "candidate" ? ["active", t("Approve for use"), t("{n} kept", { n })]
         : memStatus === "active" ? ["archived", t("Archive"), t("{n} archived", { n })]
         : ["active", t("Restore"), t("{n} restored", { n })];
       bar.append(button(to[1], "action lib-updall lib-memto", () => act("memory/status", { ids, status: to[0] }, to[2])));
@@ -1898,7 +1898,7 @@ magpie.plugin("library", (ctx) => {
     const acts = el("div", "lib-acts");
     if (m) {
       acts.append(button(m.pinned ? t("Unpin") : t("Pin"), "action", () => memChange("memory", { id: m.id, pinned: !m.pinned })));
-      if (m.status === "candidate") acts.append(button(t("Keep"), "action", () => memChange("memory", { id: m.id, status: "active" }, t("Kept"))));
+      if (m.status === "candidate") acts.append(button(t("Approve for use"), "action", () => memChange("memory", { id: m.id, status: "active" }, t("Kept"))));
       else if (m.status === "active") acts.append(button(t("Archive"), "action", () => { memOpen = null; memChange("memory", { id: m.id, status: "archived" }, t("Archived")); }));
       else acts.append(button(t("Restore"), "action", () => { memOpen = null; memChange("memory", { id: m.id, status: "active" }, t("Restored")); }));
       const sure = memRemoving === m.id;
