@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 17/200 个 Issue
+已修复并回复 18/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -23,3 +23,4 @@
 | [#8516](https://github.com/yetone/magpie/issues/8516#issuecomment-7319071357) | 预览图片仅在实际渲染脚本与缓存版本一致时写入 | [04ba5a13d](https://github.com/qq01-hub/magpie/commit/04ba5a13d642d5f3bd739408fcc9dafd5fa3f1ac) |
 | [#8417](https://github.com/yetone/magpie/issues/8417#issuecomment-7319080829) | 终端测试按截止时的结果判断是否需要重试 | [8d991901b](https://github.com/qq01-hub/magpie/commit/8d991901b077d76d80c6362b81b8f0d03ef92154) |
 | [#8470](https://github.com/yetone/magpie/issues/8470#issuecomment-7319392178) | 固定供应商缓存测试的时钟，覆盖同大小、同修改时间的外部写入 | [675b55b86](https://github.com/qq01-hub/magpie/commit/675b55b86d221f2a57b071aa4069c0b3bc559943) |
+| [#8475](https://github.com/yetone/magpie/issues/8475#issuecomment-7319405576) | 插件临时回退模型列表后，五分钟再查询一次 | [f40cdf31f](https://github.com/qq01-hub/magpie/commit/f40cdf31ffdbeaf875d1590dd38a2c5e8c69fd4b) |
