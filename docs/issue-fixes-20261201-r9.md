@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 49/200 个 Issue
+已修复并回复 50/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -55,3 +55,4 @@
 | [#8241](https://github.com/yetone/magpie/issues/8241#issuecomment-7322738137) | 设置重绘时保留 Telegram 聊天 ID 输入焦点 | [5d193b052](https://github.com/qq01-hub/magpie/commit/5d193b052323ff6a70d05c878e4eeee3b2f89e33) |
 | [#8427](https://github.com/yetone/magpie/issues/8427#issuecomment-7322987207) | 按供应商 ID 等待首 Token 设置用例的列表行稳定 | [f2824808f](https://github.com/qq01-hub/magpie/commit/f2824808f6ecbd08b1e56b45e8407fab0f9d002d) |
 | [#8494](https://github.com/yetone/magpie/issues/8494#issuecomment-7323589585) | 用量概览合并并发汇总，两秒内复用结果 | [235772735](https://github.com/qq01-hub/magpie/commit/2357727357fff03b19315fcfd1e656152e112cd4) |
+| [#8414](https://github.com/yetone/magpie/issues/8414#issuecomment-7323627498) | Claude 账号进入超额用量后默认使用五分钟缓存 | [3966e1c1f](https://github.com/qq01-hub/magpie/commit/3966e1c1f0be8fa1987fec15193c06acc8dc9656) |
