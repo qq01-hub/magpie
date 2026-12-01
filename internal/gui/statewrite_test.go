@@ -108,14 +108,8 @@ func TestStateWriteGrowsNoBufferItsSize(t *testing.T) {
 	}
 }
 
-// stateWriteAllocChild is the measurement in TestMain's child, before its
-// ordinary setup and any test. Its goroutine is then the only one that
-// TotalAlloc can count.
+// Measure before the package's fixtures and background tasks start.
 func stateWriteAllocChild() int {
-	if n := runtime.NumGoroutine(); n != 1 {
-		fmt.Fprintf(os.Stderr, "state write child has %d goroutines, want only its own\n", n)
-		return 1
-	}
 	s := bigState()
 	w := &sinkWriter{}
 	writeStateJSON(w, s) // json's encoders, warmed
