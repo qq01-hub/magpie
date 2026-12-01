@@ -288,6 +288,9 @@ type agentJSON struct {
 	// Joined: connected with its own models still in its list (Codex
 	// signed in with ChatGPT, agent.Agent.Join)
 	Joined bool `json:"joined,omitempty"`
+	// SharesConfigOnConnect: connecting it writes into a config that other
+	// clients read too, so the page asks before the first write (#8523)
+	SharesConfigOnConnect bool `json:"sharesConfigOnConnect,omitempty"`
 	// AppOut: magpie is Codex's provider while the ChatGPT account it is
 	// signed in to is used up (agent.Agent.AppOut), which turns the Codex
 	// app's ChatGPT side off until the reset
@@ -3781,6 +3784,7 @@ func state() stateJSON {
 		} else {
 			aj.Source = a.Source()
 			aj.Failover = a.FailingOver != nil && a.FailingOver()
+			aj.SharesConfigOnConnect = a.SharesConfigOnConnect != nil && a.SharesConfigOnConnect()
 			if a.ThroughApp != nil {
 				aj.Through = a.ThroughApp()
 			}

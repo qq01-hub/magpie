@@ -175,6 +175,51 @@ func TestCodexDesktopListCLIOnly(t *testing.T) {
 	}
 }
 
+// #8523: the GUI asks before connecting this Codex because the same
+// config.toml is read by other clients. It asks only when the connect
+// joins this Codex beside its ChatGPT sign-in and the app is here, as that
+// is when magpie names the model list in the shared config.
+func TestCodexDesktopListNeedsConnectConsent(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		auth   string
+		config string
+		app    bool
+		api    bool
+		wired  bool
+		want   bool
+	}{
+		{name: "app and ChatGPT", auth: `{"tokens":{"access_token":"x","id_token":"x.e30.x"}}`, config: `model = "gpt-5.5"` + "\n", app: true, want: true},
+		{name: "CLI only", auth: `{"tokens":{"access_token":"x","id_token":"x.e30.x"}}`, config: `model = "gpt-5.5"` + "\n", want: false},
+		{name: "no ChatGPT", auth: ``, config: `model = "gpt-5.5"` + "\n", app: true, want: false},
+		{name: "magpie API", auth: `{"tokens":{"access_token":"x","id_token":"x.e30.x"}}`, config: `model = "gpt-5.5"` + "\n", app: true, api: true, want: false},
+		{name: "own provider", auth: `{"tokens":{"access_token":"x","id_token":"x.e30.x"}}`, config: `model = "gpt-5.5"` + "\n" + `model_provider = "custom"` + "\n", app: true, want: false},
+		{name: "already wired", auth: `{"tokens":{"access_token":"x","id_token":"x.e30.x"}}`, config: `model = "gpt-5.5"` + "\n" + `openai_base_url = "http://127.0.0.1:3425/backend-api/codex"` + "\n", app: true, wired: true, want: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home, _ := codexHome(t, tc.auth, tc.config)
+			app := tc.app
+			codexAppReads(t, &app)
+			cx := codex(home)
+			if tc.api {
+				stash(map[string]string{here(home).key("codex.login"): "api"})
+			}
+			if tc.wired {
+				stash(map[string]string{here(home).key("codex.joined"): "1"})
+			}
+			if got := cx.Wired(); got != tc.wired {
+				t.Fatalf("wired %v, want %v", got, tc.wired)
+			}
+			if cx.SharesConfigOnConnect == nil {
+				t.Fatal("no shared-config test")
+			}
+			if got := cx.SharesConfigOnConnect(); got != tc.want {
+				t.Fatalf("shared config %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 // A model_catalog_json the user set while joined is theirs: it stands, and
 // no list of magpie's is written beside it. And a key naming magpie's list
 // with the file gone (removed by hand) goes, as Codex loads no config then,

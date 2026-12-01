@@ -1230,31 +1230,10 @@ function connectSwitch(a) {
   s.title = a.wired ? t("Connected · switch off to put back what {agent} had before magpie", { agent: a.name }) : t("Switch on and {agent}'s model list gets magpie's models", { agent: a.name });
   // the list opened from a failed connect, drawn again while it is open
   if (!a.wired) holdAgentModels(a, s);
-  s.onclick = async (e) => {
+  s.onclick = (e) => {
     e.stopPropagation();
     if (a.wired) { askDisconnect(a); return; }
-    if (s.disabled) return;
-    s.disabled = true;
-    s.classList.add("on");
-    try {
-      state = await api("agents/connect/" + a.id, {});
-      renderAgents();
-      const msg = connectedSaid(a, state.connected);
-      saidOk(msg, msg !== t("{agent} is connected to magpie", { agent: a.name }) ? 7000 : undefined);
-    } catch (err) {
-      s.disabled = false;
-      s.classList.remove("on");
-      // every model taken out of its list: the Pick that puts one back is
-      // in a connected agent's row only, so its list opens here (塔哥 on
-      // Discord: Grok Build, all hidden, then switched off, couldn't be
-      // connected again)
-      if (err.code === "all_hidden") {
-        noneLeft(a);
-        openAgentModels(a, s, e);
-        return;
-      }
-      status(t(err.message), "err");
-    }
+    if (!s.disabled) askConnect(a, s, e);
   };
   return s;
 }
@@ -1928,30 +1907,7 @@ function guideRedraw() {
   fit();
 }
 
-async function guideConnect(a, ev) {
-  if (guideBusy) return;
-  guideBusy = a.id;
-  guideRedraw();
-  try {
-    state = await api("agents/connect/" + a.id, {});
-    guideBusy = "";
-    renderAgents();
-    const msg = connectedSaid(a, state.connected);
-    saidOk(msg, 7000);
-  } catch (err) {
-    guideBusy = "";
-    guideRedraw();
-    // every model taken out of its list: its list opens at its chip, as
-    // at the row's switch (connectSwitch)
-    const chip = err.code === "all_hidden" && document.querySelector(`.guide-agent[data-id="${CSS.escape(a.id)}"]`);
-    if (chip) {
-      noneLeft(a);
-      openAgentModels(a, chip, ev);
-      return;
-    }
-    status(t(err.message), "err");
-  }
-}
+const guideConnect = (a, ev) => import("./agentconnect.js").then(() => guideConnectNow(a, ev), statusErr);
 
 async function guideTemplate(tp, name) {
   if (guideBusy) return;
@@ -2466,9 +2422,11 @@ function changesList(changes, back) {
   return box;
 }
 
-// askDisconnect takes magpie out of an agent's config once asked
+// askConnect asks before connecting into a config other clients read
+// (#8523), and askDisconnect takes magpie out of an agent's config once asked
 // (agent.Disconnect); the ask is in agentdisconnect.js, imported when one is
 // asked, so it weighs nothing on the core
+const askConnect = (a, s, e) => import("./agentconnect.js").then(() => askConnectNow(a, s, e), statusErr);
 const askDisconnect = (a) => import("./agentdisconnect.js").then(() => askDisconnectNow(a), statusErr);
 
 async function keepAgent(a) {

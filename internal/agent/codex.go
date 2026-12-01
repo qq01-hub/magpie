@@ -1472,6 +1472,20 @@ func codexIn(at place) *Agent {
 	}
 	// out is outOn for the model Codex is set to
 	out := func() bool { return outOn(get("model")) }
+	// sharesConfigOnConnect: joining this Codex beside its ChatGPT sign-in
+	// names model_catalog_json in the same config.toml other clients use.
+	// Only the app needs that list, and only a ChatGPT sign-in takes the
+	// joined route (#8523).
+	sharesConfigOnConnect := func() bool {
+		if at.spell != nil || wired() || api() || out() || !chatGPT() || asProvider() {
+			return false
+		}
+		p := get("model_provider")
+		if p != "" && p != "openai" && !isCCSwitchMirror(p) {
+			return false
+		}
+		return slices.ContainsFunc(codexReaders(at), func(r CodexReader) bool { return r.Kind == "app" })
+	}
 	// outStays: the takeover's end (the account has room again, at its
 	// reset, or is one the user keeps Codex on) waits while a Codex has a
 	// chat on magpie open, unless the Codex app's app-server is restarted
@@ -2168,9 +2182,10 @@ func codexIn(at place) *Agent {
 			return stashShared()[at.key("codex.login")] == "" && chatGPT() &&
 				(viaBase() || asProvider() && stashShared()[at.key("codex.out")] == "1")
 		},
-		Beside:      beside,
-		Routed:      routed,
-		FailingOver: failingOver,
+		SharesConfigOnConnect: sharesConfigOnConnect,
+		Beside:                beside,
+		Routed:                routed,
+		FailingOver:           failingOver,
 		EndFailover: func() error {
 			if !failingOver() {
 				return nil

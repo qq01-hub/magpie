@@ -4,6 +4,9 @@
 // works. {name} slots are filled by t(str, vars).
 const I18N = {
   zh: {
+    "Write the shared Codex config?": "写入共享的 Codex 配置？",
+    "Connecting {agent} adds magpie's models to {path}, which other clients using this Codex home also read. They can show models that magpie serves and that they cannot run": "接入 {agent} 会把 magpie 的模型加入 {path}，使用同一 Codex home 的其他客户端也会读取它，可能显示由 magpie 提供、但在那些客户端无法运行的模型",
+    "Connect anyway": "仍然接入",
     // the update webhook of a magpie in a container (updatehook.js)
     "Asking {host} to update the container…": "正在请 {host} 更新容器…",
     "{host} took it and updates the container to {v}": "{host} 已收到，正在把容器更新到 {v}",
@@ -5948,6 +5951,9 @@ const I18N = {
     "taken out of this agent's model list": "已从这个 Agent 的模型列表中移除",
   },
   "zh-TW": {
+    "Write the shared Codex config?": "要寫入共用的 Codex 設定嗎？",
+    "Connecting {agent} adds magpie's models to {path}, which other clients using this Codex home also read. They can show models that magpie serves and that they cannot run": "接入 {agent} 會把 magpie 的模型加入 {path}，使用同一個 Codex home 的其他用戶端也會讀取它，可能顯示由 magpie 提供、但在那些用戶端無法執行的模型",
+    "Connect anyway": "仍然接入",
     // the update webhook of a magpie in a container (updatehook.js)
     "Asking {host} to update the container…": "正在請 {host} 更新容器…",
     "{host} took it and updates the container to {v}": "{host} 已收到，正在把容器更新到 {v}",
@@ -11876,6 +11882,9 @@ const I18N = {
     "taken out of this agent's model list": "已從這個 Agent 的模型列表中移除",
   },
   ja: {
+    "Write the shared Codex config?": "共有する Codex 設定を書き込みますか？",
+    "Connecting {agent} adds magpie's models to {path}, which other clients using this Codex home also read. They can show models that magpie serves and that they cannot run": "{agent} を接続すると magpie のモデルが {path} に追加され、同じ Codex home を使うほかのクライアントもそれを読み取ります。そこでは magpie が提供するモデルが表示されても、実行できない場合があります",
+    "Connect anyway": "それでも接続",
     // the update webhook of a magpie in a container (updatehook.js)
     "Asking {host} to update the container…": "{host} にコンテナの更新を依頼しています…",
     "{host} took it and updates the container to {v}": "{host} が受け付け、コンテナを {v} に更新します",
@@ -17806,6 +17815,9 @@ const I18N = {
     "taken out of this agent's model list": "このエージェントのモデル一覧から外されています",
   },
   de: {
+    "Write the shared Codex config?": "Gemeinsame Codex-Konfiguration schreiben?",
+    "Connecting {agent} adds magpie's models to {path}, which other clients using this Codex home also read. They can show models that magpie serves and that they cannot run": "Beim Verbinden von {agent} werden magpie-Modelle zu {path} hinzugefügt. Andere Clients mit demselben Codex home lesen diese Datei ebenfalls und können Modelle anzeigen, die magpie bereitstellt, dort aber nicht ausgeführt werden können",
+    "Connect anyway": "Trotzdem verbinden",
     // the update webhook of a magpie in a container (updatehook.js)
     "Asking {host} to update the container…": "{host} wird gebeten, den Container zu aktualisieren …",
     "{host} took it and updates the container to {v}": "{host} hat es angenommen und aktualisiert den Container auf {v}",

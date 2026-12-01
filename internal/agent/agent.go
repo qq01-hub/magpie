@@ -242,6 +242,11 @@ type Agent struct {
 	// for it even with Codex switched off in magpie
 	// (provider.CodexHoldMatters).
 	HoldMatters func() bool
+	// SharesConfigOnConnect reports that connecting this agent writes a
+	// setting into a config other clients read too. The Agents page asks
+	// before it does, since those clients can see choices they can't run
+	// (#8523).
+	SharesConfigOnConnect func() bool
 	// SideModel is the model Codex is set to when it is one of magpie's,
 	// picked beside its ChatGPT sign-in (by the base URL, magpie not its
 	// provider), "" otherwise: the gateway answers the Codex app's hidden
