@@ -1,6 +1,6 @@
 # Magpie · R8 修复小记
 
-R8 已合入并回复 10/50 个 Issue
+R8 已合入并回复 11/50 个 Issue
 
 [R7 汇总](https://github.com/qq01-hub/magpie/blob/75ef849f1bdab709c940c827e1454a8e50c1d165/docs/issue-fixes-20261130-r7.md)
 
@@ -16,3 +16,4 @@ R8 已合入并回复 10/50 个 Issue
 | [#7580](https://github.com/yetone/magpie/issues/7580#issuecomment-7298327767) | HRouter 预设支持导入与人民币余额显示 | [2999b5a853](https://github.com/qq01-hub/magpie/commit/2999b5a85352ba0e6ab6a248034e6b547d5f28fd) |
 | [#8368](https://github.com/yetone/magpie/issues/8368#issuecomment-7298401834) | Kun 连接和模型同步时发送完整模型能力 | [1677666c83](https://github.com/qq01-hub/magpie/commit/1677666c8364605077b76a1d1ece315bbb0ec69a) |
 | [#8392](https://github.com/yetone/magpie/issues/8392#issuecomment-7298403838) | 为显式模型启动保留 Pi 的 magpie 供应商目录 | [19d792211e](https://github.com/qq01-hub/magpie/commit/19d792211e54731f19c5917ec5978cdcd943de1a) |
+| [#2699](https://github.com/yetone/magpie/issues/2699#issuecomment-7298557694) | 单独测量 Desktop 子代理未配置时的零分配路径 | [a2ad00712a](https://github.com/qq01-hub/magpie/commit/a2ad00712a9c6c38c7e5a1fe21ef582d316b1e65) |
