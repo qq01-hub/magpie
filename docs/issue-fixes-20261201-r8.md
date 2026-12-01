@@ -1,6 +1,6 @@
 # Magpie · R8 修复小记
 
-R8 已合入并回复 6/50 个 Issue
+R8 已合入并回复 8/50 个 Issue
 
 [R7 汇总](https://github.com/qq01-hub/magpie/blob/75ef849f1bdab709c940c827e1454a8e50c1d165/docs/issue-fixes-20261130-r7.md)
 
@@ -12,3 +12,5 @@ R8 已合入并回复 6/50 个 Issue
 | [#6505](https://github.com/yetone/magpie/issues/6505#issuecomment-7298157336) | doneHold 测试假服务支持重试请求 | [b104c3a195](https://github.com/qq01-hub/magpie/commit/b104c3a195bb07bf933949b0cd5f3d2eef633a42) |
 | [#8369](https://github.com/yetone/magpie/issues/8369#issuecomment-7298159551) | Grok Build 在模型选择与同步后保留 billion-context 前缀 | [a3980f47bc](https://github.com/qq01-hub/magpie/commit/a3980f47bca0031589fb60a45c4d7f728af11a92) |
 | [#8376](https://github.com/yetone/magpie/issues/8376#issuecomment-7298161139) | Linux 清理缓存后仍能使用已安装的 Bun | [58e6d9a079](https://github.com/qq01-hub/magpie/commit/58e6d9a079ea38fe904d7ebadeb901217daea2da) |
+| [#5649](https://github.com/yetone/magpie/issues/5649#issuecomment-7298324811) | 内置搜索支持 Jina 和中国大陆备用地址 | [df30829ad4](https://github.com/qq01-hub/magpie/commit/df30829ad41b4597083e13e6685e15c0f7679226) |
+| [#7580](https://github.com/yetone/magpie/issues/7580#issuecomment-7298327767) | HRouter 预设支持导入与人民币余额显示 | [2999b5a853](https://github.com/qq01-hub/magpie/commit/2999b5a85352ba0e6ab6a248034e6b547d5f28fd) |
