@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 59/200 个 Issue
+已修复并回复 60/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -65,3 +65,4 @@
 | [#8519](https://github.com/yetone/magpie/issues/8519#issuecomment-7324856047) | onProvider 取得每次实际发送所用的上游来源地址 | [189bb00ec](https://github.com/qq01-hub/magpie/commit/189bb00ec8dea2133f999d21cf53c4679ffcf209) |
 | [#8283](https://github.com/yetone/magpie/issues/8283#issuecomment-7325210598) | 供应商编辑器布局测试只过滤 WebKit 的已知通知 | [5d51b477e](https://github.com/qq01-hub/magpie/commit/5d51b477e3f673c4d47f023eb2fd217af4943e82) |
 | [#8278](https://github.com/yetone/magpie/issues/8278#issuecomment-7325632291) | 让连接保活测试等到实际回包再验证断线释放 | [cdaaa7e12](https://github.com/qq01-hub/magpie/commit/cdaaa7e128202128c7bdf34cdb67654ff347216c) |
+| [#8453](https://github.com/yetone/magpie/issues/8453#issuecomment-7325681024) | 测量添加页图标对齐前先把目标行滚到可见位置 | [d1b940d23](https://github.com/qq01-hub/magpie/commit/d1b940d23fa2a7e89dd78abeb11ca6c0581e6526) |
