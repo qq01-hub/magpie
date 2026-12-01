@@ -7177,9 +7177,10 @@ magpie.plugin("library", (ctx) => {
       drawSkills(box, all);
       body.append(box);
       // under the list, so the skills stay where they were above it
-      if (all.length) body.append(skillHowBar(), skillWhereBar(), ...skillAutoPart());
+      if (all.length) body.append(skillHowBar(), skillWhereBar());
       if (picking) body.append(pickBar(all));
     }
+    body.append(...skillAutoPart());
     if (lib.newSkills?.length) renderNewSkills(body);
     // no agent here: nothing of agents' own skills, projects or folders
     if (agentless()) { body.append(discover("skills")); return; }
@@ -9126,7 +9127,8 @@ magpie.plugin("library", (ctx) => {
   // Updates by themselves (0xYaCo on X): with the switch on, magpie checks
   // the skills from GitHub and git repositories as this page does and
   // fetches again each one changed there; one changed here keeps its
-  // Update button (skill_autoupdate.go). Only with such a skill to update.
+  // Update button (skill_autoupdate.go). The switch stays visible so it can
+  // be found after switching it off, or before a source is added.
   // the skills an update by themselves fetched again, "" for none
   function updatedSaid(res) {
     const up = res?.updated || [];
@@ -9134,7 +9136,6 @@ magpie.plugin("library", (ctx) => {
   }
 
   function skillAutoPart() {
-    if (!lib.autoUpdateSkills && !lib.skills.some((s) => s.kind === "github" || s.kind === "git")) return [];
     const list = el("div", "list lib-list lib-hublist lib-skillauto");
     const row = el("div", "row lib-row lib-hub");
     const who = el("div", "who");
