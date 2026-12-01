@@ -3,6 +3,12 @@
   "account": "qq01-hub",
   "target": 350,
   "completed": 276,
+  "round7Closeout": {
+    "status": "closed",
+    "replied": 76,
+    "mergedWithoutNewReply": [3361, 4122, 6635, 6763, 7337, 8205, 8308, 8321, 8323, 8352, 8364, 8366, 8367, 8370, 8377],
+    "handled": 91
+  },
   "issues": [
     {
       "issue": 7901,

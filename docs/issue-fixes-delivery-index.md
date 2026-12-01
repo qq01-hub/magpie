@@ -1,6 +1,6 @@
 # Magpie 修复索引
 
-累计 276 条，本轮已回复 76 条
+前七轮累计回复 276 个 Issue，其中 R7 回复 76 个，另有 15 项在收尾时合入 [R7 分支](issue-fixes-20261130-r7.md#收尾合入的-15-项)
 
 [前 200 条](https://github.com/qq01-hub/magpie/blob/8410d04a7b582c088f90ec543aa54f57c086ab04/docs/issue-fixes-delivery-index.md) · [本轮验证记录](issue-fixes-20261130-r7.md) · [累计明细](issue-fixes-delivery-index.json)
 

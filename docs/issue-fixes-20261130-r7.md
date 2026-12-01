@@ -1,10 +1,30 @@
 # Magpie · R7 修复小记
 
-目前 R7 已回复 76 条，累计 276 条，本轮目标 150 条
+R7 已收尾，共处理 91 个 Issue，其中 76 个已在原帖回复，最后 15 个只将修复合入 R7，前七轮累计回复 276 个
 
 [R6 小记](https://github.com/qq01-hub/magpie/blob/5fe44cbd8b1a915c265b4332d99b30b1c1eca41f/docs/issue-fixes-20261130-r6.md) · [修复分支和累计索引](issue-fixes-delivery-index.md)
 
-## 已回复
+## 收尾合入的 15 项
+
+| Issue | 修复 | R7 提交 |
+| --- | --- | --- |
+| [#3361](https://github.com/yetone/magpie/issues/3361) | 用量图按品牌配色，排名变化时颜色保持一致 | [4a2e057717](https://github.com/qq01-hub/magpie/commit/4a2e05771744216d40ba236b26f47eeec9219674) |
+| [#4122](https://github.com/yetone/magpie/issues/4122) | 安装 Agent 时使用本机已有的 Node.js 包管理器 | [352df81241](https://github.com/qq01-hub/magpie/commit/352df81241aa45b3e41dae5de0ada4952c18f87f) |
+| [#6635](https://github.com/yetone/magpie/issues/6635) | 模型提示显示低于 1M 的实际上下文长度 | [e870ef1d52](https://github.com/qq01-hub/magpie/commit/e870ef1d52d77b9d269ba256e20832934b94342e) |
+| [#6763](https://github.com/yetone/magpie/issues/6763) | RTK 自更新识别并保留 Scoop 管理的安装 | [dddeab6d88](https://github.com/qq01-hub/magpie/commit/dddeab6d88d8b76b93253d0ae974195fb7c3b4bf) |
+| [#7337](https://github.com/yetone/magpie/issues/7337) | 手动路由卡显示失效成员和原因 | [d060d7db83](https://github.com/qq01-hub/magpie/commit/d060d7db83d0d8e56a2bc32532ad22fd3e939e26) |
+| [#8205](https://github.com/yetone/magpie/issues/8205) | 供应商密钥框支持显式显示和隐藏，Firefox 实机验收待做 | [63e6fac2df](https://github.com/qq01-hub/magpie/commit/63e6fac2df4b3a31c91219b7375f5858a2b6f58d) |
+| [#8308](https://github.com/yetone/magpie/issues/8308) | 每个 Key 可单独设置月度重置时间和时区，兼容人民币上限 | [13130b39b7](https://github.com/qq01-hub/magpie/commit/13130b39b7eaf9e14a007a2e5b12278229ab44b9) |
+| [#8321](https://github.com/yetone/magpie/issues/8321) | 按日压缩脱敏记录，归档与追加共用文件锁 | [de9ce4f933](https://github.com/qq01-hub/magpie/commit/de9ce4f933733413b04f5795c2d2c94dcb5c73c7) |
+| [#8323](https://github.com/yetone/magpie/issues/8323) | 原生路由遵守模型选择，保留 Ark 媒体路径 | [fe8d62d947](https://github.com/qq01-hub/magpie/commit/fe8d62d9471cbf9409a0aa846a10a019d14a036a) |
+| [#8352](https://github.com/yetone/magpie/issues/8352) | 远端卡片缺少 outlasts 时跳过称量，显式零值仍有效 | [6ea72c7ce6](https://github.com/qq01-hub/magpie/commit/6ea72c7ce621466e5898056691134cc4499cd6d8) |
+| [#8364](https://github.com/yetone/magpie/issues/8364) | JetBrains Copilot 同步模型的思考能力和推理档位 | [46e61832ff](https://github.com/qq01-hub/magpie/commit/46e61832ff19a4f51ec2ba7e1f13c8be8f5ac99d) |
+| [#8366](https://github.com/yetone/magpie/issues/8366) | Zoo Code 同步模型推理档位，保留导入配置中的有效选择 | [cd1a4c8f27](https://github.com/qq01-hub/magpie/commit/cd1a4c8f27897b57e317546cdb12bc6f48642c89) |
+| [#8367](https://github.com/yetone/magpie/issues/8367) | Craft Agents 按模型声明是否支持思考 | [da2129be18](https://github.com/qq01-hub/magpie/commit/da2129be18c10aed8011d048ee9e511356429140) |
+| [#8370](https://github.com/yetone/magpie/issues/8370) | 单独统计 DS Bot 桌面应用的请求与用量 | [19d59f5b96](https://github.com/qq01-hub/magpie/commit/19d59f5b9629480c335b5a52b3a7ec6a7b8a2827) |
+| [#8377](https://github.com/yetone/magpie/issues/8377) | Vercel 预设支持用 Jev 和 Drex 处理 Decisions 请求 | [33645799c2](https://github.com/qq01-hub/magpie/commit/33645799c271f9a29d4e6ae9dc91908f44021e41) |
+
+## 已回复的 76 项
 
 - MCP 登录结束后，浏览器会显示和供应商登录一致的成功或失败页 [#4452](https://github.com/yetone/magpie/issues/4452#issuecomment-7276851778)
 - 点供应商的测试按钮时，探测请求会遵守路由里的流式开关 [#8324](https://github.com/yetone/magpie/issues/8324#issuecomment-7276854009)
