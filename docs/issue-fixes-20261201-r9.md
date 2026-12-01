@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 47/200 个 Issue
+已修复并回复 48/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -53,3 +53,4 @@
 | [#8503](https://github.com/yetone/magpie/issues/8503#issuecomment-7322593491) | 请求页按时间窗读取 Codex 会话身份，切换后复用页面 | [f72e33098](https://github.com/qq01-hub/magpie/commit/f72e33098df352a9a3aebea322c0fdbd00dd437b) |
 | [#8405](https://github.com/yetone/magpie/issues/8405#issuecomment-7322692450) | 延长 agy 两个交互用例的点击等待时间 | [a53fb749f](https://github.com/qq01-hub/magpie/commit/a53fb749f0f75dc4e86d7ead1f535327ba15960b) |
 | [#8241](https://github.com/yetone/magpie/issues/8241#issuecomment-7322738137) | 设置重绘时保留 Telegram 聊天 ID 输入焦点 | [5d193b052](https://github.com/qq01-hub/magpie/commit/5d193b052323ff6a70d05c878e4eeee3b2f89e33) |
+| [#8427](https://github.com/yetone/magpie/issues/8427#issuecomment-7322987207) | 按供应商 ID 等待首 Token 设置用例的列表行稳定 | [f2824808f](https://github.com/qq01-hub/magpie/commit/f2824808f6ecbd08b1e56b45e8407fab0f9d002d) |
