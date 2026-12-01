@@ -11336,6 +11336,13 @@ magpie.plugin("library", (ctx) => {
         frontmatterError: c.frontmatterError, sub: c.description || c.path || "", have: c.have, as: c.as }))
       : g.skills.map((x) => ({ key: "m:" + x.skillId, name: x.name, sub: x.description || "", have: !!x.have, as: x.have && x.have !== x.name ? x.have : "" }));
     const syncGo = () => { const n = r.pick.size; go.textContent = n === 1 ? t("Install 1 skill") : t("Install {n} skills", { n }); go.disabled = !n; };
+    const syncAll = () => {
+      const all = box.querySelector(".mk-repoall");
+      if (!all) return;
+      const fresh = rows().filter((x) => !x.have);
+      all.textContent = fresh.every((x) => r.pick.has(x.key)) ? t("Select none") : t("Select all");
+    };
+    const syncPicks = () => { syncGo(); syncAll(); };
     const list = el("div", "lib-picks");
     const drawList = () => {
       list.replaceChildren();
@@ -11347,7 +11354,7 @@ magpie.plugin("library", (ctx) => {
         cb.type = "checkbox";
         cb.checked = r.pick.has(x.key);
         cb.disabled = x.have;
-        cb.onchange = () => { if (cb.checked) r.pick.add(x.key); else r.pick.delete(x.key); draw(); };
+        cb.onchange = () => { if (cb.checked) r.pick.add(x.key); else r.pick.delete(x.key); syncPicks(); };
         const w = el("span", "who");
         const name = el("span", "name", x.displayName || x.name);
         if (skillProblem(x)) name.append(frontmatterTag(x));
@@ -11371,7 +11378,13 @@ magpie.plugin("library", (ctx) => {
       hd.append(el("span", "note", rs.length === 1 ? t("1 skill in {src}", { src: g.repo }) : t("{n} skills in {src}", { n: rs.length, src: g.repo })), el("span", "grow"));
       if (fresh.length > 1) {
         const allOn = fresh.every((x) => r.pick.has(x.key));
-        hd.append(button(allOn ? t("Select none") : t("Select all"), "mk-repoall", () => { for (const x of fresh) allOn ? r.pick.delete(x.key) : r.pick.add(x.key); drawList(); draw(); }));
+        hd.append(button(allOn ? t("Select none") : t("Select all"), "mk-repoall", () => {
+          const now = rows().filter((x) => !x.have);
+          const every = now.every((x) => r.pick.has(x.key));
+          for (const x of now) every ? r.pick.delete(x.key) : r.pick.add(x.key);
+          drawList();
+          syncPicks();
+        }));
       }
       const parts = [hd];
       if (rs.length > 8) parts.push(filter);
@@ -11379,7 +11392,7 @@ magpie.plugin("library", (ctx) => {
       if (!r.found && !r.error) parts.push(el("div", "lib-none mk-repowait", t("Looking through the whole repository…")));
       if (r.error) parts.push(el("div", "lib-none lib-left mk-repoerr", t("Only the skills skills.sh lists from it are here: {error}", { error: r.error })));
       box.replaceChildren(...parts);
-      syncGo();
+      syncPicks();
     }
     drawList();
     draw();
