@@ -61,6 +61,12 @@ var imageCapWords = []imageCapRefusal{
 	{lazyre.New(`Coarena: A request may carry at most (\d+) images\.`), false},
 }
 
+// ImageCapChanged is told when a refusal lowers the image cap known for
+// p's model. internal/agent uses it to put a learned cap into the model
+// lists it writes, so an agent can trim before the gateway does. The
+// gateway's withinImageCap remains the final defense.
+var ImageCapChanged func(providerID, model string, cap int)
+
 // imageOverCap stands where an image over the cap was left out. It goes
 // to the vendor, so it names neither magpie nor the vendor.
 const imageOverCap = "[An earlier image was omitted here to keep this request within the model's image limit.]"
@@ -260,7 +266,10 @@ func (s *Server) refitImageCap(ctx context.Context, p provider.Provider, to prov
 		return res, nil
 	}
 	was := s.imageCap(p, body)
-	s.imageCaps.learn(imageCapKey(p, body), n)
+	key := imageCapKey(p, body)
+	if learned, changed := s.imageCaps.learnIfLower(key, n); changed && ImageCapChanged != nil {
+		ImageCapChanged(p.ID, modelOf(body), learned)
+	}
 	if n = s.imageCap(p, body); n == was {
 		// sent fitted to it already: the refusal is about the latest
 		// message's own images, and asking again changes nothing

@@ -140,16 +140,23 @@ func (c *bodyCaps) of(id string) int {
 
 // learn keeps the smaller of n and the cap known before.
 func (c *bodyCaps) learn(id string, n int) int {
+	cap, _ := c.learnIfLower(id, n)
+	return cap
+}
+
+// learnIfLower keeps the smaller of n and the cap known before, and says
+// whether that changed the cap.
+func (c *bodyCaps) learnIfLower(id string, n int) (int, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.m == nil {
 		c.m = map[string]int{}
 	}
 	if old := c.m[id]; old > 0 && old <= n {
-		return old
+		return old, false
 	}
 	c.m[id] = n
-	return n
+	return n, true
 }
 
 // capRoom is what a request is fitted to under a cap: three quarters of

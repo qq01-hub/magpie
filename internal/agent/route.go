@@ -272,7 +272,9 @@ func firstOf(xs []string) string {
 // provider.StampNow moved, or magpieModelsFor after it was, each caller
 // given its own copy of the list.
 func magpieModels(agent string) []catalog.Model {
-	return builtModels.get(agent, func() []catalog.Model { return buildModels(agent) })
+	imageCapsLearned.RLock()
+	defer imageCapsLearned.RUnlock()
+	return builtModels.get(agent, func() []catalog.Model { return buildModelsLocked(agent) })
 }
 
 // sharedModels is magpieModels without the caller's own copy, for one
@@ -281,7 +283,9 @@ func magpieModels(agent string) []catalog.Model {
 // of the window allocated with real accounts, most of it Pi's and Claude
 // Code's thinking levels, read per field.
 func sharedModels(agent string) []catalog.Model {
-	return builtModels.shared(agent, func() []catalog.Model { return buildModels(agent) })
+	imageCapsLearned.RLock()
+	defer imageCapsLearned.RUnlock()
+	return builtModels.shared(agent, func() []catalog.Model { return buildModelsLocked(agent) })
 }
 
 // builtModels is what magpieModels built last, per agent. The window asks
@@ -301,6 +305,13 @@ type stampedLists[T any] struct {
 	// ~11 MB of an idle heap with real accounts, kept for the life of the
 	// process after one window poll.
 	sweeping bool
+}
+
+// clear lets go of every cached list.
+func (s *stampedLists[T]) clear() {
+	s.Lock()
+	s.m = nil
+	s.Unlock()
 }
 
 // sweep lets go of the lists past magpieModelsFor, and looks again when
@@ -367,6 +378,14 @@ const magpieModelsFor = time.Minute
 // clipped, so a caller appending to one in its copy makes a new one and
 // never writes into the list kept.
 func buildModels(agent string) []catalog.Model {
+	imageCapsLearned.RLock()
+	defer imageCapsLearned.RUnlock()
+	return buildModelsLocked(agent)
+}
+
+// buildModelsLocked is buildModels for a caller already holding
+// imageCapsLearned's read lock.
+func buildModelsLocked(agent string) []catalog.Model {
 	// the providers built once for all the models' prices, not for each:
 	// dsh's round at every start built them for each of hundreds
 	defer provider.Hold()()
@@ -397,10 +416,10 @@ func buildModels(agent string) []catalog.Model {
 		m := catalog.Model{ID: e.ID, Name: labels[i], Provider: firstOf(e.Provider.Catalogs()), Efforts: efforts, Images: e.Images || seen, ImageInput: e.ImageInput, InputModalities: inputs, OutputModalities: outputs, Context: e.Context, Output: e.Output, OutputSet: e.OutputSet, AgentsV2: e.AgentsV2, Reasoning: e.Thinks(),
 			AlwaysThinks: e.AlwaysThinks, DynamicTools: e.DynamicTools, DefaultEffort: e.DefaultEffort}
 		if e.Group == "" {
-			m.ImageCountBudget = e.Provider.ImageCapOf(e.Provider.ListedModelID(e.Model))
+			m.ImageCountBudget = imageCountBudget(e.Provider, e.Model)
 		} else {
 			for _, member := range members(e.ID) {
-				cap := member.Provider.ImageCapOf(member.Provider.ListedModelID(member.Model))
+				cap := imageCountBudget(&member.Provider, member.Model)
 				if cap > 0 && (m.ImageCountBudget == 0 || cap < m.ImageCountBudget) {
 					m.ImageCountBudget = cap
 				}
