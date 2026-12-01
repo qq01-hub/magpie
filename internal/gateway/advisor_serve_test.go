@@ -315,10 +315,17 @@ func TestAdvisorGroupUsesMemberOutputLimitAndReturnsTruncation(t *testing.T) {
 		t.Fatalf("blocks %s: %v", got, blocks)
 	}
 	u.mu.Lock()
-	advisor := gjson.Parse(u.advisor[0])
+	asked := append([]string(nil), u.advisor...)
 	u.mu.Unlock()
-	if got := advisor.Get("max_tokens").Int(); got != 8192 {
-		t.Fatalf("chosen group member max_tokens %d, want its own 8192: %s", got, advisor.Raw)
+	if len(asked) != 2 {
+		t.Fatalf("%d group members asked, want both: %v", len(asked), asked)
+	}
+	first, second := gjson.Parse(asked[0]), gjson.Parse(asked[1])
+	if got := first.Get("max_tokens").Int(); got != 8192 || first.Get("model").String() != "adv-pro" {
+		t.Fatalf("first group member max_tokens %d model %q, want its own 8192: %s", got, first.Get("model").String(), first.Raw)
+	}
+	if got := second.Get("max_tokens").Int(); got != 16384 || second.Get("model").String() != "adv-long" {
+		t.Fatalf("second group member max_tokens %d model %q, want its own 16384: %s", got, second.Get("model").String(), second.Raw)
 	}
 	content, _ := blocks[2]["content"].(map[string]any)
 	if content["type"] != "advisor_result" || !strings.Contains(content["text"].(string), "truncated") {
