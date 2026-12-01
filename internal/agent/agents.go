@@ -1755,15 +1755,8 @@ func piLikeKeyed(at place, id, name, dir string, key func() string) *Agent {
 	if id == "pi" {
 		telemetry = piTelemetry(at, path)
 	}
-	// pi-subagents' model, Pi's only (pi_subagents.go): on one of magpie's,
-	// providers.magpie stays while the main model leaves it
-	subOnMagpie := func() bool {
-		if id != "pi" {
-			return false
-		}
-		v, _ := get(piSubagentKey)
-		return piOnMagpie(v)
-	}
+	// pi-subagents' model, Pi's only (pi_subagents.go): one of magpie's
+	// brings providers.magpie into models.json as the main model does
 	options := func(cur string) []Option {
 		return withVia(ownOptionsFrom(piRegistry(id), auth, cur), id, magpieID+"/")
 	}
@@ -1818,13 +1811,9 @@ func piLikeKeyed(at place, id, name, dir string, key func() string) *Agent {
 						if err := edit.DelJSON(path, "defaultProvider", "defaultModel"); err != nil {
 							return err
 						}
-						// the subagents still on one of magpie's keep its
-						// provider (pi_subagents.go)
-						if !subOnMagpie() {
-							if err := edit.DelJSON(modelsPath, "providers."+magpieID); err != nil {
-								return err
-							}
-						}
+						// providers.magpie stays for explicit
+						// --model magpie/... launches; Disconnect restores
+						// the user's files
 						if err := extension(); err != nil {
 							return err
 						}
@@ -1890,9 +1879,16 @@ func piLikeKeyed(at place, id, name, dir string, key func() string) *Agent {
 		},
 	}
 	if id == "pi" {
+		a.Unwire = func() error {
+			if err := edit.DelJSON(modelsPath, "providers."+magpieID); err != nil {
+				return err
+			}
+			return extension()
+		}
 		// the model pi-subagents runs subagents on (pi_subagents.go): one of
-		// magpie's needs providers.magpie, as the main model's does, which
-		// goes again with the last of them
+		// magpie's needs providers.magpie, as the main model's does; changing
+		// fields keeps the catalog for explicit launches, and Unwire removes
+		// it on Disconnect
 		writeSub := func() error {
 			if _, has := edit.GetJSON(modelsPath, "providers."+magpieID); !has && !viaExt() {
 				if p, _ := get("defaultProvider"); p != magpieID {
@@ -1901,16 +1897,7 @@ func piLikeKeyed(at place, id, name, dir string, key func() string) *Agent {
 			}
 			return writeMagpie()
 		}
-		dropSub := func() error {
-			if p, _ := get("defaultProvider"); p == magpieID {
-				return nil
-			}
-			if err := edit.DelJSON(modelsPath, "providers."+magpieID); err != nil {
-				return err
-			}
-			return extension()
-		}
-		a.Fields = append(a.Fields, piSubagentField(at, id, dir, path, writeSub, dropSub, options))
+		a.Fields = append(a.Fields, piSubagentField(at, id, dir, path, writeSub, options))
 		// and the level it runs them at, whatever model they are on
 		a.Fields = append(a.Fields, piSubagentEffortField(at, id, dir, path))
 		// the protocol it asks magpie's models on (pi_protocol.go)
