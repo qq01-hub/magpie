@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 4/200 个 Issue
+已修复并回复 5/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -10,3 +10,4 @@
 | [#8483](https://github.com/yetone/magpie/issues/8483#issuecomment-7316989956) | 插件等待下次签到时显示其提示，保留手动签到按钮 | [1014c2215](https://github.com/qq01-hub/magpie/commit/1014c2215e9fd77a34418d7eae380f3289997510) |
 | [#8433](https://github.com/yetone/magpie/issues/8433#issuecomment-7317346960) | 模型列表带上订阅倍率、折前倍率和免费标记 | [a4b571c2e](https://github.com/qq01-hub/magpie/commit/a4b571c2ee4b1e493a5b6343c1edfe11149cba00) |
 | [#8510](https://github.com/yetone/magpie/issues/8510#issuecomment-7317394329) | 脚本加载检查识别静态模块依赖及相对页面的导入 | [f0fbd2533](https://github.com/qq01-hub/magpie/commit/f0fbd253355fb6d9e93b1879cebf299b426192ae) |
+| [#8477](https://github.com/yetone/magpie/issues/8477#issuecomment-7317420978) | WebSocket 测试的完成信号只关闭一次 | [b17cc5a06](https://github.com/qq01-hub/magpie/commit/b17cc5a06603f5e81042725f35d8570ade162f66) |
