@@ -291,6 +291,12 @@ func unroutedOf(ctx context.Context) *unroutedHold {
 func noteAsked(ctx context.Context, model string) {
 	if u := unroutedOf(ctx); u != nil {
 		u.asked.Store(model)
+		// The show timer may have begun the route before the body named it.
+		u.f.mu.Lock()
+		if u.shown != nil {
+			u.s.trace.update(u.shown, func(r *Route) { r.Model = model })
+		}
+		u.f.mu.Unlock()
 	}
 }
 

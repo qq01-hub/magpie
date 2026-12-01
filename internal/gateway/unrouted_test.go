@@ -348,6 +348,29 @@ func routesOf(s *Server, model string) []Route {
 	return out
 }
 
+// The show timer can run before the handler has read the model from the body.
+func TestUnroutedShownRowLearnsItsModel(t *testing.T) {
+	unroutedLimits(t, time.Hour, time.Hour)
+	s := New()
+	f := &inflight{start: time.Now()}
+	req := httptest.NewRequest(http.MethodPost, "/v1/responses", strings.NewReader(`{"model":"probe/text","input":"hi"}`))
+	_, req, unwatch := s.watchUnrouted(httptest.NewRecorder(), req, f)
+	defer unwatch()
+
+	f.mu.Lock()
+	u := f.unrouted
+	f.mu.Unlock()
+	u.show()
+	if routes := s.Trace(context.Background(), 0, 0).Routes; len(routes) != 1 || routes[0].Model != "" {
+		t.Fatalf("before its model was read: %+v", routes)
+	}
+
+	noteAsked(req.Context(), "probe/text")
+	if routes := s.Trace(context.Background(), 0, 0).Routes; len(routes) != 1 || routes[0].Model != "probe/text" {
+		t.Fatalf("after its model was read: %+v", routes)
+	}
+}
+
 // heyusaku6 on X: Codex thought for over ten minutes on a model served
 // through magpie, the Routing page showed nothing, and only restarting
 // both ended it. A request held before any route is begun for it shows on
@@ -608,17 +631,14 @@ func TestUnroutedCodexPathShowsItsModel(t *testing.T) {
 		resp.Body.Close()
 		got <- resp.StatusCode
 	}()
-	u := watchedHold(t, s)
+	watchedHold(t, s)
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		u.f.mu.Lock()
-		shown := u.shown
-		u.f.mu.Unlock()
-		if shown != nil {
+		if rs := routesOf(s, "probe/text"); len(rs) == 1 {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("the held Codex request never showed on the Routing page")
+			t.Fatal("the held Codex request never showed its model on the Routing page")
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
