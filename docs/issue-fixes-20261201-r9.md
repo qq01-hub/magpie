@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 85/200 个 Issue
+已修复并回复 86/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -91,3 +91,4 @@
 | [#8572](https://github.com/yetone/magpie/issues/8572#issuecomment-7336448288) | 技能来源选择测试先将复选框滚到表头下方 | [95bc228f1](https://github.com/qq01-hub/magpie/commit/95bc228f19d8b33e62f07600fd6a0188843b3348) |
 | [#8553](https://github.com/yetone/magpie/issues/8553#issuecomment-7336493961) | CLI 新增显式 disconnect 命令，并区分查看与断开 | [5d16b41fa](https://github.com/qq01-hub/magpie/commit/5d16b41fa5bcda89a5a4dd405c183719bd935c0b) |
 | [#8567](https://github.com/yetone/magpie/issues/8567#issuecomment-7337006169) | 资源库仅在弹窗有未保存修改时询问丢弃 | [20e867810](https://github.com/qq01-hub/magpie/commit/20e8678109511c9e9cb457ceddb6d40bcb02c637) |
+| [#8575](https://github.com/yetone/magpie/issues/8575#issuecomment-7337045039) | Alma 重复读取测试直接验证是否复用已解码列表 | [5d2dbfd9b](https://github.com/qq01-hub/magpie/commit/5d2dbfd9b8328364887527b43aa97186411c8f67) |
