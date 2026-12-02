@@ -54,8 +54,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     t.after(async () => { if (errors.length) console.log(errors); await browser.close(); });
     for (const lang of ["en", "zh"]) {
       for (const width of [1100, 420]) {
-        await t.test(`${lang} ${width}`, async () => {
+        await t.test(`${lang} ${width}`, async (subtest) => {
           const ctx = await browser.newContext({ viewport: { width, height: 800 } });
+          subtest.after(() => ctx.close());
           await ctx.addInitScript(() => { try { localStorage.setItem("magpie.libTab", "skills"); } catch {} });
           const page = await ctx.newPage();
           page.setDefaultTimeout(5000);
@@ -69,9 +70,26 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           await v.locator("[data-lib=new-skill]").click();
           const dlg = page.locator(".lib-newskill");
           await dlg.waitFor();
+          await page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === "running" && a.effect?.target?.closest?.("#modal")));
           assert.equal(await dlg.locator("select").count(), 0, "native select");
-          const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-          assert(sideways <= 0, `page scrolls sideways by ${sideways}px`);
+          const room = await page.evaluate(() => {
+            const dialog = document.querySelector("#modal .dialog"), root = dialog.querySelector(".lib-newskill");
+            const r = dialog.getBoundingClientRect();
+            return {
+              width: r.width, height: r.height,
+              sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+              dialogSideways: dialog.scrollWidth - dialog.clientWidth,
+              past: [...root.querySelectorAll("button, input, textarea")].filter((e) => {
+                const b = e.getBoundingClientRect(), edge = root.getBoundingClientRect();
+                return b.width > 0 && (b.left < edge.left - 1 || b.right > edge.right + 1);
+              }).length,
+            };
+          });
+          assert(room.width + 1 >= width * (width < 600 ? 0.9 : 0.82), `the new-skill dialog is only ${room.width}px wide`);
+          assert(room.height >= 600, `the new-skill dialog is only ${room.height}px tall`);
+          assert(room.sideways <= 0, `page scrolls sideways by ${room.sideways}px`);
+          assert(room.dialogSideways <= 0, `dialog scrolls sideways by ${room.dialogSideways}px`);
+          assert.equal(room.past, 0, "a new-skill control runs past the dialog");
           // a refusal stays in the dialog
           await dlg.locator("input").first().fill("taken");
           await dlg.locator("textarea").fill("Does a thing");
@@ -85,7 +103,6 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           await page.locator(".lib-reader").waitFor();
           assert.deepEqual(posts[1], { name: "my-skill", description: "Does a thing", agents: ["codex"] });
           await page.locator(".lib-reader .lib-md").filter({ hasText: "my-skill" }).waitFor();
-          await ctx.close();
         });
       }
     }
