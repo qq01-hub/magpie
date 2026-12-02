@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 73/200 个 Issue
+已修复并回复 74/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -79,3 +79,4 @@
 | [#8546](https://github.com/yetone/magpie/issues/8546#issuecomment-7333510703) | 模型选择器检查识别配额组的多选范围 | [889e68565](https://github.com/qq01-hub/magpie/commit/889e68565439367048553c8ae99b02be24db27da) |
 | [#8541](https://github.com/yetone/magpie/issues/8541#issuecomment-7333541668) | 路由折叠行测试使用实际追踪序号，并等待 429 标签出现 | [108130b8d](https://github.com/qq01-hub/magpie/commit/108130b8dbb6e39e2e96e61a33002bdf9c85e4c6) |
 | [#8540](https://github.com/yetone/magpie/issues/8540#issuecomment-7333652657) | 路由回答数据测试按实际更新时间生成序号，第二条回答可正常显示 | [945740815](https://github.com/qq01-hub/magpie/commit/945740815a79edaea400650b417d3dc617fde656) |
+| [#8310](https://github.com/yetone/magpie/issues/8310#issuecomment-7334030095) | 翻译过的 Chat 对话在已有 WebSocket 上继续，只发送新输入 | [5a4d01456](https://github.com/qq01-hub/magpie/commit/5a4d01456b54be67b5fc598006e20b84232bcdfd) |
