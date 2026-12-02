@@ -2752,19 +2752,24 @@ async function providers({ proxies, off } = {}, signal) {
       const p = await info(id, undefined, false, listWait, true)
       return rowOf(id, a, keys, stored, p, [])
     }
-    // every account is listed side by side, each hook given listWait: a
-    // second account no longer waits behind the first, where two
-    // listWaits back to back took one provider past refreshDeadline twice
-    // over (#4065)
-    const [p, own] = await Promise.all([
-      via.run(through(), () => info(id, undefined, false, listWait, false, signal)).then((q) => (keepInfo(keys[0] ?? id, q, gen), q)),
-      // each account's own models, as the built-ins read each account's: a
-      // plan may serve fewer, or others, than the first account's. One that
-      // can't be read is taken to have them all, or the ones it was last
-      // told to have, as a built-in account whose fetch failed keeps its own.
-      Promise.all(keys.slice(1).map((k) => via.run(through(k), () => info(id, k, true, listWait, false, signal)).then((q) => (keepInfo(k, q, gen), q)).catch((e) => ({ failed: true, listError: e?.message ?? String(e) })))),
-    ])
-    return rowOf(id, a, keys, stored, p, own)
+    // Up to four accounts list together, including the first: CLI-backed
+    // hooks may start a process per account (#8682). Two accounts still
+    // run side by side (#4065), and another provider has its own workers.
+    const listed = new Array(Math.max(keys.length, 1))
+    let next = 0
+    await Promise.all(Array.from({ length: Math.min(listed.length, 4) }, async () => {
+      while (next < listed.length) {
+        // A caller that left must not start any of the queued hooks.
+        signal?.throwIfAborted()
+        const i = next++, k = i === 0 ? undefined : keys[i]
+        const read = via.run(through(k), () => info(id, k, i > 0, listWait, false, signal))
+          .then((q) => (keepInfo(keys[i] ?? id, q, gen), q))
+        // A secondary account whose list failed keeps its previous models,
+        // as before; every result keeps its original account's place.
+        listed[i] = i === 0 ? await read : await read.catch((e) => ({ failed: true, listError: e?.message ?? String(e) }))
+      }
+    }))
+    return rowOf(id, a, keys, stored, listed[0], listed.slice(1))
   }
   return Promise.all([...auths()].map(row))
 }
