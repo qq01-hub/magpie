@@ -13901,11 +13901,12 @@ function renderAccounts(a, p) {
   }
   // the owner, 11-11; off: the account kept (#524)
   if ((a.agent === "codex" || a.agent === "claude") && several && p) {
-    const box = el("div", "auto-switch"), on = !!p.switchOnly || !p.keepLogin;
+    const autoOnly = a.agent === "codex" && p.switchOnly;
+    const box = el("div", "auto-switch"), on = autoOnly ? p.autoSwitch !== false : !!p.switchOnly || !p.keepLogin;
     const head = el("label", "as-head");
     const name = el("span", "as-name", t("Switch {agent}'s account automatically", { agent: a.agentName }));
     const sw = libSwitch("use-credits", on, name.textContent);
-    if (p.switchOnly) {
+    if (p.switchOnly && !autoOnly) {
       sw.disabled = true;
       sw.title = t("Always on while magpie only switches {agent}'s sign-in", { agent: a.agentName });
     }
@@ -13919,8 +13920,17 @@ function renderAccounts(a, p) {
       accountAction("provider/keeplogin", body, !keepLogin ? t("magpie moves {agent} to an account with room again", { agent: a.agentName })
         : keepAs ? t("{agent} stays signed in to {user}", { agent: a.agentName, user: keepAs }) : t("{agent} stays signed in to the first account", { agent: a.agentName }));
     };
-    sw.onclick = () => { sw.disabled = true; post(on); };
-    if (on) {
+    sw.onclick = () => {
+      sw.disabled = true;
+      if (autoOnly) accountAction("provider/autoswitch", { id: p.id, autoSwitch: !on }, t("Saved"));
+      else post(on);
+    };
+    if (autoOnly) {
+      if (on) {
+        const say = signInMovesLine(p, a.agentName);
+        if (say) box.append(el("div", "sign-in-moves", say));
+      }
+    } else if (on) {
       const say = signInMovesLine(p, a.agentName);
       if (say) box.append(el("div", "sign-in-moves", say));
     } else {
