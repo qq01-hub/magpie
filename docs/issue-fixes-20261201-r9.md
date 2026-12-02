@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 102/200 个 Issue
+已修复并回复 103/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -108,3 +108,4 @@
 | [#8603](https://github.com/yetone/magpie/issues/8603#issuecomment-7339534921) | 指定账号被本地模型列表拦下时给出检查命令 | [d1abc0638](https://github.com/qq01-hub/magpie/commit/d1abc06388f5eab215b4b6b7e87909cab7e97f10) |
 | [#8599](https://github.com/yetone/magpie/issues/8599#issuecomment-7339653012) | Z.ai 优先使用自己的美元价格目录 | [d43d79a82](https://github.com/qq01-hub/magpie/commit/d43d79a82eb7d3b38c34293b58ef983f46f37d78) |
 | [#8606](https://github.com/yetone/magpie/issues/8606#issuecomment-7339837873) | 会话汇总测试固定在同一个本地日历日 | [05575e5c7](https://github.com/qq01-hub/magpie/commit/05575e5c74611d8c1bd524dc815c9f9444d32290) |
+| [#8609](https://github.com/yetone/magpie/issues/8609#issuecomment-7340460841) | ZCode 支持设置并恢复内置子代理的模型 | [0d6167f2a](https://github.com/qq01-hub/magpie/commit/0d6167f2a0d33c225a6106bb3034b0f5f4100438) |
