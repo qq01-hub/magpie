@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 80/200 个 Issue
+已修复并回复 81/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -86,3 +86,4 @@
 | [#8563](https://github.com/yetone/magpie/issues/8563#issuecomment-7334977324) | 408 提示说明客户端上传时限及排查位置 | [f14f1dff3](https://github.com/qq01-hub/magpie/commit/f14f1dff3b35f2e80542ef8e5d303d877b2a2e6d) |
 | [#8547](https://github.com/yetone/magpie/issues/8547#issuecomment-7335088215) | 按 Cindy 账号分别读取 agy 会话、用量和 Memory | [ca97cbab3](https://github.com/qq01-hub/magpie/commit/ca97cbab39980b2cd8eb9cffb882a9202016effb) |
 | [#8548](https://github.com/yetone/magpie/issues/8548#issuecomment-7335193870) | 自定义供应商可指定 Decisions 端点 | [83275aa4f](https://github.com/qq01-hub/magpie/commit/83275aa4f8e81835eeb3db21ac4f6ab0b43ecedd) |
+| [#8542](https://github.com/yetone/magpie/issues/8542#issuecomment-7335268657) | Codex 只切换登录时可关闭自动切换并手动选号 | [446c125e3](https://github.com/qq01-hub/magpie/commit/446c125e3d7c7e590b86fbb874dbcd9480c505b2) |
