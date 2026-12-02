@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 68/200 个 Issue
+已修复并回复 69/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -74,3 +74,4 @@
 | [#8398](https://github.com/yetone/magpie/issues/8398#issuecomment-7332452309) | Codex 会话和每日统计按调用的服务等级及上下文计价 | [8f79ddff5](https://github.com/qq01-hub/magpie/commit/8f79ddff541a337a59aed1eaef8cf57af4c7c596) |
 | [#8457](https://github.com/yetone/magpie/issues/8457#issuecomment-7332869911) | Chat 转发工具截图时保留工具文本，图片随下一条用户消息发送 | [667c4e13f](https://github.com/qq01-hub/magpie/commit/667c4e13ff0d8e85dfcf4705ad7ee09986f05937) |
 | [#8544](https://github.com/yetone/magpie/issues/8544#issuecomment-7333133680) | 聊天页上传 Word 时说明支持格式，并提示转为 PDF | [c4fe9c597](https://github.com/qq01-hub/magpie/commit/c4fe9c5976cc19a81f16e3ab81b411c94c792ac7) |
+| [#8469](https://github.com/yetone/magpie/issues/8469#issuecomment-7333214105) | 排队流保活测试改用虚拟时钟，收到 40 个客户端事件后再放行 | [ae6103222](https://github.com/qq01-hub/magpie/commit/ae61032221271005f7de2479117990aa072a3fe6) |
