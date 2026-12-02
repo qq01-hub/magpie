@@ -75,8 +75,10 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         page.on("pageerror", (e) => errors.push(e.message));
         await page.route("**/*", serve(lang, c));
         await page.goto("http://magpie.test/?mode=panel");
-        const want = c.panel.flat().length;
-        await page.waitForFunction((n) => document.querySelectorAll("#panelQuota .pq-card[data-card]").length >= n, want);
+        // Quotas can arrive before settings: the card count alone does not
+        // mean the saved order and hidden providers have been applied
+        await page.waitForFunction((want) => JSON.stringify([...document.querySelectorAll("#panelQuota > .pq-group")]
+          .map((g) => [...new Set([...g.querySelectorAll(".pq-card[data-card]")].map((x) => x.dataset.card.split("|")[0]))])) === JSON.stringify(want), c.panel, { timeout: 60000 });
 
         // each group in turn, the providers of its cards
         const groups = await page.evaluate(() => [...document.querySelectorAll("#panelQuota > .pq-group")]
@@ -100,7 +102,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         win.on("pageerror", (e) => errors.push(e.message));
         await win.route("**/*", serve(lang, c));
         await win.goto("http://magpie.test/?view=usage&tab=usage");
-        await win.waitForFunction((n) => document.querySelectorAll("#subscriptionUsage > [data-key]").length >= n, c.usage.length);
+        await win.waitForFunction((want) => JSON.stringify([...new Set([...document.querySelectorAll("#subscriptionUsage > [data-key]")]
+          .map((x) => x.dataset.key))]) === JSON.stringify(want), c.usage, { timeout: 60000 });
         assert.deepEqual(await win.evaluate(() => [...new Set([...document.querySelectorAll("#subscriptionUsage > [data-key]")].map((x) => x.dataset.key))]), c.usage);
         assert.deepEqual(errors, []);
       });
