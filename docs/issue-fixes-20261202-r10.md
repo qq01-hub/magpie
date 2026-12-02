@@ -1,6 +1,6 @@
 # Magpie R10
 
-已修复并回复 12/100 个 Issue
+已修复并回复 13/100 个 Issue
 
 [R9 汇总](https://github.com/qq01-hub/magpie/blob/19959b8ace87113d5d30f49bb4c138d586dec02e/docs/issue-fixes-20261201-r9.md)
 
@@ -18,3 +18,4 @@
 | [#8677](https://github.com/yetone/magpie/issues/8677#issuecomment-7351377059) | 隔离 OpenCode 安装版本，验证 CLI 恢复原模型 | [ae9ce5680](https://github.com/qq01-hub/magpie/commit/ae9ce568078e7e5432fbcfdb71ce9dbb76cc0524) |
 | [#8660](https://github.com/yetone/magpie/issues/8660#issuecomment-7351421429) | 用量卡片测试等到当前卡片的边框样式可读 | [bb05cd728](https://github.com/qq01-hub/magpie/commit/bb05cd728eacb5b9ad73d83c3f8baf3a9016f774) |
 | [#8682](https://github.com/yetone/magpie/issues/8682#issuecomment-7351526512) | 限制每个插件供应商列出账号模型时的并发数 | [40667d355](https://github.com/qq01-hub/magpie/commit/40667d355d38174055e71d2107b4ecc6299718bb) |
+| [#8654](https://github.com/yetone/magpie/issues/8654#issuecomment-7351676577) | Windows 上通过产品信息辨认 VS Code 启动器 | [aa30afeba](https://github.com/qq01-hub/magpie/commit/aa30afeba4079077691086f1e2b4e7ae4dca7ce4) |
