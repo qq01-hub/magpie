@@ -4,7 +4,7 @@ const path = require("node:path");
 const { test } = require("node:test");
 const { chromium, webkit } = require("playwright");
 const { fixture, keyAction, confirmKeyAction } = require("./fixtures/caller-keys.cjs");
-const { openPart } = require("./reader.cjs");
+const { openPart, reach } = require("./reader.cjs");
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
   for (const lang of ["en", "zh"]) {
@@ -75,11 +75,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await page.locator("#prefs").click();
       await openPart(page, "network");
       const share = page.locator("#lanList").getByRole("button", { name: lang === "zh" ? "开启" : "On", exact: true });
-      await share.waitFor();
-      // Real wheel input lets the page remember the reader's scroll position.
-      const bounds = await share.boundingBox();
-      await page.mouse.move(500, 400);
-      await page.mouse.wheel(0, bounds.y - 250);
+      // Wheel until the button is clear of the sticky Settings search row.
+      await reach(page, share);
       await share.click();
       await page.locator("#lanList .lan-address-row").waitFor();
       assert.equal(await page.locator("#lanList").getByRole("button", { name: w.copy, exact: true }).count(), 0,
