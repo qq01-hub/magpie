@@ -1,6 +1,6 @@
 # Magpie R10
 
-已修复并回复 9/100 个 Issue
+已修复并回复 10/100 个 Issue
 
 [R9 汇总](https://github.com/qq01-hub/magpie/blob/19959b8ace87113d5d30f49bb4c138d586dec02e/docs/issue-fixes-20261201-r9.md)
 
@@ -15,3 +15,4 @@
 | [#8623](https://github.com/yetone/magpie/issues/8623#issuecomment-7349578774) | 固定测试时钟，避免 MCP 续期退避在两次检查之间过期 | [52bb54d30](https://github.com/qq01-hub/magpie/commit/52bb54d30134eeeaff273aca78cf161ec9fa540c) |
 | [#8629](https://github.com/yetone/magpie/issues/8629#issuecomment-7350209567) | Linux 托盘通过图标主题提供各尺寸的像素对齐图标 | [bbadfc91c](https://github.com/qq01-hub/magpie/commit/bbadfc91c0b970450d152d8923c340bb5b4272e3) |
 | [#8669](https://github.com/yetone/magpie/issues/8669#issuecomment-7351221453) | 网关密钥测试滚动到共享开关可点击的位置 | [9474ffc2c](https://github.com/qq01-hub/magpie/commit/9474ffc2ccae04e70cd9c611d478a62cf6751672) |
+| [#8677](https://github.com/yetone/magpie/issues/8677#issuecomment-7351377059) | 隔离 OpenCode 安装版本，验证 CLI 恢复原模型 | [ae9ce5680](https://github.com/qq01-hub/magpie/commit/ae9ce568078e7e5432fbcfdb71ce9dbb76cc0524) |
