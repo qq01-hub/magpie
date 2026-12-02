@@ -33,6 +33,143 @@ func stringContentOnly(body []byte) (int, string) {
 	return 422, `{"detail":[` + strings.Join(errs, ",") + `]}`
 }
 
+// strictToolContent answers as the OpenCode Go backend in #8457 does a
+// tool message whose content is a list: a 422 string_type at that
+// message's content. The same server takes lists in user content.
+func strictToolContent(body []byte) (int, string) {
+	var q struct {
+		Messages []map[string]json.RawMessage `json:"messages"`
+	}
+	json.Unmarshal(body, &q)
+	var errs []string
+	for i, m := range q.Messages {
+		var role string
+		json.Unmarshal(m["role"], &role)
+		c := bytes.TrimSpace(m["content"])
+		if role == "tool" && len(c) > 0 && c[0] == '[' {
+			errs = append(errs, fmt.Sprintf(`{"type":"string_type","loc":["body","messages",%d,"content"],"msg":"Input should be a valid string","input":%s}`, i, c))
+		}
+	}
+	if len(errs) == 0 {
+		return 0, ""
+	}
+	return 422, `{"detail":[` + strings.Join(errs, ",") + `]}`
+}
+
+// OpenCode Go sends a Chat tool message's screenshots as image_url parts in
+// its content. Some backends take a tool message's content as a string
+// alone (#8457). Tool text stays there as a string, images from the same
+// run of tool messages follow in one user message, and a user message
+// already there takes them at its start.
+func TestChatRelayToolImagesFollowToolMessages(t *testing.T) {
+	f := &fake{t: t, reply: chatWholeOK, ctype: "application/json", refuse: strictToolContent}
+	up := setup(t, provider.Chat, f)
+	chatProvider(t, up.URL, provider.Provider{ID: "opencode-go", Models: []string{"deepseek-v4.1-flash"}})
+	code, body := postTo(t, New(), "/v1/chat/completions", `{"model":"opencode-go/deepseek-v4.1-flash","stream":false,
+		"messages":[
+			{"role":"user","content":"open the preview"},
+			{"role":"assistant","content":null,"tool_calls":[
+				{"id":"call_1","type":"function","function":{"name":"screenshot","arguments":"{}"}},
+				{"id":"call_2","type":"function","function":{"name":"inspect","arguments":"{}"}}]},
+			{"role":"tool","tool_call_id":"call_1","content":[
+				{"type":"text","text":"screenshot below"},
+				{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA","detail":"high"}},
+				{"type":"text","text":"look at the dialog"}]},
+			{"role":"tool","tool_call_id":"call_2","content":[
+				{"type":"image_url","image_url":{"url":"data:image/png;base64,BBBB"}}]},
+			{"role":"user","content":"what changed?"}
+		]}`)
+	if code != 200 || f.calls != 1 {
+		t.Fatalf("%d after %d calls, sent %s: %s", code, f.calls, f.got, body)
+	}
+	want := []string{
+		`{"role":"user","content":"open the preview"}`,
+		`{"role":"assistant","content":null,"reasoning_content":" ","tool_calls":[
+			{"id":"call_1","type":"function","function":{"name":"screenshot","arguments":"{}"}},
+			{"id":"call_2","type":"function","function":{"name":"inspect","arguments":"{}"}}]}`,
+		`{"role":"tool","tool_call_id":"call_1","content":"screenshot below\nlook at the dialog"}`,
+		`{"role":"tool","tool_call_id":"call_2","content":""}`,
+		`{"role":"user","content":[
+			{"type":"text","text":"[From the result of call_1:]"},
+			{"type":"image_url","image_url":{"url":"data:image/png;base64,AAAA","detail":"high"}},
+			{"type":"text","text":"[From the result of call_2:]"},
+			{"type":"image_url","image_url":{"url":"data:image/png;base64,BBBB"}},
+			{"type":"text","text":"what changed?"}]}`,
+	}
+	got := sentMessages(t, f.got)
+	if len(got) != len(want) {
+		t.Fatalf("sent %s", f.got)
+	}
+	for i, w := range want {
+		sameJSON(t, got[i], w)
+	}
+}
+
+// When no user message follows a run of tool messages, the images go in a
+// new user message directly after the run. A tool list containing a part
+// other than exact text or image_url is left alone.
+func TestToolImagesFollowToolMessagesNoFollowingUser(t *testing.T) {
+	body := []byte(`{"model":"m","messages":[
+		{"role":"assistant","content":null,"tool_calls":[{"id":"call_1","type":"function","function":{"name":"read","arguments":"{}"}}]},
+		{"role":"tool","tool_call_id":"call_1","content":[{"type":"text","text":"read"},{"type":"image_url","image_url":{"url":"x"}}]}
+	]}`)
+	got := sentMessages(t, toolImagesFollowToolMessages(body))
+	want := []string{
+		`{"role":"assistant","content":null,"tool_calls":[{"id":"call_1","type":"function","function":{"name":"read","arguments":"{}"}}]}`,
+		`{"role":"tool","tool_call_id":"call_1","content":"read"}`,
+		`{"role":"user","content":[{"type":"text","text":"[From the result of call_1:]"},{"type":"image_url","image_url":{"url":"x"}}]}`,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("sent %s", got)
+	}
+	for i, w := range want {
+		sameJSON(t, got[i], w)
+	}
+
+	kept := []byte(`{"model":"m","messages":[{"role":"tool","tool_call_id":"call_1","content":[
+		{"type":"image_url","image_url":{"url":"x"},"cache_control":{"type":"ephemeral"}}]}]}`)
+	if out := toolImagesFollowToolMessages(kept); !bytes.Equal(out, kept) {
+		t.Fatalf("a marked image part was rewritten: %s", out)
+	}
+}
+
+// A user message already after the tool results can be a list itself. The
+// moved parts go at its start and its own parts stay in order.
+func TestToolImagesMergeIntoUserArray(t *testing.T) {
+	body := []byte(`{"model":"m","messages":[
+		{"role":"tool","tool_call_id":"call_1","content":[
+			{"type":"image_url","image_url":{"url":"x"}}]},
+		{"role":"user","content":[
+			{"type":"text","text":"compare"},{"type":"image_url","image_url":{"url":"y"}}]}
+	]}`)
+	got := sentMessages(t, toolImagesFollowToolMessages(body))
+	want := []string{
+		`{"role":"tool","tool_call_id":"call_1","content":""}`,
+		`{"role":"user","content":[
+			{"type":"text","text":"[From the result of call_1:]"},
+			{"type":"image_url","image_url":{"url":"x"}},
+			{"type":"text","text":"compare"},
+			{"type":"image_url","image_url":{"url":"y"}}]}`,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("sent %s", toolImagesFollowToolMessages(body))
+	}
+	for i, w := range want {
+		sameJSON(t, got[i], w)
+	}
+}
+
+func TestToolImagesWithMultilineContent(t *testing.T) {
+	body := []byte(`{"messages":[{"role":"tool","tool_call_id":"shot","content" :
+		[{"type":"image_url","image_url":{"url":"image.png"}}]}]}`)
+	got := sentMessages(t, toolImagesFollowToolMessages(body))
+	if len(got) != 2 {
+		t.Fatalf("want tool followed by user, got %s", got)
+	}
+	sameJSON(t, got[0], `{"role":"tool","tool_call_id":"shot","content":""}`)
+	sameJSON(t, got[1], `{"role":"user","content":[{"type":"text","text":"[From the result of shot:]"},{"type":"image_url","image_url":{"url":"image.png"}}]}`)
+}
+
 // DeepSeek Harness (pi-ai's openai-completions) sends every user message
 // as a list of text parts, its system prompt, assistant text and tool
 // results as strings. Relayed as it came to a custom provider on OpenAI

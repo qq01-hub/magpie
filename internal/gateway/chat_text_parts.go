@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"encoding/json"
 	"strings"
 
 	"github.com/tidwall/gjson"
@@ -66,6 +67,214 @@ func textPartsAsString(body []byte) []byte {
 		last = e.at + e.n
 	}
 	return append(out, body[last:]...)
+}
+
+// toolImagesFollowToolMessages moves image_url parts out of a relayed Chat
+// tool message, where some backends take the content as a string alone,
+// into the user message after its tool results (#8457). The tool keeps its
+// text as a string. Images from every message in one consecutive run of
+// tool results share one following user message, as buildChat does for
+// translated Chat requests.
+func toolImagesFollowToolMessages(body []byte) []byte {
+	if !bodyHas(body, `"image_url"`) {
+		return body
+	}
+	msgs := topGet(body, "messages")
+	if !msgs.IsArray() {
+		return body
+	}
+	var messages []gjson.Result
+	msgs.ForEach(func(_, m gjson.Result) bool {
+		messages = append(messages, m)
+		return true
+	})
+	type edit struct {
+		at, n int
+		s     []byte
+	}
+	var edits []edit
+	for i := 0; i < len(messages); {
+		if stringAt(messages[i], "role") != "tool" {
+			i++
+			continue
+		}
+		j := i
+		var moved []json.RawMessage
+		var toolEdits []edit
+		for j < len(messages) && stringAt(messages[j], "role") == "tool" {
+			m := messages[j]
+			c := m.Get("content")
+			call := m.Get("tool_call_id")
+			text, images, ok := movableToolImages(c)
+			if !ok || len(images) == 0 || call.Type != gjson.String || !rawAt(body, c) {
+				j++
+				continue
+			}
+			s, err := marshalPlain(text)
+			if err != nil {
+				j++
+				continue
+			}
+			note, err := marshalPlain(struct {
+				Type string `json:"type"`
+				Text string `json:"text"`
+			}{"text", "[From the result of " + call.Str + ":]"})
+			if err != nil {
+				j++
+				continue
+			}
+			toolEdits = append(toolEdits, edit{c.Index, len(c.Raw), s})
+			moved = append(moved, note)
+			moved = append(moved, images...)
+			j++
+		}
+		if len(moved) == 0 {
+			i = j
+			continue
+		}
+		if j < len(messages) && stringAt(messages[j], "role") == "user" {
+			c := messages[j].Get("content")
+			parts, ok := appendUserContent(moved, c)
+			if ok && rawAt(body, c) {
+				if s, err := marshalPlain(parts); err == nil {
+					edits = append(edits, toolEdits...)
+					edits = append(edits, edit{c.Index, len(c.Raw), s})
+					i = j
+					continue
+				}
+			}
+		}
+		last := messages[j-1]
+		if rawAt(body, last) {
+			u, err := marshalPlain(map[string]any{"role": "user", "content": moved})
+			if err == nil {
+				at := last.Index + len(last.Raw)
+				edits = append(edits, toolEdits...)
+				edits = append(edits, edit{at, 0, append([]byte{','}, u...)})
+			}
+		}
+		i = j
+	}
+	if len(edits) == 0 {
+		return body
+	}
+	out := make([]byte, 0, len(body)+128)
+	last := 0
+	for _, e := range edits {
+		if e.at < last || e.at > len(body) || e.at+e.n > len(body) {
+			return body
+		}
+		out = append(out, body[last:e.at]...)
+		out = append(out, e.s...)
+		last = e.at + e.n
+	}
+	return append(out, body[last:]...)
+}
+
+// movableToolImages reads a tool content list made only of exact text and
+// image_url parts. It gives the text as a tool message gives it, and the
+// raw image parts to follow. A marked or unknown part keeps the list.
+func movableToolImages(c gjson.Result) (string, []json.RawMessage, bool) {
+	if !c.IsArray() {
+		return "", nil, false
+	}
+	var texts []string
+	var images []json.RawMessage
+	ok := true
+	c.ForEach(func(_, p gjson.Result) bool {
+		if !p.IsObject() {
+			ok = false
+			return false
+		}
+		kind := p.Get("type")
+		var text, image gjson.Result
+		fields := 0
+		p.ForEach(func(k, v gjson.Result) bool {
+			fields++
+			switch k.Str {
+			case "type":
+				return true
+			case "text":
+				text = v
+				return true
+			case "image_url":
+				image = v
+				return true
+			default:
+				ok = false
+				return false
+			}
+		})
+		if !ok || kind.Type != gjson.String || fields != 2 {
+			ok = false
+			return false
+		}
+		switch kind.Str {
+		case "text":
+			if text.Type != gjson.String {
+				ok = false
+				return false
+			}
+			texts = append(texts, text.Str)
+		case "image_url":
+			if !image.Exists() {
+				ok = false
+				return false
+			}
+			images = append(images, append(json.RawMessage(nil), p.Raw...))
+		default:
+			ok = false
+			return false
+		}
+		return true
+	})
+	return strings.Join(texts, "\n"), images, ok
+}
+
+// appendUserContent puts moved tool image parts before a user message's
+// own string or list content, as buildChat does. A content of another
+// shape cannot be merged.
+func appendUserContent(moved []json.RawMessage, c gjson.Result) ([]json.RawMessage, bool) {
+	parts := append([]json.RawMessage(nil), moved...)
+	switch {
+	case !c.Exists() || c.Type == gjson.Null:
+		return parts, true
+	case c.Type == gjson.String:
+		s, err := marshalPlain(struct {
+			Type string `json:"type"`
+			Text string `json:"text"`
+		}{"text", c.Str})
+		if err != nil {
+			return nil, false
+		}
+		return append(parts, s), true
+	case c.IsArray():
+		ok := true
+		c.ForEach(func(_, p gjson.Result) bool {
+			if len(p.Raw) == 0 {
+				ok = false
+				return false
+			}
+			parts = append(parts, append(json.RawMessage(nil), p.Raw...))
+			return true
+		})
+		return parts, ok
+	default:
+		return nil, false
+	}
+}
+
+func stringAt(v gjson.Result, key string) string {
+	r := v.Get(key)
+	if r.Type != gjson.String {
+		return ""
+	}
+	return r.Str
+}
+
+func rawAt(body []byte, r gjson.Result) bool {
+	return r.Index >= 0 && r.Index+len(r.Raw) <= len(body) &&
+		string(body[r.Index:r.Index+len(r.Raw)]) == r.Raw
 }
 
 // plainTextParts is the text of a content list whose every part is
