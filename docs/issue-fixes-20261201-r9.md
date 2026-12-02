@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 90/200 个 Issue
+已修复并回复 91/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -96,3 +96,4 @@
 | [#8566](https://github.com/yetone/magpie/issues/8566#issuecomment-7337907871) | 模型列表测试等待保存和重绘完成 | [e2bea7dd5](https://github.com/qq01-hub/magpie/commit/e2bea7dd5d79b34760c3eeeb0b4b7e44cde3c642) |
 | [#8569](https://github.com/yetone/magpie/issues/8569#issuecomment-7338111080) | 贡献卡翻面时逐帧检查阴影 | [7516dccd7](https://github.com/qq01-hub/magpie/commit/7516dccd780c49746300071ca9e230e7d3cd7312) |
 | [#8583](https://github.com/yetone/magpie/issues/8583#issuecomment-7338168311) | 用量菜单测试单独核对隐藏操作 | [17886710e](https://github.com/qq01-hub/magpie/commit/17886710e0fc8d5149bea32e3b8ed0cc5c6eb4b1) |
+| [#8587](https://github.com/yetone/magpie/issues/8587#issuecomment-7338276223) | 技能未能放回原目录时显示备份位置 | [876ea27ff](https://github.com/qq01-hub/magpie/commit/876ea27ff7b3b52676b22d6c80145bef709a8f59) |
