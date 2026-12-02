@@ -5,6 +5,7 @@ package gui
 import (
 	"image"
 	"log"
+	"path/filepath"
 	"reflect"
 	"time"
 	"unsafe"
@@ -12,6 +13,7 @@ import (
 	"github.com/godbus/dbus/v5"
 	"github.com/godbus/dbus/v5/prop"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/yetone/magpie/internal/appdir"
 )
 
 // setTrayTip puts the tooltip on the tray's StatusNotifierItem. Wails
@@ -164,8 +166,9 @@ func watchTrayScheme(f func(light bool)) {
 // NewIcon. Wails (v3.0.0-beta.24) sends one pixmap, the icon it was given,
 // and the host scales it: GNOME's AppIndicator takes the smallest pixmap of
 // 16px a scale or more, Quickshell the smallest that fits and KDE the
-// nearest, so each gets the size hinted for it; XFCE and waybar take the
-// largest and scale it down, as before. Wails also sends the colour
+// nearest, so each gets the size hinted for it. IconName and IconThemePath
+// also let XFCE and waybar load a hinted PNG at their own size instead of
+// scaling the largest pixmap down. Wails also sends the colour
 // premultiplied where the item's ARGB is straight, which dimmed every
 // soft edge; these are straight. false until the tray is up.
 func setTrayBirds(tray *application.SystemTray, light bool) (ok bool) {
@@ -173,8 +176,9 @@ func setTrayBirds(tray *application.SystemTray, light bool) (ok bool) {
 	if props == nil {
 		return false
 	}
+	birds := linuxTrayBirds(linuxTrayColour(light))
 	var px []application.PX
-	for _, b := range linuxTrayBirds(linuxTrayColour(light)) {
+	for _, b := range birds {
 		px = append(px, trayPixmap(b))
 	}
 	if len(px) == 0 {
@@ -186,10 +190,15 @@ func setTrayBirds(tray *application.SystemTray, light bool) (ok bool) {
 			ok = false
 		}
 	}()
-	props.SetMust("org.kde.StatusNotifierItem", "IconPixmap", px)
+	if err := setTrayIconProperties(props, px, birds, filepath.Join(appdir.Cache(), "tray-icons")); err != nil {
+		log.Println("tray: icon theme:", err)
+	}
 	conn, err := dbus.SessionBus() // the connection Wails' tray is on
 	if err != nil {
 		return false
+	}
+	if err := conn.Emit("/StatusNotifierItem", "org.kde.StatusNotifierItem.NewIconThemePath"); err != nil {
+		log.Println("tray: icon theme signal:", err)
 	}
 	if err := conn.Emit("/StatusNotifierItem", "org.kde.StatusNotifierItem.NewIcon"); err != nil {
 		log.Println("tray: icon signal:", err)
