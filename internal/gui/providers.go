@@ -1769,6 +1769,7 @@ func providersState() providersJSON {
 	// models, not magpie's own list of them (#204): asked behind the page,
 	// which is told so and asks again, never waited for (#541)
 	provider.FetchNewBehind(8 * time.Second)
+	listingPlugins := plugin.ListingProviders()
 	agents := agent.DetectedIn(heldAgents())
 	s := providersJSON{Providers: []providerJSON{}, Presets: []presetJSON{}, Excluded: []excludedJSON{}}
 	s.OnPlugins = provider.OnPlugins()
@@ -1923,7 +1924,7 @@ func providersState() providersJSON {
 	s.CodexApp = provider.CodexAppStale()
 	s.CodexProjects = provider.CodexAppProjectsShort()
 	s.Plugins = pluginSubs()
-	s.Fetching = provider.FetchingNew()
+	s.Fetching = listingPlugins || plugin.ListingProviders() || provider.FetchingNew()
 	return s
 }
 
@@ -2008,6 +2009,11 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 		// ?wait: an account just signed in opens in the editor with its
 		// vendor's list, worth the wait there (#204)
 		if r.URL.Query().Has("wait") {
+			// A plugin can have a list on disk from before sign-in. Join the
+			// current listing before FetchNew reads that account's models.
+			ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
+			plugin.WaitListed(ctx)
+			cancel()
 			provider.FetchNew(8 * time.Second)
 		}
 		// ?last=1: the list kept from the last read, at once (#1519);

@@ -685,6 +685,14 @@ func WaitListed(ctx context.Context) {
 	}
 }
 
+// ListingProviders reports an outstanding background listing, including a
+// paced retry. A stale cache with no refresh running needs no page poll.
+func ListingProviders() bool {
+	provMu.Lock()
+	defer provMu.Unlock()
+	return provBusy
+}
+
 // ProxyFor is the proxy choice (netproxy.With's) of the provider's
 // account at key, or of the provider for key "": set by the providers
 // magpie keeps, which know them.
