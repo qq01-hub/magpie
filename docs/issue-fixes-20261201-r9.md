@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 61/200 个 Issue
+已修复并回复 62/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -67,3 +67,4 @@
 | [#8278](https://github.com/yetone/magpie/issues/8278#issuecomment-7325632291) | 让连接保活测试等到实际回包再验证断线释放 | [cdaaa7e12](https://github.com/qq01-hub/magpie/commit/cdaaa7e128202128c7bdf34cdb67654ff347216c) |
 | [#8453](https://github.com/yetone/magpie/issues/8453#issuecomment-7325681024) | 测量添加页图标对齐前先把目标行滚到可见位置 | [d1b940d23](https://github.com/qq01-hub/magpie/commit/d1b940d23fa2a7e89dd78abeb11ca6c0581e6526) |
 | [#8204](https://github.com/yetone/magpie/issues/8204#issuecomment-7325888277) | 仅在运行网关的进程提供立即读取和立即整理 | [fef3a327c](https://github.com/qq01-hub/magpie/commit/fef3a327caf089c8b8876b380e66c40d71e18620) |
+| [#8536](https://github.com/yetone/magpie/issues/8536#issuecomment-7331389521) | 统一启动器测试中模拟软件仓库的路径分隔符 | [3f61e7bea](https://github.com/qq01-hub/magpie/commit/3f61e7bea806248e36a000bb2e65bebe833553d3) |
