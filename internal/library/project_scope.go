@@ -373,6 +373,20 @@ func (l *Library) syncCodexOff(p *Project, fail func(what string, err error)) {
 // own settings for it from, which it keeps out of git itself.
 const claudeSettingsRel = ".claude/settings.local.json"
 
+// A project can only exclude an agent the skill is still assigned to.
+// Keep Overrides until syncSkillsOff has removed the corresponding file entries.
+func (l *Library) pruneSkillsOff(p *Project) {
+	for name, ids := range p.SkillsOff {
+		s := l.skill(name)
+		ids = slices.DeleteFunc(ids, func(id string) bool { return s == nil || !slices.Contains(s.Agents, id) })
+		if len(ids) == 0 {
+			delete(p.SkillsOff, name)
+		} else {
+			p.SkillsOff[name] = ids
+		}
+	}
+}
+
 // syncSkillsOff keeps skillOverrides.<skill> = "off" in the project's
 // .claude/settings.local.json for each skill the project turns off for
 // Claude Code; one the user set there themselves stays theirs.
