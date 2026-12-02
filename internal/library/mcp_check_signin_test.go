@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/yetone/magpie/internal/mcpauth"
 	"github.com/yetone/magpie/internal/mcpauth/mcpauthtest"
@@ -71,6 +72,9 @@ func TestCheckSaysSignInRanOut(t *testing.T) {
 // a second check in the wait doesn't ask the server again.
 func TestCheckSaysRenewalRateLimited(t *testing.T) {
 	sandbox(t)
+	// Keep both checks inside Retry-After even on a slow runner (#8623)
+	now := time.Now()
+	t.Cleanup(mcpauth.SetClockForTest(func() time.Time { return now }))
 	f := mcpauthtest.New(t)
 	ok(t)(SaveServer("", Server{Name: "canva", Transport: "http", URL: f.URL, Agents: []string{}}))
 	f.SignIn(t, "canva")
@@ -95,6 +99,9 @@ func TestCheckSaysRenewalRateLimited(t *testing.T) {
 // "needs sign-in".
 func TestCheckSaysRenewalUnavailable(t *testing.T) {
 	sandbox(t)
+	// Keep both checks inside the renewal backoff even on a slow runner (#8623)
+	now := time.Now()
+	t.Cleanup(mcpauth.SetClockForTest(func() time.Time { return now }))
 	f := mcpauthtest.New(t)
 	ok(t)(SaveServer("", Server{Name: "canva", Transport: "http", URL: f.URL, Agents: []string{}}))
 	f.SignIn(t, "canva")
