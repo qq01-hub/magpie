@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 96/200 个 Issue
+已修复并回复 97/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -102,3 +102,4 @@
 | [#8591](https://github.com/yetone/magpie/issues/8591#issuecomment-7338730147) | 配置列表刷新时保留当前按下的按钮 | [1bf21190b](https://github.com/qq01-hub/magpie/commit/1bf21190b9f6f38c6aafb13fdb13f118988c77ff) |
 | [#8592](https://github.com/yetone/magpie/issues/8592#issuecomment-7338786859) | 关闭全局技能时清除失效的项目排除项 | [73ea6a3ce](https://github.com/qq01-hub/magpie/commit/73ea6a3ce8d718c16db5a777530a3f821a7de68d) |
 | [#8586](https://github.com/yetone/magpie/issues/8586#issuecomment-7338902479) | Intel Mac 上的 Guard 直接使用 CPU 后端 | [1d6c8a19a](https://github.com/qq01-hub/magpie/commit/1d6c8a19aa7c9d37d78dea040edcfc52a6a4818a) |
+| [#8590](https://github.com/yetone/magpie/issues/8590#issuecomment-7339155968) | 路由页区分 T3 Code 启动的 Codex 和直接运行的 Codex | [142c7ebe2](https://github.com/qq01-hub/magpie/commit/142c7ebe27a113eb2a1c95adf512009a178f1cac) |
