@@ -1,6 +1,6 @@
 # Magpie R10
 
-已修复并回复 5/100 个 Issue
+已修复并回复 6/100 个 Issue
 
 [R9 汇总](https://github.com/qq01-hub/magpie/blob/19959b8ace87113d5d30f49bb4c138d586dec02e/docs/issue-fixes-20261201-r9.md)
 
@@ -11,3 +11,4 @@
 | [#8638](https://github.com/yetone/magpie/issues/8638#issuecomment-7347006564) | 额度面板测试等待保存的分组和排序生效 | [58b8a7623](https://github.com/qq01-hub/magpie/commit/58b8a7623c50539c90fe01cb61bcd703d8fdad1f) |
 | [#8639](https://github.com/yetone/magpie/issues/8639#issuecomment-7347044215) | 费用排行测试按首次加载等待，移除固定休眠 | [7a9bad797](https://github.com/qq01-hub/magpie/commit/7a9bad797092c7bca8c1fc3dd1eacc34c2948a4a) |
 | [#8647](https://github.com/yetone/magpie/issues/8647#issuecomment-7347293817) | 从 npm 启动脚本识别 Windows 上的 Open Code Review | [486d6451e](https://github.com/qq01-hub/magpie/commit/486d6451edc0ebb938d858b62daffeec9ca0282f) |
+| [#8650](https://github.com/yetone/magpie/issues/8650#issuecomment-7347535429) | 自动路由组在模型列表中显示简短的 · auto 后缀 | [d9ebab4d7](https://github.com/qq01-hub/magpie/commit/d9ebab4d7588d5c261eba25df2e062ef4edb0c44) |
