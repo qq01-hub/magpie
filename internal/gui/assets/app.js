@@ -8914,7 +8914,13 @@ function formValues(box) {
 }
 function modalFormValues() { return formValues($("#modal")); }
 function modalFormDirty() {
-  return !$("#modal").hidden && !!modalFormBase && modalFormValues() !== modalFormBase;
+  const box = $("#modal");
+  if (box.hidden) return false;
+  if (box.classList.contains("lib")) {
+    const dirty = magpie.call("library", "modalDirty");
+    if (dirty != null) return dirty;
+  }
+  return !!modalFormBase && modalFormValues() !== modalFormBase;
 }
 function markModalSaved() { modalFormBase = modalFormValues(); }
 let modalBackgroundElements = [];

@@ -3988,7 +3988,7 @@ magpie.plugin("library", (ctx) => {
       return list;
     };
 
-    modal = { save: () => closeLibModal(true) };
+    modal = { save: () => closeLibModal(true), dirty: () => false };
     openLib(ed);
     load();
   }
@@ -4249,7 +4249,7 @@ magpie.plugin("library", (ctx) => {
       }
     };
     draw();
-    modal = { save: () => (bar.querySelector(".lib-huball") || done).click() };
+    modal = { save: () => (bar.querySelector(".lib-huball") || done).click(), dirty: () => false };
     openLib(ed);
   }
 
@@ -5312,7 +5312,7 @@ magpie.plugin("library", (ctx) => {
     ready.failed = (msg) => {
       // the server as saved: Sign in saved the form first when it differed
       if (d.hub !== "direct" && lib.servers.find((x) => x.name === d.name)?.hub === "direct") {
-        d.hub = "direct";
+        original.hub = d.hub = "direct";
         drawKeep();
       }
       if (!msg.startsWith(NO_REGISTRATION) || !appBox) return;
@@ -5573,7 +5573,7 @@ magpie.plugin("library", (ctx) => {
       const was = await send();
       report(lib.result, was ? t("{name} saved", { name: d.name }) : "");
       ok.textContent = t("Save");
-      original = JSON.stringify(d);
+      original = structuredClone(d);
       render();
       return s.name;
     }
@@ -5599,8 +5599,8 @@ magpie.plugin("library", (ctx) => {
         status(t("Filled in from what you pasted"), "ok");
       } else pasteMany(found, d.agents);
     });
-    let original = JSON.stringify(d);
-    modal = { save, dirty: () => !!jsonBad || JSON.stringify(d) !== original };
+    let original = structuredClone(d);
+    modal = { save, dirty: () => !!jsonBad || JSON.stringify(d) !== JSON.stringify(original) };
     openLib(ed);
     if (!s) requestAnimationFrame(() => name.focus());
   }
@@ -11633,7 +11633,13 @@ magpie.plugin("library", (ctx) => {
 
   // ---------- the dialog ----------
 
-  function openLib(content) { openModal(content); $("#modal").classList.add("lib"); }
+  function openLib(content) {
+    const box = $("#modal");
+    const replacing = !box.hidden && !box.classList.contains("out") && !box.contains(content);
+    openModal(content);
+    box.classList.add("lib");
+    if (replacing) markModalSaved();
+  }
   async function closeLibModal(saved = false) {
     if (saved !== true && (modal?.dirty?.() ?? modalFormDirty()) && !(await confirmDiscard())) return false;
     modal = null;
@@ -11754,6 +11760,7 @@ magpie.plugin("library", (ctx) => {
     redraw: () => { if (lib) render(); },
     // the reader leaving the page: its dialog closed, and what isn't saved
     close: () => { if (modal) closeLibModal(true); else closeModal(); },
+    modalDirty: () => modal?.dirty?.(),
     dirty: () => !!lib && (dirty() || memDirty()),
     discard: () => discard(true),
   });
