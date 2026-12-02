@@ -1,10 +1,10 @@
-//go:build !darwin || !cgo
+//go:build !darwin || !arm64 || !cgo
 
 package coreml
 
 import "errors"
 
-// Available says CoreML is here: only on a Mac (coreml_darwin.go).
+// Available reports whether Guard can use its Apple Silicon backend.
 const Available = false
 
 var errNone = errors.New("no CoreML here")
