@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 99/200 个 Issue
+已修复并回复 100/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -105,3 +105,4 @@
 | [#8590](https://github.com/yetone/magpie/issues/8590#issuecomment-7339155968) | 路由页区分 T3 Code 启动的 Codex 和直接运行的 Codex | [142c7ebe2](https://github.com/qq01-hub/magpie/commit/142c7ebe27a113eb2a1c95adf512009a178f1cac) |
 | [#8600](https://github.com/yetone/magpie/issues/8600#issuecomment-7339361880) | 资源库侧栏展开时按实际内容限制高度 | [5974e3844](https://github.com/qq01-hub/magpie/commit/5974e3844be5e8b26da1f9bf9a26c156241d845f) |
 | [#7991](https://github.com/yetone/magpie/issues/7991#issuecomment-7339419974) | 侧栏图标到达后保留同步标签的键盘焦点 | [02d1beb13](https://github.com/qq01-hub/magpie/commit/02d1beb13e2366174a20a01ebf40089fa19f7918) |
+| [#8603](https://github.com/yetone/magpie/issues/8603#issuecomment-7339534921) | 指定账号被本地模型列表拦下时给出检查命令 | [d1abc0638](https://github.com/qq01-hub/magpie/commit/d1abc06388f5eab215b4b6b7e87909cab7e97f10) |
