@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -132,4 +133,33 @@ func readMetaOf(t *testing.T, p string) string {
 	t.Helper()
 	m, _ := readMeta(p)
 	return m.Description
+}
+
+func TestPutBackReportsCodexBackupWhenOccupied(t *testing.T) {
+	h := sandbox(t)
+	entry := filepath.Join(h, ".codex", "skills", "notes")
+	skill(t, entry, "notes", "Imported")
+	write(t, filepath.Join(entry, "assets", "example.txt"), "original asset")
+	ok(t)(ImportSkill("notes"))
+	if err := unlink(entry); err != nil {
+		t.Fatal(err)
+	}
+	skill(t, entry, "notes", "Replacement")
+	res, err := RemoveSkill("notes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	matches, err := filepath.Glob(filepath.Join(BackupDir(), "*", "skills", "notes"))
+	if err != nil || len(matches) != 1 {
+		t.Fatalf("expected the imported folder in backups, got %v (%v)", matches, err)
+	}
+	if readMetaOf(t, entry) != "Replacement" || readMetaOf(t, matches[0]) != "Imported" || read(t, filepath.Join(matches[0], "assets", "example.txt")) != "original asset" {
+		t.Fatal("the original or replacement lost its files")
+	}
+	for _, problem := range res.Problems {
+		if problem.What == "skill:notes" && strings.Contains(problem.Error, entry) && strings.Contains(problem.Error, matches[0]) {
+			return
+		}
+	}
+	t.Fatalf("put back reported no recovery path: %+v", res.Problems)
 }

@@ -2394,15 +2394,18 @@ func removeSkills(names []string, keep, back bool) (*Result, error) {
 		return nil, fmt.Errorf("no skills to remove")
 	}
 	names = slices.Compact(slices.Sorted(slices.Values(names)))
-	var failed []Problem
+	var failed, warnings []Problem
 	res, err := change(func(l *Library) error {
 		stamp := time.Now().Format("2006-01-02_15-04-05.000")
 		if !keep {
 			stamp = ""
 		}
 		for _, name := range names {
-			if err := removeSkillHow(l, name, stamp, back); err != nil {
+			warning, err := removeSkillHow(l, name, stamp, back)
+			if err != nil {
 				failed = append(failed, Problem{What: "skill:" + name, Error: err.Error()})
+			} else if warning != nil {
+				warnings = append(warnings, *warning)
 			}
 		}
 		if len(failed) == len(names) {
@@ -2412,6 +2415,7 @@ func removeSkills(names []string, keep, back bool) (*Result, error) {
 	})
 	if res != nil {
 		res.Unremoved = failed
+		res.Problems = append(warnings, res.Problems...)
 	}
 	return res, err
 }
@@ -2421,24 +2425,26 @@ func removeSkills(names []string, keep, back bool) (*Result, error) {
 // user's taken away. The entry goes only once its folder has. One brought
 // in from the agents goes back to them.
 func removeSkill(l *Library, name, stamp string) error {
-	return removeSkillHow(l, name, stamp, true)
+	_, err := removeSkillHow(l, name, stamp, true)
+	return err
 }
 
 // removeSkillHow is removeSkill; with giveBack false one brought in from
 // the agents is taken out as any other, with what the import brought in
 // (DeleteSkill).
-func removeSkillHow(l *Library, name, stamp string, giveBack bool) error {
+func removeSkillHow(l *Library, name, stamp string, giveBack bool) (*Problem, error) {
 	i := slices.IndexFunc(l.Skills, func(s *Skill) bool { return s.Name == name })
 	if i < 0 {
-		return fmt.Errorf("no skill called %s", name)
+		return nil, fmt.Errorf("no skill called %s", name)
 	}
 	s := l.Skills[i]
 	// brought in from the agents: it goes back to them as it was
 	back := false
-	if giveBack && canPutBack(s) {
+	puttingBack := giveBack && canPutBack(s)
+	if puttingBack {
 		var err error
 		if back, err = putBack(s); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	// brought in from ~/.agents/skills by a link, and deleted: that entry
@@ -2453,6 +2459,7 @@ func removeSkillHow(l *Library, name, stamp string, giveBack bool) error {
 	// entry in ~/.agents/skills, or the library's own folder when it is
 	// the one the CLI wrote there (handed over)
 	cliGone := ""
+	var warning *Problem
 	if shared != "" {
 		cliGone = filepath.Base(shared)
 	}
@@ -2462,24 +2469,34 @@ func removeSkillHow(l *Library, name, stamp string, giveBack bool) error {
 		// its folder is gone already: only the entry goes
 	case err == nil && (fi.Mode()&fs.ModeSymlink != 0 || linked(p)): // a junction too, as the page says
 		if err := os.Remove(p); err != nil { // a folder of the user's: only the link goes
-			return err
+			return nil, err
 		}
 	default:
 		if cliGone == "" && (s.Source == nil || within(realDir(s.Source.Dir), realDir(sharedSkillsDir()))) && (&tracer{}).lockRepo(name, p) != "" {
 			cliGone = name
 		}
 		if err := dropSkillFolder(p, name, stamp); err != nil {
-			return err
+			return nil, err
+		}
+		if puttingBack && stamp != "" {
+			aside := filepath.Join(BackupDir(), stamp, "skills", name)
+			warning = &Problem{What: "skill:" + name, Error: fmt.Sprintf("Could not put %s back in %s; its files are in %s", name, s.Home.Dir, aside)}
+			for _, entry := range s.Home.Entries {
+				if entry.Path == s.Home.Dir {
+					warning.Agent = entry.Agent
+					break
+				}
+			}
 		}
 	}
 	if shared != "" {
 		if linked(shared) {
 			// it links on to a folder elsewhere: that folder stays
 			if err := os.Remove(shared); err != nil {
-				return err
+				return nil, err
 			}
 		} else if err := dropSkillFolder(shared, name, stamp); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if cliGone != "" {
@@ -2493,7 +2510,7 @@ func removeSkillHow(l *Library, name, stamp string, giveBack bool) error {
 	// a group the user put it in is its, not its name's: another skill
 	// called so later is not in it
 	l.pruneSkillGroups()
-	return nil
+	return warning, nil
 }
 
 // dropSkillFolder deletes a skill's folder p (no stamp) or moves it to
