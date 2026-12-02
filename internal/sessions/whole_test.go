@@ -55,7 +55,9 @@ func TestCodexConversationIsSummedWhole(t *testing.T) {
 	}
 	t.Cleanup(func() { PriceOf = was })
 
-	now := time.Now().UTC().Truncate(time.Second)
+	// Keep every rollout on one completed local day in StatsFor's seven-day range.
+	yesterday := time.Now().AddDate(0, 0, -1)
+	now := time.Date(yesterday.Year(), yesterday.Month(), yesterday.Day(), 12, 0, 0, 0, yesterday.Location()).UTC()
 	spawn := func(parent string, depth int) string {
 		return fmt.Sprintf(`{"subagent":{"thread_spawn":{"parent_thread_id":%q,"depth":%d}}}`, parent, depth)
 	}
