@@ -371,6 +371,7 @@ func statsOfRange(days int, today time.Time, files []file, copies map[string]str
 	act := map[ak]*act0{}
 	// each day's shares in peak hours, by peakKey: most days have none
 	hot := map[ak]map[string]Tokens{}
+	rates := map[uk]map[string]Tokens{}
 	dates := map[string]bool{}
 	// each session's share: its files' models and dates in range. A
 	// session has few of either, so they are slices, not maps: each poll
@@ -384,6 +385,7 @@ func statsOfRange(days int, today time.Time, files []file, copies map[string]str
 	type modelShare struct {
 		model string
 		t     Tokens
+		rates map[string]Tokens
 	}
 	type share struct {
 		models           []modelShare
@@ -433,6 +435,21 @@ func statsOfRange(days int, today time.Time, files []file, copies map[string]str
 				k := ak{date, agent, cwd}
 				hot[k] = peaksOf(hot[k], d)
 			}
+			if d.Rates != nil {
+				for rate, t := range d.Rates.all() {
+					if t.zero() {
+						continue
+					}
+					model, _, _, _ := splitRateKey(rate)
+					k := uk{date, agent, cwd, model}
+					if rates[k] == nil {
+						rates[k] = map[string]Tokens{}
+					}
+					u := rates[k][rate]
+					u.add(t)
+					rates[k][rate] = u
+				}
+			}
 			if d.Active > 0 {
 				k := ak{date, agent, cwd}
 				a := act[k]
@@ -479,6 +496,23 @@ func statsOfRange(days int, today time.Time, files []file, copies map[string]str
 			}
 			if d.Peaks != nil {
 				sh.peaks = peaksOf(sh.peaks, d)
+			}
+			for rate, t := range d.Rates.all() {
+				if t.zero() {
+					continue
+				}
+				model, _, _, _ := splitRateKey(rate)
+				mi := slices.IndexFunc(sh.models, func(m modelShare) bool { return m.model == model })
+				if mi < 0 {
+					sh.models = append(sh.models, modelShare{model: model})
+					mi = len(sh.models) - 1
+				}
+				if sh.models[mi].rates == nil {
+					sh.models[mi].rates = map[string]Tokens{}
+				}
+				u := sh.models[mi].rates[rate]
+				u.add(t)
+				sh.models[mi].rates[rate] = u
 			}
 			sh.prompts += d.Prompts
 			sh.replies += d.Replies
@@ -529,7 +563,7 @@ func statsOfRange(days int, today time.Time, files []file, copies map[string]str
 	for k, t := range use {
 		u := Usage{Agent: k.agent, Cwd: k.cwd, Model: k.model, Tokens: t}
 		if p := price(k.model); p != nil {
-			u.Cost, u.Priced = costIn(*p, k.model, t, hot[ak{k.date, k.agent, k.cwd}]), true
+			u.Cost, u.Priced = costRates(*p, k.model, t, rates[k], hot[ak{k.date, k.agent, k.cwd}]), true
 		}
 		byDate[k.date].Usage = append(byDate[k.date].Usage, u)
 	}
@@ -621,7 +655,7 @@ func statsOfRange(days int, today time.Time, files []file, copies map[string]str
 		for _, m := range sh.models {
 			sum.Tokens.add(m.t)
 			if p := price(m.model); p != nil {
-				sum.Cost += costIn(*p, m.model, m.t, sh.peaks)
+				sum.Cost += costRates(*p, m.model, m.t, m.rates, sh.peaks)
 			} else {
 				sum.Priced = false
 			}

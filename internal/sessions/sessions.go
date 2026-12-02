@@ -275,10 +275,12 @@ type StateMore struct {
 	CodexSpawnConflicts   map[string]bool   `json:"codex_spawn_conflicts,omitempty"`
 	CodexAgentIDs         map[string]string `json:"codex_agent_ids,omitempty"`
 	CodexAgentConflicts   map[string]bool   `json:"codex_agent_conflicts,omitempty"`
-	Named                 string            `json:"named,omitempty"`  // the agent's own title for it
-	Custom                string            `json:"custom,omitempty"` // the name the user gave it
-	First                 string            `json:"first,omitempty"`  // the first message, when no prompt looked typed
-	Convs                 []string          `json:"convs,omitempty"`  // the gateway's ids for its requests (dshConvs)
+	// CodexTier is the service tier its latest thread_settings_applied named
+	CodexTier string   `json:"codex_tier,omitempty"`
+	Named     string   `json:"named,omitempty"`  // the agent's own title for it
+	Custom    string   `json:"custom,omitempty"` // the name the user gave it
+	First     string   `json:"first,omitempty"`  // the first message, when no prompt looked typed
+	Convs     []string `json:"convs,omitempty"`  // the gateway's ids for its requests (dshConvs)
 	// Claude Code subagent: what it was asked (its first user line, as
 	// ccTask reads it), and the agent-<id>.meta.json beside it. Kept with
 	// the file's state, so a restart opens neither again for each of
@@ -366,7 +368,7 @@ func moreOf(m StateMore) *StateMore {
 func (m *StateMore) zero() bool {
 	return m == nil || m.DBRevision == "" && !m.CodexIdentityConflict && m.CodexNickname == "" &&
 		len(m.CodexSpawnNames) == 0 && len(m.CodexSpawnConflicts) == 0 && len(m.CodexAgentIDs) == 0 &&
-		len(m.CodexAgentConflicts) == 0 && m.Named == "" && m.Custom == "" && m.First == "" && m.Task == "" && !m.TaskRead && m.SubMeta == nil && !m.ForkHead &&
+		len(m.CodexAgentConflicts) == 0 && m.CodexTier == "" && m.Named == "" && m.Custom == "" && m.First == "" && m.Task == "" && !m.TaskRead && m.SubMeta == nil && !m.ForkHead &&
 		len(m.Convs) == 0 && len(m.ResponseIDs) == 0 && len(m.SeedConvs) == 0 && len(m.TurnConvs) == 0 &&
 		m.Root == "" && m.Leaf == "" && len(m.Compacts) == 0 && m.Since.IsZero() &&
 		m.Grok == nil && m.Droid == nil && m.Kimi == nil && m.Agy == nil && m.Dsh == nil && m.Cline == nil && m.MsgAt.IsZero()
@@ -396,6 +398,9 @@ type day struct {
 	// Peaks are the share of Models spent in a Peak's hours, by peakKey:
 	// only a model billed by the hour's (peak.go)
 	Peaks named[Tokens] `json:"p,omitempty"`
+	// Rates are Models by service tier and the long-context price they
+	// reached, so calls with different prices stay apart.
+	Rates named[Tokens] `json:"x,omitempty"`
 }
 
 // routerSkill is the one skill magpie's skill router gives an agent
@@ -573,6 +578,7 @@ func (s *state) clone() *state {
 		d.Hours = slices.Clone(v.Hours)
 		d.Tools, d.Skills = slices.Clone(v.Tools), slices.Clone(v.Skills)
 		d.Peaks = slices.Clone(v.Peaks)
+		d.Rates = slices.Clone(v.Rates)
 		c.Days[i].v = d
 	}
 	return &c
@@ -1558,6 +1564,7 @@ func readsVersion(v int) bool { return v == cacheVersion || v == cacheBeforePeak
 //
 // codex 2: only a fork's copies are; its own calls after them are its own,
 // whatever their numbers.
+// codex 4: a call keeps the service tier in force (CodexTier and day.Rates).
 //
 // dsh 1: the ids of the replies its own requests got (ResponseIDs), for
 // the routes that carry no session id and an opening a fork copies.
@@ -1585,7 +1592,7 @@ func readsVersion(v int) bool { return v == cacheVersion || v == cacheBeforePeak
 // claude 1: a fork subagent's copy of its parent's reply (ForkHead).
 // dim 1: the id the gateway keys its requests by, from its first prompt
 // (Convs, DimConv).
-var parseVersions = map[string]int{"codex": 3, "zcode": 1, "dsh": 3, "antigravity": 3, "agy": 2, "pi": 1, "raft": 1, "cindy": 1, "workbuddy": 1, "workbuddy-ai": 1, "codebuddy": 1, "claude": 1, "dim": 1}
+var parseVersions = map[string]int{"codex": 4, "zcode": 1, "dsh": 3, "antigravity": 3, "agy": 2, "pi": 1, "raft": 1, "cindy": 1, "workbuddy": 1, "workbuddy-ai": 1, "codebuddy": 1, "claude": 1, "dim": 1}
 
 type cacheFile struct {
 	Version int    `json:"version"`
@@ -2317,6 +2324,7 @@ func assembleListed(fs []file, price func(string) *catalog.Price, codexTitle fun
 	var custom, named, first string
 	models := map[string]*Model{}
 	var peaks map[string]Tokens
+	var rates map[string]Tokens
 	for _, f := range fs {
 		st := cache[f.path]
 		if st == nil {
@@ -2370,6 +2378,9 @@ func assembleListed(fs []file, price func(string) *catalog.Price, codexTitle fun
 			if d != nil && d.Peaks != nil {
 				peaks = peaksOf(peaks, d)
 			}
+			if d != nil && d.Rates != nil {
+				rates = ratesOf(rates, d)
+			}
 		}
 	}
 	// the name the session goes by in its agent: one the user gave it, else
@@ -2387,10 +2398,7 @@ func assembleListed(fs []file, price func(string) *catalog.Price, codexTitle fun
 	for _, name := range slices.Sorted(maps.Keys(models)) {
 		m := models[name]
 		if p := price(m.Model); p != nil {
-			// a sum of the session's calls of the model, at its base price:
-			// which call went over a long-context tier isn't known here.
-			// Those made in its peak hours at what those hours bill.
-			m.Cost, m.Priced = costIn(*p, m.Model, m.Tokens, peaks), true
+			m.Cost, m.Priced = costRates(*p, m.Model, m.Tokens, rates, peaks), true
 			s.Cost += m.Cost
 		} else {
 			s.Unpriced++

@@ -3,12 +3,16 @@ package sessions
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/yetone/magpie/internal/catalog"
+	"github.com/yetone/magpie/internal/settings"
 )
 
 func TestCodexUsageCompactionCounterDomains(t *testing.T) {
@@ -490,13 +494,173 @@ func TestCodexUsageMissingCheckpointDoesNotInventRequest(t *testing.T) {
 func TestCodexUsageThreadSettingsReachBothReaders(t *testing.T) {
 	u := cxUse(100, 40, 0, 10, 2)
 	lines := cxTurnLines(0, "t1", "gpt-6-astra", "high")
-	lines = append(lines, `{"timestamp":"`+stamp(1)+`","type":"event_msg","payload":{"type":"thread_settings_applied","thread_settings":{"model":"gpt-6-luna"}}}`, cxRecordLine(2, "a", u, u))
-	codexUsageLog(t, lines)
+	lines = append(lines, `{"timestamp":"`+stamp(1)+`","type":"event_msg","payload":{"type":"thread_settings_applied","thread_settings":{"model":"gpt-6-luna","service_tier":"priority"}}}`, cxRecordLine(2, "a", u, u))
+	path := codexUsageLog(t, lines)
 	cs := Calls(time.Time{})
 	ss := List(0)
-	if len(cs) != 1 || cs[0].Model != "gpt-6-luna" || len(ss) != 1 || model(ss[0], "gpt-6-luna").Output != 10 {
+	if len(cs) != 1 || cs[0].Model != "gpt-6-luna" || cs[0].Tier != "priority" ||
+		len(ss) != 1 || model(ss[0], "gpt-6-luna").Output != 10 || cache[path].more().CodexTier != "priority" {
 		t.Fatalf("calls=%+v summary=%+v", cs, ss)
 	}
+}
+
+func TestIncompleteCacheRateUsesBasePrice(t *testing.T) {
+	price := catalog.Price{Input: 2}
+	tokens := Tokens{Input: 1_000_000}
+	for _, key := range []string{"gpt-6.2-sol\x00priority", "gpt-6.2-sol\x00priority\x00bad", "gpt-6.2-sol\x00priority\x000\x00bad"} {
+		got := costRates(price, "gpt-6.2-sol", tokens, map[string]Tokens{key: tokens}, nil)
+		if want := costIn(price, "gpt-6.2-sol", tokens, nil); got != want {
+			t.Fatalf("incomplete rate %q: cost %v, want base cost %v", key, got, want)
+		}
+	}
+}
+
+// A tier's multiple can change on a date. Calls on either side of that date
+// stay in rate buckets the Sessions list and stats can price at their own
+// multiple.
+func TestCodexSessionsCostAcrossTierRateEra(t *testing.T) {
+	before := time.Date(2027, 3, 1, 7, 59, 0, 0, time.UTC) // February 28 in Pacific time
+	after := time.Date(2027, 3, 1, 8, 1, 0, 0, time.UTC)   // March 1 in Pacific time
+	one := cxUse(1_000_000, 0, 0, 0, 0)
+	two := cxUse(2_000_000, 0, 0, 0, 0)
+	lines := []string{
+		fmt.Sprintf(`{"timestamp":"%s","type":"turn_context","payload":{"turn_id":"t1","cwd":"/work/it","model":"gpt-6.2-sol","effort":"high"}}`, before.Format(time.RFC3339Nano)),
+		fmt.Sprintf(`{"timestamp":"%s","type":"event_msg","payload":{"type":"thread_settings_applied","thread_settings":{"model":"gpt-6.2-sol","service_tier":"ultrafast"}}}`, before.Add(time.Second).Format(time.RFC3339Nano)),
+		fmt.Sprintf(`{"timestamp":"%s","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":%s,"last_token_usage":%s,"model_context_window":258400},"rate_limits":{}}}`, before.Add(2*time.Second).Format(time.RFC3339Nano), one, one),
+		fmt.Sprintf(`{"timestamp":"%s","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":%s,"last_token_usage":%s,"model_context_window":258400},"rate_limits":{}}}`, after.Format(time.RFC3339Nano), two, one),
+	}
+	codexUsageLog(t, lines)
+
+	if err := os.MkdirAll(filepath.Dir(catalog.CachePath()), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(catalog.CachePath(), []byte(`{"openai":{"id":"openai","models":{`+
+		`"gpt-6.2-sol":{"id":"gpt-6.2-sol","cost":{"input":2,"output":10,"cache_read":0.2,"cache_write":2.5}}}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	catalog.Reset()
+	PriceOf = priceOf
+	t.Cleanup(func() {
+		catalog.Reset()
+		PriceOf = priceOf
+	})
+
+	const want = 18.0 // one million at 3x and one at 6x, $2 per million
+	check := func(read string) {
+		t.Helper()
+		if listed := List(0); len(listed) != 1 || !near(listed[0].Cost, want) {
+			t.Fatalf("%s: session cost %+v, want %v", read, listed, want)
+		}
+		st := statsAt(0, after.Add(time.Hour))
+		if len(st.Sessions) != 1 || !near(st.Sessions[0].Cost, want) {
+			t.Fatalf("%s: summary cost %+v, want %v", read, st.Sessions, want)
+		}
+		var days float64
+		for _, d := range st.Days {
+			for _, u := range d.Usage {
+				days += u.Cost
+			}
+		}
+		if !near(days, want) {
+			t.Fatalf("%s: daily cost %v, want %v", read, days, want)
+		}
+	}
+	check("parsed")
+	Saved()
+	Reset()
+	check("kept")
+}
+
+func TestCodexSessionsKeepCustomPriceOutsideTierMultiplier(t *testing.T) {
+	at := time.Date(2027, 3, 1, 8, 1, 0, 0, time.UTC)
+	u := cxUse(1_000_000, 0, 0, 0, 0)
+	lines := []string{
+		fmt.Sprintf(`{"timestamp":"%s","type":"turn_context","payload":{"turn_id":"t1","cwd":"/work/it","model":"gpt-6.2-sol","effort":"high"}}`, at.Format(time.RFC3339Nano)),
+		fmt.Sprintf(`{"timestamp":"%s","type":"event_msg","payload":{"type":"thread_settings_applied","thread_settings":{"model":"gpt-6.2-sol","service_tier":"ultrafast"}}}`, at.Add(time.Second).Format(time.RFC3339Nano)),
+		fmt.Sprintf(`{"timestamp":"%s","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":%s,"last_token_usage":%s,"model_context_window":258400},"rate_limits":{}}}`, at.Add(2*time.Second).Format(time.RFC3339Nano), u, u),
+	}
+	codexUsageLog(t, lines)
+
+	if err := os.MkdirAll(filepath.Dir(catalog.CachePath()), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(catalog.CachePath(), []byte(`{"openai":{"id":"openai","models":{`+
+		`"gpt-6.2-sol":{"id":"gpt-6.2-sol","cost":{"input":2,"output":10,"cache_read":0.2,"cache_write":2.5}}}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	catalog.Reset()
+	PriceOf = func(settings.Settings, string) (catalog.Price, bool) {
+		return catalog.Price{Input: 7}, true
+	}
+	t.Cleanup(func() {
+		catalog.Reset()
+		PriceOf = priceOf
+	})
+
+	if listed := List(0); len(listed) != 1 || !near(listed[0].Cost, 7) {
+		t.Fatalf("custom-priced session %+v, want 7", listed)
+	}
+}
+
+// A Codex session's requests can change service tier and cross the model's
+// long-context price on separate calls. The Sessions list, its daily rows and
+// the stats summary must charge those calls as the Requests page does, rather
+// than applying one tier and the base context price to their sum.
+func TestCodexSessionsCostAtTierAndLongContext(t *testing.T) {
+	short := cxUse(100_000, 0, 0, 100, 0)
+	long := cxUse(300_000, 0, 0, 100, 0)
+	lines := cxTurnLines(0, "t1", "gpt-6.1-sol", "high")
+	lines = append(lines,
+		tokenCountLine(2, short, short),
+		`{"timestamp":"`+stamp(3)+`","type":"event_msg","payload":{"type":"thread_settings_applied","thread_settings":{"model":"gpt-6.1-sol","service_tier":"priority"}}}`,
+		tokenCountLine(4, cxUse(400_000, 0, 0, 200, 0), long),
+	)
+	codexUsageLog(t, lines)
+
+	if err := os.MkdirAll(filepath.Dir(catalog.CachePath()), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(catalog.CachePath(), []byte(`{"openai":{"id":"openai","models":{`+
+		`"gpt-6.1-sol":{"id":"gpt-6.1-sol","cost":{"input":2,"output":10,"cache_read":0.1,"cache_write":2.5,`+
+		`"tiers":[{"input":4,"output":15,"cache_read":0.2,"cache_write":5,"tier":{"type":"context","size":272000}}]},`+
+		`"experimental":{"modes":{"fast":{"cost":{"input":4,"output":20,"cache_read":0.2,"cache_write":5},`+
+		`"provider":{"body":{"service_tier":"priority"}}}}}}}}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	catalog.Reset()
+	PriceOf = priceOf
+	t.Cleanup(func() {
+		catalog.Reset()
+		PriceOf = priceOf
+	})
+
+	want := (100_000*2.0+100*10)/1e6 + 2*(300_000*4.0+100*15)/1e6
+	check := func(read string) {
+		t.Helper()
+		listed := List(0)
+		if len(listed) != 1 || !near(listed[0].Cost, want) {
+			t.Fatalf("%s: session cost %+v, want %v", read, listed, want)
+		}
+		st := statsAt(0, callT0)
+		if len(st.Sessions) != 1 || !near(st.Sessions[0].Cost, want) {
+			t.Fatalf("%s: summary cost %+v, want %v", read, st.Sessions, want)
+		}
+		var days float64
+		for _, d := range st.Days {
+			for _, u := range d.Usage {
+				if math.Abs(u.Cost) > 1e-12 {
+					days += u.Cost
+				}
+			}
+		}
+		if !near(days, want) {
+			t.Fatalf("%s: daily cost %v, want %v", read, days, want)
+		}
+	}
+	check("parsed")
+	Saved()
+	Reset()
+	check("kept")
 }
 
 func TestCodexUsageRepeatedSnapshotAdvancesRevisionAcrossReload(t *testing.T) {

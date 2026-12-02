@@ -36,6 +36,7 @@ type Call struct {
 	Tokens
 	Reasoning int    `json:"reasoning,omitempty"`  // Codex: inside Output already
 	Effort    string `json:"effort,omitempty"`     // the thinking effort: Codex's, of the turn; Claude's, of the line
+	Tier      string `json:"tier,omitempty"`       // Codex's service tier in force when the call was made
 	RequestID string `json:"request_id,omitempty"` // Claude's
 	// Codex's session metadata identifies its configured provider and creator.
 	// These identify the historical session, not whichever account is signed in now.
@@ -117,13 +118,13 @@ type callFile struct {
 
 // cxRun is where a rollout's read stands: what its lines have said so far.
 type cxRun struct {
-	Meta                                        bool // session_meta seen
-	Session, ThreadID, Cwd, Model, Effort, Turn string
-	Upstream, AccountID, UserID                 string
-	Usage                                       *codexUsageState
-	Contexts                                    map[string]cxContext
-	Turns                                       map[string]cxOpen
-	LastIn, LastCall                            time.Time // the last thing the model was given, and the last call's end
+	Meta                                              bool // session_meta seen
+	Session, ThreadID, Cwd, Model, Effort, Tier, Turn string
+	Upstream, AccountID, UserID                       string
+	Usage                                             *codexUsageState
+	Contexts                                          map[string]cxContext
+	Turns                                             map[string]cxOpen
+	LastIn, LastCall                                  time.Time // the last thing the model was given, and the last call's end
 	// Answering is set from a call's first output item until its usage line:
 	// AskedAt is what the model had last been given when the call began to
 	// answer, Answered its last output item. An older rollout writes a call's
@@ -150,8 +151,8 @@ type cxCallTiming struct {
 }
 
 type cxContext struct {
-	Model, Effort, Cwd, Upstream string
-	LastIn                       time.Time
+	Model, Effort, Cwd, Upstream, Tier string
+	LastIn                             time.Time
 }
 
 type cxCallUsage = cxUsage
@@ -1084,6 +1085,7 @@ type cxCall struct {
 		Settings    struct {
 			Model    string `json:"model"`
 			Upstream string `json:"model_provider"`
+			Tier     string `json:"service_tier"`
 		} `json:"thread_settings"`
 		Info *struct {
 			Total *cxCallUsage `json:"total_token_usage"`
@@ -1152,7 +1154,7 @@ func codexCallLine(st *callFile, b []byte) {
 		}
 		r.Session, r.Cwd = st.str(r.Session), st.str(p.Cwd)
 		r.Upstream, r.AccountID, r.UserID = st.str(p.Upstream), st.str(p.AccountID), st.str(p.UserID)
-		r.Usage.context(r.Session, "", "")
+		r.Usage.context(r.Session, "", "", "")
 		r.Usage.beginSnapshot(tsAt(b, false), p.ID, p.cxHistorySnapshot)
 		r.Usage.forkedFrom(st.Path, p.ForkedFrom)
 	case l.Type == "turn_context":
@@ -1187,6 +1189,9 @@ func codexCallLine(st *callFile, b []byte) {
 		if p.Settings.Model != "" {
 			r.Model = st.str(p.Settings.Model)
 		}
+		if p.Settings.Tier != "" {
+			r.Tier = st.str(p.Settings.Tier)
+		}
 		r.saveContext()
 	case l.Type == "event_msg" && p.Type == "task_complete":
 		if r.Turns == nil {
@@ -1205,11 +1210,11 @@ func codexCallLine(st *callFile, b []byte) {
 		st.codexChanged(r.Usage.compacted(tsAt(b, false), r.Model, p.cxCompaction))
 	case l.Type == "token_usage_record":
 		if p.Usage != nil {
-			st.codexChanged(r.Usage.record(codexContribution{ResponseID: p.ResponseID, Session: p.SessionID, ThreadID: p.ThreadID, Turn: p.TurnID, Model: r.Model, At: tsAt(b, false), Usage: *p.Usage, Total: p.ThreadUsage}))
+			st.codexChanged(r.Usage.record(codexContribution{ResponseID: p.ResponseID, Session: p.SessionID, ThreadID: p.ThreadID, Turn: p.TurnID, Model: r.Model, Tier: r.Tier, At: tsAt(b, false), Usage: *p.Usage, Total: p.ThreadUsage}))
 		}
 	case l.Type == "event_msg" && p.Type == "token_count":
 		if p.Info != nil {
-			st.codexChanged(r.Usage.count(tsAt(b, false), r.Model, p.Info.Total, p.Info.Last))
+			st.codexChanged(r.Usage.count(tsAt(b, false), r.Model, r.Tier, p.Info.Total, p.Info.Last))
 		}
 	}
 
@@ -1219,8 +1224,8 @@ func (r *cxRun) saveContext() {
 	if r.Contexts == nil {
 		r.Contexts = map[string]cxContext{}
 	}
-	r.Contexts[r.Turn] = cxContext{r.Model, r.Effort, r.Cwd, r.Upstream, r.LastIn}
-	r.Usage.context(r.Session, r.Turn, r.Model)
+	r.Contexts[r.Turn] = cxContext{Model: r.Model, Effort: r.Effort, Cwd: r.Cwd, Upstream: r.Upstream, Tier: r.Tier, LastIn: r.LastIn}
+	r.Usage.context(r.Session, r.Turn, r.Model, r.Tier)
 }
 
 func (st *callFile) markCall(i int) {
@@ -1236,14 +1241,14 @@ func (st *callFile) codexChanged(change *codexChange) {
 	r, v, i := st.CX, change.Value, change.Index
 	context, ok := r.Contexts[v.Turn]
 	if !ok {
-		context = cxContext{r.Model, r.Effort, r.Cwd, r.Upstream, r.LastIn}
+		context = cxContext{Model: r.Model, Effort: r.Effort, Cwd: r.Cwd, Upstream: r.Upstream, Tier: r.Tier, LastIn: r.LastIn}
 	}
 	threadID := v.ThreadID
 	if threadID == "" && !v.ThreadIDConflict {
 		threadID = r.ThreadID
 	}
 	c := Call{Time: v.At, Agent: "codex", Session: r.Session, ThreadID: threadID, Model: v.Model, Tokens: spent(v.Usage.raw()), ResponseID: v.ResponseID,
-		Upstream: context.Upstream, AccountID: r.AccountID, UserID: r.UserID, Reasoning: v.Usage.Reasoning, Effort: context.Effort, Compaction: v.Compaction, Cwd: context.Cwd, File: st.Path, From: r.LastEnd, To: st.End}
+		Upstream: context.Upstream, AccountID: r.AccountID, UserID: r.UserID, Reasoning: v.Usage.Reasoning, Effort: context.Effort, Tier: v.Tier, Compaction: v.Compaction, Cwd: context.Cwd, File: st.Path, From: r.LastEnd, To: st.End}
 	if c.Session == "" {
 		c.Session = r.Session
 	}

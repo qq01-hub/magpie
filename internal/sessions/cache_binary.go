@@ -34,6 +34,8 @@ const (
 	stMore
 	// each day kept has its shares in peak hours (day.Peaks) after its skills
 	stPeaks
+	// each day keeps the service tier and context price of its calls
+	stRates
 )
 
 // encodeCache writes c in the binary form, a file's parse at a time:
@@ -169,6 +171,9 @@ func (st *state) appendBinary(b []byte) ([]byte, error) {
 	if slices.ContainsFunc(st.Days, func(e entry[*day]) bool { return e.v != nil && e.v.Peaks != nil }) {
 		flags |= stPeaks
 	}
+	if slices.ContainsFunc(st.Days, func(e entry[*day]) bool { return e.v != nil && e.v.Rates != nil }) {
+		flags |= stRates
+	}
 	b = binary.AppendUvarint(b, flags)
 	b = appendStr(b, st.Agent)
 	if flags&stHead != 0 {
@@ -213,6 +218,9 @@ func (st *state) appendBinary(b []byte) ([]byte, error) {
 		b = appendNamedInt(b, d.Skills)
 		if flags&stPeaks != 0 {
 			b = appendNamedTokens(b, d.Peaks)
+		}
+		if flags&stRates != 0 {
+			b = appendNamedTokens(b, d.Rates)
 		}
 	}
 	b = appendStr(b, st.Entry)
@@ -422,6 +430,9 @@ func (r *reader) state() *state {
 				if flags&stPeaks != 0 {
 					d.Peaks = r.namedTokens()
 				}
+				if flags&stRates != 0 {
+					d.Rates = r.namedTokens()
+				}
 			}
 			if r.bad {
 				return nil
@@ -449,7 +460,7 @@ func (r *reader) state() *state {
 	if flags&stMore != 0 {
 		r.json(&st.StateMore)
 	}
-	if flags >= stPeaks<<1 || len(r.b) > 0 {
+	if flags >= stRates<<1 || len(r.b) > 0 {
 		r.fail()
 	}
 	if r.bad {

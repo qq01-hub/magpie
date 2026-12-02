@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"maps"
 	"time"
+
+	"github.com/yetone/magpie/internal/catalog"
+	"github.com/yetone/magpie/internal/settings"
 )
 
 // codexUsageState is shared by the summary and request readers. It is a
@@ -24,6 +27,8 @@ type codexUsageState struct {
 	Session        string
 	Turn           string
 	Models         map[string]string
+	Tiers          map[string]string
+	ContextTiers   map[string][]int
 	Conflicts      int
 	Compactions    map[string]codexContribution
 	CounterBases   []codexCounterBase
@@ -99,16 +104,18 @@ type cxCompaction struct {
 }
 
 type codexContribution struct {
-	ResponseID, Session, ThreadID, Turn, Model string
-	ThreadIDConflict                           bool
-	Epoch                                      int
-	At, Updated                                time.Time
-	Usage                                      cxUsage
-	Total                                      *cxUsage
-	CountTotal                                 *cxUsage
-	CountEpoch                                 int
-	ExpectedCount                              *cxUsage
-	Compaction                                 bool
+	ResponseID, Session, ThreadID, Turn, Model, Tier string
+	ThreadIDConflict                                 bool
+	Epoch                                            int
+	ContextTier                                      int
+	TierEra                                          int
+	At, Updated                                      time.Time
+	Usage                                            cxUsage
+	Total                                            *cxUsage
+	CountTotal                                       *cxUsage
+	CountEpoch                                       int
+	ExpectedCount                                    *cxUsage
+	Compaction                                       bool
 }
 
 type codexChange struct {
@@ -226,7 +233,8 @@ func (s *codexUsageState) clone() *codexUsageState {
 	}
 	c := *s
 	c.Entries = append([]codexContribution(nil), s.Entries...)
-	c.Responses, c.Models = maps.Clone(s.Responses), maps.Clone(s.Models)
+	c.Responses, c.Models, c.Tiers = maps.Clone(s.Responses), maps.Clone(s.Models), maps.Clone(s.Tiers)
+	c.ContextTiers = maps.Clone(s.ContextTiers)
 	c.Compactions = maps.Clone(s.Compactions)
 	c.CounterBases = append([]codexCounterBase(nil), s.CounterBases...)
 	c.Intervals = maps.Clone(s.Intervals)
@@ -324,7 +332,42 @@ func (s *codexUsageState) model(turn, fallback string) string {
 	return fallback
 }
 
-func (s *codexUsageState) context(session, turn, model string) {
+func (s *codexUsageState) tier(turn, fallback string) string {
+	if tier := s.Tiers[turn]; turn != "" && tier != "" {
+		return tier
+	}
+	return fallback
+}
+
+func (s *codexUsageState) contextRate(model, tier string, t Tokens, at time.Time) (above, tierEra int) {
+	tierEra = -1
+	tiers, ok := s.ContextTiers[model]
+	if !ok {
+		if p, priced := PriceOf(settings.Load(), model); priced {
+			for _, tier := range p.Tiers {
+				tiers = append(tiers, tier.Above)
+			}
+		}
+		if s.ContextTiers == nil {
+			s.ContextTiers = map[string][]int{}
+		}
+		s.ContextTiers[model] = tiers
+	}
+	prompt := t.Input + t.CacheRead + t.CacheWrite
+	for _, threshold := range tiers {
+		if prompt > threshold {
+			above = max(above, threshold)
+		}
+	}
+	if tier != "" {
+		if factor, era := catalog.TierTimes(model, tier, at); era >= 0 && factor > 0 {
+			tierEra = era
+		}
+	}
+	return above, tierEra
+}
+
+func (s *codexUsageState) context(session, turn, model, tier string) {
 	s.ownTurn(turn)
 	if turn != "" && turn != s.Turn {
 		s.Pending = 0
@@ -340,6 +383,12 @@ func (s *codexUsageState) context(session, turn, model string) {
 			s.Models = map[string]string{}
 		}
 		s.Models[s.Turn] = model
+	}
+	if tier != "" && s.Turn != "" {
+		if s.Tiers == nil {
+			s.Tiers = map[string]string{}
+		}
+		s.Tiers[s.Turn] = tier
 	}
 }
 
@@ -408,6 +457,8 @@ func (s *codexUsageState) record(v codexContribution) *codexChange {
 	}
 	v.Epoch = s.Epoch
 	v.Model = s.model(v.Turn, v.Model)
+	v.Tier = s.tier(v.Turn, v.Tier)
+	v.ContextTier, v.TierEra = s.contextRate(v.Model, v.Tier, spent(v.Usage.raw()), v.At)
 	v.Updated = v.At
 	v.ExpectedCount, v.Epoch = s.projectCount(v)
 	key := v.Session + "\x00" + v.ResponseID
@@ -425,7 +476,7 @@ func (s *codexUsageState) record(v codexContribution) *codexChange {
 		}
 		threadID, threadIDConflict := mergeCodexThreadID(old, v)
 		identityChanged := threadID != old.ThreadID || threadIDConflict != old.ThreadIDConflict
-		if old.Usage.equal(v.Usage) && old.Usage.Known == v.Usage.Known && old.Model == v.Model && !(old.Total == nil && v.Total != nil) {
+		if old.Usage.equal(v.Usage) && old.Usage.Known == v.Usage.Known && old.Model == v.Model && old.Tier == v.Tier && !(old.Total == nil && v.Total != nil) {
 			updated := old
 			updated.ThreadID, updated.ThreadIDConflict = threadID, threadIDConflict
 			if !v.Updated.After(old.Updated) && !identityChanged {
@@ -501,7 +552,7 @@ func (s *codexUsageState) record(v codexContribution) *codexChange {
 	return &codexChange{Index: i, Value: v}
 }
 
-func (s *codexUsageState) count(at time.Time, model string, total, last *cxUsage) *codexChange {
+func (s *codexUsageState) count(at time.Time, model, tier string, total, last *cxUsage) *codexChange {
 	if total == nil || !total.valid() || total.Known&3 != 3 || at.IsZero() {
 		return nil
 	}
@@ -591,7 +642,7 @@ func (s *codexUsageState) count(at time.Time, model string, total, last *cxUsage
 		s.High = nil
 		prev = nil
 	}
-	v := codexContribution{Epoch: s.Epoch, Session: s.Session, Turn: s.Turn, Model: s.model(s.Turn, model), At: at, Updated: at, Total: total}
+	v := codexContribution{Epoch: s.Epoch, Session: s.Session, Turn: s.Turn, Model: s.model(s.Turn, model), Tier: s.tier(s.Turn, tier), At: at, Updated: at, Total: total}
 	if last != nil && last.valid() {
 		v.Usage = *last
 		if reset {
@@ -650,6 +701,7 @@ func (s *codexUsageState) count(at time.Time, model string, total, last *cxUsage
 	if v.Usage.zero() || !v.Usage.valid() {
 		return nil
 	}
+	v.ContextTier, v.TierEra = s.contextRate(v.Model, v.Tier, spent(v.Usage.raw()), v.At)
 	i := len(s.Entries)
 	s.Entries = append(s.Entries, v)
 	s.index(i, v)
@@ -669,8 +721,8 @@ func codexApply(s *state, change *codexChange) {
 		return
 	}
 	if old := change.Old; old != nil {
-		s.unuseAt(old.At, old.Model, spent(old.Usage.raw()))
+		s.unuseAtRate(old.At, old.Model, old.Tier, old.ContextTier, old.TierEra, spent(old.Usage.raw()))
 	}
 	v := change.Value
-	s.useAt(v.At, v.Model, spent(v.Usage.raw()))
+	s.useAtRate(v.At, v.Model, v.Tier, v.ContextTier, v.TierEra, spent(v.Usage.raw()))
 }

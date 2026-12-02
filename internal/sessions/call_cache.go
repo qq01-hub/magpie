@@ -80,7 +80,8 @@ const callCacheVersion = "calls-v15"
 // antigravity 3: a call the vendor's response id names counts once by it,
 // in whichever conversation's database it is (antigravityCallID): a
 // subagent's call was its own and its parent's.
-var callParseVersions = map[string]int{"agy": 2, "antigravity": 3, "cindy": 2, "codex": 3, "pi": 1, "raft": 1, "zcode": 4}
+// codex 4: a call keeps the service tier in force.
+var callParseVersions = map[string]int{"agy": 2, "antigravity": 3, "cindy": 2, "codex": 4, "pi": 1, "raft": 1, "zcode": 4}
 
 // CallCacheVersion is callCacheVersion and callParseVersions, for a cache
 // of what is made of the calls (usage's requests-v1.bin and heatmap): a
@@ -571,6 +572,7 @@ type callPatch struct {
 	Index int
 	Call  Call
 	Text  [13]uint32
+	Tier  uint32
 	Began time.Time
 }
 type callFrame struct {
@@ -770,6 +772,10 @@ func readCallFrames(f file, anyParser bool) *callFile {
 				}
 				*field = frame.Strings[p.Text[i]]
 			}
+			if int(p.Tier) >= len(frame.Strings) {
+				return nil
+			}
+			p.Call.Tier = frame.Strings[p.Tier]
 			p.Call.File = f.path
 			if p.Index == len(calls) {
 				calls = append(calls, p.Call)
@@ -923,6 +929,14 @@ func encodeCalls(out io.Writer, st *callFile, start int) bool {
 			p.Text[j] = id
 			*field = ""
 		}
+		id, ok := dict[p.Call.Tier]
+		if !ok {
+			id = uint32(len(frame.Strings))
+			dict[p.Call.Tier] = id
+			frame.Strings = append(frame.Strings, p.Call.Tier)
+		}
+		p.Tier = id
+		p.Call.Tier = ""
 		frame.Patches = append(frame.Patches, p)
 	}
 	for i := 0; i < start; i++ {

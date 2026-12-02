@@ -1049,6 +1049,13 @@ func PriceOf(providerID, modelID string) (Price, bool) {
 // a date (tierTimes: GPT-6.2's Ultrafast, which models.dev lists with no
 // cost) is std times the multiple in force at at, the call's own time.
 func TierPrice(std Price, model, tier string, at time.Time) (Price, bool) {
+	_, era := TierTimes(model, tier, at)
+	return TierPriceEra(std, model, tier, era)
+}
+
+// TierPriceEra is TierPrice for the tier rate era TierTimes gave, so a price
+// kept by call time can be priced again without keeping the time.
+func TierPriceEra(std Price, model, tier string, era int) (Price, bool) {
 	tier = strings.ToLower(strings.TrimSpace(tier))
 	if tier == "" || tier == "default" || tier == "auto" {
 		return Price{}, false
@@ -1059,9 +1066,10 @@ func TierPrice(std Price, model, tier string, at time.Time) (Price, bool) {
 		if !ok || m.Cost == nil || !m.Cost.Same(std) {
 			continue
 		}
-		if maker == "openai" {
-			if x, _ := TierTimes(model, tier, at); x > 0 {
-				return std.Times(x), true
+		if maker == "openai" && era >= 0 {
+			rates := tierTimes[[2]string{bareID(model), tier}]
+			if era < len(rates) && rates[era].Times > 0 {
+				return std.Times(rates[era].Times), true
 			}
 		}
 		for _, mode := range m.Experimental.Modes {

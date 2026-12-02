@@ -62,11 +62,11 @@ func TestLoadedCallsKeepNothingOfTheLastShard(t *testing.T) {
 		return path
 	}
 	full := write("full", Call{Time: time.Unix(100, 0), Agent: "claude", Session: "s1", Model: "claude-opus-5-5",
-		Tokens: Tokens{Input: 50, Output: 7, CacheRead: 9}, Compaction: true}, time.Unix(90, 0))
+		Tokens: Tokens{Input: 50, Output: 7, CacheRead: 9}, Tier: "priority", Compaction: true}, time.Unix(90, 0))
 	bareCall := Call{Time: time.Unix(200, 0), Agent: "claude"}
 	empty := write("empty", bareCall, time.Time{})
 	for range 3 {
-		if got := loadCalls(file{path: full, agent: "claude"}); got == nil || got.Calls[0].Input != 50 || !got.Calls[0].Compaction {
+		if got := loadCalls(file{path: full, agent: "claude"}); got == nil || got.Calls[0].Input != 50 || got.Calls[0].Tier != "priority" || !got.Calls[0].Compaction {
 			t.Fatal("the full shard not read back")
 		}
 		got := loadCalls(file{path: empty, agent: "claude"})
@@ -75,7 +75,7 @@ func TestLoadedCallsKeepNothingOfTheLastShard(t *testing.T) {
 		}
 		want := bareCall
 		want.Msg, want.File = "msg-empty", empty
-		if c := got.Calls[0]; c.Input != 0 || c.Output != 0 || c.CacheRead != 0 || c.Compaction || c.Session != "" || c.Model != "" || c.Msg != want.Msg || !c.Time.Equal(want.Time) {
+		if c := got.Calls[0]; c.Input != 0 || c.Output != 0 || c.CacheRead != 0 || c.Tier != "" || c.Compaction || c.Session != "" || c.Model != "" || c.Msg != want.Msg || !c.Time.Equal(want.Time) {
 			t.Fatalf("read after the full shard: %+v", c)
 		}
 		if b, ok := got.Began["msg-empty"]; ok {

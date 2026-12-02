@@ -64,6 +64,7 @@ type cxLine struct {
 		Settings struct {
 			Model string `json:"model"`
 			Cwd   string `json:"cwd"`
+			Tier  string `json:"service_tier"`
 		} `json:"thread_settings"`
 		Info *struct {
 			Total *cxUsage `json:"total_token_usage"`
@@ -719,7 +720,7 @@ func codexBody(s *state, b []byte, main bool) {
 		codexApply(s, codexState(s).compacted(at, s.Model, p.cxCompaction))
 	case l.Type == "token_usage_record":
 		if p.Usage != nil {
-			codexApply(s, codexState(s).record(codexContribution{ResponseID: p.ResponseID, Session: p.SessionID, ThreadID: p.ThreadID, Turn: p.TurnID, Model: s.Model, At: at, Usage: *p.Usage, Total: p.ThreadUsage}))
+			codexApply(s, codexState(s).record(codexContribution{ResponseID: p.ResponseID, Session: p.SessionID, ThreadID: p.ThreadID, Turn: p.TurnID, Model: s.Model, Tier: s.more().CodexTier, At: at, Usage: *p.Usage, Total: p.ThreadUsage}))
 		}
 	case l.Type == "session_meta":
 		identity, conflict := codexIdentityFromMeta(p.ID, p.Source, p.ParentThreadID)
@@ -730,7 +731,7 @@ func codexBody(s *state, b []byte, main bool) {
 		if session == "" {
 			session = p.ID
 		}
-		codexState(s).context(session, "", "")
+		codexState(s).context(session, "", "", "")
 		codexState(s).beginSnapshot(at, p.ID, p.cxHistorySnapshot)
 		if s.ID == "" {
 			codexState(s).forkedFrom(s.parsePath, p.ForkedFrom)
@@ -768,7 +769,7 @@ func codexBody(s *state, b []byte, main bool) {
 		// the started activity as this event, its id the spawn call's
 		s.codexAgentStarted(p.EventID, p.AgentThreadID)
 	case l.Type == "turn_context":
-		codexState(s).context("", p.TurnID, p.Model)
+		codexState(s).context("", p.TurnID, p.Model, "")
 		if p.Model != "" {
 			s.Model = p.Model
 		}
@@ -776,13 +777,16 @@ func codexBody(s *state, b []byte, main bool) {
 			s.Cwd = p.Cwd
 		}
 	case l.Type == "event_msg" && p.Type == "task_started":
-		codexState(s).context("", p.TurnID, "")
+		codexState(s).context("", p.TurnID, "", "")
 		codexState(s).Pending = 0
 	case l.Type == "event_msg" && p.Type == "thread_settings_applied":
 		if p.Settings.Model != "" {
 			s.Model = p.Settings.Model
-			codexState(s).context("", "", p.Settings.Model)
 		}
+		if p.Settings.Tier != "" {
+			s.own().CodexTier = p.Settings.Tier
+		}
+		codexState(s).context("", "", p.Settings.Model, p.Settings.Tier)
 	case l.Type == "event_msg" && p.Type == "user_message":
 		if s.Title == "" {
 			s.Title = cxPrompt(p.Message)
@@ -869,7 +873,7 @@ func strEnd(b []byte) int {
 
 // cxCounted uses the same interval reconciliation as the per-call reader.
 func cxCounted(s *state, at time.Time, tot, last *cxUsage) {
-	codexApply(s, codexState(s).count(at, s.Model, tot, last))
+	codexApply(s, codexState(s).count(at, s.Model, s.more().CodexTier, tot, last))
 }
 
 var (

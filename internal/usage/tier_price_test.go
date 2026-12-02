@@ -9,6 +9,7 @@ import (
 
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/provider"
+	"github.com/yetone/magpie/internal/sessions"
 )
 
 // Archivemylife on X asked whether a Fast call is counted right. It was
@@ -93,5 +94,12 @@ func TestFastCallsPricedAtTheirTier(t *testing.T) {
 	long := Record{Provider: "codex", Model: "gpt-6.1-sol", TierSent: "priority", Input: 300_000, Output: 1_000}
 	if got, want := func() float64 { c, _ := cost(long); return c }(), (300_000*8.0+1_000*30.0)/1e6; math.Abs(got-want) > 1e-9 {
 		t.Errorf("a long Fast prompt costs %v, want %v", got, want)
+	}
+}
+
+func TestLocalCallKeepsItsServiceTier(t *testing.T) {
+	r := logRecord(sessions.Call{Agent: "codex", Model: "gpt-6.1-sol", Tier: "priority"})
+	if r.TierSent != "priority" {
+		t.Fatalf("local Codex call tier %q, want priority", r.TierSent)
 	}
 }
