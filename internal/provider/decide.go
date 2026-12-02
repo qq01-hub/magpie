@@ -142,10 +142,10 @@ func openaiDecides(base string) bool {
 // on X). false for any other model or provider: a signed-in account
 // (ChatGPT's backend has no Decisions route), a plugin, a remote magpie,
 // Azure, a relay that lists gpt-6-luna, and a provider with another
-// decision API of its own keep how they were asked; one whose decision
-// base the user set to api.openai.com (#4316) is p as it is. p itself is
-// unchanged, so gpt-6-luna stays a conversation model everywhere else,
-// and in groups.
+// decision API of its own keep how they were asked; a relay whose Decide
+// URL explicitly ends in /decisions, and one whose decision base the user
+// set to api.openai.com (#4316), is p as it is. p itself is unchanged, so
+// gpt-6-luna stays a conversation model everywhere else, and in groups.
 func (p Provider) OpenAIDecider(model string) (Provider, bool) {
 	if model != OpenAIDecision || p.Account != nil || p.IsPlugin() || p.IsRemoteMagpie() || p.IsAzure() || p.IsVertex() {
 		return Provider{}, false
@@ -255,6 +255,9 @@ func (p Provider) DecidesModel(model string) bool {
 	}
 	// one the user set to be asked on System One (DecideAPI)
 	if p.decideSet(model) {
+		return true
+	}
+	if p.Preset == "" && p.DecideVia() == ViaOpenAI && model == OpenAIDecision {
 		return true
 	}
 	if p.bailianApart() {
@@ -463,16 +466,22 @@ const (
 
 // DecideVia is the way p's decision API is asked, known by its host or by
 // the gateway's own path (Vercel's /typesafe or /v4/ai, Cloudflare's
-// /client/v4).
+// /client/v4). A full endpoint ending in /decisions names OpenAI's
+// Decisions API explicitly, so a custom relay can serve it too.
 func (p Provider) DecideVia() string {
 	if p.IsRemoteMagpie() {
 		return ViaSystemOne
 	}
 	base := strings.TrimRight(p.Decide, "/")
+	u, _ := url.Parse(base)
 	switch h := HostOf(base); {
 	case googleDecides(base):
 		return ViaGoogle
 	case openaiDecides(base):
+		return ViaOpenAI
+	// OpenAI's Decisions API, named as such: a gateway's bare /v1 stays
+	// the System One or TypeSafe base it was
+	case u != nil && strings.HasSuffix(strings.TrimRight(u.Path, "/"), "/decisions"):
 		return ViaOpenAI
 	case strings.HasSuffix(base, "/v4/ai"):
 		return ViaVercelEval
@@ -501,6 +510,9 @@ func (p Provider) Jev() string {
 	}
 	if own := p.ownDecideModels(); len(own) > 0 {
 		return own[0].ID
+	}
+	if p.Preset == "" && p.DecideVia() == ViaOpenAI {
+		return OpenAIDecision
 	}
 	// OpenRouter's Jev is ~typesafe/jev-latest, in its list of decision
 	// models; its Jev Router is a chat model
@@ -694,12 +706,21 @@ func (p Provider) DecideURL(ctx context.Context) (string, error) {
 	case ViaGoogle:
 		return strings.TrimSuffix(strings.TrimRight(p.Decide, "/"), "/decisions") + "/decisions", nil
 	case ViaOpenAI:
-		// OpenAI's API is under /v1; a base given as the bare host is too
-		base := strings.TrimSuffix(strings.TrimRight(p.Decide, "/"), "/decisions")
-		if u, err := url.Parse(base); err == nil && strings.Trim(u.Path, "/") == "" {
-			base = strings.TrimRight(base, "/") + "/v1"
+		u, err := url.Parse(p.Decide)
+		if err != nil {
+			return "", err
 		}
-		return base + "/decisions", nil
+		if strings.HasSuffix(strings.TrimRight(u.Path, "/"), "/decisions") {
+			if catalog.VercelGateway(p.Decide) || openaiDecides(p.Decide) {
+				u.Path = strings.TrimRight(u.Path, "/")
+				return u.String(), nil
+			}
+			return p.Decide, nil
+		}
+		if strings.Trim(u.Path, "/") == "" {
+			return u.JoinPath("v1", "decisions").String(), nil
+		}
+		return u.JoinPath("decisions").String(), nil
 	}
 	return p.Decide + "/systemone", nil
 }

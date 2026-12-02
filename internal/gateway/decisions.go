@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -60,15 +61,27 @@ func (s *Server) decide(w http.ResponseWriter, r *http.Request) {
 }
 
 // decisionRequest is a Decisions API body: a JSON object, sent only to
-// a provider that can serve the API, and counted by its own usage.
+// a provider that can serve the API, and counted by its own usage. Its
+// endpoint is p's explicit OpenAI-compatible .../decisions URL when one is
+// set, else the OpenAI-style chat base plus /decisions.
 type decisionRequest struct{ jsonRetrieval }
+
+func (d *decisionRequest) endpoint(ctx context.Context, p provider.Provider, base, path string) (string, error) {
+	if p.Preset == "" && p.Decides() && p.DecideVia() == provider.ViaOpenAI {
+		return p.DecideURL(ctx)
+	}
+	if base == "" {
+		return "", fmt.Errorf("%s has no OpenAI-style API for %s", p.Name, path)
+	}
+	return base + path, nil
+}
 
 // refuses is why p can't be sent the request, "" when it can.
 func (d *decisionRequest) refuses(p provider.Provider) string {
 	if canDecide(p) {
 		return ""
 	}
-	return fmt.Sprintf("%s can't serve OpenAI's Decisions API (/v1/decisions): only an OpenAI API key, Azure OpenAI and another magpie serve it", p.Name)
+	return fmt.Sprintf("%s can't serve OpenAI's Decisions API (/v1/decisions): set its decide= URL to an OpenAI-compatible …/decisions endpoint, or use an OpenAI API key, Azure OpenAI or another magpie", p.Name)
 }
 
 // counted is what the answer's usage says: input_tokens has the cached
@@ -94,14 +107,17 @@ func (d *decisionRequest) counted(b []byte) Usage {
 
 // canDecide is whether p can serve OpenAI's Decisions API: OpenAI's own
 // API with a key (a ChatGPT sign-in's backend has no such route), Azure
-// OpenAI, which serves it on its v1 API, or another magpie, which routes
-// it on. A relay or a plugin, whatever models it lists, is none.
+// OpenAI, another magpie, or a custom provider whose
+// decide URL explicitly ends in /decisions.
 func canDecide(p provider.Provider) bool {
 	if p.IsPlugin() {
 		return false
 	}
 	if p.IsRemoteMagpie() || p.IsAzure() {
 		return true
+	}
+	if p.Decides() && p.DecideVia() == provider.ViaOpenAI {
+		return p.Account == nil && p.Key != ""
 	}
 	return p.Account == nil && p.Key != "" && provider.HostOf(p.Base(provider.Chat)) == "api.openai.com"
 }

@@ -278,7 +278,7 @@ The editor offers one remote address; its System One endpoint is derived
 from that address and has no separate input. Unnamed decisions use their
 model ids for display names and provider labels.
 
-A key's provider with a System One URL beside a conversation URL
+A custom provider may name either a System One base or OpenAI's Decisions endpoint. A key's provider with a System One URL beside a conversation URL
 (`TakesDecideAPI` in
 [`modelprefs.go`](../../internal/provider/modelprefs.go): no account, no
 remote magpie, no Vertex) takes `decide` as a model's API (`DecideAPI`,

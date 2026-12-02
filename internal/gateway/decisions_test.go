@@ -180,9 +180,51 @@ func TestDecisionsReachOpenAIAndAzure(t *testing.T) {
 	}
 }
 
+// A custom provider that explicitly names an OpenAI-compatible
+// /v1/decisions endpoint forwards the Decisions request there unchanged,
+// whether it also has a conversation base or serves decisions alone.
+func TestCustomProviderDecisionsReachItsEndpoint(t *testing.T) {
+	fresh(t)
+	for _, k := range []string{"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy", "NO_PROXY", "no_proxy"} {
+		t.Setenv(k, "")
+	}
+	up := &decider{}
+	srv := httptest.NewServer(up)
+	t.Cleanup(srv.Close)
+	if err := provider.Save(provider.Provider{
+		ID: "relay", Name: "Relay", Key: "relay-key",
+		Chat: srv.URL + "/v1", Decide: srv.URL + "/v1/decisions",
+		Models: []string{"gpt-6-luna"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := provider.Save(provider.Provider{
+		ID: "judge", Name: "Judge", Key: "judge-key",
+		Decide: srv.URL + "/v1/decisions", Models: []string{"gpt-6-luna"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"relay", "judge"} {
+		code, raw := postJSON(t, New(), "/v1/decisions", decisionAsked(id+"/gpt-6-luna"))
+		if code != http.StatusOK || raw != decisionAnswer {
+			t.Fatalf("%s Decisions: %d %s", id, code, raw)
+		}
+	}
+	hits := up.all()
+	if len(hits) != 2 {
+		t.Fatalf("vendor asked %d times", len(hits))
+	}
+	for i, h := range hits {
+		wantAuth := []string{"Bearer relay-key", "Bearer judge-key"}[i]
+		if h.path != "/v1/decisions" || h.auth != wantAuth || h.body["model"] != "gpt-6-luna" {
+			t.Fatalf("custom Decision request %d: %+v", i, h)
+		}
+	}
+}
+
 // A provider that can't serve the Decisions API is never sent the
-// request: a relay, whatever its list says, gets a 400 that says who
-// can, not the vendor's 404.
+// request: a relay without an explicit Decisions URL, whatever its list
+// says, gets a 400 that says how to configure one, not the vendor's 404.
 func TestDecisionsRefusedWhereNotServed(t *testing.T) {
 	_, other := decidingProviders(t)
 	code, raw := postJSON(t, New(), "/v1/decisions", decisionAsked("relay/gpt-6-luna"))
@@ -198,8 +240,9 @@ func TestDecisionsRefusedWhereNotServed(t *testing.T) {
 	}
 }
 
-// canDecide: OpenAI's API with a key, Azure OpenAI and another magpie;
-// never a ChatGPT sign-in on OpenAI's host, a plugin, or a relay.
+// canDecide: OpenAI's API with a key, Azure OpenAI, another magpie and a
+// custom provider whose Decide URL ends in /decisions; never a ChatGPT
+// sign-in on OpenAI's host, a plugin, or an unconfigured relay.
 func TestCanDecide(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -213,6 +256,7 @@ func TestCanDecide(t *testing.T) {
 		{"a chatgpt sign-in", provider.Provider{ID: "codex", Account: &provider.Account{Agent: "codex", User: "me@example.com"}, Chat: "https://api.openai.com/v1"}, false},
 		{"a plugin", provider.PluginForTest("grok", "grok"), false},
 		{"a relay", provider.Provider{ID: "relay", Key: "k", Chat: "https://relay.example/v1"}, false},
+		{"a custom decisions endpoint", provider.Provider{ID: "relay2", Key: "k", Chat: "https://relay.example/v1", Decide: "https://relay.example/v1/decisions"}, true},
 		{"openai with no key", provider.Provider{ID: "openai", Chat: "https://api.openai.com/v1"}, false},
 	} {
 		if got := canDecide(tc.p); got != tc.want {

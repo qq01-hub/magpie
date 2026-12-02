@@ -76,6 +76,12 @@ type countedRetrieval interface {
 	counted(b []byte) Usage
 }
 
+// endpointRetrieval is a retrieval that can name the provider's endpoint
+// itself, such as a custom provider's explicit Decisions URL.
+type endpointRetrieval interface {
+	endpoint(ctx context.Context, p provider.Provider, base, path string) (string, error)
+}
+
 // jsonRetrieval is an embeddings or rerank body: a JSON object.
 type jsonRetrieval struct{ req map[string]json.RawMessage }
 
@@ -257,6 +263,7 @@ func (s *Server) serveRetrieval(w http.ResponseWriter, r *http.Request, path, op
 		call.Provider, went = c.p.ID, c.model
 		base := strings.TrimRight(c.p.OpenAIBase(), "/")
 		tried := side.try(c)
+		upstream := base + path
 		msg := ""
 		// asked in the vendor's own shape where it has no OpenAI-style one
 		// (Gemini's speech, speech_gemini.go)
@@ -265,9 +272,18 @@ func (s *Server) serveRetrieval(w http.ResponseWriter, r *http.Request, path, op
 			nat, msg = nr.nativeAt(c.p, c.model)
 		}
 		if msg == "" && nat == nil {
-			if base == "" {
+			if er, ok := req.(endpointRetrieval); ok {
+				var err error
+				upstream, err = er.endpoint(r.Context(), c.p, base, path)
+				if err != nil {
+					msg = err.Error()
+				}
+			} else if base == "" {
 				msg = fmt.Sprintf("%s has no OpenAI-style API for %s", c.p.Name, path)
-			} else if rr, ok := req.(refusingRetrieval); ok {
+			}
+		}
+		if msg == "" && nat == nil {
+			if rr, ok := req.(refusingRetrieval); ok {
 				msg = rr.refuses(c.p) // never sent, so never a 404 of the vendor's
 			}
 		}
@@ -310,7 +326,7 @@ func (s *Server) serveRetrieval(w http.ResponseWriter, r *http.Request, path, op
 		var res *http.Response // a streamed answer, not read yet
 		var natIn, natOut int
 		if st, ok := req.(streamedRetrieval); ok && st.streams() && nat == nil {
-			res, b, got, code, err = s.retrieveOpen(ctx, c.p, provider.Chat, base+path, ctype, "", out)
+			res, b, got, code, err = s.retrieveOpen(ctx, c.p, provider.Chat, upstream, ctype, "", out)
 		} else if nat != nil {
 			// whole, then put in the client's shape
 			if b, got, code, err = s.retrieveAs(ctx, c.p, nat.proto, nat.url, ctype, out); err == nil {
@@ -319,7 +335,7 @@ func (s *Server) serveRetrieval(w http.ResponseWriter, r *http.Request, path, op
 				}
 			}
 		} else {
-			b, got, code, err = s.retrieveAs(ctx, c.p, provider.Chat, base+path, ctype, out)
+			b, got, code, err = s.retrieveAs(ctx, c.p, provider.Chat, upstream, ctype, out)
 		}
 		if res == nil {
 			cancel()

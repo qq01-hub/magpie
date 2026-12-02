@@ -52,6 +52,36 @@ func TestProviderDecidePairs(t *testing.T) {
 	}
 }
 
+// A custom relay's OpenAI-compatible Decisions endpoint is set and later
+// cleared through the same decide= pair. The custom provider has no preset
+// default to refill the value the user cleared.
+func TestProviderSetCustomDecisionsEndpoint(t *testing.T) {
+	groupsHome(t)
+	if err := provider.Save(provider.Provider{
+		ID: "relay", Name: "Relay", Key: "sk-1",
+		Chat: "https://relay.example/v1", Models: []string{"gpt-6-luna"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := printed(t, func() error {
+		return providerCmd([]string{"provider", "set", "relay", "decide=https://relay.example/v1/decisions"})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	p := mustFind(t, "relay")
+	if p.Decide != "https://relay.example/v1/decisions" || p.DecideVia() != provider.ViaOpenAI || !p.DecidesModel(provider.OpenAIDecision) {
+		t.Fatalf("decide set: %+v, via %s", p, p.DecideVia())
+	}
+	if _, err := printed(t, func() error {
+		return providerCmd([]string{"provider", "set", "relay", "decide="})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if p = mustFind(t, "relay"); p.Decide != "" {
+		t.Fatalf("decide cleared but saved as %q", p.Decide)
+	}
+}
+
 func TestRemoteMagpieAddReportsModels(t *testing.T) {
 	for _, tc := range []struct{ name, list, want string }{
 		{"unreachable", "", "no models exposed yet"},

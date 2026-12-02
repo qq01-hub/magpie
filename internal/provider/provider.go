@@ -112,8 +112,9 @@ type Provider struct {
 	// the user cleared after that stays empty.
 	GeminiFilled bool `json:"geminiFilled,omitempty"`
 	// Decide is the base of a decision API (TypeSafe's System One, which
-	// Jev answers), for routing groups' choices of model and effort. The
-	// provider may also serve conversations on the other endpoints.
+	// Jev answers, or an explicit OpenAI-compatible …/decisions endpoint),
+	// for routing groups' choices of model and effort. The provider may
+	// also serve conversations on the other endpoints.
 	Decide string `json:"decide,omitempty"`
 	// BaseAPI is the API the user gave a custom provider's Base URL as,
 	// in its editor: "chat", "responses", "anthropic", "gemini" or "decide". The

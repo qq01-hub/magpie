@@ -221,6 +221,8 @@ const providerUsage = `usage:
                                     url=https://my-proxy.example.com asks a gateway that answers as Vertex AI does)
        magpie provider add "My Decider" decide=https://decide.example.com/v1 key=sk-… models=my-decision-model
                                    (a System One API, POST …/systemone: it routes groups, its models are never an agent's)
+       magpie provider add "My Relay" url=https://relay.example.com/v1 decide=https://relay.example.com/v1/decisions key=sk-…
+                                   (the same relay's OpenAI Decisions API: an explicit …/decisions endpoint uses that protocol)
        magpie provider add anthropic sk-… id=anthropic-ws2 name="Anthropic WS2" header.anthropic-workspace-id=wrkspc_…
        magpie provider set my-relay models.url=https://relay.example.com/api/models catalog=
        magpie provider set my-relay media.url=https://relay.example.com/v3 media.api=ark

@@ -7,8 +7,9 @@ import (
 )
 
 // An OpenAI API key's gpt-6-luna is a decision model at api.openai.com's
-// /v1/decisions (zyh6036 on X); nothing else is, and no other provider's
-// decision API is asked another way for it.
+// /v1/decisions (zyh6036 on X). A custom relay may name its own
+// OpenAI-compatible /decisions endpoint, while any other provider's
+// decision API keeps its own protocol.
 func TestOpenAIDecider(t *testing.T) {
 	key := Provider{ID: "openai", Name: "OpenAI", Key: "sk", Chat: "https://api.openai.com/v1", Responses: "https://api.openai.com/v1"}
 	d, ok := key.OpenAIDecider("gpt-6-luna")
@@ -61,6 +62,44 @@ func TestOpenAIDecider(t *testing.T) {
 		if got := (Provider{ID: "g", Decide: decide}).DecideVia(); got != via {
 			t.Errorf("%s: %s, want %s", decide, got, via)
 		}
+	}
+}
+
+// A custom relay that names OpenAI's Decisions endpoint explicitly serves
+// gpt-6-luna there, beside any conversation base it has. A bare /v1 on the
+// same relay remains a System One base.
+func TestCustomOpenAIDecisionsEndpoint(t *testing.T) {
+	p := Provider{
+		ID:     "relay",
+		Name:   "Relay",
+		Key:    "sk",
+		Chat:   "https://relay.example/v1",
+		Decide: "https://relay.example/v1/decisions",
+		Models: []string{OpenAIDecision},
+	}
+	if got := p.DecideVia(); got != ViaOpenAI {
+		t.Fatalf("DecideVia = %q, want %q", got, ViaOpenAI)
+	}
+	if !p.DecidesModel(OpenAIDecision) || !p.OnlyDecides(OpenAIDecision) {
+		t.Fatalf("gpt-6-luna is not a decision model: %+v", p)
+	}
+	if u, err := p.DecideURL(context.Background()); err != nil || u != p.Decide {
+		t.Fatalf("decision endpoint = %q, %v", u, err)
+	}
+	for _, endpoint := range []string{"https://relay.example/decisions", "https://relay.example/region/decisions?version=2"} {
+		p.Decide = endpoint
+		if got, err := p.DecideURL(context.Background()); err != nil || got != endpoint {
+			t.Errorf("explicit endpoint %s resolved to %s, %v", endpoint, got, err)
+		}
+	}
+	p.Chat = ""
+	p.Models = []string{"my-evaluator"}
+	if got := p.Jev(); got != p.Models[0] {
+		t.Errorf("dedicated endpoint default = %s, want %s", got, p.Models[0])
+	}
+	p.Decide = "https://relay.example/v1"
+	if got := p.DecideVia(); got != ViaSystemOne {
+		t.Fatalf("bare /v1 DecideVia = %q, want %q", got, ViaSystemOne)
 	}
 }
 
