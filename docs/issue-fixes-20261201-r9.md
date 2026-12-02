@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 103/200 个 Issue
+本轮共修复并回复 103 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
