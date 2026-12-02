@@ -15,7 +15,8 @@ func TestServedByAndUpstreamLabel(t *testing.T) {
 		by, label string
 	}{
 		{Entry{Name: "DeepSeek Chat", Provider: &relay}, "Relay A", "DeepSeek Chat · Relay A"},
-		{Entry{Name: "Fast", Group: "fast", Provider: &relay}, "routing group", "Fast · routing group"},
+		{Entry{Name: "Fast", Group: "fast", Named: true, Provider: &relay}, "routing group", "Fast · routing group"},
+		{Entry{Name: "Sol", Group: "auto-sol", Provider: &relay}, "routing group", "Sol · auto"},
 		{Entry{Name: "DeepSeek Chat · Relay A", Plain: "DeepSeek Chat", By: "Relay A", Provider: &remote}, "Relay A", "DeepSeek Chat · Office › Relay A"},
 		{Entry{Name: "Mine", Default: "DeepSeek Chat", By: "Relay A", Provider: &remote}, "Relay A", "Mine · Office › Relay A"},
 		{Entry{Name: "DeepSeek Chat · Relay A", Plain: "DeepSeek Chat", Provider: &remote}, "Office", "DeepSeek Chat · Relay A · Office"},

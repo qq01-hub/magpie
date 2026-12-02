@@ -892,7 +892,8 @@ func renameModelPrefs(s *settings.Settings, from, to string) bool {
 
 // Label is how an agent's list names the entry: its name (the user's own,
 // when they gave one, else the vendor's) with its provider's after it, or
-// "routing group" for a group's — dropped only when a name of the user's
+// "auto" for a discovered group or "routing group" for a named group —
+// dropped only when a name of the user's
 // own already carries the provider's, so it isn't said twice.
 //
 // A Remote magpie's model, with its upstream names on (UpstreamProviders), is
@@ -902,6 +903,9 @@ func (e Entry) Label() string {
 	by, name := e.Provider.Name, e.Name
 	if e.Group != "" {
 		by = "routing group"
+		if !e.Named {
+			by = "auto"
+		}
 	} else if up := e.upstream(); up != "" {
 		by = e.Provider.Name + " › " + up
 		if e.Default == "" {
@@ -943,7 +947,7 @@ func (e Entry) ServedBy() string {
 // name alone — but for two or more models the list would call the same,
 // which keep their provider's after it to tell them apart, and a routing
 // group named as anything else in the list (the group found for a model,
-// with that model left in it), which keeps "· routing group" while the
+// with that model left in it), which keeps its group suffix while the
 // model it is named as stays plain. With
 // their own names plain (PlainOwnNames, #92), a name the user gave — a
 // model's, or a routing group's they made (#868: "· routing group" was
@@ -960,8 +964,8 @@ func LabelsFor(agent string, es []Entry) []string {
 	mode := suffixModeOf(heldSettings(), agent)
 	plain := mode == SuffixOff
 	own := mode == SuffixOwn
-	// models and groups by name: a group is told apart by its "· routing
-	// group", so a model it shares a name with stays plain (nb5p on
+	// models and groups by name: a group's suffix tells it apart,
+	// so a model it shares a name with stays plain (nb5p on
 	// Discord: one relay's GPT-6.1 Terra kept "· MyGateway" beside the
 	// group found for it while its GPT-6.1 Sol had none)
 	models, groups := map[string]int{}, map[string]int{}

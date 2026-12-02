@@ -39,7 +39,7 @@ func TestPlainNames(t *testing.T) {
 		return out
 	}
 
-	full := []string{"a/sol=My Sol · A", "auto/sol=Sol · routing group", "b/sol=Sol · B"}
+	full := []string{"a/sol=My Sol · A", "auto/sol=Sol · auto", "b/sol=Sol · B"}
 	if got := codex(); !slices.Equal(got, full) {
 		t.Fatalf("by default: %q", got)
 	}
@@ -51,14 +51,14 @@ func TestPlainNames(t *testing.T) {
 		t.Fatalf("agents told %d times, setting %v", touched, settings.Load().PlainNames)
 	}
 	// the group found for sol and b's sol are both "Sol": the group is
-	// told apart by its "· routing group", and b's model stays plain as
+	// told apart by its "· auto", and b's model stays plain as
 	// a/sol does (nb5p on Discord: a relay's GPT-6.1 Terra kept
 	// "· MyGateway" beside its group while its GPT-6.1 Sol had none)
-	want := []string{"a/sol=My Sol", "auto/sol=Sol · routing group", "b/sol=Sol"}
+	want := []string{"a/sol=My Sol", "auto/sol=Sol · auto", "b/sol=Sol"}
 	if got := codex(); !slices.Equal(got, want) {
 		t.Fatalf("plain: %q", got)
 	}
-	if got := other(); !slices.Equal(got, []string{"My Sol", "Sol", "Sol · routing group"}) {
+	if got := other(); !slices.Equal(got, []string{"My Sol", "Sol", "Sol · auto"}) {
 		t.Fatalf("plain, another agent: %q", got)
 	}
 
@@ -72,7 +72,7 @@ func TestPlainNames(t *testing.T) {
 	if got := codex(); !slices.Equal(got, []string{"a/sol=My Sol", "auto/sol=Sol"}) {
 		t.Fatalf("plain, b hidden: %q", got)
 	}
-	if got := other(); !slices.Equal(got, []string{"My Sol", "Sol", "Sol · routing group"}) {
+	if got := other(); !slices.Equal(got, []string{"My Sol", "Sol", "Sol · auto"}) {
 		t.Fatalf("plain, another agent: %q", got)
 	}
 
@@ -91,7 +91,7 @@ func TestPlainNames(t *testing.T) {
 	if err := SetPlainNames(false); err != nil {
 		t.Fatal(err)
 	}
-	if got := codex(); !slices.Equal(got, []string{"a/sol=My Sol · A", "auto/sol=Sol · routing group"}) || touched != 2 {
+	if got := codex(); !slices.Equal(got, []string{"a/sol=My Sol · A", "auto/sol=Sol · auto"}) || touched != 2 {
 		t.Fatalf("off again: %q, told %d", got, touched)
 	}
 }
