@@ -3,7 +3,9 @@ package agent
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/yetone/magpie/internal/edit"
@@ -171,5 +173,56 @@ func TestOCRNotOurs(t *testing.T) {
 		if got := !ocrNotOurs(bin); got != ours {
 			t.Errorf("%s: ours %v, want %v", bin, got, ours)
 		}
+	}
+}
+
+func TestOCRNpmShims(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		head string
+		ours bool
+	}{
+		{"ocr.cmd", `@ECHO off
+SET dp0=%~dp0
+"%_prog%" "%dp0%\node_modules\@alibaba-group\open-code-review\bin\ocr.js" %*
+`, true},
+		{"ocr.ps1", `#!/usr/bin/env pwsh
+$basedir=Split-Path $MyInvocation.MyCommand.Definition -Parent
+& "node$exe" "$basedir/node_modules/@alibaba-group/open-code-review/bin/ocr.js" $args
+`, true},
+		{"ocr", `#!/bin/sh
+exec node "$basedir/node_modules/@alibaba-group/open-code-review/bin/ocr.js" "$@"
+`, true},
+		{"unrelated", "#!/bin/sh\nexec tesseract \"$@\"\n", false},
+		{"binary", "MZ\x00open-code-review", false},
+		{"past-limit", strings.Repeat("#", 8<<10) + "open-code-review", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bin := filepath.Join(t.TempDir(), tc.name)
+			hanakoWrite(t, bin, tc.head, 0o700)
+			a := ocr(t.TempDir())
+			if got := a.binsOwn(bin); got != tc.ours {
+				t.Errorf("launcher belongs to Open Code Review = %v, want %v", got, tc.ours)
+			}
+		})
+	}
+}
+
+func TestOCRNpmShimOnPath(t *testing.T) {
+	syncHome(t)
+	dir := t.TempDir()
+	name := "ocr"
+	if runtime.GOOS == "windows" {
+		name += ".cmd"
+	}
+	bin := filepath.Join(dir, name)
+	hanakoWrite(t, bin, "#!/bin/sh\nexec node \"$basedir/node_modules/@alibaba-group/open-code-review/bin/ocr.js\" \"$@\"\n", 0o700)
+	t.Setenv("PATH", dir)
+	a := ocr(t.TempDir())
+	if !a.Detected() {
+		t.Error("Open Code Review on PATH was not detected before its first run")
+	}
+	if got := a.BinPath(); got != bin {
+		t.Errorf("CLI path = %q, want %q", got, bin)
 	}
 }

@@ -21,7 +21,10 @@ package agent
 // run, so a change needs no restart.
 
 import (
+	"bytes"
 	"fmt"
+	"io"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -114,9 +117,8 @@ func ocrIn(at place) *Agent {
 	return atomic(&Agent{
 		ID: ocrID, Name: "Open Code Review", Icon: ocrID, Spelled: prefixed, NoNames: true,
 		UA: []string{ocrID},
-		// `ocr` is other programs' name too: only one under a folder
-		// named for it (npm's) is taken for it; one the install script put
-		// in /usr/local/bin is known by its folder
+		// `ocr` is other programs' name too: its path or npm shim must
+		// name Open Code Review
 		Bin: "ocr", binNot: ocrNotOurs,
 		Dir: dir, Path: path,
 		Sync: func() error {
@@ -200,8 +202,8 @@ func ocrIn(at place) *Agent {
 	})
 }
 
-// ocrNotOurs turns away an `ocr` command that isn't Open Code Review's:
-// one under no folder named for it.
+// ocrNotOurs identifies Open Code Review by its install path or the package
+// named in npm's Windows shims without running the command
 func ocrNotOurs(bin string) bool {
 	for _, p := range []string{bin, evalLink(bin)} {
 		s := strings.ToLower(filepath.ToSlash(p))
@@ -209,7 +211,17 @@ func ocrNotOurs(bin string) bool {
 			return false
 		}
 	}
-	return true
+	f, err := os.Open(bin)
+	if err != nil {
+		return true
+	}
+	defer f.Close()
+	head, err := io.ReadAll(io.LimitReader(f, 8<<10))
+	if err != nil || bytes.IndexByte(head, 0) >= 0 {
+		return true
+	}
+	s := strings.ToLower(string(head))
+	return !strings.Contains(s, "open-code-review") && !strings.Contains(s, "opencodereview")
 }
 
 // ocrOwnModels is the provider/model pairs OCR's config.json sets up of
