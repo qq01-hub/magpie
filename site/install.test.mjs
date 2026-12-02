@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, statSync, rmSync, symlinkSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, statSync, rmSync, symlinkSync, openSync, closeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -42,7 +42,7 @@ function systemPath(dir) {
   return sys;
 }
 
-function install(t, { termux = true, arch = "aarch64", override = false, prefixOnly = false, missing = false, corrupt = false, desktop = false, github = false, r2 = false, api = false, args = [], env: extra = {}, tamper = "", libs = desktop, cli = !desktop, distro = "ID=ubuntu\nID_LIKE=debian\n", sessions = [], login = "", tty = false, uid = 1000, sudo = true, pmFails = false, payload = "test binary\n" } = {}) {
+function install(t, { termux = true, arch = "aarch64", override = false, prefixOnly = false, missing = false, corrupt = false, desktop = false, github = false, r2 = false, api = false, args = [], env: extra = {}, tamper = "", libs = desktop, cli = !desktop, distro = "ID=ubuntu\nID_LIKE=debian\n", sessions = [], login = "", tty = false, uid = 1000, sudo = true, pmFails = false, payload = "test binary\n", timeout = 30000, ldconfigDelay = 0 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "magpie-install-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const tools = join(dir, "tools");
@@ -72,7 +72,8 @@ function install(t, { termux = true, arch = "aarch64", override = false, prefixO
   const cache = ["libc.so.6", ...(libs ? ["libgtk-3.so.0", "libwebkit2gtk-4.1.so.0"] : [])]
     .map((n) => `\t${n} (libc6,x86-64) => /usr/lib/x86_64-linux-gnu/${n}`).join("\n");
   writeFileSync(join(tools, "ldconfig.txt"), cache + "\n");
-  writeFileSync(join(tools, "ldconfig"), `#!/bin/sh\ncat "${join(tools, "ldconfig.txt").replaceAll("\\", "/")}"\n`, { mode: 0o755 });
+  const ldconfigPid = join(dir, "ldconfig-pid");
+  writeFileSync(join(tools, "ldconfig"), `#!/bin/sh\n${ldconfigDelay ? `echo $$ > "${ldconfigPid}"\nsleep ${ldconfigDelay}\n` : ""}cat "${join(tools, "ldconfig.txt").replaceAll("\\", "/")}"\n`, { mode: 0o755 });
   // logind: the graphical session this user is logged in to, if any
   // (INSTALL_LOGIN "<id> <type>"); logind names a tty login when there is
   // no graphical one
@@ -169,12 +170,51 @@ else fs.writeFileSync(args[args.indexOf("-o") + 1], tamper && url.startsWith(tam
   const run = (args) => {
     rmSync(requests, { force: true });
     rmSync(env.INSTALL_ARGS, { force: true });
-    const result = spawnSync("sh", [installer, ...args], { env, encoding: "utf8" });
+    // A probe inheriting a pipe can keep spawnSync waiting after sh is killed
+    // Use files so the deadline returns, then kill the probe's process group
+    const stdout = join(dir, "stdout"), stderr = join(dir, "stderr");
+    const out = openSync(stdout, "w"), err = openSync(stderr, "w");
+    let result;
+    try {
+      result = spawnSync("sh", [installer, ...args], {
+        env, timeout, killSignal: "SIGKILL", detached: process.platform !== "win32",
+        stdio: ["ignore", out, err],
+      });
+      if (result.error && result.pid > 0 && process.platform !== "win32") {
+        try { process.kill(-result.pid, "SIGKILL"); } catch (e) { if (e.code !== "ESRCH") throw e; }
+      }
+    } finally {
+      closeSync(out);
+      closeSync(err);
+    }
     const calls = read(env.INSTALL_ARGS).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
-    return { ...result, requests: read(requests), calls, pm: read(pmLog) };
+    return { ...result, stdout: read(stdout), stderr: read(stderr), requests: read(requests), calls, pm: read(pmLog) };
   };
-  return { ...run(args), run, bin, file, payload, home, env, share: env.XDG_DATA_HOME, config: env.XDG_CONFIG_HOME };
+  return { ...run(args), run, bin, file, payload, home, env, share: env.XDG_DATA_HOME, config: env.XDG_CONFIG_HOME, ldconfigPid: read(ldconfigPid).trim() };
 }
+
+test("a stalled ldconfig times out and leaves no running probe", { skip: process.platform !== "linux" }, async (t) => {
+  // Allow setup well before the deliberately stalled probe can finish
+  const r = install(t, { termux: false, desktop: true, timeout: 15000, ldconfigDelay: 60 });
+  assert.ok(r.ldconfigPid, "the installer reached the library probe");
+  t.diagnostic("the installer reached ldconfig before its deadline");
+  assert.equal(r.error?.code, "ETIMEDOUT", "the installer has its own deadline");
+  assert.equal(r.status, null);
+  // init may still be reaping the killed probe, but it must not be running
+  const stat = `/proc/${r.ldconfigPid}/stat`;
+  const end = Date.now() + 5000;
+  for (;;) {
+    try {
+      if (/\) [ZX] /.test(readFileSync(stat, "utf8"))) break;
+    } catch (e) {
+      if (e.code === "ENOENT") break;
+      throw e;
+    }
+    assert.ok(Date.now() < end, "the probe was killed with the installer");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  t.diagnostic("the ldconfig probe is no longer running");
+});
 
 test("Termux downloads Android arm64 into PREFIX/bin even with WebKit installed", (t) => {
   const r = install(t, { desktop: true });
