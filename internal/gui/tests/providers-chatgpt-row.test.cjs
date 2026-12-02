@@ -25,13 +25,13 @@ const providers = [
   sub("chatgpt-api", "ChatGPT API", "openai", "ChatGPT API", "plus", ["me@example.com"]),
 ];
 
-const serve = (lang, web) => async (route) => {
+const serve = (lang, web, rows = providers) => async (route) => {
   const url = new URL(route.request().url());
   const json = (data) => route.fulfill({ json: data });
   if (url.pathname === "/boot.js") return route.fulfill({ contentType: "text/javascript", body: `window.bootPrefs = {lang:${JSON.stringify(lang)},theme:"light",web:${web}};` });
   if (url.pathname === "/wails/runtime.js") return route.fulfill({ contentType: "text/javascript", body: "export const Window = {};" });
   if (url.pathname === "/api/state") return json({ agents: [], profiles: [], settings: { lang, theme: "light" } });
-  if (url.pathname === "/api/providers") return json({ providers, presets: [], excluded: [], gateway: { running: true, window: true } });
+  if (url.pathname === "/api/providers") return json({ providers: rows, presets: [], excluded: [], gateway: { running: true, window: true } });
   if (url.pathname === "/api/groups") return json({ groups: [], pools: [] });
   if (url.pathname === "/api/plugins") return json({ plugins: [] });
   if (url.pathname.startsWith("/api/")) return json({});
@@ -41,6 +41,35 @@ const serve = (lang, web) => async (route) => {
 };
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
+  test(`${engine}: provider rows count saved accounts and API keys`, async (t) => {
+    const browser = await (engine === "webkit" ? webkit : chromium).launch();
+    t.after(() => browser.close());
+    const keyProvider = (id, n) => ({ ...providers[0], id, name: id, account: undefined,
+      key: { set: true, masked: "key-…first" }, keyList: Array.from({ length: n }, (_, i) => ({ name: `Key ${i + 1}`, on: i === 0 })) });
+    const chat = structuredClone(providers[0]);
+    chat.account.logins[1].on = false;
+    const unnamed = keyProvider("unnamed", 1);
+    unnamed.keyList[0].name = "";
+    const disabled = keyProvider("disabled", 2);
+    disabled.key.set = false;
+    disabled.keyList.forEach((k) => { k.on = false; });
+    const rows = [chat, providers[1], keyProvider("multi", 3), keyProvider("single", 1), unnamed, disabled];
+    for (const [lang, width, accounts, keys] of [["en", 1100, "2 accounts", "3 keys"], ["zh", 420, "2 个账号", "3 个密钥"]]) {
+      const page = await browser.newPage({ viewport: { width, height: 800 } });
+      await page.route("**/*", serve(lang, true, rows));
+      await page.goto("http://magpie.test/?view=providers");
+      const row = (id) => page.locator(`#providers .provider[data-id="${id}"]`);
+      assert.ok((await row("codex").innerText()).includes(accounts));
+      assert.ok((await row("multi").innerText()).includes(keys));
+      assert.equal((await row("codex").locator(".key").innerText()).trim(), "Business");
+      assert.equal((await row("single").locator(".key").innerText()).trim(), "Key 1");
+      assert.equal((await row("unnamed").locator(".key").innerText()).trim(), "key-…first");
+      assert.ok((await row("disabled").innerText()).includes(keys.replace("3", "2")));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.close();
+    }
+  });
+
   test(`${engine}: the ChatGPT plan's row is named ChatGPT, apart from ChatGPT API`, async (t) => {
     const browser = await (engine === "webkit" ? webkit : chromium).launch();
     t.after(() => browser.close());

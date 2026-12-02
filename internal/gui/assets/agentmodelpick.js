@@ -28,6 +28,19 @@ function pickForAgent(a, p, btn, ev) {
 }
 window.pickForAgent = pickForAgent;
 
+// A subscription keeps its plan pill; a provider with no usable key keeps its status.
+window.providerRowCount = function (p, sub) {
+  const n = p.account ? p.account.logins?.length : !p.key.set && p.keyList?.length;
+  if (n > 1) sub.prepend(t(p.account ? "{n} accounts" : "{n} keys", { n }), " · ");
+};
+
+window.providerKeyPill = function (p) {
+  if (!p.key.set) return el("span", "key " + (p.ready ? "free" : "none"), t(p.ready ? "no key" : "needs a key"));
+  const keys = p.keyList || [];
+  const label = keys.length > 1 ? t("{n} keys", { n: keys.length }) : (keys[0]?.on && keys[0].name) || p.key.masked;
+  return el("span", label === p.key.masked ? "key on" : "key on acct", label);
+};
+
 window.agentModelUses = function (p, lapsed) {
   const uses = el("div", "uses");
   const signInAgain = lapsed ? t("Current provider needs sign-in again") : "";

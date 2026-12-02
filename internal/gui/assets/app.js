@@ -6312,6 +6312,7 @@ function renderProviders(quiet) {
     const inUse = (p.account?.logins || []).filter((l) => l.on || l.active);
     const lapsed = inUse.length > 0 && inUse.every((l) => l.lapsed);
     const sub = el("div", "sub", (p.account ? t(lapsed ? "{user} is signed out" : "signed in as {user}", { user: p.account.user }) : p.host) + " · " + models), ru = p.remoteUpdate;
+    window.providerRowCount(p, sub);
     if (ru) sub.append(" · ", Object.assign(el("span", "rup", t(ru.say, ru)), { title: t(ru.tip, ru) }));
     who.append(name, sub);
     const uses = window.agentModelUses(p, lapsed);
@@ -6333,7 +6334,7 @@ function renderProviders(quiet) {
       key.title = !p.ready ? t("Open the row and give your Google Cloud project's id")
         : (v.impersonate ? t("Signed as the service account {account}, with your Google credentials", { account: v.impersonate }) : t("Signed with your Google credentials")) + " · " + (v.credentials || t("Application Default Credentials"));
     } else {
-      key = el("span", "key " + (p.key.set ? (keyPill(p) === p.key.masked ? "on" : "on acct") : p.ready ? "free" : "none"), p.key.set ? keyPill(p) : p.ready ? t("no key") : t("needs a key"));
+      key = window.providerKeyPill(p);
       key.title = p.key.set ? t("API key {masked}", { masked: p.key.masked }) : p.ready ? t("Local servers need no key") : t("Open the row and paste an API key");
     }
     const label = key.textContent;
@@ -15700,13 +15701,6 @@ function openProtoMenu(anchor, opts, value, choose, head = "Protocol this key sp
     choose(opts.map((o) => o.v).filter((v) => picked.includes(v)));
   } : null);
   (typeFirst() && filter || items.find((b) => b.classList.contains("on")) || items[0]).focus(NO_SCROLL);
-}
-
-// keyPill is a key provider's row badge: the key in use, or how many are.
-function keyPill(p) {
-  const on = (p.keyList || []).filter((k) => k.on);
-  if (on.length > 1) return t("{n} keys", { n: on.length });
-  return on[0]?.name || p.key.masked;
 }
 
 // keyFingerprint is the id the backend gives a key, to greet a new one.
