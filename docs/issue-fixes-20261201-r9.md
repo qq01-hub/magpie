@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 64/200 个 Issue
+已修复并回复 65/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -70,3 +70,4 @@
 | [#8536](https://github.com/yetone/magpie/issues/8536#issuecomment-7331389521) | 统一启动器测试中模拟软件仓库的路径分隔符 | [3f61e7bea](https://github.com/qq01-hub/magpie/commit/3f61e7bea806248e36a000bb2e65bebe833553d3) |
 | [#8234](https://github.com/yetone/magpie/issues/8234#issuecomment-7331440483) | 为内置插件标签的点击留出足够时间 | [10b44ba99](https://github.com/qq01-hub/magpie/commit/10b44ba9923178d7a18cf82088b729fefaf172c0) |
 | [#8408](https://github.com/yetone/magpie/issues/8408#issuecomment-7331839991) | StepFun 的 step-5 聊天请求默认使用 reasoning_content 格式 | [81ded4f2f](https://github.com/qq01-hub/magpie/commit/81ded4f2fe11559c6fad424b6445c045ccae60ef) |
+| [#8430](https://github.com/yetone/magpie/issues/8430#issuecomment-7332018923) | 中断后续接时保留已送达的工具调用 | [d913b488a](https://github.com/qq01-hub/magpie/commit/d913b488a11487961af5e39ad07fe80c79f11926) |
