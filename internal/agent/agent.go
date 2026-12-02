@@ -126,6 +126,11 @@ type Field struct {
 	// leave it as it is, and a profile neither keeps nor writes it. A
 	// value the user then sets in the agent itself stays theirs.
 	Own bool
+	// OwnValue marks a value the user chose here as their own even though
+	// another value of the same field is magpie's wiring (Pi's subagent
+	// model): Apply doesn't record it as magpie's, and Disconnect and
+	// Reapply leave it.
+	OwnValue func(string) bool
 	// Setting is what a plugin's agent says of an Own field of its own
 	// (agentplug.Setting): its row's words, kind and default, which the
 	// GUI draws in the agent's Settings box; nil for any other field
@@ -135,6 +140,10 @@ type Field struct {
 	// to" moves a connected Codex from one wiring to the other, where Set
 	// alone only says which one the next connect takes.
 	Rewire func(string) error
+}
+
+func (f Field) owns(v string) bool {
+	return f.Own || f.OwnValue != nil && f.OwnValue(v)
 }
 
 // Agent is one supported coding agent.

@@ -130,7 +130,7 @@ func (a *Agent) Apply(key, v string) error {
 	}
 	// a found group named by its old id is written as it is listed now,
 	// auto/<model> (autoref.go); the user's own setting is as they wrote it
-	if pub, ok := a.publicValue(v); ok && !f.Own {
+	if pub, ok := a.publicValue(v); ok && !f.owns(v) {
 		v = pub
 	}
 	was := a.Values()
@@ -143,9 +143,14 @@ func (a *Agent) Apply(key, v string) error {
 			record(a.ID, k, now[k])
 		}
 	}
-	// the user's own setting isn't magpie's to put back or take out
+	// the user's own setting isn't magpie's to put back or take out. A
+	// value-specific own pick clears the field's earlier record.
 	if !f.Own {
-		record(a.ID, f.Key, f.Get())
+		if f.OwnValue != nil && f.OwnValue(f.Get()) {
+			record(a.ID, f.Key, "")
+		} else {
+			record(a.ID, f.Key, f.Get())
+		}
 	}
 	// magpie picked in by the user's own hand (magpie model, a pick in
 	// the CLI) connects it again
@@ -431,7 +436,7 @@ func (m *valueMemo) in(a *Agent, f Field, v string, vals map[string]string, opts
 // for the same vals; nil reads them anew.
 func magpieValueIn(a *Agent, f Field, v string, vals map[string]string, opts fieldOptions) bool {
 	// the user's own setting (a permission mode) is never one of magpie's
-	if v == "" || f.Own {
+	if v == "" || f.owns(v) {
 		return false
 	}
 	v, _, one := a.split(v)
@@ -536,7 +541,7 @@ func (a *Agent) Reapply() error {
 		// field, beside its tiers on magpie's models), as Wired takes it:
 		// left out, Reconnect set the tiers again and never the gateway
 		// Check found off (dumplings on Discord)
-		if v := vals[f.Key]; v != "" && (d != nil && f.Key == d.Field || v == magpieID || magpieValue(a, f, v, vals)) {
+		if v := vals[f.Key]; v != "" && !f.owns(v) && (d != nil && f.Key == d.Field || v == magpieID || magpieValue(a, f, v, vals)) {
 			if err := a.Apply(f.Key, v); err != nil {
 				return err
 			}
@@ -648,7 +653,7 @@ func (a *Agent) Pick(key, v string) error {
 		return f.Rewire(v)
 	}
 	// the user's own setting never connects the agent to magpie
-	if f := a.Field(key); f != nil && !f.Own && !a.Wired() {
+	if f := a.Field(key); f != nil && !f.owns(v) && !a.Wired() {
 		vals := a.Values()
 		vals[key] = v
 		if v == magpieID || magpieValue(a, *f, v, vals) {
@@ -985,11 +990,11 @@ func (a *Agent) Disconnect() (err error) {
 		}
 	}
 	for _, f := range a.Fields {
-		if f.Own {
-			continue
-		}
 		vals := a.Values()
 		v := vals[f.Key]
+		if f.owns(v) {
+			continue
+		}
 		// set by magpie: as it set it, or its group by the model's name
 		set := v != "" && (rec.Fields[f.Key] == v || sameGroup(rec.Fields[f.Key], v)) && before[f.Key] == v
 		if v == "" || !set && v != magpieID && !magpieValue(a, f, v, vals) {

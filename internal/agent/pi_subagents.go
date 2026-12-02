@@ -98,7 +98,8 @@ func piSubagentField(at place, id, dir, path string, writeMagpie, dropMagpie fun
 	get := func() string { v, _ := edit.GetJSON(path, piSubagentKey); return v }
 	return Field{
 		Key: "subagent", Label: "subagents", Quiet: true, Follows: "model",
-		Get: get,
+		Get:      get,
+		OwnValue: func(v string) bool { return v != "" && !piOnMagpie(v) },
 		Set: func(v string) error {
 			cur := get()
 			if v == "" {
