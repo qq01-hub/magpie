@@ -64,11 +64,15 @@ const (
 const chatPageName = "magpie chat"
 
 // chatPageEdits are the release's bytes served otherwise, by file, each
-// found exactly once: the API it calls, and its name.
+// found exactly once: the API it calls, its name, and what an upload it
+// can't read says.
 var chatPageEdits = []struct{ file, from, to string }{
 	{chatDemoMain, chatDemoOrigin, chatOrigin},
 	{chatDemoMain, `appName:"API 使用 demo"`, `appName:"` + chatPageName + `"`},
 	{chatDemoMain, `appName:"API usage demo"`, `appName:"` + chatPageName + `"`},
+	{chatDemoMain, `S=e=>"serverBusy"`, `S=e=>415===e?.status?{key:"uploadUnsupportedFormat"}:"serverBusy"`},
+	{chatDemoMain, `uploadParseFailed:"解析失败"`, `uploadUnsupportedFormat:"请上传图片、PDF 或文本文件，Word 和 PowerPoint 可以先另存为 PDF",uploadParseFailed:"解析失败"`},
+	{chatDemoMain, `uploadParseFailed:"Parsing failed"`, `uploadUnsupportedFormat:"Use an image, PDF, or text file. Export Word or PowerPoint documents as PDF first.",uploadParseFailed:"Parsing failed"`},
 	{"index.html", `<title>API 使用 demo</title>`, `<title>` + chatPageName + `</title>`},
 }
 

@@ -447,6 +447,24 @@ func TestChatPageSearchesAndReadsLinks(t *testing.T) {
 	}
 }
 
+func TestChatPageUnsupportedFileExplainsFormats(t *testing.T) {
+	files, err := chatPageFiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	main := string(files[chatDemoMain])
+	for _, want := range []string{
+		`415===e?.status?{key:"uploadUnsupportedFormat"}`,
+		`uploadUnsupportedFormat:"请上传图片、PDF 或文本文件，Word 和 PowerPoint 可以先另存为 PDF"`,
+		`uploadUnsupportedFormat:"Use an image, PDF, or text file. Export Word or PowerPoint documents as PDF first."`,
+		`uploadParseFailed:"Parsing failed"`,
+	} {
+		if !strings.Contains(main, want) {
+			t.Errorf("the page's upload error doesn't say %q", want)
+		}
+	}
+}
+
 // A file the page uploads is kept for its own caller, as what a model
 // can take: an image, a PDF or text; anything else is refused with what
 // to do instead, and the page's DELETE drops it.
