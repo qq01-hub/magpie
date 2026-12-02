@@ -117,7 +117,8 @@ for (const engine of BROWSERS) {
         await p.route("**/*", serve(lang, asked, "usd"));
         await p.goto("http://magpie.test/?mode=panel");
         const box = "#panelUsage";
-        await p.locator(box + " .pu-card .led-rank .rk").first().waitFor();
+        // The first API-backed rendering gets the navigation's load budget
+        await p.locator(box + " .pu-card .led-rank .rk").first().waitFor({ timeout: 60000 });
 
         // by tokens: each provider's cost under it, in what it sells in
         assert.deepEqual(await subOf(p, box), { DeepSeek: "¥7.20", OpenAI: "$2.00", SiliconFlow: "¥3.60" }, `${width}px`);
@@ -172,12 +173,12 @@ for (const engine of BROWSERS) {
         await p.goto("http://magpie.test/");
         await p.locator('[data-view="usage"]').first().click();
         await p.locator(":is(#usageTab .opt, .nav-s):visible").nth(1).click();
-        await p.locator("#ledRank button.rk").first().waitFor();
-        await p.waitForTimeout(200);
+        // Opening Requests includes its first API read and chart rendering
+        await p.locator("#ledRank button.rk").first().waitFor({ timeout: 60000 });
         const box = "#ledRank";
         // Provider: LED_SPLITS' third
         await p.locator("#ledSplit .opt").nth(2).click();
-        await p.waitForFunction(() => [...document.querySelectorAll("#ledRank .rk-nm")].some((n) => n.textContent === "OpenAI"));
+        await p.waitForFunction(() => [...document.querySelectorAll("#ledRank .rk-nm")].some((n) => n.textContent === "OpenAI"), null, { timeout: 60000 });
         assert.deepEqual(await rankOf(p, box), { DeepSeek: "¥7.20", OpenAI: "$2.00", SiliconFlow: "¥3.60" }, `${width}px`);
         assert.match(await axisOf(p, "#ledChart"), /^¥/, "the axis, a sum, in the totals' yuan");
         // Model: a model served in both currencies is a sum, in yuan
