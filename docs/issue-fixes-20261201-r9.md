@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 83/200 个 Issue
+已修复并回复 84/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -89,3 +89,4 @@
 | [#8542](https://github.com/yetone/magpie/issues/8542#issuecomment-7335268657) | Codex 只切换登录时可关闭自动切换并手动选号 | [446c125e3](https://github.com/qq01-hub/magpie/commit/446c125e3d7c7e590b86fbb874dbcd9480c505b2) |
 | [#8550](https://github.com/yetone/magpie/issues/8550#issuecomment-7335558379) | 技能编辑器随窗口放大，长正文单独滚动 | [f3aed487b](https://github.com/qq01-hub/magpie/commit/f3aed487b4d8627c99ff1d35cc3346dd98b50448) |
 | [#8572](https://github.com/yetone/magpie/issues/8572#issuecomment-7336448288) | 技能来源选择测试先将复选框滚到表头下方 | [95bc228f1](https://github.com/qq01-hub/magpie/commit/95bc228f19d8b33e62f07600fd6a0188843b3348) |
+| [#8553](https://github.com/yetone/magpie/issues/8553#issuecomment-7336493961) | CLI 新增显式 disconnect 命令，并区分查看与断开 | [5d16b41fa](https://github.com/qq01-hub/magpie/commit/5d16b41fa5bcda89a5a4dd405c183719bd935c0b) |
