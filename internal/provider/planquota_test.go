@@ -160,11 +160,29 @@ func TestReadOpenCodeGo(t *testing.T) {
 	if ws[1].Name != "7 days" || ws[1].Used != 62 || ws[1].ResetsAt == nil || ws[1].ResetsAt.Day() != 28 {
 		t.Errorf("week: %+v", ws[1])
 	}
-	if ws[2].Name != "Month" || ws[2].Used != 100 {
+	if ws[2].Name != "Month" || ws[2].Used != 100 || ws[2].Span != 30*24*time.Hour {
 		t.Errorf("month: %+v", ws[2])
 	}
 	if _, _, err := readOpenCodeGo([]byte(`{"rollingUsage":{}}`)); err == nil {
 		t.Error("a reply of another shape reads as no windows, silently")
+	}
+}
+
+func TestOpenCodeGoMonthlyBudget(t *testing.T) {
+	now := time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
+	_, windows, err := readOpenCodeGo([]byte(`{"usage":{
+		"rolling":{"percent":8,"resetsAt":"2026-12-02T04:00:00Z"},
+		"weekly":{"percent":21,"resetsAt":"2026-12-07T00:00:00Z"},
+		"monthly":{"percent":90,"resetsAt":"2026-12-04T00:00:00Z"}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := allowanceOf(windows, now)
+	if cap := a.CapUsed("deepseek-v4.1-flash", now); cap != 8 {
+		t.Errorf("short-term cap is %v%% used, want 8%%", cap)
+	}
+	if used, _ := a.For("deepseek-v4.1-flash", now); used != 90 {
+		t.Errorf("fullest window is %v%% used, want 90%%", used)
 	}
 }
 
