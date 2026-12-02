@@ -77,6 +77,7 @@ func zcode(home string) *Agent {
 	dir := filepath.Join(appdir.ZCodeDataIn(appdir.ZCodeHomeOn(zcodeOS, home)), ".zcode")
 	path := filepath.Join(dir, "v2", "config.json")
 	rules := filepath.Join(dir, "v2", "provider_config.json")
+	subagents := filepath.Join(dir, "v2", "agents-state.json")
 	key := "provider." + magpieID
 	wired := func() bool {
 		_, ok := edit.GetJSON(path, key)
@@ -114,6 +115,9 @@ func zcode(home string) *Agent {
 					return err
 				}
 				if v == "" {
+					if err := zcodeSetSubagents(subagents, ""); err != nil {
+						return err
+					}
 					if _, ok := stashShared()[zcodeSearchedKey]; ok {
 						forget(zcodeSearchedKey)
 					}
@@ -123,6 +127,16 @@ func zcode(home string) *Agent {
 			},
 			Options: func(map[string]string) []Option {
 				return []Option{{Value: magpieID, Label: "magpie", Icon: "magpie", Note: "every magpie model in ZCode's picker"}}
+			},
+		}, {
+			Key: "subagent", Label: "subagent model", Quiet: true,
+			Get: func() string { return zcodeSubagentModel(subagents) },
+			Set: func(v string) error { return zcodeSetSubagents(subagents, v) },
+			Options: func(map[string]string) []Option {
+				if !wired() {
+					return nil
+				}
+				return viaMagpie("zcode", "")
 			},
 		}},
 	}

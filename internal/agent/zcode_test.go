@@ -15,6 +15,65 @@ import (
 	"github.com/yetone/magpie/internal/provider"
 )
 
+func TestZCodeSubagentModel(t *testing.T) {
+	stashHome(t)
+	a := zcode(os.Getenv("HOME"))
+	path := filepath.Join(filepath.Dir(a.Path), "agents-state.json")
+	const overrides = "builtInModelSelectionOverrides."
+	const old = `{"providerId":"native","modelId":"old","options":{"reasoningLevel":"low"}}`
+	if err := edit.SetJSON(path, edit.KV{Path: overrides + "general-purpose", Value: json.RawMessage(old)}, edit.KV{Path: "builtInModelDefaultsRevision", Value: 1}); err != nil {
+		t.Fatal(err)
+	}
+	f := a.Field("subagent")
+	if f == nil {
+		t.Fatal("ZCode has no subagent model field")
+	}
+	if err := a.Apply("provider", "magpie"); err != nil {
+		t.Fatal(err)
+	}
+	for _, model := range []string{"group/glm", "deepseek/pro"} {
+		if err := a.Apply("subagent", model); err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"general-purpose", "Explore"} {
+			p, _ := edit.GetJSON(path, overrides+name+".providerId")
+			m, _ := edit.GetJSON(path, overrides+name+".modelId")
+			if p != "magpie" || m != model || f.Get() != model {
+				t.Fatalf("%s: provider %q, model %q, field %q", name, p, m, f.Get())
+			}
+		}
+		if v, _ := edit.GetJSON(path, overrides+"general-purpose.options.reasoningLevel"); v != "low" {
+			t.Errorf("setting the model dropped the role's reasoning level: %q", v)
+		}
+	}
+	if err := edit.SetJSON(path, edit.KV{Path: overrides + "custom.modelId", Value: "elsewhere"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := edit.SetJSON(path, edit.KV{Path: overrides + "general-purpose.options.reasoningLevel", Value: "high"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Apply("subagent", ""); err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]string{"general-purpose.providerId": "native", "general-purpose.modelId": "old", "general-purpose.options.reasoningLevel": "high", "custom.modelId": "elsewhere"} {
+		if v, _ := edit.GetJSON(path, overrides+key); v != want {
+			t.Errorf("%s restored to %q, want %q", key, v, want)
+		}
+	}
+	if _, ok := edit.GetJSON(path, overrides+"Explore"); ok || f.Get() != "" {
+		t.Error("clearing the field left an override for Explore")
+	}
+	if err := a.Apply("subagent", "group/glm"); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Disconnect(); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := edit.GetJSON(path, overrides+"general-purpose.modelId"); v != "old" {
+		t.Errorf("disconnect left general-purpose on %q", v)
+	}
+}
+
 func TestZCode(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
