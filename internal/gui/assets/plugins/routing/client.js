@@ -882,9 +882,10 @@ function routingPage(part) {
   // computerOf), where a narrow node's cut name can't lose it.
   function whoName(r) {
     const k = r.callerKey && (callerKeys.find((x) => x.id === r.callerKey)?.name || r.callerKeyName);
-    if (!k) return agentName(r.agent);
-    const ag = agentOf(r.agent);
-    return ag?.name && ag.name !== k ? `${ag.name} · ${k}` : k;
+    const host = r.agentHost && agentName(r.agentHost);
+    const source = host ? `${host} · ${agentName(r.agent)}` : agentOf(r.agent)?.name;
+    if (!k) return source || agentName(r.agent);
+    return source && source !== k ? `${source} · ${k}` : k;
   }
   const computerOf = (r) => r.client ? r.clientName || r.client : "";
   const callerName = (r) => [whoName(r), computerOf(r)].filter(Boolean).join(" · ");
@@ -893,9 +894,9 @@ function routingPage(part) {
   // name gives the computer's name
   const callerLines = (r) => {
     const c = callerName(r), a = agentName(r.agent);
-    return [...(c === a || c.startsWith(a + " · ") ? [c] : [c, a]), ...(r.client && r.clientName ? [r.client] : [])];
+    return [...(r.agentHost || c === a || c.startsWith(a + " · ") ? [c] : [c, a]), ...(r.client && r.clientName ? [r.client] : [])];
   };
-  const srcOf = (r) => (r.callerKey ? r.agent + "\u0001" + r.callerKey : r.agent) + (r.client ? "\u0002" + r.client : "");
+  const srcOf = (r) => (r.callerKey ? r.agent + "\u0001" + r.callerKey : r.agent) + (r.client ? "\u0002" + r.client : "") + (r.agentHost ? "\u0003" + r.agentHost : "");
   // userShown is an account of provider as the user named it in magpie
   // (provider.AccountNames, #1515), else as its plugin's usage names it
   // (accountUsers, #4416), else as its vendor names it. The name

@@ -137,18 +137,22 @@ func claudeCodeInside(r *http.Request, agent string) bool {
 // that runs Codex as its one engine and names it after itself (Lody) is
 // counted as that app.
 func codexForHost(h http.Header) bool {
+	return codexHost(h) != ""
+}
+
+func codexHost(h http.Header) string {
 	if !codexTurnHeaders(h) {
-		return false
+		return ""
 	}
 	for _, v := range []string{h.Get("User-Agent"), h.Get("Originator")} {
 		v = strings.ToLower(strings.TrimSpace(v))
 		for _, host := range codexHosts {
 			if strings.HasPrefix(v, host) {
-				return true
+				return host
 			}
 		}
 	}
-	return false
+	return ""
 }
 
 // codexHosts are the names, lower-cased, that codexForHost takes a Codex

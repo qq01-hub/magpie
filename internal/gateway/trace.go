@@ -79,6 +79,7 @@ type Route struct {
 	ID            int64        `json:"id"`
 	Time          time.Time    `json:"time"`
 	Agent         string       `json:"agent"`
+	AgentHost     string       `json:"agentHost,omitempty"` // application that launched the agent, when identified
 	ParentSession string       `json:"parentSession,omitempty"` // title helper's explicit originating chat; does not affect routing
 	Session       string       `json:"session,omitempty"`       // the client's session id, never inferred from its model or account
 	TitleLink     *TitleLink   `json:"titleLink,omitempty"`     // digests only; display evidence, never account affinity
@@ -826,6 +827,12 @@ func (t *trace) changed() {
 func (t *trace) beginFor(req *http.Request, r Route) *Route {
 	r.CallerKey, r.CallerKeyName = callerKeyOf(req.Context())
 	r.Client, r.ClientName = clientOf(req)
+	if r.Agent == "codex" {
+		switch codexHost(req.Header) {
+		case "t3 code", "t3code":
+			r.AgentHost = "t3code"
+		}
+	}
 	rt := t.begin(r)
 	noteRoute(req.Context(), rt)
 	return rt

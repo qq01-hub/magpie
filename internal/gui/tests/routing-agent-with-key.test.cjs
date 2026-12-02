@@ -26,10 +26,12 @@ function fixture() {
   return [
     req(1, "dimcode", { id: "k-magpie", name: "Magpie" }),
     req(2, "Python-urllib", { id: "k-nightly", name: "nightly" }),
+    req(3, "codex", null),
+    { ...req(4, "codex", null), agentHost: "t3code" },
   ];
 }
 const keys = [{ id: "k-magpie", name: "Magpie" }, { id: "k-nightly", name: "nightly" }];
-const clients = [{ id: "claude", name: "Claude Code", icon: "claude-color" }, { id: "dimcode", name: "DimCode", icon: "dim-color" }];
+const clients = [{ id: "claude", name: "Claude Code", icon: "claude-color" }, { id: "dimcode", name: "DimCode", icon: "dim-color" }, { id: "codex", name: "Codex", icon: "openai" }, { id: "t3code", name: "T3 Code", icon: "t3code" }];
 
 function serve(lang) {
   return async (route) => {
@@ -40,7 +42,7 @@ function serve(lang) {
     if (url.pathname === "/api/state") return json({ agents: [{ id: "claude", name: "Claude Code", fields: [] }], clients, profiles: [], settings: { lang, theme: "light" } });
     if (url.pathname === "/api/gateway/trace") {
       if (url.searchParams.has("wait") || Number(url.searchParams.get("after"))) return new Promise(() => {});
-      return json({ mine: true, now: new Date().toISOString(), seq: 2, totals: { requests: 2, rerouted: 0, errors: 0 }, routes: fixture() });
+      return json({ mine: true, now: new Date().toISOString(), seq: 4, totals: { requests: 4, rerouted: 0, errors: 0 }, routes: fixture() });
     }
     if (url.pathname === "/api/gateway/history") return json({ cut: false, days: [], routes: [] });
     if (url.pathname === "/api/caller-keys") return json({ keys, accountNames: {} });
@@ -68,7 +70,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         page.on("pageerror", (e) => errors.push(e.message));
         await page.route("**/*", serve(lang));
         await page.goto("http://magpie.test/?view=routing");
-        await page.waitForFunction(() => document.querySelectorAll(".rt-src").length === 2);
+        await page.waitForFunction(() => [...document.querySelectorAll(".rt-src b")].some((b) => b.textContent === "nightly"));
         // the icon is drawn once its file has loaded
         await page.waitForFunction(() => [...document.querySelectorAll(".rt-src .ic img")].some((i) => i.complete && i.naturalWidth > 0));
         const nodes = await page.locator(".rt-src").evaluateAll((es) => es.map((e) => ({
@@ -80,7 +82,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert(dim.loaded, "dim-color.svg is served");
         assert.equal(dim.name, "DimCode · Magpie");
         assert.match(dim.title, /^DimCode · Magpie\nauto\/step-5-preview/, "the agent once under the pointer");
-        const script = nodes.find((n) => n !== dim);
+        assert(nodes.some((n) => n.name === "T3 Code · Codex"), JSON.stringify(nodes));
+        assert(nodes.some((n) => n.name === "Codex"), JSON.stringify(nodes));
+        const script = nodes.find((n) => n.name === "nightly");
         assert.equal(script.name, "nightly", "a script's key alone");
         assert.equal(script.icon, "generic");
         assert.match(script.title, /^nightly\nPython-urllib\n/);
