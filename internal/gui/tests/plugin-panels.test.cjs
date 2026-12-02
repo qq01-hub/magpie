@@ -108,7 +108,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         page.setDefaultNavigationTimeout(60000);
         const errors = [];
         page.on("pageerror", (e) => errors.push(e.message));
-        const seen = { reads: [], options: [], broken: lang === "en" && width === 1100 };
+        const seen = { reads: [], options: [], saved: { notes: { openai: "previous note" } }, broken: lang === "en" && width === 1100 };
         await page.route("**/*", server(lang, seen, { panels: allPanels, pages }));
         await page.goto("http://magpie.test/");
         const tr = (k, v) => page.evaluate(([k, v]) => t(k, v), [k, v]);
@@ -178,10 +178,14 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.evaluate(() => show("providers"));
         await page.waitForFunction(() => providers?.providers?.length === 1);
         await page.evaluate(() => openModal(renderEditor(providers.providers[0])));
-        const notes = await frameReady(page, NOTES);
-        assert.equal(await page.locator('#modal .plugin-slot[data-slot="provider"] iframe').getAttribute("sandbox"), "allow-scripts", where);
-        await notes.waitForFunction(() => window.magpie.context?.provider?.id === "openai");
-        assert.equal(await notes.evaluate(() => magpie.context.provider.name), "OpenAI", where);
+        const editorFrame = page.locator('#modal .plugin-slot[data-slot="provider"] iframe');
+        assert.equal(await editorFrame.getAttribute("sandbox"), "allow-scripts", where);
+        const notes = await (await editorFrame.elementHandle()).contentFrame();
+        // The bridge supplies context before the panel has read its options
+        // and installed its input handler. Wait for the note it restored.
+        // The frame can be below the editor's fold, without animation frames.
+        await notes.waitForFunction(() => document.querySelector("#note")?.value === "previous note", null, { polling: 50 });
+        assert.deepEqual(await notes.evaluate(() => magpie.context.provider), { id: "openai", name: "OpenAI" }, where);
         await notes.locator("#note").fill("work account");
         await notes.locator("#saved").filter({ hasText: "Saved" }).waitFor();
         assert.deepEqual(seen.options.at(-1), { spec: "/x/magpie-provider-notes", options: { notes: { openai: "work account" } } }, `${where}: its own options`);
