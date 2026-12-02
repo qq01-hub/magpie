@@ -680,7 +680,8 @@ input.lib-setname:focus { border-color: var(--accent); box-shadow: 0 0 0 3px col
 .mk-sheet .mk-hint .mk-ext:hover { background: none; text-decoration: underline; text-underline-offset: 2px; }
 .mk-sheet .bar .mk-id { margin-left: 2px; }
 /* a repository's skills, to pick all or a few */
-.mk-reposheet .mk-repopicks { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+/* Let the skill list scroll in the space left by the wrapped agent choices. */
+.mk-reposheet .mk-repopicks { grid-column: 1 / -1; align-self: stretch; display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; }
 .mk-reposheet .mk-repopicks .lib-probehead { padding: 0 6px; }
 .mk-reposheet .mk-repowait, .mk-reposheet .mk-repoerr { padding: 2px 6px; font-size: 11.5px; color: var(--muted); }
 .mk-reposheet .mk-sheethead .mk-ext { margin-left: auto; }
