@@ -433,7 +433,7 @@ func (rs *responsesSocket) keep(id string, prior, fresh, reply []json.RawMessage
 func interruptedCalls(items []json.RawMessage) []json.RawMessage {
 	var calls []json.RawMessage
 	for _, item := range items {
-		if topGet(item, "call_id").String() != "" {
+		if strings.HasSuffix(topGet(item, "type").String(), "_call") && topGet(item, "call_id").String() != "" {
 			calls = append(calls, item)
 		}
 	}
@@ -861,10 +861,14 @@ func (w *socketTurnWriter) event(data []byte) error {
 	case "response.created", "response.in_progress":
 		w.note(topGet(e.Response, "id").String())
 	case "response.output_item.done":
-		// in the order they came, as Codex adds them to its side
+		// Only a delivered item can be part of the client's next turn.
+		if err := w.send(data); err != nil {
+			return err
+		}
 		if len(e.Item) > 0 {
 			w.items = append(w.items, append(json.RawMessage(nil), e.Item...))
 		}
+		return nil
 	case "response.completed":
 		w.note(topGet(e.Response, "id").String())
 		w.ended, w.completed = true, true

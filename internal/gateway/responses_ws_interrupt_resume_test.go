@@ -1,6 +1,8 @@
 package gateway
 
 import (
+	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -9,6 +11,25 @@ import (
 
 	"github.com/tidwall/gjson"
 )
+
+func TestInterruptedSocketOnlyKeepsDeliveredCalls(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	w := &socketTurnWriter{ctx: ctx, rs: &responsesSocket{}}
+	err := w.event([]byte(`{"type":"response.output_item.done","item":{"type":"function_call","call_id":"call_unseen"}}`))
+	if err == nil || len(w.items) != 0 {
+		t.Errorf("failed write recorded %d items, error %v", len(w.items), err)
+	}
+	items := []json.RawMessage{
+		json.RawMessage(`{"type":"function_call_output","call_id":"out"}`),
+		json.RawMessage(`{"type":"message","call_id":"metadata"}`),
+		json.RawMessage(`{"type":"function_call","call_id":"seen"}`),
+	}
+	calls := interruptedCalls(items)
+	if len(calls) != 1 || string(calls[0]) != string(items[2]) {
+		t.Fatalf("unexpected interrupted history: %s", calls)
+	}
+}
 
 func TestResponsesSocketInterruptedResponseContinues(t *testing.T) {
 	for _, prior := range []bool{false, true} {
