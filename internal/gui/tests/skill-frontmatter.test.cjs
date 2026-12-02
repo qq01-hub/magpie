@@ -146,8 +146,12 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert.equal((await candidate.locator(".lib-tag.warn").textContent()).trim(), warn);
         assert.equal(await candidate.locator(".lib-tag.warn").getAttribute("title"), why);
         assert.equal(await candidate.locator("input").isChecked(), true);
-        await page.locator("#view-library .lib-pick").filter({ hasText: "Listed A" }).locator("input").uncheck();
-        await page.locator("#view-library .lib-pick").filter({ hasText: "Listed B" }).locator("input").uncheck();
+        for (const description of ["Listed A", "Listed B"]) {
+          const box = page.locator("#view-library .lib-pick").filter({ hasText: description }).locator("input");
+          // Keep the checkbox clear of the sticky Library header before the pointer action.
+          await box.evaluate((input) => input.scrollIntoView({ block: "center", behavior: "instant" }));
+          await box.uncheck();
+        }
         await page.locator("#view-library .lib-probefoot button.primary").click();
         await page.waitForFunction(() => [...document.querySelectorAll("#view-library .lib-skill .name")].some((el) => el.firstChild.textContent.trim() === "space-skill"));
         assert.deepEqual(posts.map((p) => p.paths), [["skills/listed-a", "skills/listed-b"], ["skills/space skill"]], "the picker submits candidate paths, not display labels");
