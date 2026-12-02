@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 76/200 个 Issue
+已修复并回复 77/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -82,3 +82,4 @@
 | [#8310](https://github.com/yetone/magpie/issues/8310#issuecomment-7334030095) | 翻译过的 Chat 对话在已有 WebSocket 上继续，只发送新输入 | [5a4d01456](https://github.com/qq01-hub/magpie/commit/5a4d01456b54be67b5fc598006e20b84232bcdfd) |
 | [#8551](https://github.com/yetone/magpie/issues/8551#issuecomment-7334267494) | 断开 Pi 时保留用户后来手动选择的子代理模型 | [8ef3c5344](https://github.com/qq01-hub/magpie/commit/8ef3c5344e78f9dff4814f1f921d8ddc722e2b84) |
 | [#7785](https://github.com/yetone/magpie/issues/7785#issuecomment-7334642932) | 供应商行显示已保存的账号和密钥总数 | [532dcd309](https://github.com/qq01-hub/magpie/commit/532dcd309d8fa0e95b8471ddc63b1b7b39b9a9e3) |
+| [#8562](https://github.com/yetone/magpie/issues/8562#issuecomment-7334847128) | 插件登录后首次打开即可看到新模型 | [fcff0aaf2](https://github.com/qq01-hub/magpie/commit/fcff0aaf2c78a30186047afbce88e925900fcbda) |
