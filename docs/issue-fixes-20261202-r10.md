@@ -1,6 +1,6 @@
 # Magpie R10
 
-已修复并回复 13/100 个 Issue
+已修复并回复 14/100 个 Issue
 
 [R9 汇总](https://github.com/qq01-hub/magpie/blob/19959b8ace87113d5d30f49bb4c138d586dec02e/docs/issue-fixes-20261201-r9.md)
 
@@ -19,3 +19,4 @@
 | [#8660](https://github.com/yetone/magpie/issues/8660#issuecomment-7351421429) | 用量卡片测试等到当前卡片的边框样式可读 | [bb05cd728](https://github.com/qq01-hub/magpie/commit/bb05cd728eacb5b9ad73d83c3f8baf3a9016f774) |
 | [#8682](https://github.com/yetone/magpie/issues/8682#issuecomment-7351526512) | 限制每个插件供应商列出账号模型时的并发数 | [40667d355](https://github.com/qq01-hub/magpie/commit/40667d355d38174055e71d2107b4ecc6299718bb) |
 | [#8654](https://github.com/yetone/magpie/issues/8654#issuecomment-7351676577) | Windows 上通过产品信息辨认 VS Code 启动器 | [aa30afeba](https://github.com/qq01-hub/magpie/commit/aa30afeba4079077691086f1e2b4e7ae4dca7ce4) |
+| [#7930](https://github.com/yetone/magpie/issues/7930#issuecomment-7351970657) | 安装脚本测试超时后结束探测进程 | [8dca0a1c0](https://github.com/qq01-hub/magpie/commit/8dca0a1c0914c8f2c643804f8a7ab4ab1d23ebfd) |
