@@ -4,10 +4,12 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
 func TestVSCodeDetected(t *testing.T) {
+	useVSCodeOS(t, "linux")
 	for _, tt := range []struct {
 		name, layout, product, config, link string
 		want                                bool
@@ -142,6 +144,116 @@ func vscodeTestSymlink(t *testing.T, target, link string) {
 			t.Skipf("symlink unavailable: %v", err)
 		}
 		t.Fatal(err)
+	}
+}
+
+// Windows PATH commands need a build's identity even before it has made
+// its User folder, including launchers reached through installer shims
+func TestVSCodeWindowsDetected(t *testing.T) {
+	useVSCodeOS(t, "windows")
+	for _, tt := range []struct {
+		name, layout, product string
+		kind                  vscodeKind
+		config, want          bool
+	}{
+		{name: "arbitrary tools wrapper", layout: "tools"},
+		{name: "arbitrary bin wrapper"},
+		{name: "unrelated tools metadata", layout: "tools", product: `{"applicationName":"code"}`},
+		{name: "missing product"},
+		{name: "invalid product", product: `{"applicationName":"code",`},
+		{name: "empty product", product: `{}`},
+		{name: "empty identity", product: `{"applicationName":" ","nameShort":" "}`},
+		{name: "unreadable product", product: "directory"},
+		{name: "fork", product: `{"applicationName":"baocode","nameShort":"Code"}`},
+		{name: "fork name", product: `{"nameShort":"BaoCode"}`},
+		{name: "stable", product: `{"applicationName":"code"}`, want: true},
+		{name: "stable name", product: `{"nameShort":"Visual Studio Code"}`, want: true},
+		{name: "case insensitive identity", product: `{"applicationName":" CODE "}`, want: true},
+		{name: "insiders", kind: vscodeInsiders, product: `{"applicationName":"code-insiders"}`, want: true},
+		{name: "codium", kind: vscodiumKind, product: `{"applicationName":"codium"}`, want: true},
+		{name: "wrong build", kind: vscodeInsiders, product: `{"applicationName":"code"}`},
+		{name: "insiders unknown", kind: vscodeInsiders},
+		{name: "codium unknown", kind: vscodiumKind},
+		{name: "versioned install", layout: "versioned", product: `{"applicationName":"code"}`, want: true},
+		{name: "scoop shim", layout: "scoop", product: `{"applicationName":"code"}`, want: true},
+		{name: "scoop fork", layout: "scoop", product: `{"applicationName":"cursor"}`},
+		{name: "symlink", layout: "symlink", product: `{"applicationName":"code"}`, want: true},
+		{name: "broken shim", layout: "broken shim"},
+		{name: "existing config", layout: "tools", config: true, want: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			root := t.TempDir()
+			k := tt.kind
+			if k.id == "" {
+				k = vscodeStable
+			}
+			dir := filepath.Join(root, "config", k.folder, "User")
+			if tt.config {
+				writeFile(t, filepath.Join(dir, "settings.json"), "{}")
+			}
+			install := filepath.Join(root, "Editor With Spaces")
+			binDir := filepath.Join(install, "bin")
+			product := filepath.Join(install, "resources", "app", "product.json")
+			switch tt.layout {
+			case "tools":
+				binDir = filepath.Join(install, "tools")
+				product = filepath.Join(install, "product.json")
+			case "versioned":
+				product = filepath.Join(install, "123456", "resources", "app", "product.json")
+			}
+			name := k.bin
+			if runtime.GOOS == "windows" {
+				name += ".cmd"
+				t.Setenv("PATHEXT", ".CMD")
+			}
+			bin := filepath.Join(binDir, name)
+			writeFile(t, bin, "not a runnable editor\n")
+			if err := os.Chmod(bin, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if tt.product == "directory" {
+				if err := os.MkdirAll(product, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			} else if tt.product != "" {
+				writeFile(t, product, tt.product)
+			}
+			switch tt.layout {
+			case "scoop", "broken shim":
+				binDir = filepath.Join(root, "shims")
+				shim := filepath.Join(binDir, name)
+				writeFile(t, shim, "not a runnable shim\n")
+				if err := os.Chmod(shim, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if tt.layout == "broken shim" {
+					bin = filepath.Join(root, "missing", "bin", name)
+				}
+				writeFile(t, strings.TrimSuffix(shim, filepath.Ext(shim))+".shim", "path = \""+bin+"\"\n")
+			case "symlink":
+				binDir = filepath.Join(root, "links")
+				if err := os.MkdirAll(binDir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				vscodeTestSymlink(t, bin, filepath.Join(binDir, name))
+			}
+			t.Setenv("PATH", binDir)
+			home, cfg := filepath.Join(root, "home"), filepath.Join(root, "config")
+			t.Setenv("APPDATA", cfg)
+			t.Setenv("XDG_DATA_HOME", filepath.Join(home, "data"))
+			if got := vscodeOf(k, home, cfg).Detected(); got != tt.want {
+				t.Errorf("Detected() = %v, want %v", got, tt.want)
+			}
+			wantCopilot := tt.want && k.id != vscodiumKind.id
+			if got := copilot(home, cfg).SharedRead(); got != wantCopilot {
+				t.Errorf("Copilot SharedRead() = %v, want %v", got, wantCopilot)
+			}
+			if !tt.config {
+				if _, err := os.Stat(filepath.Join(root, "config")); !os.IsNotExist(err) {
+					t.Fatalf("detection created config: %v", err)
+				}
+			}
+		})
 	}
 }
 

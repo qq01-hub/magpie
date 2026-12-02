@@ -527,23 +527,35 @@ func vscodeKindAt(k vscodeKind, dir string) *Agent {
 // Code too). So a launcher counts as the build whose command is app only
 // when its product.json names that build (applicationName code,
 // code-insiders or codium); one that names any other product is ruled
-// out. A wrapper without readable product metadata keeps the PATH
-// fallback.
+// out. Windows needs that identity even for an unknown wrapper (#8654)
+// Unix wrappers without readable product metadata keep the PATH fallback
 func vscodeCodeBinary(bin, app string) bool {
+	fallback := vscodeOS != "windows"
+	if !fallback {
+		if at := scoopShim(bin); at != "" {
+			bin = at
+		}
+	}
 	resolved, err := filepath.EvalSymlinks(bin)
 	if err != nil {
-		return true
+		return fallback
 	}
 	dir := filepath.Dir(resolved)
 	if !strings.EqualFold(filepath.Base(dir), "bin") {
-		return true
+		return fallback
 	}
 	// Launchers live in app/bin or in bin beside resources/app. Do not
 	// search arbitrary ancestors of an unknown wrapper.
-	for _, path := range []string{
+	paths := []string{
 		filepath.Join(dir, "..", "product.json"),
 		filepath.Join(dir, "..", "resources", "app", "product.json"),
-	} {
+	}
+	if !fallback {
+		// Windows can update into a versioned resources/app folder
+		root, _ := vscodeAppRoot(vscodeKind{bin: app}, resolved)
+		paths = append(paths, filepath.Join(root, "product.json"))
+	}
+	for _, path := range paths {
 		var product struct {
 			ApplicationName string `json:"applicationName"`
 			NameShort       string `json:"nameShort"`
@@ -559,7 +571,7 @@ func vscodeCodeBinary(bin, app string) bool {
 			return vscodeNameShort(short)
 		}
 	}
-	return true
+	return fallback
 }
 
 // vscodeNameShort reports whether a product.json's nameShort is one of VS
