@@ -286,6 +286,34 @@ func TestClaudeUltracodeNamedAsAValue(t *testing.T) {
 // taken out with it, and magpie codex effort Default wrote
 // model_reasoning_effort = "Default". default is magpie's word in any
 // case, as help and a field's name are, and does what default does.
+func TestAgentDisconnect(t *testing.T) {
+	path := codexOnAdvanced(t)
+	before := homeFiles(t)
+	out, err := printed(t, func() error { return run([]string{"codex"}) })
+	if err != nil || !strings.Contains(out, "group/advanced") || filesChanged(before, homeFiles(t)) != "" {
+		t.Fatalf("show connected Codex: %v\n%s", err, out)
+	}
+	out, err = printed(t, func() error { return run([]string{"codex", "disconnect"}) })
+	b, readErr := os.ReadFile(path)
+	if err != nil || readErr != nil || !strings.Contains(out, "disconnected from magpie") || !strings.Contains(string(b), `model = "gpt-5.5"`) {
+		t.Fatalf("disconnect: %v, read: %v\n%s\n%s", err, readErr, out, b)
+	}
+	before = homeFiles(t)
+	out, err = printed(t, func() error { return run([]string{"codex", "DISCONNECT"}) })
+	if err != nil || !strings.Contains(out, "already") || filesChanged(before, homeFiles(t)) != "" {
+		t.Fatalf("disconnect again: %v\n%s", err, out)
+	}
+	if err := run([]string{"cindy", "disconnect"}); err == nil || !strings.Contains(err.Error(), "remove magpie in") {
+		t.Fatalf("disconnect an import-only agent: %v", err)
+	}
+	for _, args := range [][]string{{"--help"}, {"codex", "--help"}} {
+		out, err = printed(t, func() error { return run(args) })
+		if err != nil || !strings.Contains(out, "disconnect") || !strings.Contains(out, "default") {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+	}
+}
+
 func TestAgentDefaultInAnyCase(t *testing.T) {
 	path := codexOnAdvanced(t)
 	for _, c := range []struct {
