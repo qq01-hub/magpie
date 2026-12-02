@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 87/200 个 Issue
+已修复并回复 88/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -93,3 +93,4 @@
 | [#8567](https://github.com/yetone/magpie/issues/8567#issuecomment-7337006169) | 资源库仅在弹窗有未保存修改时询问丢弃 | [20e867810](https://github.com/qq01-hub/magpie/commit/20e8678109511c9e9cb457ceddb6d40bcb02c637) |
 | [#8575](https://github.com/yetone/magpie/issues/8575#issuecomment-7337045039) | Alma 重复读取测试直接验证是否复用已解码列表 | [5d2dbfd9b](https://github.com/qq01-hub/magpie/commit/5d2dbfd9b8328364887527b43aa97186411c8f67) |
 | [#8578](https://github.com/yetone/magpie/issues/8578#issuecomment-7337349274) | 配额曲线测试等待色觉辅助开关渲染完成 | [b200a8722](https://github.com/qq01-hub/magpie/commit/b200a87225b254edbd2574868afa15edbb09a0bd) |
+| [#8566](https://github.com/yetone/magpie/issues/8566#issuecomment-7337907871) | 模型列表测试等待保存和重绘完成 | [e2bea7dd5](https://github.com/qq01-hub/magpie/commit/e2bea7dd5d79b34760c3eeeb0b4b7e44cde3c642) |
