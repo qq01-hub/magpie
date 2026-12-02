@@ -1,6 +1,6 @@
 # Magpie R9
 
-已修复并回复 92/200 个 Issue
+已修复并回复 93/200 个 Issue
 
 [R8 汇总](https://github.com/qq01-hub/magpie/blob/8f63de4473032ba8c468e7260da1f0996e5ed320/docs/issue-fixes-20261201-r8.md)
 
@@ -98,3 +98,4 @@
 | [#8583](https://github.com/yetone/magpie/issues/8583#issuecomment-7338168311) | 用量菜单测试单独核对隐藏操作 | [17886710e](https://github.com/qq01-hub/magpie/commit/17886710e0fc8d5149bea32e3b8ed0cc5c6eb4b1) |
 | [#8587](https://github.com/yetone/magpie/issues/8587#issuecomment-7338276223) | 技能未能放回原目录时显示备份位置 | [876ea27ff](https://github.com/qq01-hub/magpie/commit/876ea27ff7b3b52676b22d6c80145bef709a8f59) |
 | [#8071](https://github.com/yetone/magpie/issues/8071#issuecomment-7338312237) | 添加技能弹层为换行后的 Agent 选择栏留出空间 | [c626c9aaa](https://github.com/qq01-hub/magpie/commit/c626c9aaa84b02cceff4cd72dff293416878a6da) |
+| [#8594](https://github.com/yetone/magpie/issues/8594#issuecomment-7338600419) | OpenCode Go 月额度不再挤占短时限额 | [3fff80f13](https://github.com/qq01-hub/magpie/commit/3fff80f139797ea9bffd4708ed20d16111220411) |
