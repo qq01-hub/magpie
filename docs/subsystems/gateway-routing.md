@@ -452,6 +452,15 @@ rule. This changes the trace, not the candidates' routing order.
 
 ## Constraints and failure behavior
 
+Responses client tool-search summaries name every loaded function and custom
+tool, including each namespace's tools under their flattened names (#8805)
+`searchFound` uses the same `foundNames` list as the loading metadata, for
+both translated requests and Responses relays
+`TestToolSearchSummaryIncludesCustomTools` and
+`TestToolSearchCustomSummaryThroughGateway` cover custom tools, mixed
+namespaces, functions and empty results through the parser and gateway
+[Source](../../internal/gateway/responses.go), [tests](../../internal/gateway/toolsearch_test.go)
+
 - An upstream that explicitly refuses optional request fields is retried without those fields (`refusedOptional`, `unsupportedFieldList` in [`gateway.go`](../../internal/gateway/gateway.go)), and that provider's later requests on the same API leave them out while the gateway runs. NVIDIA NIM's ``Validation: Unsupported parameter(s): `enable_thinking` `` is such a refusal (#6132, shileixiansheng), as is a comma-separated list of unsupported parameters. Only named root fields are dropped: a value error, a nested location, an input echo or another provider's accepted field stays. A client's `reasoning_effort`, native `thinking` object and other fields survive when only `enable_thinking` is refused. `TestNIMUnsupportedParameterList` and `TestNIMUnsupportedThinkingRetriedWithEffort` cover the literal error, wrapped errors and high/max Chat requests, whole and streamed.
 - An image or video model's row in `/v1/models` (listed for `?kind=image` or `video`, for Cherry Studio, or for another magpie's `X-Magpie-Drawers` and `X-Magpie-Videomakers`) keeps the private `kind` and `modalities` and also has `output_modalities`, `["image"]` or `["video"]`, the field OpenAI-compatible clients read to tell a runner from a chat model (#3057, frankdzh). It never names text, so those readers don't take it for a model to chat with (`drawerObjects` and `videomakerObjects` in [`gateway.go`](../../internal/gateway/gateway.go); `TestDrawerObjectsAdvertiseImageOutputModalities`, `TestMediaRowsOutputModalities`).
 - A Gemini client's error says Google's status name for its HTTP code (`geminiStatus` in [`gateway.go`](../../internal/gateway/gateway.go), #7955): 409 is `ABORTED`, 422 `INVALID_ARGUMENT`, 499 `CANCELLED`, 501 `UNIMPLEMENTED`, 504 `DEADLINE_EXCEEDED`, a code with no name `UNKNOWN`. An error event in a Gemini stream keeps its own status; one without a status goes as 502 `UNAVAILABLE`. `streamTranslated` passes a held error's status on to the last event once the continuation tries end, so a 429 in the middle of a reply stays a rate limit instead of becoming a gateway error (`TestGeminiErrorStatusNames`, `TestGeminiStreamErrorKeepsItsStatus`, `TestGeminiTranslatedStreamErrorKeepsItsStatus`).
