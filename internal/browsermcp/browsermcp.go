@@ -41,6 +41,7 @@ import (
 
 	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/gateway"
+	"github.com/yetone/magpie/internal/memory"
 )
 
 // Run serves stdin and stdout until stdin ends.
@@ -169,7 +170,21 @@ func serveVision(in io.Reader, out io.Writer, base string) error {
 // initialize gave.
 func serveMemory(in io.Reader, out io.Writer, base, wd string) error {
 	b := &bridge{base: base, path: gateway.MemoryMCPPath, title: "Magpie Memory", client: &http.Client{Timeout: time.Minute}, out: out}
-	return relay(in, withFolder(b, wd))
+	withFolder(b, wd)
+	project := memory.ProjectOf(wd)
+	oldHeader := b.header
+	b.header = func(h http.Header) {
+		oldHeader(h)
+		if project == nil {
+			return
+		}
+		h.Set(gateway.MemoryProjectKeyHeader, project.Key)
+		h.Set(gateway.MemoryProjectNameHeader, project.Name)
+		if len(project.Roots) > 0 {
+			h.Set(gateway.MemoryProjectRootHeader, project.Roots[0])
+		}
+	}
+	return relay(in, b)
 }
 
 // withFolder sends b's messages with wd and the client name its

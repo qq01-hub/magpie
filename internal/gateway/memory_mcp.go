@@ -43,6 +43,12 @@ const MemoryMCPPath = "/mcp/magpie/memory"
 const (
 	MemoryCwdHeader    = "X-Magpie-Cwd"
 	MemoryClientHeader = "X-Magpie-Mcp-Client"
+	// MemoryProject*Header carry the project the memory stdio bridge found on
+	// the agent's computer. They are used only for a remote request that has
+	// already passed the Memory gateway-key permission check.
+	MemoryProjectKeyHeader  = "X-Magpie-Memory-Project-Key"
+	MemoryProjectNameHeader = "X-Magpie-Memory-Project-Name"
+	MemoryProjectRootHeader = "X-Magpie-Memory-Project-Root"
 )
 
 const (
@@ -308,6 +314,32 @@ func memoryCallerOf(r *http.Request, rawMeta json.RawMessage) memoryCaller {
 		}
 	}
 	if !local(r) {
+		// A remote agent's folder is not on this computer, so ProjectOf cannot
+		// inspect it. The memory bridge computed this metadata locally. The
+		// request has already passed memoryReaches, which requires a key the
+		// user explicitly enabled for Memory.
+		key := strings.TrimSpace(r.Header.Get(MemoryProjectKeyHeader))
+		if key != "" && len(key) <= 512 && !strings.ContainsAny(key, "\r\n") {
+			name := strings.TrimSpace(r.Header.Get(MemoryProjectNameHeader))
+			if len(name) > 256 || strings.ContainsAny(name, "\r\n") {
+				name = ""
+			}
+			root := strings.TrimSpace(r.Header.Get(MemoryProjectRootHeader))
+			if len(root) > 4096 || strings.ContainsAny(root, "\r\n") {
+				root = ""
+			}
+			// A path-only project has no repository identity to share. Keep it
+			// separate for each gateway key so remote paths cannot collide with
+			// this computer or another user's remote project.
+			if strings.HasPrefix(key, "dir:") {
+				key = "dir:remote:" + access.Caller(r.Context()).KeyID + ":" + strings.TrimPrefix(key, "dir:")
+			}
+			if name == "" {
+				name = filepath.Base(strings.TrimRight(key, "/"))
+			}
+			c.project = &memory.Project{Key: key, Name: name, Roots: []string{root}}
+			c.dir, c.projectFrom = root, "the project named by the remote memory bridge"
+		}
 		return c
 	}
 	var dirs []string
