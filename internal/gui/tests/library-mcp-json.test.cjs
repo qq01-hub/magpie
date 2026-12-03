@@ -135,10 +135,13 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           const edited = JSON.parse(await json.inputValue());
           edited.mcpServers.db.args.push("--readonly");
           edited.mcpServers.db.env.MODE = "ro";
+          edited.mcpServers.db.args.push("^[a-z,]+$", "a,}");
+          edited.mcpServers.db.env.LIST = "x,]";
           await json.fill(JSON.stringify(edited, null, 2));
           // and the form shows it
           await pick(w("Form")).click();
-          assert.equal(await cmd.inputValue(), LINE.replace("shop_inventory_reporting", "shop") + " --readonly");
+          assert.equal(await cmd.inputValue(), LINE.replace("shop_inventory_reporting", "shop") + ' --readonly "^[a-z,]+$" a,}');
+          assert.deepEqual(await ed.locator(".lib-pair input").evaluateAll((xs) => xs.map((x) => x.value)), ["DB_TOKEN", "${DB_TOKEN}", "MODE", "ro", "LIST", "x,]"]);
           await pick("JSON").click();
           // broken JSON: no save, no way back to the form, asked before it's lost
           await json.fill('{"mcpServers": {"db": {"command": ');
@@ -153,8 +156,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           assert.equal(await json.getAttribute("aria-invalid"), "false");
           await json.press(process.platform === "darwin" ? "Meta+Enter" : "Control+Enter");
           await ed.waitFor({ state: "detached" });
-          assert.deepEqual(calls.at(-1)[1].args, [...ARGS.slice(0, -1), "shop", "--readonly"]);
-          assert.deepEqual(calls.at(-1)[1].env, { DB_TOKEN: "${DB_TOKEN}", MODE: "ro" });
+          assert.deepEqual(calls.at(-1)[1].args, [...ARGS.slice(0, -1), "shop", "--readonly", "^[a-z,]+$", "a,}"]);
+          assert.deepEqual(calls.at(-1)[1].env, { DB_TOKEN: "${DB_TOKEN}", MODE: "ro", LIST: "x,]" });
 
           // a note on the server: saved with it, shown in its row, its command in the tooltip
           await open();
@@ -166,7 +169,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           const sub = row.locator(".sub.lib-subnote");
           await sub.waitFor();
           assert.equal(await sub.textContent(), "店里的库存数据库，只读");
-          assert((await sub.getAttribute("title")).endsWith(LINE.replace("shop_inventory_reporting", "shop") + " --readonly"));
+          assert((await sub.getAttribute("title")).endsWith(LINE.replace("shop_inventory_reporting", "shop") + ' --readonly "^[a-z,]+$" a,}'));
           assert.equal(await row.locator(".sub.mono").count(), 0);
 
           // a skill's note, over its SKILL.md
