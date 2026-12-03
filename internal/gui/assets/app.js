@@ -24222,11 +24222,12 @@ function renderCrumb(items) {
 }
 // the gateway at the sidebar's foot, boot.js's until providers says (#3429)
 var sideGwAt = window.bootPrefs?.sideGateway;
-function sideGwRead() {
-  if (!(sideGwRead.due && sideNav() && (!sideGwAt || sideGwAt.boot))) return;
+function sideGwRead(force = false) {
+  if (!(sideNav() && (force || sideGwRead.due && (!sideGwAt || sideGwAt.boot)))) return;
   // the list is not read yet: the read the Providers page is made ready
   // with (#1519) serves both, one read, not two
   if (!providers && mode !== "panel") {
+    if (force && providersEarly?.got) providersEarly = null;
     prefetchProviders();
     if (providersEarly) return void providersEarly.read.then((r) => renderSideGw(r?.gateway), () => {});
   }
@@ -24354,6 +24355,7 @@ function loadBack() {
   if (f && performance.now() - f.at < 1000) return f.done;
   if (f) return (f.next ||= f.done.then(() => loadBack()));
   const flight = { at: performance.now() };
+  sideGwRead(true);
   flight.done = load(true).finally(() => { if (loadBack.flight === flight) loadBack.flight = null; });
   loadBack.flight = flight;
   return flight.done;

@@ -19,7 +19,10 @@ function serve(lang, reads, gateway = { url: "http://127.0.0.1:3425", running: t
     if (url.pathname === "/boot.js") return route.fulfill({ contentType: "text/javascript", body: `window.bootPrefs = {lang:${JSON.stringify(lang)},theme:"light",web:false,sideGateway:{url:"http://127.0.0.1:3425",running:true,boot:true}};` });
     if (url.pathname === "/wails/runtime.js") return route.fulfill({ contentType: "text/javascript", body: "export const Window = {};" });
     if (url.pathname === "/api/state") return json(state);
-    if (url.pathname === "/api/providers") { reads.push(performance.now()); return json({ providers: [], presets: [], excluded: [], gateway }); }
+    if (url.pathname === "/api/providers") {
+      reads.push(performance.now());
+      return json({ providers: [], presets: [], excluded: [], gateway: typeof gateway === "function" ? gateway() : gateway });
+    }
     if (url.pathname === "/api/groups") return json({ groups: [] });
     if (url.pathname.startsWith("/api/")) return json({});
     const file = path.join(assets, url.pathname === "/" ? "index.html" : url.pathname);
@@ -192,6 +195,31 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       assert.ok(await page.locator("#sideGw").evaluate((b) => b.classList.contains("off")));
       assert.match(await page.locator("#sideGw").getAttribute("title"), /3490/);
       assert.equal(reads.length, 1, "the read the Providers page is made ready with, no other");
+      await context.close();
+    });
+
+    await t.test("the gateway address is refreshed when the window comes back", async () => {
+      const reads = [];
+      const waitForReads = async (n) => {
+        for (let i = 0; i < 100 && reads.length < n; i++) await page.waitForTimeout(50);
+        assert.equal(reads.length, n, "the gateway address read count");
+      };
+      let port = 3425;
+      const context = await browser.newContext({ viewport: { width: 1200, height: 700 }, reducedMotion: "reduce" });
+      const page = await context.newPage();
+      page.setDefaultTimeout(5000);
+      page.setDefaultNavigationTimeout(60000);
+      await page.route("**/*", serve("en", reads, () => ({ url: "http://127.0.0.1:" + port, running: true, window: true })));
+      await page.goto("http://magpie.test/");
+      await page.waitForSelector("#nav button.on");
+      await page.waitForFunction(() => document.querySelector("#sideGw span")?.textContent.includes("127.0.0.1:3425"));
+      await waitForReads(1);
+
+      port = 34250;
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await waitForReads(2);
+      await page.waitForFunction(() => document.querySelector("#sideGw span")?.textContent.includes("127.0.0.1:34250"));
+      assert.doesNotMatch(await page.locator("#sideGw").getAttribute("title"), /:3425(?:\D|$)/);
       await context.close();
     });
 
