@@ -108,8 +108,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         let d = await sheetOn(page, OTHER, true, label + " link");
         assert.ok((await d.locator(".pm-note.warn").last().textContent()).includes(NOTE[lang]), `${label}: the note is in ${lang}`);
         assert.ok(!(await page.evaluate(() => location.search)).includes("plugin="), `${label}: a reload doesn't open it again`);
-        await d.locator(".bar button.text").last().click();
-        await page.locator("#modal .pm-detail").waitFor({ state: "detached" });
+        await d.locator(".pm-bounce").waitFor({ state: "detached" });
+        await d.locator(".bar button.text").last().evaluate((button) => button.click());
+        await page.locator("#modal").waitFor({ state: "hidden" });
 
         // a plugin's page: the sheet comes up over it
         await page.locator("#nav button[data-plugin-page]").waitFor({ state: "attached" });
