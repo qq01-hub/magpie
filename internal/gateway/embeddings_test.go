@@ -109,6 +109,30 @@ func TestEmbeddingsGoToTheModelsProvider(t *testing.T) {
 	}
 }
 
+func TestVertexGeminiEmbeddingsUseEmbedContent(t *testing.T) {
+	fresh(t)
+	var gotPath, gotBody string
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		b, _ := io.ReadAll(r.Body)
+		gotBody = string(b)
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"embedding":{"values":[0.1,-0.2,0.3]}}`)
+	}))
+	t.Cleanup(up.Close)
+	if err := provider.Save(provider.Provider{ID: "vertex", Name: "Vertex", Preset: provider.VertexPreset, Key: "key", Vertex: &provider.Vertex{BaseURL: up.URL}, Models: []string{"gemini-embedding-2"}}); err != nil {
+		t.Fatal(err)
+	}
+	s := New()
+	code, raw := postRetrieval(t, s, "/v1/embeddings", `{"model":"gemini-embedding-2","input":"hello","dimensions":3}`)
+	if code != 200 || !strings.Contains(raw, `"object":"list"`) || !strings.Contains(raw, `"embedding":[0.1,-0.2,0.3]`) {
+		t.Fatalf("%d %s", code, raw)
+	}
+	if gotPath != "/v1/publishers/google/models/gemini-embedding-2:embedContent" || !strings.Contains(gotBody, `"content":{"parts":[{"text":"hello"}]}`) || !strings.Contains(gotBody, `"outputDimensionality":3`) {
+		t.Fatalf("vertex request %s %s", gotPath, gotBody)
+	}
+}
+
 func TestVolcengineEmbeddingResponses(t *testing.T) {
 	type response struct {
 		Object string `json:"object"`
