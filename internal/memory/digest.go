@@ -243,7 +243,11 @@ func digestOf(f *file, agent string) string {
 		if p := f.Projects[key]; p != nil && len(p.Roots) > 0 {
 			where = strings.Join(p.Roots, ", ")
 		}
-		add("When working in " + where + ":\n" + f.Digest[s])
+		// A project's many worktree labels must not crowd its memory out
+		// when the same content fits under its stable project key (#8837)
+		if !add("When working in "+where+":\n"+f.Digest[s]) && where != key {
+			add("When working in " + key + ":\n" + f.Digest[s])
+		}
 	}
 	if len(parts) == 0 {
 		return ""
