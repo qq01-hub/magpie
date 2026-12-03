@@ -167,7 +167,8 @@ an LLM of its own, any OpenAI-compatible endpoint
 
 [internal/memory/digest.go](../../internal/memory/digest.go) renders one
 digest per scope within a budget (global 4000, project 1500, agent 1000,
-the whole 8000 characters), pinned and longer-lived kinds first, no memory
+the whole 8000 runes of content chunks, excluding the fixed preamble and
+separators), pinned and longer-lived kinds first, no memory
 cut in the middle. A memory written in several lines keeps them, in its
 file, the digest and `memory_search`: the lines after the first are
 indented under its item (`memory.Indented`; _meouwu on X,
@@ -201,6 +202,9 @@ the prompt cache built on them — change mid-session only then
 project's under the folders it was seen in) to the instructions of the
 agents ticked under Instructions, unless `Instructions.NoMemory`
 (`TestMemoryDigestInInstructions`). The Memory tab's switch sets it.
+When all of a project's folder labels would put its chunk past the remaining
+budget, the heading uses its project key instead if that whole chunk fits
+(`TestDigestKeepsAProjectWhoseRootsFillTheBudget`, #8837).
 
 A memory's why goes into its item as `(why: …)`, and counts against the
 budget, unless the user turns "Include reasons in summary" off under the

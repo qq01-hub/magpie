@@ -1,10 +1,12 @@
 package memory
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 // What agents save reaches the digest when it is published, never at the
@@ -87,6 +89,65 @@ func TestDigestPartsAndBudget(t *testing.T) {
 		if strings.Contains(strings.SplitN(d, "\n\n", 3)[1], name) {
 			t.Errorf("the digest's header names %s", name)
 		}
+	}
+}
+
+// Phantomthedog's Windows fixture (#8837): worktree labels alone took
+// 8,593 runes and hid alpha's short memory, while beta still appeared.
+func TestDigestKeepsAProjectWhoseRootsFillTheBudget(t *testing.T) {
+	roots := make([]string, 45)
+	for i := range roots {
+		roots[i] = fmt.Sprintf(`C:\demo\%s\wt-%02d`, strings.Repeat("x", 175), i)
+	}
+	for _, c := range []struct {
+		name  string
+		roots []string
+		where string
+	}{
+		{"many worktrees", roots, "alpha"},
+		{"one worktree", roots[:1], roots[0]},
+		{"long Unicode label", []string{strings.Repeat("界", 8001)}, "alpha"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := &file{Digest: map[string]string{
+				"project:alpha": "- Use blue labels.",
+				"project:beta":  "- Use round labels.",
+			}, Projects: map[string]*Project{"alpha": {Key: "alpha", Roots: c.roots}}}
+			got := digestOf(f, "")
+			for _, want := range []string{"When working in " + c.where + ":\n- Use blue labels.", "When working in beta:\n- Use round labels."} {
+				if !strings.Contains(got, want) {
+					t.Errorf("digest lost the project's heading or memory %q:\n%s", want, got)
+				}
+			}
+			content := strings.SplitN(got, "\n\n", 3)
+			if len(content) != 3 {
+				t.Fatalf("digest has no content: %q", got)
+			}
+			used := 0
+			for _, chunk := range strings.Split(content[2], "\n\n") {
+				used += utf8.RuneCountInString(chunk)
+			}
+			if used > 8000 {
+				t.Errorf("admitted content uses %d runes, want at most 8000", used)
+			}
+		})
+	}
+}
+
+func TestDigestCompactProjectStillHonorsRemainingBudget(t *testing.T) {
+	old := allBudget
+	allBudget = 60
+	t.Cleanup(func() { allBudget = old })
+	f := &file{Digest: map[string]string{
+		"project:alpha": "- Use blue labels.",
+		"project:beta":  "- Use round labels.",
+	}, Projects: map[string]*Project{"alpha": {Key: "alpha", Roots: []string{strings.Repeat("x", 80)}}}}
+	got := digestOf(f, "")
+	if !strings.Contains(got, "When working in alpha:\n- Use blue labels.") {
+		t.Errorf("the compact project did not fit:\n%s", got)
+	}
+	if strings.Contains(got, "Use round labels") {
+		t.Errorf("a later project exceeded the remaining budget:\n%s", got)
 	}
 }
 
