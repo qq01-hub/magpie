@@ -2,9 +2,13 @@ package memory
 
 import (
 	"bufio"
+	"crypto/rand"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/yetone/magpie/internal/appdir"
 )
 
 // ProjectOf is the project a folder belongs to: the git repository it is
@@ -20,7 +24,7 @@ func ProjectOf(dir string) *Project {
 	dir = filepath.Clean(dir)
 	root, gitDir := gitRoot(dir)
 	if root == "" {
-		return &Project{Key: "dir:" + filepath.ToSlash(dir), Name: filepath.Base(dir), Roots: []string{dir}}
+		return &Project{Key: dirKey(dir), Name: filepath.Base(dir), Roots: []string{dir}}
 	}
 	common := commonDir(gitDir)
 	if u := originURL(filepath.Join(common, "config")); u != "" {
@@ -34,7 +38,40 @@ func ProjectOf(dir string) *Project {
 	if filepath.Base(common) == ".git" {
 		main = filepath.Dir(common)
 	}
-	return &Project{Key: "dir:" + filepath.ToSlash(main), Name: filepath.Base(main), Roots: []string{root}}
+	return &Project{Key: dirKey(main), Name: filepath.Base(main), Roots: []string{root}}
+}
+
+func dirKey(dir string) string {
+	path := filepath.ToSlash(dir)
+	if id := machineID(); id != "" {
+		return "dir:" + id + ":" + path
+	}
+	return "dir:" + path
+}
+
+// machineID is the local install id used by stats too. It never goes in a
+// synced bundle, so two computers with the same folder path keep separate
+// non-git projects.
+func machineID() string {
+	const n = 32
+	p := appdir.Join(appdir.Config(), "install-id")
+	if b, err := os.ReadFile(p); err == nil {
+		if id := strings.TrimSpace(string(b)); len(id) == n {
+			return id
+		}
+	}
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return ""
+	}
+	id := hex.EncodeToString(b)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return ""
+	}
+	if err := os.WriteFile(p, []byte(id+"\n"), 0o644); err != nil {
+		return ""
+	}
+	return id
 }
 
 // gitRoot is the folder holding dir's .git, and the git folder it names

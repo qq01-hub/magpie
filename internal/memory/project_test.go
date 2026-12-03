@@ -3,6 +3,7 @@ package memory
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -58,15 +59,24 @@ func TestProjectOfIsTheRepository(t *testing.T) {
 
 	// no remote: the main checkout's folder, from its worktree too
 	put(t, filepath.Join(main, ".git", "config"), "[core]\n\tbare = false\n")
-	if p := ProjectOf(deep); p.Key != "dir:"+filepath.ToSlash(main) {
+	if p := ProjectOf(deep); !strings.HasPrefix(p.Key, "dir:") || !strings.HasSuffix(p.Key, ":"+filepath.ToSlash(main)) {
 		t.Fatalf("with no remote: %+v", p)
 	}
 	// outside a repository: the folder itself
 	plain := filepath.Join(d, "notes")
-	if p := ProjectOf(plain); p.Key != "dir:"+filepath.ToSlash(plain) || ScopeOf(p) != "project:dir:"+filepath.ToSlash(plain) {
+	if p := ProjectOf(plain); !strings.HasPrefix(p.Key, "dir:") || !strings.HasSuffix(p.Key, ":"+filepath.ToSlash(plain)) || !strings.HasPrefix(ScopeOf(p), "project:dir:") {
 		t.Fatalf("a plain folder: %+v", p)
 	}
 	if ProjectOf("") != nil || ProjectOf("relative/x") != nil || ScopeOf(nil) != "" {
 		t.Fatal("no folder made a project")
+	}
+}
+
+func TestProjectOfUsesInstallID(t *testing.T) {
+	d := filepath.Join(t.TempDir(), "demo")
+	got := ProjectOf(d).Key
+	parts := strings.SplitN(got, ":", 3)
+	if len(parts) != 3 || parts[0] != "dir" || len(parts[1]) != 32 || parts[2] != filepath.ToSlash(d) {
+		t.Fatalf("ProjectOf(%s) = %q, want dir:<install-id>:<path>", d, got)
 	}
 }
