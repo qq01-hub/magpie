@@ -10,6 +10,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { test } = require("node:test");
 const { chromium, webkit } = require("playwright");
+const { reach } = require("./reader.cjs");
 
 const assets = path.resolve(process.env.MAGPIE_ASSETS || path.join(__dirname, "../assets"));
 const now = Date.now();
@@ -78,8 +79,12 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
             const credits = await page.evaluate(() => t("Credits"));
             const trialName = await page.evaluate(() => t("Trial credits"));
             const text = (li) => li.evaluate((e) => e.querySelector("em").textContent);
-            await spent.click();
-            await left.click();
+            // A narrow stage's folds can be below the view: wheel them into
+            // sight before the app puts Playwright's automatic scroll back
+            await reach(page, spent);
+            await spent.click({ timeout: 30000 });
+            await reach(page, left);
+            await left.click({ timeout: 30000 });
             await page.waitForFunction(() => document.querySelectorAll(".rt-accts > li.rt-fold:not(.open)").length === 2);
             await page.waitForFunction(([w]) => [...document.querySelectorAll(".rt-accts > li.rt-fold:not(.open) em")].some((e) => e.textContent.includes(w)), [trial]);
             // the month used up: the trial's figure is said beside it
