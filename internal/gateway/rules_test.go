@@ -365,6 +365,26 @@ func TestRuleEffortAndAgent(t *testing.T) {
 	}
 }
 
+// Group rules use the caller's agent when another magpie passes a request on.
+// The direct sender is magpie, while the usage row and caller metadata keep
+// the original agent (Claude Code).
+func TestRulePauseUsesPassedOnCallerAgent(t *testing.T) {
+	whenNotClaude := provider.Cond{Field: "agent", Op: "not", Value: "claude"}
+	s, a, b := ruled(t, provider.Rule{Use: "a/small", Pause: true, Where: []provider.Cond{whenNotClaude}})
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(chat("hello", nil, 0, "")))
+	req.Header.Set("User-Agent", "magpie/0.1.0")
+	req.Header.Set(AgentHeader, "claude")
+	req.Header.Set(ViaHeader, "laptop")
+	s.Handler().ServeHTTP(rec, req)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "from ka") {
+		t.Fatalf("%d %s; want the caller's Claude agent to bypass the pause", rec.Code, rec.Body)
+	}
+	if a.n() != 1 || b.n() != 0 {
+		t.Fatalf("upstream calls a=%d b=%d; want a=1 b=0", a.n(), b.n())
+	}
+}
+
 // Every protocol an agent speaks, streaming or not, goes by the rules.
 func TestRuleEveryProtocol(t *testing.T) {
 	s, a, b := ruled(t, provider.Rule{Use: "b/big", Tokens: 20000})
