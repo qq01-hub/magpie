@@ -659,8 +659,12 @@ func TestCodexDaemonEnvIsTheTerminals(t *testing.T) {
 // as magpie quits: the Codex app, a CLI session, the app's app-server and
 // a managed daemon; never another program, nor magpie itself.
 func TestCodexPIDsFindsOpenCodex(t *testing.T) {
+	const me = 100
 	old := listProcesses
 	t.Cleanup(func() { listProcesses = old })
+	oldPID := codexSelfPID
+	codexSelfPID = func() int { return me }
+	t.Cleanup(func() { codexSelfPID = oldPID })
 	listProcesses = func(context.Context) ([]proc.Process, error) {
 		return []proc.Process{
 			{PID: 11, Args: "/Applications/Codex.app/Contents/MacOS/Codex"},
@@ -669,7 +673,7 @@ func TestCodexPIDsFindsOpenCodex(t *testing.T) {
 			{PID: 14, Args: "/Users/u/.codex/bin/codex app-server --managed-daemon"},
 			{PID: 15, Args: "/usr/bin/vim codex.md"},
 			{PID: 16, Args: "/Applications/Codexify.app/Contents/MacOS/Codexify"},
-			{PID: os.Getpid(), Args: "/usr/local/bin/codex"},
+			{PID: me, Args: "/usr/local/bin/codex"},
 		}, nil
 	}
 	if got, err := CodexPIDs(context.Background()); err != nil || !slices.Equal(got, []int{11, 12, 13, 14}) {

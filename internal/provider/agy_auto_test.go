@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"log"
-	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -64,7 +63,10 @@ func TestAgyProcKind(t *testing.T) {
 // counts, unless it is magpie's own on a system that tells no
 // environment.
 func TestAgyRunningOwn(t *testing.T) {
-	me := os.Getpid()
+	const me = 100
+	oldPID := agySelfPID
+	agySelfPID = func() int { return me }
+	t.Cleanup(func() { agySelfPID = oldPID })
 	env, envErr := agyRunning(t,
 		proc.Kin{PID: me, PPID: 1, Args: "/x/magpie serve"},
 		proc.Kin{PID: 10, PPID: 1, Args: "/Applications/Antigravity.app/Contents/MacOS/Electron"},
