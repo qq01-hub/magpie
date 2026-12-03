@@ -118,7 +118,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await plugins.waitForTimeout(300);
       assert.equal(await plugins.locator("#view-plugins .sub-menu").count(), 0);
       const few = await open(browser, lang, "library", 390, true);
-      await few.waitForFunction(() => document.querySelectorAll("#view-library .lib-tabs > button").length === 3);
+      await few.waitForFunction(() => document.querySelectorAll("#view-library .lib-tabs > button").length === 4);
       await few.waitForTimeout(300);
       assert.equal(await shown(few, "#view-library .lib-tabs"), true);
       assert.equal(await few.locator("#view-library .sub-menu").count(), 0);
