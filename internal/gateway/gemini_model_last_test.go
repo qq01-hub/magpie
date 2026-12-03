@@ -268,3 +268,51 @@ func TestGeminiToolResponseTurnHoldsNoText(t *testing.T) {
 		}
 	}
 }
+
+// Antigravity reports a background task's completed tool output as a text
+// part after the functionResponse in the same model-role content. That text
+// is still the user's tool-result turn; leaving it as a model turn makes the
+// next Vertex request end with a model message and Vertex returns 400 (#8872).
+func TestAgyBackgroundTextAfterToolResultStaysUser(t *testing.T) {
+	r, err := parseGemini([]byte(`{"contents":[
+        {"role":"user","parts":[{"text":"run the command"}]},
+        {"role":"model","parts":[
+          {"functionCall":{"id":"call_1","name":"run_shell_command","args":{"command":"sleep 1"}}}
+        ]},
+        {"role":"model","parts":[
+          {"functionResponse":{"id":"call_1","name":"run_shell_command","response":{"output":"done"}}},
+          {"text":"The background task finished successfully."}
+        ]}
+      ]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := buildCodeAssist(r, "gemini-4-carbon", "antigravity")
+	var env struct {
+		Request struct {
+			Contents []struct {
+				Role  string           `json:"role"`
+				Parts []map[string]any `json:"parts"`
+			} `json:"contents"`
+		} `json:"request"`
+	}
+	if err := json.Unmarshal(body, &env); err != nil {
+		t.Fatal(err)
+	}
+	if len(env.Request.Contents) == 0 {
+		t.Fatalf("no contents in %s", body)
+	}
+	last := env.Request.Contents[len(env.Request.Contents)-1]
+	if last.Role != "user" {
+		t.Fatalf("background result ended as %s, want user: %+v", last.Role, last)
+	}
+	var text string
+	for _, p := range last.Parts {
+		if s, ok := p["text"].(string); ok {
+			text += s
+		}
+	}
+	if !strings.Contains(text, "background task finished") {
+		t.Fatalf("background result text was lost: %+v", last.Parts)
+	}
+}
