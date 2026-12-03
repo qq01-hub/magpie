@@ -96,7 +96,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         // WebKit reports each one as a page error, "Fetch API cannot load …
         // due to access control checks" (#1350, #1307): not this test's
         page.on("pageerror", (e) => {
-          if (engine === "webkit" && /^Fetch API cannot load .* due to access control checks/.test(e.message)) return;
+          if (engine === "webkit" && /Fetch API cannot load .* due to access control checks/.test(e.stack || e.message)) return;
           errors.push(`${width}px ${on}: ${e.stack}`);
         });
         await page.route("**/*", serve(lang));
@@ -104,8 +104,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         for (const p of pages) {
           on = p.name;
           if (p.init) await page.evaluate(([k, v]) => localStorage.setItem(k, v), p.init).catch(() => {});
-          await page.goto("http://magpie.test/" + p.url);
-          if (p.init) { await page.evaluate(([k, v]) => localStorage.setItem(k, v), p.init); await page.reload(); }
+          await page.goto("http://magpie.test/" + p.url, { waitUntil: "commit" });
+          if (p.init) { await page.evaluate(([k, v]) => localStorage.setItem(k, v), p.init); await page.goto("http://magpie.test/" + p.url, { waitUntil: "commit" }); }
           await page.locator(p.head).waitFor();
           await page.locator("#crumb b").waitFor();
           // the Library's buttons have their tooltips once it has loaded
