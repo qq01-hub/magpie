@@ -154,7 +154,7 @@ func TestGatewayModeInAContainer(t *testing.T) {
 		}
 	}
 
-	check("in a container with an agent found", true, "container")
+	check("in a container with an agent found", false, "")
 	box = false
 	check("the same agent, no container", false, "")
 	box = true
@@ -164,7 +164,7 @@ func TestGatewayModeInAContainer(t *testing.T) {
 	do("POST", "/api/settings/gateway-mode", `{"mode":"off"}`)
 	check("turned off in a container", false, "off")
 	do("POST", "/api/settings/gateway-mode", `{"mode":""}`)
-	check("automatic again", true, "container")
+	check("automatic again", false, "")
 
 	rec := httptest.NewRecorder()
 	Handler(&zoomWindows{}, nil).ServeHTTP(rec, httptest.NewRequest("GET", "/boot.js", nil))

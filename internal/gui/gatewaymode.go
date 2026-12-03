@@ -56,10 +56,10 @@ func gatewayMode(web bool) (bool, string) {
 	if WebGateway.Load() {
 		return true, "flag"
 	}
-	if containerKept() {
-		return true, "container"
-	}
 	if !agentsHere() {
+		if containerKept() {
+			return true, "container"
+		}
 		return true, "no-agents"
 	}
 	return false, ""
@@ -121,7 +121,7 @@ func ownSessionsOff() bool {
 			on = true
 		case "off":
 		default:
-			on = WebGateway.Load() || containerKept() || !agentsHereKept()
+			on = WebGateway.Load() || !agentsHereKept()
 		}
 	}
 	ownTurned(on)
