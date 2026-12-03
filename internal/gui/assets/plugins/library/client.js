@@ -9151,6 +9151,19 @@ magpie.plugin("library", (ctx) => {
           prev = n;
         }
       }
+      // Rows can grow beyond their estimate when a narrow window lets a
+      // source line or description wrap. Keep the virtual pads in step with
+      // what was actually laid out before the next scroll.
+      let changed = false;
+      for (let i = a; i < b; i++) {
+        const n = live.get(items[i].key);
+        const h = n?.getBoundingClientRect().height;
+        if (h > 0 && Math.abs(h - items[i].h) > 0.5) { items[i].h = h; changed = true; }
+      }
+      if (changed) {
+        tops = [0];
+        for (const it of items) tops.push(tops[tops.length - 1] + it.h);
+      }
       from = a; to = b;
       pads();
     }
