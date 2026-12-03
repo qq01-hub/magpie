@@ -437,13 +437,35 @@ magpie.plugin("library", (ctx) => {
   // is worked out again for every chip on every change of the window's
   // width, and with 196 skills of 24 chips each a resize spent ~0.5s a step
   // on it (lexrus on X).
+  const handPending = new Map();
+  let handFrame = 0;
   const handSizes = new ResizeObserver((entries) => {
     for (const e of entries) {
       const row = e.target, box = row._hand;
-      if (!row.isConnected || !box || box.parentElement !== row) { handSizes.unobserve(row); continue; }
+      if (!row.isConnected || !box || box.parentElement !== row) { handSizes.unobserve(row); handPending.delete(row); continue; }
       const w = e.contentBoxSize?.[0]?.inlineSize ?? e.contentRect.width;
-      if (w > 0) handGap(box, w);
+      if (w > 0) handPending.set(row, w);
+      else handPending.delete(row);
     }
+    // A gap changes the words' room, and so the observed row's height
+    // Writing it in this delivery leaves a round past WebKit's loop depth
+    // (#8833): keep the latest width per row and write on the next frame
+    if (!handPending.size) { cancelAnimationFrame(handFrame); handFrame = 0; }
+    else if (!handFrame) handFrame = requestAnimationFrame(() => {
+      handFrame = 0;
+      for (const [row, w] of handPending) {
+        const box = row._hand;
+        if (row.isConnected && box?.parentElement === row) handGap(box, w);
+        else handSizes.unobserve(row);
+      }
+      handPending.clear();
+    });
+  });
+  ctx.onDispose(() => {
+    handSizes.disconnect();
+    cancelAnimationFrame(handFrame);
+    handFrame = 0;
+    handPending.clear();
   });
   function handGap(box, w) {
     const setGap = (property, count) => {
