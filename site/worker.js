@@ -1099,6 +1099,7 @@ export async function keepLedger(env, now) {
   const had = new Map(ix.list.map((r) => [r.v, r]));
   const got = new Map(); // version: {version, notes, published}
   let asks = 0, bottom = !!ix.bottom;
+  const pendingPage = Number.isInteger(ix.nextPage) && ix.nextPage > 1 ? ix.nextPage : 0;
   const page = async (n) => {
     asks++;
     let res;
@@ -1124,7 +1125,19 @@ export async function keepLedger(env, now) {
   // a hole (the cron stopped for a day): the pages after the first until
   // one meets what the ledger had
   let n = 1;
-  for (let last = first; last && last.length === 100 && had.size && !last.some((r) => had.has(r.version)) && asks < LEDGER_PAGES; ) last = await page(++n);
+  let last = first;
+  if (pendingPage) {
+    n = pendingPage;
+    last = await page(n);
+    while (last && last.length === 100 && had.size && !last.some((r) => had.has(r.version)) && asks < LEDGER_PAGES) last = await page(++n);
+  } else {
+    for (; last && last.length === 100 && had.size && !last.some((r) => had.has(r.version)) && asks < LEDGER_PAGES; ) last = await page(++n);
+  }
+  const nextPage = last === null && pendingPage
+    ? pendingPage
+    : last && last.length === 100 && had.size && !last.some((r) => had.has(r.version)) && asks >= LEDGER_PAGES
+      ? n + 1
+      : 0;
   // reaching back: the page where the ledger's oldest is, then on
   const oldest = () => {
     let o = null;
@@ -1151,8 +1164,9 @@ export async function keepLedger(env, now) {
   const list = [...merged.values()]
     .filter((r) => r.v && Date.parse(r.p) >= keep)
     .sort((a, b) => (newer(a.v, b.v) ? -1 : newer(b.v, a.v) ? 1 : 0));
-  const next = { list, bottom };
-  if (JSON.stringify(next) !== JSON.stringify({ list: ix.list, bottom: !!ix.bottom })) await kv.put("index", JSON.stringify(next));
+  const next = { list, bottom, ...(nextPage ? { nextPage } : {}) };
+  const previous = { list: ix.list, bottom: !!ix.bottom, ...(pendingPage && ix.nextPage ? { nextPage: ix.nextPage } : {}) };
+  if (JSON.stringify(next) !== JSON.stringify(previous)) await kv.put("index", JSON.stringify(next));
   // each day's notes, written where they changed
   const days = new Map();
   for (const r of got.values()) {

@@ -274,6 +274,24 @@ test("keepLedger: a ledger left a day behind is mended past its hole", async () 
   assert.ok(ix.list.every((r) => Date.parse(r.p) >= NOW - 45 * DAY));
 });
 
+test("notes: catch up across a 450-release gap over multiple runs", async () => {
+  const now = at("2026-10-28T12:00:00Z");
+  const env = { LEDGER: kv() };
+  GITHUB = releases(400, now - 5 * DAY, 2 * 3600e3);
+  await keepLedger(env, now - 5 * DAY);
+  GITHUB = [...releases(850, now, 15 * 60e3).slice(0, 450), ...GITHUB];
+
+  for (let i = 0; i < 4; i++) {
+    asks = 0;
+    await keepLedger(env, now + i * 15 * 60e3);
+    const have = new Set(JSON.parse(env.LEDGER.m.get("index")).list.map((r) => r.v));
+    console.log({ run: i + 1, asks, has400: have.has("0.1.400"), has401: have.has("0.1.401"), has450: have.has("0.1.450"), has451: have.has("0.1.451") });
+  }
+  const result = await ask("/api/notes?after=0.1.400&upto=0.1.450", env);
+  assert.equal(result.status, 200);
+  assert.equal(result.body.releases.length, 50);
+});
+
 const ctx = { waitUntil: (p) => p };
 const ask = async (path, env) => {
   const res = await worker.fetch(new Request("https://usemagpie.ai" + path), env, ctx);
