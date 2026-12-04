@@ -1,6 +1,6 @@
 # Magpie R12
 
-已修复并回复 11 个开放 Issue（R12 目标至少 50 项，当前完成 11 项）
+已修复并回复 12 个开放 Issue（R12 目标至少 50 项，当前完成 12 项）
 
 基线：`151bc2ab4a9ae936b99f9ffe61adea21f0caf2ad`
 
@@ -17,6 +17,7 @@
 | [#8952](https://github.com/yetone/magpie/issues/8952#issuecomment-7415904579) | 五种语言的插件自动更新提示说明等待插件空闲，最长暂缓 12 小时，手动更新仍立即启动 | [9f3648f95](https://github.com/qq01-hub/magpie/commit/9f3648f9545a83b2db421d5ce9ce7638b0c98d8d) |
 | [#8721](https://github.com/yetone/magpie/issues/8721#issuecomment-7416545811) | GUI 测试助手在点击前确认目标避开贴顶元素，保留提醒开关的滚动断言 | [685b300bf](https://github.com/qq01-hub/magpie/commit/685b300bf628d4c7f0ebac9de1c65a5ed7384614) |
 | [#8970](https://github.com/yetone/magpie/issues/8970#issuecomment-7416656488) | Antigravity 的 WSL 模型目录优先保留各发行版自己的启动模型及推理档位 | [85fd1a69e](https://github.com/qq01-hub/magpie/commit/85fd1a69e87da2032baf8afeb18ecabe44a7ae42) |
+| [#8792](https://github.com/yetone/magpie/issues/8792#issuecomment-7419059152) | Library 折叠列表展开后恢复窄屏视图滚动位置，避免重绘造成页面漂移 | [7d4851fb4](https://github.com/qq01-hub/magpie/commit/7d4851fb4789514b1f25a1393baa3b69b718ffe1) |
 
 ## 验证
 
@@ -31,6 +32,7 @@
 - #8952：基于上游 `2445c1f4` 单独发布，离线双引擎 GUI 22/22、翻译键 4/4 及核心脚本预算通过
 - #8721：协调器双引擎独立复跑 usage-alert 10/10、usage-ledger-reported 26/26，合跑观察到调用辅助函数前的用量明细导航超时
 - #8970：基于上游 `cf9326251` 单独发布，原生和两个 NAT 发行版的模拟回归、agent/gateway 专项测试及 Linux 和 Windows 目标 vet 通过
+- #8792：离线 Playwright 的 library-native-fold 在 Chromium 40/40、WebKit 41/41 通过，library-hooks 在两引擎各 5/5 通过，node check 与 diff check 通过
 - 未运行全仓 Go/GUI 套件、真实供应商或真实 relay 凭据联调
 
 ## 说明
