@@ -7,13 +7,13 @@
 | 原帖回复 | 改动 | 发布提交 |
 | --- | --- | --- |
 | [#8958](https://github.com/yetone/magpie/issues/8958#issuecomment-7408548523) | 自定义 OpenAI 图片媒体模型走 generations/edits 图片接口，图片请求使用 upstream wire model 名称并支持明确 403 接口回退 | [a149a747f](https://github.com/qq01-hub/magpie/commit/a149a747fa8a9f2df2ec685154b13437437243f) |
-| [#8728](https://github.com/yetone/magpie/issues/8728#issuecomment-7408549188) | state/providers 到达竞态下重绘 Gateway 端口占用者文案，保留 Tailscale、进程、Magpie 自身和保留端口提示 | [ecbb05fac](https://github.com/qq01-hub/magpie/commit/ecbb05fac660d4d3a809835767f02bd10884e7ab) |
-| [#8775](https://github.com/yetone/magpie/issues/8775#issuecomment-7408754850) | Messages 与图片 Chat 中继遇到 stream-only 400/422 或空响应时改用流式重试并通过共享 SSE 收集，malformed 部分输出返回 502 | [76159a91b](https://github.com/qq01-hub/magpie/commit/76159a91b8f05b7ab19d3e4d7699ca954596765b) |
+| [#8728](https://github.com/yetone/magpie/issues/8728#issuecomment-7408823012) | state/providers 到达竞态下重绘 Gateway 端口占用者文案，保留 Tailscale、进程、Magpie 自身和保留端口提示 | [ecbb05fac](https://github.com/qq01-hub/magpie/commit/ecbb05fac660d4d3a809835767f02bd10884e7ab) |
+| [#8775](https://github.com/yetone/magpie/issues/8775#issuecomment-7408822990) | Messages 与图片 Chat 中继遇到 stream-only 400/422 或空响应时改用流式重试并通过共享 SSE 收集，malformed 部分输出返回 502 | [76159a91b](https://github.com/qq01-hub/magpie/commit/76159a91b8f05b7ab19d3e4d7699ca954596765b) |
 | [#8922](https://github.com/yetone/magpie/issues/8922#issuecomment-7409356033) | Providers 编辑器为 Copilot、ChatGPT API 和 Gemini 唯一使用中账号补上 Remove，并复用 login/forget 路径 | [296d9b64f](https://github.com/qq01-hub/magpie/commit/296d9b64f8f0bc457f00e259ac756d3e771f4029) |
-| [#8724](https://github.com/yetone/magpie/issues/8724#issuecomment-7409609680) | Library 首次 glance 和完整读取等待两个动画帧完成样式布局后再绘制，避免 WebKit Hooks 行高测量 NaN | [fd981de06](https://github.com/qq01-hub/magpie/commit/fd981de06d1b3db6f4b5dcd945cc0f9b4ef42b8e) |
-
+| [#8724](https://github.com/yetone/magpie/issues/8724#issuecomment-7409609680) | Library 首次 glance 和完整读取等待两个动画帧完成样式布局后再绘制，避免 WebKit Hooks 行高测量 NaN | [fd981de06](https://github.com/qq01-hub/magpie/commit/fd981de0673dab6f6d777c482d7c942575e6fc7e) |
 | [#8675](https://github.com/yetone/magpie/issues/8675#issuecomment-7410023859) | nav-pages-order 仅忽略 WebKit 导航离开时中止 savings 请求的访问控制诊断，保留其他页面错误 | [67e8b644f](https://github.com/qq01-hub/magpie/commit/67e8b644f1fbff9ea91376fcbcb9d6966e2a9a77) |
 | [#8696](https://github.com/yetone/magpie/issues/8696#issuecomment-7412527685) | 520px 以下隐藏未设置的网关密钥徽章，避免窄窗口空白换行并保持用量行紧凑 | [357a99a66](https://github.com/qq01-hub/magpie/commit/357a99a666f0ac4d6c49a7f5692826b1c3e6b7bf) |
+
 ## 验证
 
 - #8958：离线 Docker gofmt、`go vet -tags nogui ./internal/gateway`、6 个 focused Gateway 测试通过
