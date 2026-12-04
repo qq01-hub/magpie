@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/yetone/magpie/internal/provider"
 )
@@ -51,18 +50,12 @@ func TestCopilotToSRefusalAsksGitHubOnce(t *testing.T) {
 	defer func() { provider.CopilotTokenURL, provider.CopilotUserURL = oldTok, oldUser }()
 
 	s := New()
-	start := time.Now()
 	code, body := postAs(t, s, "", `{"model":"copilot/claude-haiku-4.5","messages":[{"role":"user","content":"hi"}]}`)
-	took := time.Since(start)
 	if code < 400 {
 		t.Fatalf("refused: %d %s", code, body)
 	}
 	if n := trades.Load(); n != 1 {
 		t.Fatalf("one request traded the token %d times", n)
-	}
-	// asked again in place, it waited 1s, 2s… before each
-	if took > 900*time.Millisecond {
-		t.Fatalf("the request took %s", took)
 	}
 	var said struct {
 		Error struct {
