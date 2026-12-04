@@ -602,12 +602,12 @@ func groupsState() groupsJSON {
 				for _, e := range served {
 					if e.Group == gid {
 						_, ms, _ := find(id)
-						m.Ready, m.Name, m.Icon, m.On = true, e.Name, e.Provider.Icon, len(ms)
+						m.Ready, m.Name, m.Icon, m.On = !g.IsOff(id), e.Name, e.Provider.Icon, len(ms)
 						m.Context, m.Images, m.ImagesUnknown = e.Context, seesImages(e), imagesUnknown(e)
 						// the levels it offers agents: those every model in
 						// it has, not one of them its own
 						m.Efforts = e.Efforts
-						gj.Ready = true
+						gj.Ready = gj.Ready || !g.IsOff(id)
 						break
 					}
 				}
@@ -626,7 +626,7 @@ func groupsState() groupsJSON {
 			}
 			if p, model, ok := provider.ResolveRoute(of); ok {
 				_, who := onOf(p)
-				m.Ready, m.Provider, m.Name, m.Icon, m.Model, m.On = true, p.ID, p.Name, p.Icon, model, max(len(who), 1)
+				m.Ready, m.Provider, m.Name, m.Icon, m.Model, m.On = !g.IsOff(id), p.ID, p.Name, p.Icon, model, max(len(who), 1)
 				if m.Account != "" {
 					m.On = 1 // its own account alone
 				}
@@ -651,17 +651,17 @@ func groupsState() groupsJSON {
 					}
 				}
 				m.Makes = provider.MakesOnly(p, model, outputs)
-				gj.Ready = true
+				gj.Ready = gj.Ready || !g.IsOff(id)
 			} else if p, ok := draws[of]; ok && effort == "" {
 				// an image model its provider's picks leave out: the group
 				// draws on it (gateway.drawingMembers)
 				_, who := onOf(p)
 				_, model, _ := strings.Cut(of, "/")
-				m.Ready, m.Provider, m.Name, m.Icon, m.Model, m.On = true, p.ID, p.Name, p.Icon, model, max(len(who), 1)
+				m.Ready, m.Provider, m.Name, m.Icon, m.Model, m.On = !g.IsOff(id), p.ID, p.Name, p.Icon, model, max(len(who), 1)
 				m.ModelTest = testWhy(p)
 				// no chat reaches it: it isn't one of p's (unpicked)
 				m.Makes = cmp.Or(provider.MakesOnly(p, model, nil), provider.KindImage)
-				gj.Ready = true
+				gj.Ready = gj.Ready || !g.IsOff(id)
 			} else if pid, model, ok := strings.Cut(of, "/"); ok {
 				if p, err := provider.Find(pid); err == nil && !p.On() {
 					m.ProviderOff, m.Provider, m.Name, m.Icon, m.Model = true, p.ID, p.Name, p.Icon, model

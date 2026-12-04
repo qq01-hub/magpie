@@ -352,6 +352,9 @@ func TestGroupMemberOfAnOffProviderStaysItsOwn(t *testing.T) {
 	if len(g.Info) != 2 {
 		t.Fatalf("the group lists %d members", len(g.Info))
 	}
+	if g.Ready {
+		t.Fatalf("group marked ready with every routed member switched off: %+v", g)
+	}
 	if m := g.Info[0]; m.Ready || !m.ProviderOff || m.Provider != "openai" || m.Model != "gpt-6.2-sol" {
 		t.Errorf("openai/gpt-6.2-sol: ready %v, provider off %v, %s/%s", m.Ready, m.ProviderOff, m.Provider, m.Model)
 	}
