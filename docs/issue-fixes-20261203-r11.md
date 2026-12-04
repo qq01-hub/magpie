@@ -1,6 +1,6 @@
 # Magpie R11
 
-已修复并回复 36 个 Issue（汇总 2026-12-03 18:00 后跑出的全部 R11 修复，另有 4 项排查或确认回复）
+已修复并回复 39 个 Issue（汇总 2026-12-03 18:00 后的 R11 修复，含 R12 暂停时转入的 3 项，另有 4 项排查或确认回复）
 
 [R10 汇总](https://github.com/qq01-hub/magpie/blob/45a7e88de0ea8602ea1b6c6afa81a2844db3dc72/docs/issue-fixes-20261202-r10.md)
 
@@ -42,6 +42,9 @@
 | [#8900](https://github.com/yetone/magpie/issues/8900#issuecomment-7398654916) | decide-endpoint-label 测试改用 recordNavigationErrors，忽略 WebKit 取消的后台读取 | [10d2a876a](https://github.com/qq01-hub/magpie/commit/10d2a876a70bcd9b4d2bde29d19c1fe401650b1b) |
 | [#8739](https://github.com/yetone/magpie/issues/8739#issuecomment-7398655436) | name-suffix-no-names 忽略 WebKit 取消的后台读取并精准定位 relay 供应商行 | [b204aee35](https://github.com/qq01-hub/magpie/commit/b204aee35c4a2d81305cc39d04e73c517fec4eff) |
 | [#8894](https://github.com/yetone/magpie/issues/8894#issuecomment-7398655939) | SaveGroup 保留已保存路由组既有被关闭分类器，避免无关改动无法保存 | [d5ee2bafd](https://github.com/qq01-hub/magpie/commit/d5ee2bafd0de4d2f1fd60eac47d9507a454df4c4) |
+| [#8783](https://github.com/yetone/magpie/issues/8783#issuecomment-7403066009) | 插件安装或更新期间暂缓处理本进程引起的 Bun 依赖文件变化，避免全量刷新和重复重启 | [b31f2fe2b](https://github.com/qq01-hub/magpie/commit/b31f2fe2b65e6696e7f86b145c8ea2ac1d133b54) |
+| [#8787](https://github.com/yetone/magpie/issues/8787#issuecomment-7403067352) | 资源库支持导入带顶层描述的 Claude Code Hook，同步和重命名时保留原条目 | [61e7455dd](https://github.com/qq01-hub/magpie/commit/61e7455dddcc8c334a259dde31beb455d1f13917) |
+| [#8903](https://github.com/yetone/magpie/issues/8903#issuecomment-7403068750) | 路由页按远程路由组声明的供应商显示额度条，旧版未声明的额度保持未知 | [e0cc780da](https://github.com/qq01-hub/magpie/commit/e0cc780da39dd7b5379b91cca7779bd8ed4e705b) |
 
 ## 排查与确认回复
 
