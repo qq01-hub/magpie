@@ -4832,7 +4832,8 @@ func streamEvent(ev []byte) (kind, status int, msg string) {
 	case typ == "content_block_start" && v.ContentBlock.thought(),
 		typ == "content_block_delta" && anthropicDeltaThinks(v.Delta),
 		(typ == "response.output_item.added" || typ == "response.output_item.done") && v.Item.thought(),
-		(typ == "response.reasoning_summary_part.added" || typ == "response.reasoning_summary_part.done") && v.Part.thought(),
+		(typ == "response.reasoning_summary_part.added" || typ == "response.reasoning_summary_part.done" ||
+			typ == "response.content_part.added" || typ == "response.content_part.done") && v.Part.thought(),
 		typ == "response.reasoning_summary_text.delta", typ == "response.reasoning_text.delta",
 		typ == "response.reasoning_summary_text.done", typ == "response.reasoning_text.done":
 		return eventThinking, 0, ""
@@ -4892,11 +4893,16 @@ func streamEvent(ev []byte) (kind, status int, msg string) {
 					Text    string `json:"text"`
 					Thought bool   `json:"thought"`
 				}
-				if json.Unmarshal(p, &part) == nil && part.Thought && part.Text != "" {
-					thinks = true // its reasoning, said to nobody yet
+				if json.Unmarshal(p, &part) != nil {
+					return eventContent, 0, ""
+				}
+				if part.Thought && !bodyHas(p, `"functionCall"`) {
+					if part.Text != "" || bodyHas(p, `"inlineData"`) {
+						thinks = true // its reasoning, said to nobody yet
+					}
 					continue
 				}
-				if json.Unmarshal(p, &part) != nil || part.Text != "" || !bodyHas(p, `"text"`) {
+				if part.Text != "" || !bodyHas(p, `"text"`) {
 					return eventContent, 0, "" // text, or a call
 				}
 			}
@@ -4939,14 +4945,31 @@ func streamEvent(ev []byte) (kind, status int, msg string) {
 		// a Chat chunk: the first says only who speaks
 		thinks := false
 		for _, c := range *v.Choices {
+			googleThought, googleExtra := chatGoogleExtra(c.Delta["extra_content"])
 			for k, x := range c.Delta {
 				if k == "role" || x == nil || x == "" {
 					continue
 				}
-				if k != "reasoning_content" && k != "reasoning" {
-					return eventContent, 0, ""
+				if emptyList, ok := x.([]any); ok && len(emptyList) == 0 {
+					continue
 				}
-				thinks = true
+				switch k {
+				case "reasoning_content", "reasoning", "reasoning_text", "reasoning_opaque", "reasoning_details":
+					thinks = true
+					continue
+				case "extra_content":
+					if googleExtra {
+						continue
+					}
+				case "content":
+					if googleThought {
+						if _, ok := x.(string); ok {
+							thinks = true
+							continue
+						}
+					}
+				}
+				return eventContent, 0, ""
 			}
 			if thinks && c.FinishReason == nil {
 				continue
@@ -5039,6 +5062,37 @@ func anthropicDeltaSays(raw json.RawMessage) bool {
 		return false
 	}
 	return true
+}
+
+// chatGoogleExtra reports whether a Chat delta's extra_content carries only
+// Google's thought/thought_signature metadata, and whether it marks this
+// delta's content as a thought (Vertex/AI Studio OpenAI-compatible Gemini).
+func chatGoogleExtra(raw any) (thought, ok bool) {
+	extra, _ := raw.(map[string]any)
+	if len(extra) != 1 {
+		return false, false
+	}
+	google, _ := extra["google"].(map[string]any)
+	if len(google) == 0 {
+		return false, false
+	}
+	for key, val := range google {
+		switch key {
+		case "thought":
+			flag, isBool := val.(bool)
+			if !isBool {
+				return false, false
+			}
+			thought = flag
+		case "thought_signature":
+			if _, isStr := val.(string); !isStr && val != nil {
+				return false, false
+			}
+		default:
+			return false, false
+		}
+	}
+	return thought, true
 }
 
 // errorCode is an error's code, or its type when it has none.
