@@ -1,6 +1,6 @@
 # Magpie R12
 
-已修复并回复 10 个开放 Issue（R12 目标至少 50 项，当前完成 10 项）
+已修复并回复 11 个开放 Issue（R12 目标至少 50 项，当前完成 11 项）
 
 基线：`151bc2ab4a9ae936b99f9ffe61adea21f0caf2ad`
 
@@ -16,6 +16,7 @@
 | [#8909](https://github.com/yetone/magpie/issues/8909#issuecomment-7414836680) | 模型全隐藏时仍可查看、清除和填写已接入的 Claude Code 与 Claude Desktop 档位，窄窗口的二级菜单保持在视口内 | [972912ce5](https://github.com/qq01-hub/magpie/commit/972912ce537bd733df402f87dc2410908bd9396c) |
 | [#8952](https://github.com/yetone/magpie/issues/8952#issuecomment-7415904579) | 五种语言的插件自动更新提示说明等待插件空闲，最长暂缓 12 小时，手动更新仍立即启动 | [9f3648f95](https://github.com/qq01-hub/magpie/commit/9f3648f9545a83b2db421d5ce9ce7638b0c98d8d) |
 | [#8721](https://github.com/yetone/magpie/issues/8721#issuecomment-7416545811) | GUI 测试助手在点击前确认目标避开贴顶元素，保留提醒开关的滚动断言 | [685b300bf](https://github.com/qq01-hub/magpie/commit/685b300bf628d4c7f0ebac9de1c65a5ed7384614) |
+| [#8970](https://github.com/yetone/magpie/issues/8970#issuecomment-7416656488) | Antigravity 的 WSL 模型目录优先保留各发行版自己的启动模型及推理档位 | [85fd1a69e](https://github.com/qq01-hub/magpie/commit/85fd1a69e87da2032baf8afeb18ecabe44a7ae42) |
 
 ## 验证
 
@@ -29,6 +30,7 @@
 - #8909：基于上游 `3d84b7855` 单独发布，离线 Playwright Chromium/WebKit 各 16/16，核心脚本预算、语法和 diff 检查通过，既有 desktop-tiers 偶发失败在未修改上游也有复现
 - #8952：基于上游 `2445c1f4` 单独发布，离线双引擎 GUI 22/22、翻译键 4/4 及核心脚本预算通过
 - #8721：协调器双引擎独立复跑 usage-alert 10/10、usage-ledger-reported 26/26，合跑观察到调用辅助函数前的用量明细导航超时
+- #8970：基于上游 `cf9326251` 单独发布，原生和两个 NAT 发行版的模拟回归、agent/gateway 专项测试及 Linux 和 Windows 目标 vet 通过
 - 未运行全仓 Go/GUI 套件、真实供应商或真实 relay 凭据联调
 
 ## 说明
