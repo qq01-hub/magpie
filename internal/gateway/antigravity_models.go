@@ -41,8 +41,15 @@ const AntigravityFormat = "antigravity"
 // so the levels are listed only as far as they fit (antigravityFit).
 func antigravityModels(w http.ResponseWriter, r *http.Request) {
 	shown := catalogFor(r)
-	labels := provider.LabelsFor(agentOf(r), shown)
-	start := antigravityStartNow()
+	agent := agentOf(r)
+	labels := provider.LabelsFor(agent, shown)
+	distro := r.URL.Query().Get("wsl")
+	start := ""
+	if distro == "" {
+		start = antigravityStartNow()
+	} else if local(r) && agent == "antigravity" && AntigravityWSLStart != nil {
+		start = AntigravityWSLStart(distro)
+	}
 	list := make([]map[string]any, 0, AntigravityMenuMax)
 	for _, p := range antigravityFit(shown, start) {
 		e := shown[p.i]
@@ -60,6 +67,9 @@ func antigravityModels(w http.ResponseWriter, r *http.Request) {
 // (its models.defaultModelId, without the level), "" for none of
 // magpie's: the agent package reads it from the app's file.
 var AntigravityStart func() string
+
+// AntigravityWSLStart reads the start model from a known WSL distro.
+var AntigravityWSLStart func(string) string
 
 // AntigravityMenuMax is how many of a gateway's models Antigravity's app
 // takes: its language server (2.30.0 on Windows, 2.30 and 2.35.1 on

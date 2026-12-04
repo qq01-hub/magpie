@@ -46,6 +46,7 @@ package agent
 
 import (
 	"encoding/json"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -127,6 +128,7 @@ func antigravityFiles(home string) []string {
 type agyFile struct {
 	path                                          string
 	stashGateway, stashModel, stashList, stashSrc string
+	distro                                        string
 	// gw is the gateway as the language server that reads the file
 	// reaches it: a WSL distro's way to Windows (distro.base) for one
 	// there; nil: gateway.URL
@@ -143,6 +145,9 @@ func newAgyFile(path string) agyFile {
 func newAgyFileAt(at place, path string) agyFile {
 	f := newAgyFile(path)
 	f.gw = at.gw
+	if at.wsl != nil {
+		f.distro = at.wsl.Name
+	}
 	return f
 }
 
@@ -159,7 +164,13 @@ func (f agyFile) gateway() map[string]any {
 	return map[string]any{"enabled": true, "url": gw, "apiKey": agentKeyAt("antigravity", gw), "wireProtocol": "openai"}
 }
 
-func (f agyFile) catalog() string { return antigravityCatalogAt(f.url()) }
+func (f agyFile) catalog() string {
+	catalog := antigravityCatalogAt(f.url())
+	if f.distro != "" {
+		catalog += "&wsl=" + url.QueryEscape(f.distro)
+	}
+	return catalog
+}
 
 func (f agyFile) model() string { return jsonGet(f.path, antigravityModel)() }
 
@@ -507,6 +518,28 @@ func init() {
 		}
 		return ""
 	}
+	gateway.AntigravityWSLStart = antigravityWSLStart
+}
+
+// Select a discovered running distro by name. A gateway key can be shared by
+// several WSL distros, including clients on the same NAT network.
+func antigravityWSLStart(name string) string {
+	if !wslLooks() {
+		return ""
+	}
+	kind := wslKindOf("antigravity")
+	for _, d := range wslKnown() {
+		if d.Name != name || !kind.found(d) || !d.live() {
+			continue
+		}
+		at := d.place("antigravity@wsl:" + d.Name)
+		f := newAgyFileAt(at, at.open(antigravityFiles(at.home)[0]))
+		if f.wired() {
+			return antigravityBase(f.model())
+		}
+		break
+	}
+	return ""
 }
 
 // antigravityEnvURL is AGY_LLM_GATEWAY_URL as the app's language server at

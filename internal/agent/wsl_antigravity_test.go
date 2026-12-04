@@ -1,16 +1,106 @@
 package agent
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/gateway"
+	"github.com/yetone/magpie/internal/provider"
 )
+
+func TestWSLAntigravityCatalogKeepsEachStartModel(t *testing.T) {
+	home := antigravityHome(t)
+	fakeWSLNet(t, "172.20.0.1/20")
+	chat := "http://127.0.0.1:1/v1"
+	var ids []string
+	var entries []catalog.Model
+	for i := range 40 {
+		id := fmt.Sprintf("model-%02d", i)
+		ids = append(ids, id)
+		entries = append(entries, catalog.Model{ID: id, Efforts: []string{"low", "medium", "high"}})
+	}
+	if err := provider.Save(provider.Provider{ID: "wsl-models", Name: "WSL models", Key: "k", Chat: chat, Models: ids}); err != nil {
+		t.Fatal(err)
+	}
+	if err := catalog.SaveLive("wsl-models", chat, entries); err != nil {
+		t.Fatal(err)
+	}
+	const probe = "home:/home/me\nfile:.antigravity-server/bin/*/language_server\nnet:nat\nroute:default via 172.20.0.1 dev eth0\n"
+	t.Cleanup(FakeWSL(map[string]string{"Ubuntu": probe, "Debian": probe},
+		map[string]string{"Ubuntu": t.TempDir(), "Debian": t.TempDir()}))
+	apps := map[string]*Agent{"Native": antigravity(home)}
+	for _, d := range wslDistros() {
+		apps[d.Name] = wslAgent(wslKindOf("antigravity"), d)
+	}
+	starts := map[string]string{"Native": "model-36", "Ubuntu": "model-38", "Debian": "model-39"}
+	for name, id := range starts {
+		a := apps[name]
+		if a == nil {
+			t.Fatalf("%s Antigravity was not found", name)
+		}
+		if err := a.Field("model").Set("magpie/wsl-models/" + id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ubuntuKey, _ := edit.GetJSON(apps["Ubuntu"].Path, "gateway.apiKey")
+	debianKey, _ := edit.GetJSON(apps["Debian"].Path, "gateway.apiKey")
+	if ubuntuKey == "" || ubuntuKey != debianKey || ubuntuKey == agentKey("antigravity") {
+		t.Fatal("the NAT distros should use the same WSL key, distinct from the native key")
+	}
+	handler := gateway.New().Front()
+	for name, id := range starts {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(home, ".gemini", "config", "config.json")
+			if name != "Native" {
+				path = apps[name].Path
+			}
+			source, _ := edit.GetJSON(path, antigravitySource)
+			key, _ := edit.GetJSON(path, "gateway.apiKey")
+			req := httptest.NewRequest(http.MethodGet, source, nil)
+			req.RemoteAddr = "127.0.0.1:7000"
+			if name != "Native" {
+				req.RemoteAddr = "172.20.0.10:7000"
+				req = req.WithContext(context.WithValue(req.Context(), http.LocalAddrContextKey,
+					&net.TCPAddr{IP: net.ParseIP("172.20.0.1"), Port: 3425}))
+			}
+			req.Header.Set("Authorization", "Bearer "+key)
+			resp := httptest.NewRecorder()
+			handler.ServeHTTP(resp, req)
+			var got struct {
+				List []struct{ ModelID string } `json:"list"`
+			}
+			if err := json.Unmarshal(resp.Body.Bytes(), &got); resp.Code != http.StatusOK || err != nil {
+				t.Fatalf("catalog response: %d %s", resp.Code, resp.Body.String())
+			}
+			if len(got.List) != gateway.AntigravityMenuMax {
+				t.Fatalf("catalog has %d entries, want %d", len(got.List), gateway.AntigravityMenuMax)
+			}
+			var models []string
+			for _, m := range got.List {
+				models = append(models, m.ModelID)
+			}
+			for _, level := range []string{"low", "medium", "high"} {
+				want := "wsl-models/" + id + ":" + level
+				if !slices.Contains(models, want) {
+					t.Errorf("%s start model %q missing from %v", name, want, models)
+				}
+			}
+		})
+	}
+}
 
 // A distro with no agent magpie sets up, only the data of the Antigravity
 // app connected to it from Windows (its language server runs there and
@@ -124,7 +214,7 @@ func TestWSLAntigravityPick(t *testing.T) {
 	}
 	cfg := filepath.Join(dhome, ".gemini", "config", "config.json")
 	for k, want := range map[string]string{"gateway.enabled": "true", "gateway.url": gw, "gateway.apiKey": key, "gateway.wireProtocol": "openai",
-		"models.listSource": gw + "/v1/models?format=" + gateway.AntigravityFormat} {
+		"models.listSource": gw + "/v1/models?format=" + gateway.AntigravityFormat + "&wsl=Ubuntu"} {
 		if v, _ := edit.GetJSON(cfg, k); v != want {
 			t.Fatalf("%s = %q, want %q:\n%s", k, v, want, readFile(cfg))
 		}
