@@ -1,6 +1,6 @@
 # Magpie R12
 
-已修复并回复 4 个开放 Issue（R12 目标至少 50 项，当前完成 4 项）
+已修复并回复 5 个开放 Issue（R12 目标至少 50 项，当前完成 5 项）
 
 基线：`151bc2ab4a9ae936b99f9ffe61adea21f0caf2ad`
 
@@ -10,6 +10,7 @@
 | [#8728](https://github.com/yetone/magpie/issues/8728#issuecomment-7408549188) | state/providers 到达竞态下重绘 Gateway 端口占用者文案，保留 Tailscale、进程、Magpie 自身和保留端口提示 | [ecbb05fac](https://github.com/qq01-hub/magpie/commit/ecbb05fac660d4d3a809835767f02bd10884e7ab) |
 | [#8775](https://github.com/yetone/magpie/issues/8775#issuecomment-7408754850) | Messages 与图片 Chat 中继遇到 stream-only 400/422 或空响应时改用流式重试并通过共享 SSE 收集，malformed 部分输出返回 502 | [76159a91b](https://github.com/qq01-hub/magpie/commit/76159a91b8f05b7ab19d3e4d7699ca954596765b) |
 | [#8922](https://github.com/yetone/magpie/issues/8922#issuecomment-7409356033) | Providers 编辑器为 Copilot、ChatGPT API 和 Gemini 唯一使用中账号补上 Remove，并复用 login/forget 路径 | [296d9b64f](https://github.com/qq01-hub/magpie/commit/296d9b64f8f0bc457f00e259ac756d3e771f4029) |
+| [#8724](https://github.com/yetone/magpie/issues/8724#issuecomment-REPLACE) | Library 首次 glance 和完整读取等待两个动画帧完成样式布局后再绘制，避免 WebKit Hooks 行高测量 NaN | [fd981de06](https://github.com/qq01-hub/magpie/commit/fd981de06d1b3db6f4b5dcd945cc0f9b4ef42b8e) |
 
 ## 验证
 
@@ -17,6 +18,7 @@
 - #8728：离线 Playwright Chromium/WebKit 五语言 10/10，通过 node syntax、diff check、TestCoreScriptBudget
 - #8775：离线 focused Gateway/GUI 测试、Gateway race、go vet、gofmt、diff check 通过
 - #8922：离线 Playwright Chromium/WebKit 五语言 10/10 通过，node check 与 diff check 通过；TestCoreScriptBudget 受基线既有超预算影响
+- #8724：离线 Playwright Chromium/WebKit 五语言 12/12 通过，node check 与 diff check 通过
 - 未运行全仓 Go/GUI 套件、真实供应商或真实 relay 凭据联调
 
 ## 说明
