@@ -1027,6 +1027,12 @@ magpie.plugin("gateway", (ctx) => {
       // and what each key has used of its limits, read on open only before
       refreshGatewayKeys();
     },
+    // /api/state may finish after /api/providers. Redraw the card when that
+    // state arrives so a held gateway port is named instead of showing the
+    // generic not-running line
+    state() {
+      if (providers && !$("#view-gateway").classList.contains("loading")) renderGateway();
+    },
     // the recent calls again, a page of them (the setting changed)
     calls() {
       if (view === "gateway" && providers && !$("#view-gateway").classList.contains("loading")) renderActivity();

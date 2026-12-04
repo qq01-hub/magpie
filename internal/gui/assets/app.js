@@ -4432,6 +4432,10 @@ async function load(again) {
     tintPanel();
     tintTitleBar();
     renderAgents();
+    // A plugin page may already have drawn from an earlier providers read.
+    // Give it the fresh state too: its view can depend on fields that are
+    // returned only by /api/state, such as gatewayHeld
+    if (providersPage(view)) magpie.call(view, "state");
     readLoads(true);
     redrawSuffix();
     redrawNoNames();
@@ -6149,6 +6153,9 @@ async function loadProvidersNow() {
   // under Routing: drawn when opened (#4652)
   } else if (rtView(view)) { providersBehind = true; markNewPartners(); }
   else renderProviders();
+  // The providers response can win the race with /api/state. Reapply the
+  // state dependent part after the providers page has drawn its fresh view
+  if (providersPage(view)) magpie.call(view, "state");
   renderArchive();
   providersWhileFetching();
   if (view === "providers") loadUpstream();
