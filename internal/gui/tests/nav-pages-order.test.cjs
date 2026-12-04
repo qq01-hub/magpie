@@ -47,7 +47,12 @@ async function open(browser, { lang = "en", web = false, phone = false } = {}) {
   page.setDefaultTimeout(5000);
   page.setDefaultNavigationTimeout(60000);
   page.errors = [];
-  page.on("pageerror", (e) => page.errors.push(e.message));
+  page.on("pageerror", (e) => {
+    // WebKit reports a fetch it cancels while navigating away as a page error
+    // even though the page is already leaving and the request is harmless
+    if (browser.browserType().name() === "webkit" && /due to access control checks/.test(e.message)) return;
+    page.errors.push(e.message);
+  });
   await page.route("**/*", server(lang, web));
   return page;
 }
