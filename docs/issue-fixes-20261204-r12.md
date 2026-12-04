@@ -1,6 +1,6 @@
 # Magpie R12
 
-已修复并回复 12 个开放 Issue（R12 目标至少 50 项，当前完成 12 项）
+已修复并回复 14 个开放 Issue（R12 目标至少 50 项，当前完成 14 项）
 
 基线：`151bc2ab4a9ae936b99f9ffe61adea21f0caf2ad`
 
@@ -18,6 +18,8 @@
 | [#8721](https://github.com/yetone/magpie/issues/8721#issuecomment-7416545811) | GUI 测试助手在点击前确认目标避开贴顶元素，保留提醒开关的滚动断言 | [685b300bf](https://github.com/qq01-hub/magpie/commit/685b300bf628d4c7f0ebac9de1c65a5ed7384614) |
 | [#8970](https://github.com/yetone/magpie/issues/8970#issuecomment-7416656488) | Antigravity 的 WSL 模型目录优先保留各发行版自己的启动模型及推理档位 | [85fd1a69e](https://github.com/qq01-hub/magpie/commit/85fd1a69e87da2032baf8afeb18ecabe44a7ae42) |
 | [#8792](https://github.com/yetone/magpie/issues/8792#issuecomment-7419059152) | Library 折叠列表展开后恢复窄屏视图滚动位置，避免重绘造成页面漂移 | [7d4851fb4](https://github.com/qq01-hub/magpie/commit/7d4851fb4789514b1f25a1393baa3b69b718ffe1) |
+| [#8956](https://github.com/yetone/magpie/issues/8956#issuecomment-7419845637) | Usage Requests 将超长错误类型保留在 Status 提示中，避免挤掉缓存命中率等列 | [ef375f91d](https://github.com/qq01-hub/magpie/commit/ef375f91db7a45dea6077dd0d79904705d321b57) |
+| [#8708](https://github.com/yetone/magpie/issues/8708#issuecomment-7420074995) | 移除 Copilot 拒绝测试受调度负载影响的 900ms 墙钟断言，保留行为断言 | [958aee31b](https://github.com/qq01-hub/magpie/commit/958aee31b8a09861bbaaa6a8656c49c5651f6952) |
 
 ## 验证
 
@@ -33,6 +35,8 @@
 - #8721：协调器双引擎独立复跑 usage-alert 10/10、usage-ledger-reported 26/26，合跑观察到调用辅助函数前的用量明细导航超时
 - #8970：基于上游 `cf9326251` 单独发布，原生和两个 NAT 发行版的模拟回归、agent/gateway 专项测试及 Linux 和 Windows 目标 vet 通过
 - #8792：离线 Playwright 的 library-native-fold 在 Chromium 40/40、WebKit 41/41 通过，library-hooks 在两引擎各 5/5 通过，node check 与 diff check 通过
+- #8956：离线 Playwright Chromium/WebKit 五语言 10/10，Requests 详情 6/6，TestCoreScriptBudget、node check 与 diff check 通过
+- #8708：离线 Docker gofmt、Gateway vet 与两个 Copilot 拒绝专项测试通过
 - 未运行全仓 Go/GUI 套件、真实供应商或真实 relay 凭据联调
 
 ## 说明
