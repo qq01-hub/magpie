@@ -2288,6 +2288,16 @@ func codexIn(at place) *Agent {
 					return err
 				}
 			}
+			// Only switch Codex's sign-in means its own requests must leave
+			// magpie too. A previous connection may have left the gateway
+			// base URL in config.toml; remove that route on the next sync
+			// (#8891).
+			if provider.SwitchOnly("codex") && routed() && !asProvider() && !api() &&
+				(joined() || beside() || stashShared()[at.key("codex.failover")] == "1") {
+				if _, err := unroute(); err != nil {
+					return err
+				}
+			}
 			if err := failover(); err != nil {
 				return err
 			}

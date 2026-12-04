@@ -67,3 +67,34 @@ func TestCodexSwitchOnlyKeepsCodexOffTheGateway(t *testing.T) {
 		}
 	}
 }
+
+func TestIssue8891SwitchOnlyDisconnectsGateway(t *testing.T) {
+	claims := func(m map[string]any) string {
+		b, _ := json.Marshal(m)
+		return "h." + base64.RawURLEncoding.EncodeToString(b) + ".s"
+	}
+	auth := func(email, acct string) map[string]any {
+		return map[string]any{"auth_mode": "chatgpt", "tokens": map[string]any{"id_token": claims(map[string]any{"email": email}), "access_token": claims(map[string]any{"exp": time.Now().Add(time.Hour).Unix()}), "refresh_token": "r-" + acct, "account_id": acct}}
+	}
+	me, _ := json.Marshal(auth("me@example.com", "acct-1"))
+	home, read := codexHome(t, string(me), "model = \"gpt-5.5\"\n")
+	b, _ := json.Marshal([]map[string]any{{"agent": "codex", "user": "spare@example.com", "on": true, "seen": time.Now(), "auth": auth("spare@example.com", "acct-2")}})
+	os.MkdirAll(filepath.Dir(provider.Path()), 0o755)
+	os.WriteFile(filepath.Join(filepath.Dir(provider.Path()), "logins.json"), b, 0o600)
+	cx := codex(home)
+	if ok, err := cx.Join(); err != nil || !ok {
+		t.Fatalf("join: %v, %v", ok, err)
+	}
+	if cfg := read(); !strings.Contains(cfg, "openai_base_url") {
+		t.Fatalf("join did not connect:\n%s", cfg)
+	}
+	if err := provider.SetSwitchOnly("codex", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := cx.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	if cfg := read(); strings.Contains(cfg, "openai_base_url") {
+		t.Fatalf("switch-only left gateway URL:\n%s", cfg)
+	}
+}
