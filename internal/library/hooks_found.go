@@ -294,8 +294,17 @@ func adoptable(id string, sp *hookSpec, ev string, e json.RawMessage, matcher, c
 		tries = append(tries, Hook{Event: id + ":" + ev, Matcher: matcher})
 	}
 	want := canonical(e)
+	desc := ""
+	if sp.agent == "claude" {
+		// Claude Code hook groups can carry a top-level string description
+		// (#8787): keep its normalized value in Hook.Description while
+		// comparing the rest of the entry strictly against sp.entry.
+		if stripped, normalized, ok := claudeHookWithoutDescription(e); ok {
+			want, desc = stripped, normalized
+		}
+	}
 	for _, h := range tries {
-		h.Name, h.Command, h.Timeout, h.Agents = "found", cmd, timeout, []string{id}
+		h.Name, h.Description, h.Command, h.Timeout, h.Agents = "found", desc, cmd, timeout, []string{id}
 		if h.check() != nil || !hookTakes(&h, id) {
 			continue
 		}
@@ -381,6 +390,8 @@ func ImportHooks(keys []string) (*Result, error) {
 				c.Name = freeHookName(l, c.Command)
 				h = &c
 				l.Hooks = append(l.Hooks, h)
+			} else if h.Description == "" && f.Hook.Description != "" {
+				h.Description = f.Hook.Description
 			}
 			h.Agents = orNone(slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(h.Agents), f.Agent)))))
 			a := l.applied(f.Agent)
