@@ -940,6 +940,7 @@ func RestartFor(specs ...string) {
 	hostMu.Lock()
 	h := current
 	current = nil
+	hostStale.Store(false)
 	hostMu.Unlock()
 	if h != nil {
 		h.retire()

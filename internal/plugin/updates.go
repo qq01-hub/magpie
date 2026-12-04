@@ -302,6 +302,18 @@ func CheckUpdates(ctx context.Context) (Updates, error) {
 	var errs []error
 	// the plugins updated, whose providers alone are listed again
 	var updated []string
+	var release func(bool)
+	restarted := false
+	defer func() {
+		if release != nil {
+			release(restarted)
+		}
+	}()
+	hold := func() {
+		if release == nil {
+			release = holdInstalled()
+		}
+	}
 	// a git one waits for the reader whoever's it is, unless they switched
 	// its automatic updates on: its repository's newest commit is nobody's
 	// release
@@ -322,6 +334,7 @@ func CheckUpdates(ctx context.Context) (Updates, error) {
 			waiting = append(waiting, w)
 			continue
 		}
+		hold()
 		if err := reinstallGit(ctx, e.Spec); err != nil {
 			errs = append(errs, err)
 			log.Printf("updating the plugin %s: %s", e.Spec, err)
@@ -356,6 +369,7 @@ func CheckUpdates(ctx context.Context) (Updates, error) {
 			waiting = append(waiting, Waiting{Spec: e.Spec, Package: pkg, Version: have, Latest: now})
 			continue
 		}
+		hold()
 		if err := installNewest(ctx, pkg, now); err != nil {
 			errs = append(errs, err)
 			log.Printf("updating the plugin %s: %s", pkg, err)
@@ -396,7 +410,9 @@ func CheckUpdates(ctx context.Context) (Updates, error) {
 	}
 	updatesMu.Unlock()
 	if len(updated) > 0 {
+		checkList()
 		RestartFor(updated...)
+		restarted = true
 	}
 	if len(errs) > 0 {
 		return u, errs[0]
@@ -415,9 +431,19 @@ func CheckUpdates(ctx context.Context) (Updates, error) {
 func InstallMissing(ctx context.Context) (int, error) {
 	var errs []error
 	var made []string
+	var release func(bool)
+	restarted := false
+	defer func() {
+		if release != nil {
+			release(restarted)
+		}
+	}()
 	for _, e := range Load().Plugins {
 		if IsPath(e.Spec) || Installed(e.Spec) != "" {
 			continue
+		}
+		if release == nil {
+			release = holdInstalled()
 		}
 		if err := install(ctx, e.Spec); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", e.Spec, err))
@@ -431,7 +457,9 @@ func InstallMissing(ctx context.Context) (int, error) {
 	n := len(made)
 	if n > 0 {
 		settleWaiting()
+		checkList()
 		RestartFor(made...)
+		restarted = true
 	}
 	return n, errors.Join(errs...)
 }

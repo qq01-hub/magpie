@@ -966,11 +966,16 @@ func Upgrade(ctx context.Context, name string) error {
 	name = WithoutUser(name)
 	for _, e := range Load().Plugins {
 		if (Name(e.Spec) == name || e.Spec == name) && IsGit(e.Spec) {
+			release := holdInstalled()
+			restarted := false
+			defer func() { release(restarted) }()
 			err := reinstall(ctx, e.Spec)
 			if err == nil {
 				settleWaiting()
 			}
+			checkList()
 			RestartFor(e.Spec)
+			restarted = true
 			return err
 		}
 		if Name(e.Spec) == name && !IsPath(e.Spec) {
