@@ -1,6 +1,6 @@
 # Magpie R12
 
-已修复并回复 3 个开放 Issue（R12 目标至少 50 项，当前完成 3 项）
+已修复并回复 4 个开放 Issue（R12 目标至少 50 项，当前完成 4 项）
 
 基线：`151bc2ab4a9ae936b99f9ffe61adea21f0caf2ad`
 
@@ -9,12 +9,14 @@
 | [#8958](https://github.com/yetone/magpie/issues/8958#issuecomment-7408548523) | 自定义 OpenAI 图片媒体模型走 generations/edits 图片接口，图片请求使用 upstream wire model 名称并支持明确 403 接口回退 | [a149a747f](https://github.com/qq01-hub/magpie/commit/a149a747fa8a9f2df2ec685154b13437437243f) |
 | [#8728](https://github.com/yetone/magpie/issues/8728#issuecomment-7408549188) | state/providers 到达竞态下重绘 Gateway 端口占用者文案，保留 Tailscale、进程、Magpie 自身和保留端口提示 | [ecbb05fac](https://github.com/qq01-hub/magpie/commit/ecbb05fac660d4d3a809835767f02bd10884e7ab) |
 | [#8775](https://github.com/yetone/magpie/issues/8775#issuecomment-7408754850) | Messages 与图片 Chat 中继遇到 stream-only 400/422 或空响应时改用流式重试并通过共享 SSE 收集，malformed 部分输出返回 502 | [76159a91b](https://github.com/qq01-hub/magpie/commit/76159a91b8f05b7ab19d3e4d7699ca954596765b) |
+| [#8922](https://github.com/yetone/magpie/issues/8922#issuecomment-REPLACE) | Providers 编辑器为 Copilot、ChatGPT API 和 Gemini 唯一使用中账号补上 Remove，并复用 login/forget 路径 | [296d9b64f](https://github.com/qq01-hub/magpie/commit/296d9b64f8f0bc457f00e259ac756d3e771f4029) |
 
 ## 验证
 
 - #8958：离线 Docker gofmt、`go vet -tags nogui ./internal/gateway`、6 个 focused Gateway 测试通过
 - #8728：离线 Playwright Chromium/WebKit 五语言 10/10，通过 node syntax、diff check、TestCoreScriptBudget
 - #8775：离线 focused Gateway/GUI 测试、Gateway race、go vet、gofmt、diff check 通过
+- #8922：离线 Playwright Chromium/WebKit 五语言 10/10 通过，node check 与 diff check 通过；TestCoreScriptBudget 受基线既有超预算影响
 - 未运行全仓 Go/GUI 套件、真实供应商或真实 relay 凭据联调
 
 ## 说明
