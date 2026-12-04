@@ -169,6 +169,8 @@ func RemoveLeftover(ctx context.Context, name string) error {
 	if !slices.ContainsFunc(Leftovers(), func(l Leftover) bool { return l.Name == name }) {
 		return fmt.Errorf("%s isn't left in plugins/ without a plugin", name)
 	}
+	release := holdInstalled()
+	defer release(false)
 	bun, err := Bun(ctx)
 	if err != nil {
 		installMu.Lock()

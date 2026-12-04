@@ -357,6 +357,16 @@ var listSeen struct {
 	stamp string
 	host  string
 	set   bool
+	// installing is how many of this magpie's own installs, updates or
+	// removes are writing plugins/package.json or bun.lock before their
+	// own RestartFor or Restart. While > 0, checkList holds notice of
+	// bun-file changes alone so a concurrent Cached() does not widen the
+	// next listing to every plugin or restart the host twice (#8783).
+	installing int
+	// gen advances on seeList and holdInstalled transitions so a
+	// checkList that read seenStamp before a transition retries instead
+	// of comparing a stale stamp against the new state.
+	gen uint64
 }
 
 // seeList notes the current list and what the host loads from it
@@ -370,6 +380,7 @@ func seeList(set bool) {
 	}
 	listSeen.Lock()
 	listSeen.stamp, listSeen.host, listSeen.set = st, hp, set
+	listSeen.gen++
 	listSeen.Unlock()
 }
 
@@ -418,6 +429,74 @@ func installedPart(stamp string) string {
 	return rest
 }
 
+// splitStamp divides a seenStamp into plugins.json's stamp, bun's installed
+// files' stamp (package.json, bun.lock, bun.lockb), and the path plugins'
+// stamp.
+func splitStamp(stamp string) (list, bun, paths string) {
+	list, rest, _ := strings.Cut(stamp, ";")
+	bun, paths, _ = strings.Cut(rest, "|")
+	return list, bun, paths
+}
+
+// withoutBunStamp is st with prev's bun stamp kept in place, so checkList
+// compares plugins.json and path plugins without treating this magpie's
+// in-flight package.json or bun.lock write as another magpie's change.
+func withoutBunStamp(st, prev string) string {
+	list, _, paths := splitStamp(st)
+	_, prevBun, _ := splitStamp(prev)
+	return list + ";" + prevBun + "|" + paths
+}
+
+// holdInstalled pauses checkList's notice of bun's package.json and lockfile
+// changing while this magpie installs, updates or removes a plugin itself.
+// Any unseen change already on disk is noticed first so an earlier change by
+// another magpie is not swallowed. Call the returned function when done:
+// restarted true after RestartFor/Restart has recorded the new state via
+// seeList, false when the operation ended without restarting (so only bun's
+// own mtime change advances, leaving concurrent plugins.json or path-plugin
+// changes visible).
+func holdInstalled() func(restarted bool) {
+	checkList()
+	listSeen.Lock()
+	listSeen.installing++
+	listSeen.gen++
+	listSeen.Unlock()
+	var once sync.Once
+	return func(restarted bool) {
+		once.Do(func() {
+			if !restarted {
+				for {
+					listSeen.Lock()
+					startGen := listSeen.gen
+					set := listSeen.set
+					listSeen.Unlock()
+					var bun string
+					if set {
+						_, bun, _ = splitStamp(seenStamp())
+					}
+					listSeen.Lock()
+					if listSeen.gen != startGen {
+						listSeen.Unlock()
+						continue
+					}
+					if listSeen.set && set {
+						list, _, paths := splitStamp(listSeen.stamp)
+						listSeen.stamp = list + ";" + bun + "|" + paths
+					}
+					listSeen.installing--
+					listSeen.gen++
+					listSeen.Unlock()
+					return
+				}
+			}
+			listSeen.Lock()
+			listSeen.installing--
+			listSeen.gen++
+			listSeen.Unlock()
+		})
+	}
+}
+
 // hostStale is set when another magpie changed the plugins (magpie plugin
 // add, remove, update or move in a terminal while the app runs): the host
 // running has the old ones loaded.
@@ -429,29 +508,52 @@ var hostStale atomic.Bool
 // listed last, here or by the other magpie (keepListedMeanwhile). It says
 // whether they changed.
 func checkList() bool {
-	st := seenStamp()
-	listSeen.Lock()
-	first := !listSeen.set
-	moved := listSeen.set && listSeen.stamp != st
-	prev, was := listSeen.stamp, listSeen.host
-	listSeen.stamp, listSeen.set = st, true
-	listSeen.Unlock()
+	var st, prev, was, next string
+	var first, holding, moved bool
+	for {
+		listSeen.Lock()
+		startGen := listSeen.gen
+		listSeen.Unlock()
+
+		st = seenStamp()
+
+		listSeen.Lock()
+		if listSeen.gen != startGen {
+			listSeen.Unlock()
+			continue
+		}
+		first = !listSeen.set
+		holding = !first && listSeen.installing > 0
+		prev, was = listSeen.stamp, listSeen.host
+		next = st
+		if holding {
+			next = withoutBunStamp(st, prev)
+		}
+		moved = listSeen.set && listSeen.stamp != next
+		listSeen.stamp, listSeen.set = next, true
+		listSeen.Unlock()
+		break
+	}
 	if !first && !moved {
 		return false
 	}
 	hp := hostPartOf()
-	if seenStamp() != st {
+	now := seenStamp()
+	if holding {
+		now = withoutBunStamp(now, prev)
+	}
+	if now != next {
 		hp = ""
 	}
 	listSeen.Lock()
-	if listSeen.stamp == st {
+	if listSeen.stamp == next {
 		listSeen.host = hp
 	}
 	listSeen.Unlock()
 	if first {
 		return false
 	}
-	if installedPart(st) == installedPart(prev) && was != "" && hp == was {
+	if installedPart(next) == installedPart(prev) && was != "" && hp == was {
 		return false
 	}
 	keepListedMeanwhile()
@@ -633,6 +735,18 @@ func add(ctx context.Context, spec, version string) (Entry, error) {
 	for _, x := range before.Plugins {
 		was[x.Spec] = Name(x.Spec)
 	}
+	var release func(bool)
+	restarted := false
+	defer func() {
+		if release != nil {
+			release(restarted)
+		}
+	}()
+	hold := func() {
+		if release == nil {
+			release = holdInstalled()
+		}
+	}
 	if IsPath(spec) {
 		t := Target(spec)
 		if _, err := statAt(t, t); err != nil {
@@ -640,6 +754,7 @@ func add(ctx context.Context, spec, version string) (Entry, error) {
 		}
 		spec = t
 	} else if IsGit(spec) {
+		hold()
 		if err := install(ctx, spec); err != nil {
 			return Entry{}, err
 		}
@@ -654,13 +769,17 @@ func add(ctx context.Context, spec, version string) (Entry, error) {
 			spec += "@latest"
 		}
 		if version != "" {
+			hold()
 			if err := installAt(ctx, Name(spec), version); err != nil {
 				return Entry{}, err
 			}
 		} else if err := refuseLatestTooNew(spec); err != nil {
 			return Entry{}, err
-		} else if err := install(ctx, spec); err != nil {
-			return Entry{}, err
+		} else {
+			hold()
+			if err := install(ctx, spec); err != nil {
+				return Entry{}, err
+			}
 		}
 	}
 	if err := notPlugin(Target(spec)); err != nil {
@@ -671,6 +790,9 @@ func add(ctx context.Context, spec, version string) (Entry, error) {
 			}
 		}
 		return Entry{}, err
+	}
+	if IsPi(Target(spec)) {
+		hold()
 	}
 	if err := ensurePi(ctx, Target(spec)); err != nil {
 		// nothing loads it without pi's agent: taken out again, as above
@@ -721,11 +843,15 @@ func add(ctx context.Context, spec, version string) (Entry, error) {
 	} else {
 		l.Plugins = append(l.Plugins, e)
 	}
+	if release != nil {
+		checkList()
+	}
 	if err := save(l); err != nil {
 		return Entry{}, err
 	}
 	settleWaiting()
 	RestartFor(relist...)
+	restarted = true
 	return e, nil
 }
 
@@ -796,6 +922,18 @@ func notPlugin(target string) error {
 // pinned one already at npm's newest stays as its spec says.
 func Update(ctx context.Context) error {
 	var errs []error
+	var release func(bool)
+	restarted := false
+	defer func() {
+		if release != nil {
+			release(restarted)
+		}
+	}()
+	hold := func() {
+		if release == nil {
+			release = holdInstalled()
+		}
+	}
 	for _, e := range Load().Plugins {
 		if !IsPath(e.Spec) {
 			v := ""
@@ -809,15 +947,18 @@ func Update(ctx context.Context) error {
 				// stays, as the hourly update leaves it
 				log.Printf("the plugin %s stays at %s: %v", Name(e.Spec), Installed(e.Spec), refuseTooNew(Name(e.Spec), v))
 			case v != "" && Pinned(e.Spec):
+				hold()
 				if update.Newer(v, Installed(e.Spec)) {
 					_, err = add(ctx, Name(e.Spec), v)
 				} else {
 					err = reinstall(ctx, e.Spec)
 				}
 			case v != "":
+				hold()
 				err = installAt(ctx, Name(e.Spec), v)
 			default:
 				// a git one, or npm not answering: as its spec says
+				hold()
 				err = reinstall(ctx, e.Spec)
 			}
 			if err != nil {
@@ -825,12 +966,16 @@ func Update(ctx context.Context) error {
 				continue
 			}
 		}
+		if IsPi(Target(e.Spec)) {
+			hold()
+		}
 		if err := ensurePi(ctx, Target(e.Spec)); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", e.Spec, err))
 		}
 	}
 	settleWaiting()
 	Restart()
+	restarted = true
 	return errors.Join(errs...)
 }
 
@@ -871,14 +1016,26 @@ func Remove(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
+	var release func(bool)
+	restarted := false
+	defer func() {
+		if release != nil {
+			release(restarted)
+		}
+	}()
 	if !IsPath(e.Spec) {
 		// another entry of the same package (a folder's spec aside) still
 		// needs it
 		if bun, err := Bun(ctx); err == nil && !slices.ContainsFunc(l.Plugins, func(x Entry) bool { return !IsPath(x.Spec) && Name(x.Spec) == Name(e.Spec) }) {
+			release = holdInstalled()
 			_ = removeDep(ctx, bun, Name(e.Spec))
 		}
 	}
+	if release != nil {
+		checkList()
+	}
 	RestartFor(e.Spec)
+	restarted = true
 	return nil
 }
 
