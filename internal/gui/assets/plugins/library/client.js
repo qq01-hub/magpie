@@ -11374,8 +11374,20 @@ magpie.plugin("library", (ctx) => {
     more.classList.toggle("open", open);
     more.setAttribute("aria-expanded", String(open));
     more.onclick = () => {
+      const view = list.closest(".view");
+      const viewID = view?.id;
+      const scrollTop = view?.scrollTop;
       if (open) foundOpen.delete(kind); else foundOpen.add(kind);
       render();
+      const currentView = viewID ? document.getElementById(viewID) : null;
+      if (currentView && scrollTop != null) {
+        const restore = () => {
+          const v = viewID ? document.getElementById(viewID) : currentView;
+          if (v) v.scrollTop = scrollTop;
+        };
+        restore();
+        requestAnimationFrame(() => { restore(); requestAnimationFrame(restore); window.arrived?.(document.getElementById(viewID) || currentView); });
+      }
     };
     list.append(more);
     return list;
