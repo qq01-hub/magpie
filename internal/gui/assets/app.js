@@ -24193,16 +24193,17 @@ function renderCrumb(items) {
 }
 // the gateway at the sidebar's foot, boot.js's until providers says (#3429)
 var sideGwAt = window.bootPrefs?.sideGateway;
-function sideGwRead(force = false) {
+function sideGwRead(force) {
   if (!(sideNav() && (force || sideGwRead.due && (!sideGwAt || sideGwAt.boot)))) return;
   // the list is not read yet: the read the Providers page is made ready
   // with (#1519) serves both, one read, not two
+  let early;
   if (!providers && mode !== "panel") {
     if (force && providersEarly?.got) providersEarly = null;
     prefetchProviders();
-    if (providersEarly) return void providersEarly.read.then((r) => renderSideGw(r?.gateway), () => {});
+    early = providersEarly?.read;
   }
-  api("providers").then((r) => renderSideGw(r?.gateway), () => {});
+  (early || api("providers")).then((r) => renderSideGw(r?.gateway), () => {});
 }
 function renderSideGw(g) {
   const b = $("#sideGw");
