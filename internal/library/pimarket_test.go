@@ -335,6 +335,24 @@ func TestPiInstallAndRemove(t *testing.T) {
 	}
 }
 
+// A package manager may fail after Pi's source directory has gone away (for
+// example pnpm's ignored-build policy). The user's remove intent still has to
+// clear Pi's settings entry, while preserving the command error for the UI.
+func TestPiRemoveCleansSettingsWhenPiFails(t *testing.T) {
+	here, _ := piTwo(t)
+	piFake(t)
+	write(t, filepath.Join(here, "settings.json"), `{"packages":["npm:pi-pnpm"]}`)
+	piRun = func(string, string, ...string) (string, error) {
+		return "ERR_PNPM_IGNORED_BUILDS", errors.New("pi remove failed")
+	}
+	if _, err := RemovePiPackage("pi", "npm:pi-pnpm"); err == nil || !strings.Contains(err.Error(), "pi remove failed") {
+		t.Fatalf("err = %v, want the pi command error", err)
+	}
+	if got := piSettingsPackages(t, here); len(got) != 0 {
+		t.Fatalf("packages after failed remove = %#v", got)
+	}
+}
+
 // A settings.json that can't be read is unknown: nothing is installed into
 // it or removed from it, and pi isn't run.
 func TestPiInstallUnreadSettings(t *testing.T) {

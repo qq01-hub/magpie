@@ -400,7 +400,14 @@ func RemovePiPackage(pi, source string) (*PiInstalled, error) {
 	}
 	if bin := piBin(p); bin != "" {
 		if _, err := piRun(bin, p.dir, "remove", source); err != nil {
-			return nil, err
+			removeErr := err
+			if next == nil {
+				next = []json.RawMessage{}
+			}
+			if setErr := edit.SetJSON(p.settingsPath(), edit.KV{Path: "packages", Value: next}); setErr != nil {
+				return nil, errors.Join(removeErr, setErr)
+			}
+			return nil, removeErr
 		}
 		if has, err := p.has(id); err != nil {
 			return nil, err
