@@ -631,6 +631,50 @@ func canonical(raw []byte) string {
 	return string(b)
 }
 
+// claudeHookWithoutDescription splits a top-level string "description" from a
+// Claude Code hook group entry, returning the entry without that field in
+// canonical JSON form and the description normalized to one line. ok is false
+// when raw isn't a JSON object or has no string "description" field.
+func claudeHookWithoutDescription(raw json.RawMessage) (canon, desc string, ok bool) {
+	var obj map[string]any
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if dec.Decode(&obj) != nil || obj == nil {
+		return "", "", false
+	}
+	rawDesc, has := obj["description"]
+	if !has {
+		return "", "", false
+	}
+	text, isStr := rawDesc.(string)
+	if !isStr {
+		return "", "", false
+	}
+	delete(obj, "description")
+	b, err := json.Marshal(obj)
+	if err != nil {
+		return "", "", false
+	}
+	return string(b), strings.Join(strings.Fields(text), " "), true
+}
+
+// sameHookEntry reports whether existing (in the agent's file or in
+// Applied.Hooks) matches wanted (what sp.entry produces). For Claude Code, a
+// top-level string "description" on a hook group is library-only metadata, so
+// an entry differing only by that field still matches.
+func (sp *hookSpec) sameHookEntry(wanted, existing json.RawMessage) bool {
+	want := canonical(wanted)
+	if canonical(existing) == want {
+		return true
+	}
+	if sp.agent == "claude" {
+		if stripped, _, ok := claudeHookWithoutDescription(existing); ok && stripped == want {
+			return true
+		}
+	}
+	return false
+}
+
 // readHooksFile is an agent's hooks file as JSON, "" for one not there. One
 // that can't be read, or isn't JSON, is an error: what it holds is unknown,
 // never nothing to keep.
@@ -974,6 +1018,14 @@ func (w *hookWrite) run() (recs []HookEntry, changed, ok bool) {
 		}
 		return -1
 	}
+	findExisting := func(ev string, entry json.RawMessage) int {
+		for i, e := range lists[ev] {
+			if !claimed[ev][i] && sp.sameHookEntry(entry, e) {
+				return i
+			}
+		}
+		return -1
+	}
 	claim := func(ev string, i int) {
 		if claimed[ev] == nil {
 			claimed[ev] = map[int]bool{}
@@ -995,7 +1047,7 @@ func (w *hookWrite) run() (recs []HookEntry, changed, ok bool) {
 		}
 		claim(rec.Event, i)
 		if j := slices.IndexFunc(ws, func(w *wanted) bool {
-			return !w.done && w.h.Name == rec.Name && w.ev == rec.Event && canonical(w.entry) == canonical(rec.Entry)
+			return !w.done && w.h.Name == rec.Name && w.ev == rec.Event && sp.sameHookEntry(w.entry, rec.Entry)
 		}); j >= 0 {
 			ws[j].done = true
 			kept = append(kept, rec)
@@ -1013,7 +1065,7 @@ func (w *hookWrite) run() (recs []HookEntry, changed, ok bool) {
 		}
 		// the same entry of the user's own already runs: it isn't written
 		// twice, nor taken as magpie's
-		if i := find(w.ev, w.entry); i >= 0 {
+		if i := findExisting(w.ev, w.entry); i >= 0 {
 			continue
 		}
 		if sp.root != "" && namedHas(doc, sp.root, w.ev, w.entry) {
@@ -1374,10 +1426,24 @@ func SaveHook(old string, h Hook) (*Result, error) {
 			}
 			l.Hooks = slices.Delete(l.Hooks, i, i+1)
 			if old != h.Name {
+				for _, a := range l.Applied {
+					for idx := range a.Hooks {
+						if a.Hooks[idx].Name == old {
+							a.Hooks[idx].Name = h.Name
+						}
+					}
+				}
 				for _, p := range l.Projects {
 					if a, ok := p.Hooks[old]; ok {
 						delete(p.Hooks, old)
 						p.Hooks[h.Name] = a
+					}
+					for id := range p.HookRecs {
+						for idx := range p.HookRecs[id] {
+							if p.HookRecs[id][idx].Name == old {
+								p.HookRecs[id][idx].Name = h.Name
+							}
+						}
 					}
 				}
 			}

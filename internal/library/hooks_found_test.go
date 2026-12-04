@@ -250,3 +250,275 @@ func TestFoundHooksTwinsAndGrok(t *testing.T) {
 		t.Errorf("grok config after:\n%s", s)
 	}
 }
+
+// #8787 (qinyuanj): Claude Code hook groups with a top-level string
+// description can be brought into the library, carry the normalized
+// description into Hook.Description, and stay intact in settings.json across
+// import, Sync, description-only edits, and renames.
+func TestFoundHookDescriptionBroughtIn(t *testing.T) {
+	home := sandbox(t)
+	settings := filepath.Join(home, ".claude/settings.json")
+	before := `{
+  "hooks": {
+    "Stop": [
+      {
+        "matcher": "*",
+        "description": "  [teamai]\nHook   dispatch stop ",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "teamai hook-dispatch stop"
+          }
+        ]
+      },
+      {
+        "description": "Notify on turn end",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "say done"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "*",
+        "description": "[teamai] Hook dispatch session-start",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "teamai hook-dispatch session-start"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "keep-me"
+          }
+        ]
+      }
+    ]
+  }
+}
+`
+	write(t, settings, before)
+
+	found := foundHooks(t)
+	stopHook := foundBy(found, "claude", "teamai hook-dispatch stop")
+	if stopHook == nil {
+		t.Fatalf("teamai stop hook not found: %+v", found)
+	}
+	if stopHook.Hook == nil {
+		t.Fatalf("the description made the hook unimportable: %s", stopHook.Why)
+	}
+	if stopHook.Hook.Event != "claude:Stop" || stopHook.Hook.Matcher != "*" || stopHook.Hook.Description != "[teamai] Hook dispatch stop" {
+		t.Fatalf("adopted stop hook: %+v", stopHook.Hook)
+	}
+	portableHook := foundBy(found, "claude", "say done")
+	if portableHook == nil || portableHook.Hook == nil || portableHook.Hook.Event != "turn-end" || portableHook.Hook.Description != "Notify on turn end" {
+		t.Fatalf("adopted portable hook: %+v", portableHook)
+	}
+	sessionHook := foundBy(found, "claude", "teamai hook-dispatch session-start")
+	if sessionHook == nil || sessionHook.Hook == nil || sessionHook.Hook.Event != "claude:SessionStart" || sessionHook.Hook.Matcher != "*" || sessionHook.Hook.Description != "[teamai] Hook dispatch session-start" {
+		t.Fatalf("adopted session-start hook: %+v", sessionHook)
+	}
+
+	ok(t)(ImportHooks([]string{stopHook.Key, portableHook.Key, sessionHook.Key}))
+	if got := read(t, settings); got != before {
+		t.Fatalf("bringing hooks in changed settings.json:\n%s", got)
+	}
+	ok(t)(Sync())
+	if got := read(t, settings); got != before {
+		t.Fatalf("Sync changed settings.json:\n%s", got)
+	}
+
+	view, err := Read(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := foundBy(view.FoundHooks, "claude", "teamai hook-dispatch stop"); f != nil {
+		t.Errorf("still listed as found after import: %+v", f)
+	}
+	if f := foundBy(view.FoundHooks, "claude", "keep-me"); f == nil {
+		t.Errorf("unimported hook vanished from found hooks")
+	}
+	var importedStop, importedSay *Hook
+	for _, hv := range view.Hooks {
+		switch hv.Command {
+		case "teamai hook-dispatch stop":
+			importedStop = hv.Hook
+		case "say done":
+			importedSay = hv.Hook
+		}
+	}
+	if importedStop == nil || importedStop.Description != "[teamai] Hook dispatch stop" {
+		t.Fatalf("library stop hook: %+v", importedStop)
+	}
+	if importedSay == nil || importedSay.Description != "Notify on turn end" {
+		t.Fatalf("library portable hook: %+v", importedSay)
+	}
+
+	// Editing only the library description or renaming the hook leaves the
+	// original Claude entry intact.
+	renamed := *importedStop
+	renamed.Name = "teamai-stop"
+	renamed.Description = "Updated library note"
+	ok(t)(SaveHook(importedStop.Name, renamed))
+	if got := read(t, settings); got != before {
+		t.Fatalf("renaming or editing description changed settings.json:\n%s", got)
+	}
+
+	// Giving the portable hook to Codex writes Codex's standard entry without
+	// description while keeping Claude's original entry intact.
+	ok(t)(HookAgents(importedSay.Name, []string{"claude", "codex"}))
+	if got := read(t, settings); got != before {
+		t.Fatalf("adding codex changed claude settings.json:\n%s", got)
+	}
+	codexFile := filepath.Join(home, ".codex/hooks.json")
+	if got := read(t, codexFile); !strings.Contains(got, `"say done"`) || strings.Contains(got, "description") {
+		t.Fatalf("codex hooks.json: %s", got)
+	}
+
+	// Changing the command replaces the old Claude entry; unticking removes it.
+	updated := renamed
+	updated.Command = "teamai hook-dispatch stop --v2"
+	ok(t)(SaveHook(renamed.Name, updated))
+	if got := hooksOf(t, settings, "Stop"); len(got) != 2 || !strings.Contains(strings.Join(got, "\n"), "teamai hook-dispatch stop --v2") || strings.Contains(strings.Join(got, "\n"), "[teamai]") {
+		t.Fatalf("claude Stop after command edit: %v", got)
+	}
+	ok(t)(HookAgents(updated.Name, []string{}))
+	if got := hooksOf(t, settings, "Stop"); len(got) != 1 || !strings.Contains(got[0], "say done") {
+		t.Fatalf("claude Stop after unticking updated hook: %v", got)
+	}
+	ok(t)(HookAgents(importedSay.Name, []string{"codex"}))
+	if got := hooksOf(t, settings, "Stop"); len(got) != 0 {
+		t.Fatalf("claude Stop after unticking portable hook: %v", got)
+	}
+	if got := hooksOf(t, settings, "Notification"); len(got) != 1 {
+		t.Fatalf("the user's other hook went: %v", got)
+	}
+}
+
+// Joining an existing undescribed hook from another agent carries Claude's
+// description without overwriting an existing one, and a user-owned Claude
+// entry with a string description isn't duplicated by SaveHook or after a
+// manual edit.
+func TestFoundHookDescriptionJoinAndNoDuplicate(t *testing.T) {
+	home := sandbox(t)
+	settings := filepath.Join(home, ".claude/settings.json")
+	codexFile := filepath.Join(home, ".codex/hooks.json")
+	write(t, codexFile, `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"say done"}]},{"hooks":[{"type":"command","command":"say kept"}]}]}}`)
+	claudeBefore := `{"hooks":{"Stop":[{"description":"Tell me when done","hooks":[{"type":"command","command":"say done"}]},{"description":"Claude note","hooks":[{"type":"command","command":"say kept"}]}]}}`
+	write(t, settings, claudeBefore)
+
+	found := foundHooks(t)
+	cx := foundBy(found, "codex", "say done")
+	cl := foundBy(found, "claude", "say done")
+	if cx == nil || cl == nil || cl.Hook == nil {
+		t.Fatalf("found: %+v", found)
+	}
+	ok(t)(ImportHooks([]string{cx.Key}))
+	found = foundHooks(t)
+	cl = foundBy(found, "claude", "say done")
+	if cl == nil || cl.Hook == nil || cl.Joins != "say" {
+		t.Fatalf("claude join candidate: %+v", cl)
+	}
+	ok(t)(ImportHooks([]string{cl.Key}))
+	if got := read(t, settings); got != claudeBefore {
+		t.Fatalf("joining changed claude settings.json:\n%s", got)
+	}
+	if desc := mustLoad(t).hook("say").Description; desc != "Tell me when done" {
+		t.Fatalf("joined library hook description = %q, want %q", desc, "Tell me when done")
+	}
+
+	// Joining a hook that already has a library description preserves the
+	// existing library description while leaving Claude's entry untouched.
+	ok(t)(SaveHook("", Hook{Name: "kept", Description: "Keep library note", Event: "turn-end", Command: "say kept", Agents: []string{"codex"}}))
+	found = foundHooks(t)
+	clKept := foundBy(found, "claude", "say kept")
+	if clKept == nil || clKept.Hook == nil || clKept.Joins != "kept" {
+		t.Fatalf("claude kept join candidate: %+v", clKept)
+	}
+	ok(t)(ImportHooks([]string{clKept.Key}))
+	if desc := mustLoad(t).hook("kept").Description; desc != "Keep library note" {
+		t.Fatalf("existing library hook description was overwritten: %q", desc)
+	}
+	if got := read(t, settings); got != claudeBefore {
+		t.Fatalf("joining kept changed claude settings.json:\n%s", got)
+	}
+
+	// Editing description directly in settings.json transfers ownership back to
+	// the user without duplicating the entry on Sync.
+	edited := strings.Replace(claudeBefore, "Tell me when done", "My own note", 1)
+	write(t, settings, edited)
+	ok(t)(Sync())
+	if got := read(t, settings); got != edited {
+		t.Fatalf("Sync modified or duplicated user-edited entry:\n%s", got)
+	}
+	ok(t)(RemoveHooks([]string{"say"}))
+	if got := read(t, settings); got != edited {
+		t.Fatalf("RemoveHooks removed user-edited entry:\n%s", got)
+	}
+}
+
+// Non-string descriptions, overlong descriptions, extra fields, handler-level
+// descriptions, and descriptions on non-Claude agents stay unimportable.
+func TestFoundHookDescriptionStrictLimits(t *testing.T) {
+	home := sandbox(t)
+	settings := filepath.Join(home, ".claude/settings.json")
+	ok200 := strings.Repeat("a", maxHookDescription)
+	tooLong := strings.Repeat("a", maxHookDescription+1)
+	write(t, settings, `{
+  "hooks": {
+    "Stop": [
+      {"description": 123, "hooks": [{"type": "command", "command": "bad-num"}]},
+      {"description": true, "hooks": [{"type": "command", "command": "bad-bool"}]},
+      {"description": null, "hooks": [{"type": "command", "command": "bad-null"}]},
+      {"description": ["x"], "hooks": [{"type": "command", "command": "bad-arr"}]},
+      {"description": "`+tooLong+`", "hooks": [{"type": "command", "command": "bad-long"}]},
+      {"description": "`+ok200+`", "hooks": [{"type": "command", "command": "ok-200"}]},
+      {"description": "   ", "hooks": [{"type": "command", "command": "ok-blank"}]},
+      {"description": "ok", "extra": "nope", "hooks": [{"type": "command", "command": "bad-extra"}]},
+      {"description": "ok", "hooks": [{"type": "command", "command": "bad-async", "async": true}]},
+      {"hooks": [{"type": "command", "command": "bad-inner", "description": "inside"}]}
+    ]
+  }
+}`)
+	write(t, filepath.Join(home, ".codex/hooks.json"), `{"hooks":{"Stop":[{"description":"codex note","hooks":[{"type":"command","command":"codex-desc"}]}]}}`)
+	write(t, filepath.Join(home, ".gemini/settings.json"), `{"hooks":{"AfterAgent":[{"description":"gemini note","hooks":[{"type":"command","command":"gemini-desc"}]}]}}`)
+	write(t, filepath.Join(home, ".cursor/hooks.json"), `{"version":1,"hooks":{"stop":[{"description":"cursor note","command":"cursor-desc"}]}}`)
+
+	found := foundHooks(t)
+	for _, cmd := range []string{"bad-num", "bad-bool", "bad-null", "bad-arr", "bad-long", "bad-extra", "bad-async", "bad-inner"} {
+		if f := foundBy(found, "claude", cmd); f == nil || f.Hook != nil || f.Why != "shape" {
+			t.Errorf("claude %s: got %+v, want unimportable shape", cmd, f)
+		}
+	}
+	for _, tc := range []struct{ agent, cmd string }{
+		{"codex", "codex-desc"},
+		{"gemini", "gemini-desc"},
+		{"cursor", "cursor-desc"},
+	} {
+		if f := foundBy(found, tc.agent, tc.cmd); f == nil || f.Hook != nil || f.Why != "shape" {
+			t.Errorf("%s %s: got %+v, want unimportable shape", tc.agent, tc.cmd, f)
+		}
+	}
+	if f := foundBy(found, "claude", "ok-200"); f == nil || f.Hook == nil || f.Hook.Description != ok200 {
+		t.Errorf("claude ok-200: got %+v", f)
+	}
+	blank := foundBy(found, "claude", "ok-blank")
+	if blank == nil || blank.Hook == nil || blank.Hook.Description != "" {
+		t.Fatalf("claude ok-blank: got %+v", blank)
+	}
+	before := read(t, settings)
+	ok(t)(ImportHooks([]string{blank.Key}))
+	ok(t)(Sync())
+	if got := read(t, settings); got != before {
+		t.Errorf("importing blank description hook changed settings.json:\n%s", got)
+	}
+}
