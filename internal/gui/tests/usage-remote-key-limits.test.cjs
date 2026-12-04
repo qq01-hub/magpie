@@ -19,6 +19,7 @@ const { chromium, webkit } = require("playwright");
 
 const assets = path.resolve(__dirname, "../assets");
 const H = 3600e3, M = 60e3;
+const KEY_MASK = "masked key value";
 const iso = (ms) => new Date(ms).toISOString();
 const UNPASSED = "remote magpie runs 0.1.5452, which serves this read, but https://magpie.example.com/v1/magpie/limit answered 404 Not Found: a proxy or tunnel in front of it may not pass this path, or the address may not be magpie's own";
 const NOT_MAGPIE = "remote magpie's address answered 405 Method Not Allowed for https://far.example.com/v1/magpie/limit, and 404 Not Found for GET /v1 and 404 Not Found for GET /, not as a magpie would: check the address, and any proxy or tunnel in front of it";
@@ -26,7 +27,7 @@ const NOT_MAGPIE = "remote magpie's address answered 405 Method Not Allowed for 
 function fixtures(now) {
   const card = { provider: "office/~keys", name: "Office", icon: "magpie", from: "Office", kind: "plan" };
   return [
-    { ...card, user: "laptop", readAt: iso(now - 2 * M), lastServedAt: iso(now - M),
+    { ...card, user: KEY_MASK, alias: "laptop", named: true, readAt: iso(now - 2 * M), lastServedAt: iso(now - M),
       gatewayKey: { limited: true, period: "day", start: iso(now - 10 * H), reset: iso(now + 5 * H), calls: 3, tokensLeft: 8950, costLeft: 1.54 },
       windows: [
         { name: "Tokens today", used: 10.5, amount: 1050, limit: 10000, unit: "tokens", resetsAt: iso(now + 5 * H) },
@@ -100,6 +101,19 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const card = page.locator(".subscription-card", { hasText: w.head });
         await card.waitFor();
         assert.equal((await card.locator(".subscription-head b").textContent()).trim(), w.head);
+        await page.evaluate(() => {
+          noteAccounts({ user: "laptop" });
+          const sample = document.createElement("div");
+          sample.id = "named-key-sample";
+          sample.textContent = "laptop";
+          document.querySelector("#view-usage").append(sample);
+          hideAccounts.set(true, true);
+        });
+        await page.waitForFunction(() => document.querySelector("#named-key-sample .pii")?.dataset.raw === "laptop");
+        const namedKey = card.locator('.subscription-account', { has: page.locator('.quota-alias', { hasText: /^laptop$/ }) });
+        assert.equal(await namedKey.locator(".quota-alias.own-name").textContent(), "laptop");
+        assert.equal(await namedKey.locator(".quota-alias .pii").count(), 0, "the key's name stays in sight");
+        assert.equal(await namedKey.locator(".quota-of .pii").getAttribute("data-raw"), KEY_MASK, "the key value is hidden");
         // every key in full
         const more = card.locator(".quota-more");
         if (await more.getAttribute("aria-expanded") === "false") await more.click();
@@ -139,15 +153,23 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.locator("#quotaMode .opt").nth(1).click();
         assert.match(await labels.nth(0).locator(".quota-n").textContent(), /8,950 \/ 10,000/);
 
-        // a key's refresh asks for the keys' card by that key's name
+        // a named key's refresh asks for the keys' card by its name
         // scrolled to by the reader (a click holds the page where it was)
         await page.mouse.move(width / 2, 400);
         await page.mouse.wheel(0, 3000);
         await page.waitForTimeout(300);
+        await namedKey.hover();
+        const namedRefresh = namedKey.locator("..").locator("button.quota-refresh");
+        await namedRefresh.evaluate((button) => {
+          button.scrollIntoView({ block: "center", inline: "nearest" });
+          button.click();
+        });
+        await page.waitForFunction(() => !document.querySelector(".quota-refresh.busy"));
+        assert.deepEqual(state.refreshes, ["?provider=office%2F~keys&user=" + encodeURIComponent(KEY_MASK)]);
         await card.locator(".subscription-error").hover();
         await card.locator(".subscription-error button.quota-refresh").click();
         await page.waitForFunction(() => !document.querySelector(".quota-refresh.busy"));
-        assert.deepEqual(state.refreshes, ["?provider=office%2F~keys&user=spare"]);
+        assert.deepEqual(state.refreshes, ["?provider=office%2F~keys&user=" + encodeURIComponent(KEY_MASK), "?provider=office%2F~keys&user=spare"]);
         // nothing wider than the page, at a phone's width too
         const over = await page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth);
         assert.ok(over <= 0, `page scrolls sideways by ${over}px`);

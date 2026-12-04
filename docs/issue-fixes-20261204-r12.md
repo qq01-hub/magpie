@@ -1,6 +1,6 @@
 # Magpie R12
 
-已修复并回复 14 个开放 Issue（R12 目标至少 50 项，当前完成 14 项）
+已修复并回复 15 个开放 Issue（R12 目标至少 50 项，当前完成 15 项）
 
 基线：`151bc2ab4a9ae936b99f9ffe61adea21f0caf2ad`
 
@@ -20,6 +20,7 @@
 | [#8792](https://github.com/yetone/magpie/issues/8792#issuecomment-7419059152) | Library 折叠列表展开后恢复窄屏视图滚动位置，避免重绘造成页面漂移 | [7d4851fb4](https://github.com/qq01-hub/magpie/commit/7d4851fb4789514b1f25a1393baa3b69b718ffe1) |
 | [#8956](https://github.com/yetone/magpie/issues/8956#issuecomment-7419845637) | Usage Requests 将超长错误类型保留在 Status 提示中，避免挤掉缓存命中率等列 | [ef375f91d](https://github.com/qq01-hub/magpie/commit/ef375f91db7a45dea6077dd0d79904705d321b57) |
 | [#8708](https://github.com/yetone/magpie/issues/8708#issuecomment-7420074995) | 移除 Copilot 拒绝测试受调度负载影响的 900ms 墙钟断言，保留行为断言 | [958aee31b](https://github.com/qq01-hub/magpie/commit/958aee31b8a09861bbaaa6a8656c49c5651f6952) |
+| [#8971](https://github.com/yetone/magpie/issues/8971#issuecomment-7421290058) | 命名远端网关密钥卡使用掩码值作为 User，将原密钥名放入 Alias，避免 Hide accounts 隐藏整张卡并让按卡刷新继续生效 | [f40ed6431](https://github.com/qq01-hub/magpie/commit/f40ed64317663a9d4d0ce4b3e89eec305262a54d) |
 
 ## 验证
 
@@ -37,6 +38,7 @@
 - #8792：离线 Playwright 的 library-native-fold 在 Chromium 40/40、WebKit 41/41 通过，library-hooks 在两引擎各 5/5 通过，node check 与 diff check 通过
 - #8956：离线 Playwright Chromium/WebKit 五语言 10/10，Requests 详情 6/6，TestCoreScriptBudget、node check 与 diff check 通过
 - #8708：离线 Docker gofmt、Gateway vet 与两个 Copilot 拒绝专项测试通过
+- #8971：最新上游 Provider 红测在旧实现下失败，离线 Docker `TestRemoteMagpieKeyLimits` 通过，Playwright Chromium/WebKit 五语言双宽度 20/20，node check 与 diff check 通过
 - 未运行全仓 Go/GUI 套件、真实供应商或真实 relay 凭据联调
 
 ## 说明
