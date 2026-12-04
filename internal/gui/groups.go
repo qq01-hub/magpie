@@ -230,11 +230,13 @@ type memberJSON struct {
 	// "<provider>/<id>" as Accounts has them ("provider/model#<id>",
 	// EastonXvii on X); "" for every one the group allows
 	Account string `json:"account,omitempty"`
-	// Cards, on a member a Remote magpie serves, is the id here of the
-	// cards of the provider serving it there (provider.RemoteCardOf,
-	// "office/codex"), which the Routing page draws its plan bar from as
-	// it does a provider's own (baranwang on X); "" for any other member
-	Cards string `json:"cards,omitempty"`
+	// Cards, on a member a Remote magpie serves, is the ids here of the
+	// cards of the provider(s) serving it there (provider.RemoteCardsOf:
+	// "office/codex", or each told provider of a Remote's own routing
+	// group from magpie_cards), which the Routing page draws plan bars
+	// from as it does a provider's own (baranwang on X, #8903); omitted
+	// for any other member or an older Remote group with no providers told
+	Cards []string `json:"cards,omitempty"`
 	// Billing is how its provider bills: plan, payg or mixed, "" when
 	// unknown (provider.BillingKind; EV_John_Liu on X)
 	Billing string `json:"billing,omitempty"`
@@ -630,7 +632,6 @@ func groupsState() groupsJSON {
 				if m.Account != "" {
 					m.On = 1 // its own account alone
 				}
-				m.Cards = provider.RemoteCardOf(p, model)
 				m.CanFast = provider.CanFast(p, model)
 				m.OwnFast = m.CanFast && provider.OwnFast(p, model)
 				m.Fast = m.CanFast && g.IsFast(id)
@@ -639,10 +640,12 @@ func groupsState() groupsJSON {
 				m.Free = p.FreeModel(model)
 				m.Billing = p.BillingKind()
 				m.ModelTest = testWhyOf(p, model)
+				var entry *provider.Entry
 				var outputs []string // nil: no chat entry of p's (MakesOnly)
-				for _, e := range served {
-					if e.Group == "" && e.Provider.ID == p.ID && e.Model == model {
-						m.Context, m.Images, m.ImagesUnknown = e.Context, seesImages(e), imagesUnknown(e)
+				for idx := range served {
+					if e := &served[idx]; e.Group == "" && e.Provider.ID == p.ID && e.Model == model {
+						entry = e
+						m.Context, m.Images, m.ImagesUnknown = e.Context, seesImages(*e), imagesUnknown(*e)
 						m.Efforts = e.Efforts
 						if outputs = e.Outputs; outputs == nil {
 							outputs = []string{}
@@ -650,6 +653,7 @@ func groupsState() groupsJSON {
 						break
 					}
 				}
+				m.Cards = provider.RemoteCardsOf(p, model, entry)
 				m.Makes = provider.MakesOnly(p, model, outputs)
 				gj.Ready = true
 			} else if p, ok := draws[of]; ok && effort == "" {

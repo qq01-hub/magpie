@@ -717,19 +717,25 @@ a column of one width on every row, so the bars line up down the page.
 Every window and the account count are in the line's tooltip. A
 provider with one account read shows that account's own windows.
 A member another computer's magpie serves (a Remote magpie provider)
-has the line of the remote's provider that serves it there, from the
+has the line(s) of the remote's provider(s) that serve it there, from the
 cards this computer already reads from the remote (`RemoteCards`, kept
 30s, refreshed with the local ones): `/api/groups` names them in
-`memberInfo.cards` (`provider.RemoteCardOf`: "office/codex" for
-office's "codex/gpt-6"), `memberCards` takes that id or its nearest
+`memberInfo.cards` (`provider.RemoteCardsOf`: `["office/codex"]` for
+office's "codex/gpt-6", or every told provider in `magpie_cards` for
+one of the remote's own routing groups such as `office/group/astra`),
+`memberCards` takes each id or its nearest
 parent with a card read, and the line is named as on Usage ("ChatGPT ·
 Office"). A member with no remote card read (an unread account, a
-model with no provider before its name there, a routing group of the
-remote's) has no line and stays on the members line. Neither the line
+model with no provider before its name there, a routing group of an
+older remote that didn't tell `magpie_cards` or told none) has no line
+and stays on the members line, as does a remote routing group with any
+told provider unread. Neither the line
 nor its hover names an account, local or remote, though the remote's
 cards carry `user` (baranwang on X,
 `TestGroupMemberOnARemoteNamesItsCards`,
-`routing-group-remote-plans.test.cjs`).
+`TestGroupMemberRemoteGroupNamesItsCards`,
+`routing-group-remote-plans.test.cjs`,
+`routing-group-remote-group-plans.test.cjs`, #8903).
 Hide plans hides these lines and nothing else
 (`routing-group-planbars.test.cjs`). `quotaAll` and `mergeQuotas` are in `quotaall.js`, which app.js imports
 once a provider has two accounts (`quotaAllJS`) and the Routing page

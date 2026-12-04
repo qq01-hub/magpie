@@ -7571,72 +7571,80 @@ function routingPage(part) {
   // group, or whose provider is off, has none. Each account's own is on
   // the Usage page.
   // A member a Remote magpie serves has the remote's cards of the
-  // provider serving it there (memberCards; baranwang on X: a remote's
-  // subscriptions count as this computer's own), named as the Usage page
-  // names them ("ChatGPT · Office"). Its accounts' names stay off the line
-  // and its hover, as a local provider's do.
+  // provider(s) serving it there (memberCards; baranwang on X: a remote's
+  // subscriptions count as this computer's own; #8903: a remote's own
+  // routing group has a line per provider it told in magpie_cards), named
+  // as the Usage page names them ("ChatGPT · Office"). Its accounts' names
+  // stay off the line and its hover, as a local provider's do.
   function groupQuota(g) {
     if (!Array.isArray(quotas)) return [];
     const shown = shownMembers(g), seen = new Set(), lines = [];
     for (const i of g.memberInfo || []) {
       if (!shown.includes(i.id) || i.group || i.providerOff || !i.provider) continue;
-      const { key, subs } = memberCards(i);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      if (!subs.length) continue;
-      const pv = i.cards ? subs[0].name || key : i.name || i.provider;
-      // an account with a balance alone is read (memberCards), its
-      // balance added up with the others' (mergeQuotas)
-      const read = subs.filter((q) => !q.error && (q.windows?.length || q.balance));
-      // the figure is of the windows that stop the accounts (stopping):
-      // a window a plugin sets aside (WorkBuddy's plan and extra credits,
-      // beside the Total credits) is on hover only
-      let ws, stops, unknown;
-      if (read.length === 1) [ws, stops, unknown] = [read[0].windows || [], stopping(read[0]).windows || [], subs.length - 1];
-      else {
-        // mergeQuotas is quotaall.js's: once it is in, the groups are drawn again
-        if (!window.mergeQuotas) { quotaAllJS().then(() => { groupsQuotas = null; }); return []; }
-        const all = mergeQuotas(subs);
-        [ws, stops, unknown] = [all.windows, mergeQuotas(subs.map(stopping)).windows, all.unknown];
+      for (const { key, subs, remote } of memberCards(i)) {
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (!subs.length) continue;
+        const pv = remote ? subs[0].name || key : i.name || i.provider;
+        // an account with a balance alone is read (memberCards), its
+        // balance added up with the others' (mergeQuotas)
+        const read = subs.filter((q) => !q.error && (q.windows?.length || q.balance));
+        // the figure is of the windows that stop the accounts (stopping):
+        // a window a plugin sets aside (WorkBuddy's plan and extra credits,
+        // beside the Total credits) is on hover only
+        let ws, stops, unknown;
+        if (read.length === 1) [ws, stops, unknown] = [read[0].windows || [], stopping(read[0]).windows || [], subs.length - 1];
+        else {
+          // mergeQuotas is quotaall.js's: once it is in, the groups are drawn again
+          if (!window.mergeQuotas) { quotaAllJS().then(() => { groupsQuotas = null; }); return []; }
+          const all = mergeQuotas(subs);
+          [ws, stops, unknown] = [all.windows, mergeQuotas(subs.map(stopping)).windows, all.unknown];
+        }
+        ws = familyWindows(ws) || [];
+        if (!ws.length) continue;
+        const fig = planFigure(familyWindows(stops) || []) || planFigure(ws);
+        if (!fig) continue;
+        const line = el("div", "mem rt-gquota rt-gplan");
+        const name = el("span", "pv");
+        name.append(el("span", "n", pv));
+        const bar = el("span", "rt-pbar" + (fig.fill == null ? " none" : "")), bi = el("i");
+        bi.style.width = (fig.fill || 0) + "%";
+        bar.append(bi);
+        const said = el("span", "fig");
+        said.append(el("span", "", fig.text));
+        if (unknown) said.append(el("span", "unk", " · " + t("{n} couldn't be read", { n: unknown })));
+        line.append(name, bar, said);
+        line.dataset.provider = key;
+        line.title = tipLines(pv, subs.length > 1 && t("{n} accounts", { n: subs.length }),
+          ...ws.map((w) => winName(w) + (w.plan ? " · " + planName(w.plan) : "") + " " + quotaText(w)),
+          unknown && t("{n} couldn't be read", { n: unknown }),
+          t("What is left of this provider's accounts the group can use, together: amounts of one unit added up, a share the mean of the accounts on one plan. Each account is on the Usage page."));
+        lines.push(line);
       }
-      ws = familyWindows(ws) || [];
-      if (!ws.length) continue;
-      const fig = planFigure(familyWindows(stops) || []) || planFigure(ws);
-      if (!fig) continue;
-      const line = el("div", "mem rt-gquota rt-gplan");
-      const name = el("span", "pv");
-      name.append(el("span", "n", pv));
-      const bar = el("span", "rt-pbar" + (fig.fill == null ? " none" : "")), bi = el("i");
-      bi.style.width = (fig.fill || 0) + "%";
-      bar.append(bi);
-      const said = el("span", "fig");
-      said.append(el("span", "", fig.text));
-      if (unknown) said.append(el("span", "unk", " · " + t("{n} couldn't be read", { n: unknown })));
-      line.append(name, bar, said);
-      line.dataset.provider = key;
-      line.title = tipLines(pv, subs.length > 1 && t("{n} accounts", { n: subs.length }),
-        ...ws.map((w) => winName(w) + (w.plan ? " · " + planName(w.plan) : "") + " " + quotaText(w)),
-        unknown && t("{n} couldn't be read", { n: unknown }),
-        t("What is left of this provider's accounts the group can use, together: amounts of one unit added up, a share the mean of the accounts on one plan. Each account is on the Usage page."));
-      lines.push(line);
     }
     return lines;
   }
   // planRest: the members of g shown on its card that no bar of bars
   // (groupQuota's, one a provider) stands for: a member that is a group,
-  // whose provider is off or has no plan read. Null when no member has a
-  // bar, so the card's line is the same with the plans shown or hidden
+  // whose provider is off or has no plan read (or a remote group with any
+  // told provider unread). Null when no member has a bar, so the card's
+  // line is the same with the plans shown or hidden
   function planRest(g, bars) {
     if (!bars.length) return null;
     const barred = new Set(bars.map((l) => l.dataset.provider));
-    const has = (id) => { const i = memberInfoOf(g, id); return !!i && !i.group && !i.providerOff && !!i.provider && barred.has(memberCards(i).key); };
+    const has = (id) => {
+      const i = memberInfoOf(g, id);
+      if (!i || i.group || i.providerOff || !i.provider) return false;
+      const cards = memberCards(i);
+      return cards.length > 0 && cards.every((card) => barred.has(card.key));
+    };
     const shown = shownMembers(g);
     return shown.some(has) ? shown.filter((id) => !has(id)) : null;
   }
-  // memberCards: the Usage page's cards a member's bar is drawn from,
-  // and what they are kept by: its provider's own, or, for a member a
-  // Remote magpie serves (i.cards, provider.RemoteCardOf), the cards that
-  // magpie told of the provider serving it there, at its path or the
+  // memberCards: the Usage page's cards a member's bar(s) are drawn from,
+  // and what each is kept by: its provider's own, or, for a member a
+  // Remote magpie serves (i.cards, provider.RemoteCardsOf), the cards that
+  // magpie told of each provider serving it there, at its path or the
   // nearest parent that has any ("office/relay" for "office/relay/strata"),
   // never the card standing for the remote itself
   // An account with a balance and no window beside ones with windows (a
@@ -7646,12 +7654,19 @@ function routingPage(part) {
   function memberCards(i) {
     const read = (q) => q.error || q.windows?.length;
     const of = (list) => list.some(read) ? list.filter((q) => read(q) || q.balance) : [];
-    if (!i.cards) return { key: i.provider, subs: of(quotas.filter((q) => !q.from && q.provider === i.provider)) };
-    for (let k = i.cards; k.length > i.provider.length && k.includes("/"); k = k.slice(0, k.lastIndexOf("/"))) {
-      const subs = of(quotas.filter((q) => q.from && q.provider === k));
-      if (subs.length) return { key: k, subs };
+    const ids = Array.isArray(i.cards) ? i.cards.filter((c) => typeof c === "string" && c) : typeof i.cards === "string" && i.cards ? [i.cards] : [];
+    if (!ids.length) return [{ key: i.provider, subs: of(quotas.filter((q) => !q.from && q.provider === i.provider)), remote: false }];
+    const out = [], seen = new Set();
+    for (const id of ids) {
+      let hit = null;
+      for (let k = id; k.length > i.provider.length && k.includes("/"); k = k.slice(0, k.lastIndexOf("/"))) {
+        const subs = of(quotas.filter((q) => q.from && q.provider === k));
+        if (subs.length) { hit = { key: k, subs, remote: true }; break; }
+      }
+      const got = hit || { key: id, subs: [], remote: true };
+      if (!seen.has(got.key)) { seen.add(got.key); out.push(got); }
     }
-    return { key: i.cards, subs: [] };
+    return out;
   }
   // windowHours: how long a window runs, from its name ("5 hours", "7
   // days · Opus", "Weekly", "Month"); Infinity when it doesn't say (a
