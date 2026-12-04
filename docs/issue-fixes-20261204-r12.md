@@ -1,6 +1,6 @@
 # Magpie R12
 
-已修复并回复 5 个开放 Issue（R12 目标至少 50 项，当前完成 5 项）
+已修复并回复 6 个开放 Issue（R12 目标至少 50 项，当前完成 6 项）
 
 基线：`151bc2ab4a9ae936b99f9ffe61adea21f0caf2ad`
 
@@ -12,6 +12,7 @@
 | [#8922](https://github.com/yetone/magpie/issues/8922#issuecomment-7409356033) | Providers 编辑器为 Copilot、ChatGPT API 和 Gemini 唯一使用中账号补上 Remove，并复用 login/forget 路径 | [296d9b64f](https://github.com/qq01-hub/magpie/commit/296d9b64f8f0bc457f00e259ac756d3e771f4029) |
 | [#8724](https://github.com/yetone/magpie/issues/8724#issuecomment-7409609680) | Library 首次 glance 和完整读取等待两个动画帧完成样式布局后再绘制，避免 WebKit Hooks 行高测量 NaN | [fd981de06](https://github.com/qq01-hub/magpie/commit/fd981de06d1b3db6f4b5dcd945cc0f9b4ef42b8e) |
 
+| [#8675](https://github.com/yetone/magpie/issues/8675#issuecomment-7410023859) | nav-pages-order 仅忽略 WebKit 导航离开时中止 savings 请求的访问控制诊断，保留其他页面错误 | [67e8b644f](https://github.com/qq01-hub/magpie/commit/67e8b644f1fbff9ea91376fcbcb9d6966e2a9a77) |
 ## 验证
 
 - #8958：离线 Docker gofmt、`go vet -tags nogui ./internal/gateway`、6 个 focused Gateway 测试通过
@@ -19,6 +20,7 @@
 - #8775：离线 focused Gateway/GUI 测试、Gateway race、go vet、gofmt、diff check 通过
 - #8922：离线 Playwright Chromium/WebKit 五语言 10/10 通过，node check 与 diff check 通过；TestCoreScriptBudget 受基线既有超预算影响
 - #8724：离线 Playwright Chromium/WebKit 五语言 12/12 通过，node check 与 diff check 通过
+- #8675：离线 Playwright Chromium/WebKit 五语言 10/10 通过，node check 与 diff check 通过
 - 未运行全仓 Go/GUI 套件、真实供应商或真实 relay 凭据联调
 
 ## 说明
