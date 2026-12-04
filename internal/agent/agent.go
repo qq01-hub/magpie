@@ -32,6 +32,8 @@ type Option struct {
 	Icon  string   `json:"icon,omitempty"`  // bundled icon name
 	Icons []string `json:"icons,omitempty"` // a routing group's providers' icons, stacked
 	Group string   `json:"group,omitempty"` // section header in the picker
+	// OwnName is a user's routing group name, which Hide accounts keeps visible
+	OwnName bool `json:"ownName,omitempty"`
 	// GroupIcon is the group's own logo in the picker's rail, when it is
 	// not the first model's (a provider serving other vendors' models)
 	GroupIcon string `json:"groupIcon,omitempty"`

@@ -28,11 +28,11 @@ const groups = [
 ];
 
 const words = {
-  en: { nav: "Routing groups", count: "3 groups · 2 on", fresh: "New group", settings: "Settings" },
-  zh: { nav: "路由组", count: "3 个组 · 2 个开启", fresh: "新建组", settings: "设置" },
-  "zh-TW": { nav: "路由組", count: "3 個組 · 2 個開啟", fresh: "新增組", settings: "設定" },
-  ja: { nav: "ルーティンググループ", count: "3 個のグループ · 2 個がオン", fresh: "新しいグループ", settings: "設定" },
-  de: { nav: "Weiterleitungsgruppen", count: "3 Gruppen · 2 an", fresh: "Neue Gruppe", settings: "Einstellungen" },
+  en: { nav: "Routing groups", count: "3 groups · 2 on", fresh: "New group", settings: "Settings", edit: "Edit" },
+  zh: { nav: "路由组", count: "3 个组 · 2 个开启", fresh: "新建组", settings: "设置", edit: "编辑" },
+  "zh-TW": { nav: "路由組", count: "3 個組 · 2 個開啟", fresh: "新增組", settings: "設定", edit: "編輯" },
+  ja: { nav: "ルーティンググループ", count: "3 個のグループ · 2 個がオン", fresh: "新しいグループ", settings: "設定", edit: "編集" },
+  de: { nav: "Weiterleitungsgruppen", count: "3 Gruppen · 2 an", fresh: "Neue Gruppe", settings: "Einstellungen", edit: "Bearbeiten" },
 };
 
 // enough requests that the Routing page scrolls
@@ -91,6 +91,10 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.goto("http://magpie.test/?view=routing");
         await page.locator(".rt-reqs > *").first().waitFor({ state: "attached", timeout: boot });
         await page.locator(".rt-group", { hasText: "Mine" }).waitFor({ state: "attached", timeout: boot });
+        await page.evaluate(() => {
+          noteAccounts({ user: "Mine" });
+          hideAccounts.set(true, true);
+        });
 
         // the Routing page: the stage and the requests, no groups, no jump
         assert.equal(await page.locator("#view-routing .rt-gsec, #view-routing .rt-group").count(), 0, "no groups on the Routing page");
@@ -127,6 +131,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const rows = view.locator(".rt-group");
         await rows.first().waitFor({ timeout: boot });
         assert.equal(await rows.count(), 3);
+        const mine = view.locator('.rt-group[data-id="mine"]');
+        assert.equal(await mine.locator(".nm > b.own-name").textContent(), "Mine");
+        assert.equal(await mine.locator(".nm > b.own-name .pii").count(), 0);
 
         // the toolbar: the filter, how many, then New group, the filled one
         const head = view.locator(".rt-gsec > .row-head").first();
@@ -159,6 +166,11 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert(headOver <= 0, `nothing overflows the toolbar (${headOver}px)`);
         const border = await fresh.evaluate((e) => { const c = getComputedStyle(e); return c.borderLeftWidth !== c.borderRightWidth || c.borderLeftColor !== c.borderRightColor; });
         assert.equal(border, false, "no left-border accent");
+
+        await mine.getByRole("button", { name: w.edit, exact: true }).click();
+        await view.locator(".rt-gedit").first().waitFor();
+        assert.equal(await view.locator(".rt-gedit .ehead > b.own-name").textContent(), "Mine");
+        await view.locator(".rt-gedit .text", { hasText: /Cancel|取消|キャンセル|Abbrechen/ }).first().click();
 
         // New group opens its editor at the list's top, on this page
         await fresh.click();

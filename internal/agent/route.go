@@ -90,6 +90,7 @@ func sameList(a, b []Option) bool {
 func sameOption(a, b Option) bool {
 	return a.Value == b.Value && a.Label == b.Label && a.Note == b.Note && a.Icon == b.Icon &&
 		slices.Equal(a.Icons, b.Icons) && a.Group == b.Group && a.GroupIcon == b.GroupIcon &&
+		a.OwnName == b.OwnName &&
 		a.Ref == b.Ref && a.Free == b.Free && a.Zero == b.Zero && a.Rate == b.Rate && a.RateWas == b.RateWas && a.Tag == b.Tag &&
 		a.Context == b.Context && a.Takes == b.Takes && a.Direct == b.Direct && a.Via == b.Via &&
 		a.Same == b.Same && a.Served == b.Served && a.Alias == b.Alias && a.FastFor == b.FastFor &&
@@ -158,7 +159,7 @@ func buildVia(agent, prefix string) []Option {
 	for _, e := range shown {
 		if e.Group != "" {
 			groups = append(groups, Option{Value: prefix + e.ID, Label: e.Name, Note: "routing group · via magpie",
-				Icon: e.Provider.Icon, Icons: e.Icons, Group: RoutingGroups, Ref: e.ID})
+				Icon: e.Provider.Icon, Icons: e.Icons, Group: RoutingGroups, OwnName: e.Named, Ref: e.ID})
 			continue
 		}
 		note := e.Provider.Name + " · via magpie"

@@ -830,7 +830,7 @@ function keysSumTip(subs) {
 function quotaWho(q) {
   const out = [];
   if (q.alias) {
-    const a = el("span", "user quota-alias" + (q.named ? " own-name" : ""), q.alias);
+    const a = el("span", "user quota-alias own-name", q.alias);
     a.title = q.user ? q.alias + " · " + q.user : q.alias;
     out.push(a);
     if (q.user) {
@@ -1657,7 +1657,7 @@ const cardPeeked = (q) => !!usagePeek && (trayCardID(q) === usagePeek || q.provi
 function spendCards(list) {
   const has = new Set(list.map((q) => q.provider));
   return (usage?.providers || []).filter((g) => g.calls && !has.has(g.id))
-    .map((g) => ({ provider: g.id, name: g.name, icon: g.icon, windows: [], spend: g }));
+    .map((g) => ({ provider: g.id, name: g.name, ownName: !!g.ownName, icon: g.icon, windows: [], spend: g }));
 }
 const withSpendCards = (list) => list && [...list, ...spendCards(list)];
 // spendRow: such a card's figures, laid out as a balance's: what the calls
@@ -1780,6 +1780,7 @@ function fromName(q) {
   const end = " · " + q.from;
   return q.name.endsWith(end) ? q.name.slice(0, -end.length) : q.name;
 }
+const qN=(q,t,b)=>el(t||"b",oc(q.ownName,b),quotaName(q))
 // drawBound: under the card's own (renderQuotas' part), each bound
 // provider in a box named in its head, drawn as its own card would be,
 // folded with the card; then the card's provider's cost, calls and tokens
@@ -1790,7 +1791,7 @@ function drawBound(card, first, part) {
     const box = card.appendChild(el("div", "subscription-acct subscription-bound"));
     box.dataset.bound = q.provider;
     const head = el("div", "subscription-account");
-    head.append(icon(q.icon), el("b", "", first.remote ? fromName(q) : quotaName(q)));
+    head.append(icon(q.icon), first.remote ? el("b", "", fromName(q)) : qN(q));
     if (!q.user && (q.plan || q.until)) head.append(planSpan(q));
     box.append(head);
     for (const s of subs) part(s, subs, box, !!card.dataset.folded || !usageAcctOpen(s, subs));
@@ -2008,7 +2009,7 @@ function renderQuotaHid() {
     r.dataset.id = cardHideKey(q);
     r.append(icon(q.icon));
     const who = el("div", "who");
-    who.append(el("div", "name", quotaName(q)), el("div", "sub", [q.alias || q.user, t({ balance: "Balance", spend: "Cost" }[cardHideKind(q)] || "Plan")].filter(Boolean).join(" · ")));
+    who.append(qN(q, "div", "name"), el("div", "sub", [q.alias || q.user, t({ balance: "Balance", spend: "Cost" }[cardHideKind(q)] || "Plan")].filter(Boolean).join(" · ")));
     const b = el("button", "text us-unhide", t("Unhide"));
     b.type = "button";
     b.onclick = (e) => { e.stopPropagation(); hideQuotaCards([cardHideKey(q)], false); };
@@ -2020,7 +2021,7 @@ function renderQuotaHid() {
     r.dataset.id = key;
     r.append(icon(q.icon));
     const who = el("div", "who");
-    who.append(el("div", "name", quotaName(q)), el("div", "sub", t(group)));
+    who.append(qN(q, "div", "name"), el("div", "sub", t(group)));
     const b = el("button", "text us-unhide", t("Unhide"));
     b.type = "button";
     b.onclick = (e) => { e.stopPropagation(); hideQuotaRows([key], false); };
@@ -2067,7 +2068,7 @@ function renderQuotaOff() {
     r.dataset.key = q.checkinKey;
     r.append(icon(q.icon));
     const who = el("div", "who");
-    who.append(el("div", "name", quotaName(q)), el("div", "sub", q.alias || q.user || ""), offSay(q));
+    who.append(qN(q, "div", "name"), el("div", "sub", q.alias || q.user || ""), offSay(q));
     r.append(who);
     if (checkinDue({ ...q, checkinOff: false })) {
       const b = el("button", "text ci-acct", t("Check in"));
@@ -2200,7 +2201,7 @@ const MERGE_INTO = "M3 3h4v4H3zM9 9h4v4H9zM5 7v3a1 1 0 0 0 1 1h3";
 async function pickBound(anchor, q) {
   const on = state.settings?.usageBound || {}, seen = new Set([q.provider]);
   const list = knownProviders() || (await (providersEarly?.read || api("providers")).catch(() => null))?.providers || [];
-  const items = [...list.map((p) => ({ id: p.id, name: p.name, icon: p.icon })), ...(quotas || []).map((x) => ({ id: x.provider, name: x.name, icon: x.icon }))]
+  const items = [...list.map((p) => ({ id: p.id, name: p.name, ownName: !!p.ownName, icon: p.icon })), ...(quotas || []).map((x) => ({ id: x.provider, name: x.name, ownName: !!x.ownName, icon: x.icon }))]
     .filter((x) => !seen.has(x.id) && !on[x.id] && seen.add(x.id))
     .map((x) => ({ ...x, note: x.name === x.id ? "" : x.id }));
   provCombo("provPop", anchor, { items, head: "Merge into", pick: (to) => bindQuotaCard(q.provider, to) });
@@ -4204,7 +4205,7 @@ function renderLedger() {
   $("#ledPurpose").title = t("Purpose");
   sessPick($("#ledComputer"), "All computers", ledComputer, computers, "Computer", (v) => { ledComputer = v; ledOwn("computer"); ledOffset = 0; loadLedger().catch((e) => status(e.message, "err")); });
   sessPick($("#ledAgent"), "All agents", ledAgent, l.agents.map((a) => ({ v: a.id, name: a.name, note: "", icon: a.icon || "generic" })), "Agent", (v) => { ledAgent = v; ledOwn("agent"); ledOffset = 0; loadLedger().catch((e) => status(e.message, "err")); });
-  provCombo("provPick", $("#ledProvider"), { items: providers.map((p) => ({ id: p.id, name: t(p.name), icon: p.icon, note: p.deleted ? t("Deleted {date}", { date: new Date(p.deleted).toLocaleDateString(intlLang(), { year: "numeric", month: "short", day: "numeric" }) }) : "" })), value: ledProvider, all: "All providers", head: "Provider", pick: (v) => { ledProvider = v; ledOwn("provider"); ledOffset = 0; loadLedger().catch((e) => status(e.message, "err")); } });
+  provCombo("provPick", $("#ledProvider"), { items: providers.map((p) => ({ id: p.id, name: t(p.name), ownName: !!p.ownName, icon: p.icon, note: p.deleted ? t("Deleted {date}", { date: new Date(p.deleted).toLocaleDateString(intlLang(), { year: "numeric", month: "short", day: "numeric" }) }) : "" })), value: ledProvider, all: "All providers", head: "Provider", pick: (v) => { ledProvider = v; ledOwn("provider"); ledOffset = 0; loadLedger().catch((e) => status(e.message, "err")); } });
   ledProviderMore(providers.find((p) => p.id === ledProvider));
   // a model beside the provider (OHHHHHH05 on X): the models the other filters keep, by tokens;
   // the page's totals, cells and chart are then that model's, gateway and session-log calls alike

@@ -11,7 +11,9 @@ const { chromium, webkit } = require("playwright");
 
 const assets = path.resolve(__dirname, "../assets");
 const models = [
+  { id: "group/mine", name: "Mine", group: "Routing groups", ownName: true, icons: ["openai"] },
   { id: "group/wide", name: "wide", group: "Routing groups", icons: ["openai", "anthropic", "deepseek-color", "xai"] },
+  { id: "remote/route", name: "Remote", group: "Remote routing", route: true, icons: ["openai"] },
   { id: "group/pair", name: "GPT-6 Sol", group: "Routing groups", icons: ["openai", "anthropic"] },
   { id: "group/solo", name: "solo", group: "Routing groups", icons: ["anthropic"] },
   { id: "group/bare", name: "bare", group: "Routing groups" },
@@ -81,6 +83,10 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     // a model keeps its maker's logo
     assert.equal(await row("GPT-6").last().locator(".lg").getAttribute("data-icon"), "openai");
 
+    const mine = row("Mine");
+    assert.equal(await mine.locator(".n").getAttribute("class"), "n own-name");
+    assert.equal(await row("Remote").locator(".n").getAttribute("class"), "n");
+
     // the names start in one column, clear of the widest stack, and the
     // stack sits inside its row
     const boxes = await pop.locator(".am-g.routes .am-mr").evaluateAll((rs) => rs.map((r) => {
@@ -89,7 +95,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       const mark = (r.querySelector(".lg .disc, .lg > svg, .lg > img") || r.querySelector(".lg")).getBoundingClientRect();
       return { top: b.top, bottom: b.bottom, lgTop: lg.top, lgBottom: lg.bottom, lgRight: lg.right, n: n.left, mark: mark.left };
     }));
-    assert.equal(boxes.length, 4);
+    assert.equal(boxes.length, 6);
     assert.equal(new Set(boxes.map((b) => Math.round(b.n))).size, 1, JSON.stringify(boxes));
     // and every group's icons start at the row's left, a lone one too
     assert(Math.max(...boxes.map((b) => b.mark)) - Math.min(...boxes.map((b) => b.mark)) <= 2, JSON.stringify(boxes));
@@ -97,6 +103,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       assert(b.lgRight <= b.n, JSON.stringify(b));
       assert(b.lgTop >= b.top && b.lgBottom <= b.bottom, JSON.stringify(b));
     }
+    await pop.locator(".am-seg button", { hasText: "Order" }).click();
+    assert.equal(await pop.locator('.am-or[data-id="group/mine"] .x').getAttribute("class"), "x own-name");
     assert.deepEqual(errors, []);
   });
 }

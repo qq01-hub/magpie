@@ -216,6 +216,7 @@ type QuotaWindow struct {
 type SubscriptionQuota struct {
 	Provider  string        `json:"provider"`
 	Name      string        `json:"name"`
+	OwnName   bool          `json:"ownName,omitempty"`
 	Icon      string        `json:"icon"`
 	Plan      string        `json:"plan,omitempty"`
 	AccessSKU string        `json:"accessSku,omitempty"`

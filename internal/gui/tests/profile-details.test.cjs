@@ -124,8 +124,21 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         page.on("pageerror", (e) => errors.push(e.message));
         await page.route("**/*", server(lang, calls, panel ? 30 : 3));
         await page.goto("http://magpie.test/" + (panel ? "?mode=panel" : ""));
-        const chip = page.locator("#profiles .chip", { hasText: /^work/ });
+        const chip = page.locator("#profiles .chip").nth(panel ? 30 : 3);
         await chip.waitFor({ state: "attached" });
+        await page.evaluate(() => {
+          noteAccounts({ user: "work" });
+          const sample = document.createElement("span");
+          sample.id = "profile-mask-check";
+          sample.textContent = "work";
+          document.querySelector("#profiles").append(sample);
+          hideAccounts.set(true, true);
+        });
+        await page.waitForFunction(() => document.querySelector("#profile-mask-check .pii")?.dataset.raw === "work");
+        const chipName = chip.locator("span").first();
+        assert.equal(await chipName.textContent(), "work", "the profile's own name stays in sight");
+        assert.deepEqual(await chipName.locator(".pii").count(), 0);
+        assert.match(await chipName.getAttribute("class"), /\bown-name\b/);
         if (panel) {
           await page.locator("#profBtn").click();
           await page.locator(".profiles.open").waitFor();
@@ -147,6 +160,10 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await chip.click();
         const detail = page.locator(".prof-detail");
         await detail.waitFor();
+        const detailName = detail.locator(".pd-name");
+        assert.equal(await detailName.textContent(), "work", "the profile detail keeps its name in sight");
+        assert.equal(await detailName.locator(".pii").count(), 0);
+        assert.match(await detailName.getAttribute("class"), /\bown-name\b/);
         await page.waitForTimeout(350);
         assert.deepEqual(calls, [], "opening the details must change nothing");
         assert(Math.abs((await top()) - before) < 1, `the chip clicked must stay where it is: ${before} → ${await top()}`);
@@ -182,7 +199,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
 
         // Apply applies it, once
         await page.locator(".prof-detail .pd-apply").click();
-        await page.waitForFunction(() => /work/.test(document.querySelector(".status")?.textContent || ""));
+        for (let i = 0; i < 250 && calls.length !== 1; i++) await new Promise((resolve) => setTimeout(resolve, 20));
         assert.deepEqual(calls, ["use work"]);
         assert.deepEqual(errors, []);
       });

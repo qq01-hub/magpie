@@ -2871,6 +2871,16 @@ func (p Provider) Host() string {
 	return ""
 }
 
+// OwnName reports whether p's displayed name was chosen by the user and can
+// stay visible while Hide accounts masks account-like names
+func OwnName(p Provider) bool {
+	if p.Account != nil || p.IsRemoteMagpie() {
+		return false
+	}
+	pr := Preset(p.Preset)
+	return pr == nil || p.Name != pr.Name
+}
+
 // baseHost is HostOf(Base(pr)), and whether Base(pr) is set, without
 // building the base: a Gemini base is asked at GeminiAsked, which parses
 // the saved URL and may add /v1beta, five allocations a look (#6479).

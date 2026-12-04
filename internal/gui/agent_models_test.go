@@ -82,6 +82,42 @@ func TestAgentModelsAPI(t *testing.T) {
 	}
 }
 
+func TestAgentModelsOwnRoutingGroupName(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+	t.Setenv("CODEX_HOME", filepath.Join(home, ".codex"))
+	os.MkdirAll(filepath.Join(home, ".codex"), 0o755)
+	if err := os.WriteFile(filepath.Join(home, ".codex", "config.toml"), []byte("model = \"magpie/group/mine\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := provider.Save(provider.Provider{ID: "relay", Name: "Relay", Key: "k", Chat: "http://127.0.0.1:1/v1", Models: []string{"m1"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := provider.SaveGroup(provider.Group{ID: "mine", Name: "Mine", Members: []string{"relay/m1"}}); err != nil {
+		t.Fatal(err)
+	}
+	a, err := agent.Find("codex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mine agentModelJSON
+	for _, m := range agentModelList(a) {
+		if m.ID == "group/mine" {
+			mine = m
+			break
+		}
+	}
+	if mine.ID == "" {
+		t.Fatal("agent model list has no group/mine")
+	}
+	if !mine.OwnName {
+		t.Fatalf("group model name is not marked as user's own: %+v", mine)
+	}
+}
+
 // Every model taken out of an agent's lists leaves its pickers no catalog
 // entry, yet the line under its name stays, "Showing 0 / N", as the way to
 // put them back (#356).

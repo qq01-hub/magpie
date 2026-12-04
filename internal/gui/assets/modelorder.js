@@ -183,7 +183,7 @@ window.agentGroups = function (models, maker, ordered) {
     if (maker && !own(m)) continue;
     const name = m.route ? t(ROUTING_GROUPS) + " · " + m.group : m.group;
     let g = groups.find((x) => x.name === name);
-    if (!g) groups.push(g = { name, icon: m.icon, routes: routes(m), models: [] });
+    if (!g) groups.push(g = { name, icon: m.icon, ownName: !!m.ownName, routes: routes(m), models: [] });
     g.models.push(m);
   }
   const rank = (g) => (g.name === ROUTING_GROUPS ? 0 : g.routes ? 1 : 2);

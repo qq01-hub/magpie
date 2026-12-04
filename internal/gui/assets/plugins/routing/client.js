@@ -7547,7 +7547,7 @@ function routingPage(part) {
   const classifierOptions = (self) => {
     const opt = (x) => ({ value: x.id, label: x.name || x.id, note: x.providerName, icon: x.icon, group: x.providerName, ref: x.id, context: x.context, free: x.free, zero: x.zero });
     const subs = groups.groups.filter((x) => !x.hidden && x.id !== self)
-      .map((x) => ({ value: "group/" + x.id, label: x.name, note: "group/" + x.id, icons: groupIcons(x), group: ROUTING_GROUPS, ref: "group/" + x.id }));
+      .map((x) => ({ value: "group/" + x.id, label: x.name, note: "group/" + x.id, icons: groupIcons(x), group: ROUTING_GROUPS, ref: "group/" + x.id, ownName: !x.auto }));
     return [...newestFirst(groups.deciders || []).map(opt), ...subs, ...newestFirst(groups.models).map(opt)];
   };
   const classifierName = (id) => {
@@ -7678,7 +7678,7 @@ function routingPage(part) {
       const row = el("div", "rt-group off rt-gbad");
       row.dataset.id = g.id;
       const main = el("div", "main"), nm = el("div", "nm");
-      nm.append(el("b", "", String(g.name || g.id)), el("code", "mdl", g.ref || "group/" + g.id));
+      nm.append(el("b", g.auto ? "" : "own-name", String(g.name || g.id)), el("code", "mdl", g.ref || "group/" + g.id));
       main.append(nm, el("div", "mem", t("This group can't be shown: {error}", { error: e?.message || String(e) })));
       row.append(el("span", "ics"), main);
       return row;
@@ -8685,7 +8685,7 @@ function routingPage(part) {
     }
     const g = d.group;
     const hd = el("div", "rt-gsmart-hd");
-    hd.append(el("b", "", g.name));
+    hd.append(el("b", g.auto ? "" : "own-name", g.name));
     const route = GROUP_ROUTE_OPTS.find(([id]) => id === (g.routing || ""));
     if (!(g.rules || []).length && route) hd.append(el("span", "note", t(route[1])));
     parts.push(hd);
@@ -8766,7 +8766,7 @@ function routingPage(part) {
     b.append(el("span", "", t("Drafted by {m}", { m: memberLabel(g, d.model) })), svg(CHEV, 11, 1.6));
     const opt = (x) => ({ value: x.id, label: x.name || x.id, note: x.providerName, icon: x.icon, group: x.providerName, ref: x.id, context: x.context, free: x.free, zero: x.zero });
     const subs = groups.groups.filter((x) => !x.hidden)
-      .map((x) => ({ value: "group/" + x.id, label: x.name, note: "group/" + x.id, icons: groupIcons(x), group: ROUTING_GROUPS, ref: "group/" + x.id }));
+      .map((x) => ({ value: "group/" + x.id, label: x.name, note: "group/" + x.id, icons: groupIcons(x), group: ROUTING_GROUPS, ref: "group/" + x.id, ownName: !x.auto }));
     b.onclick = (ev) => openPicker({ id: "", name: "", fields: [] }, { key: "groupDraft", label: "model", value: d.missing ? "" : d.picked || "",
       options: [{ value: "", label: t("Automatic"), note: d.auto ? memberLabel(g, d.auto) : "", reset: true }, ...subs, ...newestFirst(groups.models).map(opt)],
       onPick: (v) => pickDrafter(v, d) }, b, ev);
@@ -9003,7 +9003,7 @@ function routingPage(part) {
   function planOptions(m, self) {
     const opt = (x) => ({ value: x.id, label: x.name || x.id, note: x.providerName, icon: x.icon, group: x.providerName, ref: x.id, context: x.context, free: x.free, zero: x.zero });
     const subs = groups.groups.filter((x) => !x.hidden && x.id !== self)
-      .map((x) => ({ value: "group/" + x.id, label: x.name, note: "group/" + x.id, icons: groupIcons(x), group: ROUTING_GROUPS, ref: "group/" + x.id }));
+      .map((x) => ({ value: "group/" + x.id, label: x.name, note: "group/" + x.id, icons: groupIcons(x), group: ROUTING_GROUPS, ref: "group/" + x.id, ownName: !x.auto }));
     const out = [{ value: "", label: t("Leave out"), reset: true }, ...subs, ...newestFirst(groups.models).map(opt)];
     if (m.here && !out.some((o) => o.value === m.here)) {
       const x = modelOf(m.here);
@@ -9839,7 +9839,7 @@ function routingPage(part) {
     const ics = el("span", "ics");
     ics.append(stackIcon(groupIcons(g)));
     const main = el("div", "main"), nm = el("div", "nm");
-    nm.append(el("b", "", g.name), el("code", "mdl", g.ref || "group/" + g.id));
+    nm.append(el("b", g.auto ? "" : "own-name", g.name), el("code", "mdl", g.ref || "group/" + g.id));
     if (g.auto) nm.append(el("small", "auto", t("found by magpie")));
     else if (g.template) nm.append(pickedTag());
     main.append(nm, memberLine(g, shownMembers(g)));
@@ -10031,7 +10031,7 @@ function routingPage(part) {
     const ics = groupHandle(g, row);
     const main = el("div", "main");
     const nm = el("div", "nm");
-    nm.append(el("b", "", g.name), el("code", "mdl", g.ref || "group/" + g.id));
+    nm.append(el("b", g.auto ? "" : "own-name", g.name), el("code", "mdl", g.ref || "group/" + g.id));
     if (g.auto) nm.append(el("small", "auto", t("found by magpie")));
     else if (g.template) nm.append(pickedTag());
     main.append(nm);
@@ -10337,7 +10337,7 @@ function routingPage(part) {
     const ed = el("div", "editor rt-gedit");
     ed.dataset.gslot = g ? g.id : "";
     const h = el("div", "ehead");
-    h.append(el("b", "", g ? g.name : t("New group")));
+    h.append(el("b", g?.auto ? "" : g ? "own-name" : "", g ? g.name : t("New group")));
     if (g?.auto) h.append(el("span", "note", t("found by magpie — saving a change makes it yours")));
     else if (g?.template) h.append(el("span", "note", t("picked by magpie from your models as they change — changing a pick makes it yours")));
     ed.append(h);
@@ -10920,7 +10920,7 @@ function routingPage(part) {
       // decision models is never in another: it holds no conversation
       const decides = d.members.some((m) => !subOf(m) && deciderOf(m)), chats = d.members.some((m) => subOf(m) || !deciderOf(m));
       const subs = decides ? [] : groups.groups.filter((x) => !x.hidden && !x.decides && x.id !== g?.id && !(g && x.holds?.includes(g.id)))
-        .map((x) => ({ value: "group/" + x.id, label: x.name, note: noted("group/" + x.id, "group/" + x.id), icons: groupIcons(x), group: ROUTING_GROUPS, ref: "group/" + x.id }));
+        .map((x) => ({ value: "group/" + x.id, label: x.name, note: noted("group/" + x.id, "group/" + x.id), icons: groupIcons(x), group: ROUTING_GROUPS, ref: "group/" + x.id, ownName: !x.auto }));
       // free: the vendor's word, zero: listed at $0 there (jiangguochao666 on X)
       const ref = (x) => ({ value: x.id, label: x.name || x.id, note: noted(x.providerName, x.id), icon: x.icon, group: x.providerName, ref: x.id, context: x.context, free: x.free, zero: x.zero });
       // the image models after them, said as such (jzw690 on X): a group
@@ -12326,7 +12326,7 @@ function routingPage(part) {
       const row = el("div", "rt-pool");
       row.dataset.provider = p.provider;
       const nm = el("div", "nm");
-      nm.append(icon(p.icon || "generic"), el("b", "", p.name), el("span", "", p.protocol
+      nm.append(icon(p.icon || "generic"), el("b", p.ownName ? "own-name" : "", p.name), el("span", "", p.protocol
         ? t("{n} keys for {api}", { n: p.who.length, api: API[p.protocol] || p.protocol })
         : t(p.kind === "account" ? "{n} accounts" : "{n} keys", { n: p.who.length })));
       const ctl = el("div", "ctl");
@@ -12819,7 +12819,7 @@ function routingPage(part) {
       const options = g.members.map((id) => {
         const info = memberInfoOf(g, id), m = modelOf(id), s = subOf(id);
         const note = [memberNote(id), speedIn(g, id), info && !info.ready && t("no provider serves it now")].filter(Boolean).join(" · ");
-        return { value: id, label: memberName(id), note, icon: m?.icon || offOf(id)?.icon || info?.icon, icons: s && groupIcons(s), free: freeIn(g, id), group: s || info?.group ? ROUTING_GROUPS : m?.providerName || info?.name || "", ref: m?.id };
+        return { value: id, label: memberName(id), note, icon: m?.icon || offOf(id)?.icon || info?.icon, icons: s && groupIcons(s), free: freeIn(g, id), group: s || info?.group ? ROUTING_GROUPS : m?.providerName || info?.name || "", ref: m?.id, ownName: !!(s && !s.auto) };
       });
       const b = modelButton("set", { value: picked, options, any: false, onPick: async (id) => {
         if (id === picked) return;
@@ -12831,7 +12831,7 @@ function routingPage(part) {
       } });
       b.setAttribute("aria-label", t("Model every request goes to") + " · " + g.name);
       b.title = t("Every request goes to {name}", { name: memberLabel(g, picked) });
-      row.append(el("span", "pr-gname", g.name), b);
+      row.append(el("span", "pr-gname own-name", g.name), b);
       box.append(row);
     }
     return box;

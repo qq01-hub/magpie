@@ -105,11 +105,13 @@ type modelGroupJSON struct {
 
 // agentModelJSON is a model an agent may be shown, as the list draws it.
 type agentModelJSON struct {
-	ID    string   `json:"id"`
-	Name  string   `json:"name"`
-	Group string   `json:"group"` // its provider's name, or "Routing groups"
-	Icon  string   `json:"icon,omitempty"`
-	Icons []string `json:"icons,omitempty"`
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Group string `json:"group"` // its provider's name, or "Routing groups"
+	// OwnName is a user's routing group name, which Hide accounts keeps visible
+	OwnName bool     `json:"ownName,omitempty"`
+	Icon    string   `json:"icon,omitempty"`
+	Icons   []string `json:"icons,omitempty"`
 	// Logo is its maker's: known by the model's family, or its provider's
 	// when that is the maker; "" when neither says, and for a group, which
 	// has Icons
@@ -356,7 +358,7 @@ func agentModelList(a *agent.Agent) []agentModelJSON {
 	// added after the agent was narrowed is still in its list to tick
 	n := len(listed)
 	for i, e := range append(listed, kept...) {
-		m := agentModelJSON{ID: e.ID, Name: e.Shown(set), Group: e.Provider.Name, Icon: e.Provider.Icon, Context: e.Context,
+		m := agentModelJSON{ID: e.ID, Name: e.Shown(set), Group: e.Provider.Name, OwnName: e.Group != "" && e.Named, Icon: e.Provider.Icon, Context: e.Context,
 			Hidden: off(e.ID), InUse: usedBy(a, vals, e), Own: id == "codex" && provider.CodexOwn(e), Off: every[e.ID]}
 		if i >= n {
 			m.Hidden, m.Kept = true, true

@@ -52,6 +52,7 @@ function serve(lang, picks) {
     if (url.pathname === "/api/gateway/history") return json({ cut: false, days: [], routes: [] });
     if (url.pathname === "/api/usage") return json({ calls: 0, input: 0, output: 0, cache_read: 0, cache_write: 0, reasoning: 0, cost: 0, series: [] });
     if (url.pathname === "/api/usage/quotas") return json([]);
+    if (url.pathname === "/api/groups/saved") return json({});
     if (url.pathname === "/api/groups/pick") {
       const body = req.postDataJSON();
       picks.push(body);
@@ -101,9 +102,23 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await page.locator('[data-ptab="routing"]').click();
       const row = page.locator(".pr-pick");
       await row.first().waitFor();
+      await page.evaluate(() => {
+        noteAccounts({ user: "Daily driver with a long group name" });
+        const sample = document.createElement("div");
+        sample.id = "group-account-sample";
+        sample.textContent = "Daily driver with a long group name";
+        document.querySelector("#panelRouting").append(sample);
+        hideAccounts.set(true, true);
+      });
+      await page.waitForFunction(() => document.querySelector("#group-account-sample .pii")?.dataset.raw === "Daily driver with a long group name");
 
       // one row: the Manual group of three that is on, no other
       assert.deepEqual(await row.evaluateAll((rs) => rs.map((r) => r.dataset.id)), ["daily"]);
+      const groupName = row.locator(".pr-gname");
+      assert.equal(await groupName.textContent(), "Daily driver with a long group name");
+      assert.match(await groupName.getAttribute("class"), /\bown-name\b/);
+      assert.equal(await groupName.locator(".pii").count(), 0);
+      assert.equal(await page.locator("#group-account-sample .pii").getAttribute("data-raw"), "Daily driver with a long group name");
       const btn = row.locator("button.sess-pick");
       assert.equal((await btn.textContent()).trim(), "GPT-6 Sol");
       assert.equal(await page.locator("#panelRouting select").count(), 0, "no native select");

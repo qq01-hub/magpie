@@ -354,6 +354,7 @@ func servedRef(e provider.Entry, s settings.Settings) modelRef {
 type poolJSON struct {
 	Provider string   `json:"provider"`
 	Name     string   `json:"name"`
+	OwnName  bool     `json:"ownName,omitempty"`
 	Icon     string   `json:"icon,omitempty"`
 	Kind     string   `json:"kind"` // "account" or "key"
 	Who      []string `json:"who"`
@@ -707,13 +708,13 @@ func groupsState() groupsJSON {
 			continue
 		}
 		if kind, who := onOf(p); kind == "account" && len(who) > 1 {
-			out.Pools = append(out.Pools, poolJSON{Provider: p.ID, Name: p.Name, Icon: p.Icon, Kind: kind, Who: who, Routing: p.Routing, Affinity: p.Affinity, Sink: p.Sink})
+			out.Pools = append(out.Pools, poolJSON{Provider: p.ID, Name: p.Name, OwnName: provider.OwnName(p), Icon: p.Icon, Kind: kind, Who: who, Routing: p.Routing, Affinity: p.Affinity, Sink: p.Sink})
 			continue
 		}
 		pools := keyPools(p)
 		for _, kp := range pools {
 			if len(kp.Who) > 1 {
-				kp.Provider, kp.Name, kp.Icon, kp.Kind, kp.Routing, kp.Affinity, kp.Sink = p.ID, p.Name, p.Icon, "key", p.Routing, p.Affinity, p.Sink
+				kp.Provider, kp.Name, kp.OwnName, kp.Icon, kp.Kind, kp.Routing, kp.Affinity, kp.Sink = p.ID, p.Name, provider.OwnName(p), p.Icon, "key", p.Routing, p.Affinity, p.Sink
 				if len(pools) == 1 {
 					kp.Protocol = ""
 				}

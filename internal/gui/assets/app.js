@@ -268,6 +268,7 @@ function el(tag, cls, text) {
   else if (text !== undefined) e.textContent = text;
   return e;
 }
+const oc=(o,b)=>o?b+" own-name":b
 // replaceKeeping is parent.replaceChildren(...nodes) that leaves a node
 // already in parent where it is, rather than taking it out and putting it
 // back. A filter redrawn from its own input event is one: taken out of the
@@ -941,7 +942,7 @@ function renderProfiles() {
 function profileChip(name) {
   const c = el("button", "chip");
   c._profile = name;
-  c.append(el("span", "", name));
+  c.append(el("span","own-name",name));
   for (const action of ["save", "delete"]) {
     const x = el("span", "x");
     x._arm = action;
@@ -1074,7 +1075,7 @@ function profileDetail(p, footed) {
   const rename = el("button", "text pd-rename", t("Rename"));
   rename.type = "button";
   rename.onclick = () => import("./profilerename.js").then(() => profRename(d, p), statusErr);
-  head.append(el("span", "pd-name", p.name));
+  head.append(el("span","pd-name own-name",p.name));
   if (p.inUse) head.append(el("span", "pd-cur", t("In use")));
   head.append(apply, rename, close);
   if (!footed) d.append(head);
@@ -2348,7 +2349,7 @@ function connectPanel(a, { fields, fieldBtn }) {
       const c = el("span", "ag-chip");
       if (g.icons?.length) c.append(optionIcon({ icons: g.icons }));
       else if (g.icon) c.append(icon(g.icon));
-      c.append(el("span", "", g.name === ROUTING_GROUPS ? t(g.name) : g.name), el("span", "n", String(g.n)));
+      c.append(el("span",oc(g.ownName),g.name===ROUTING_GROUPS?t(g.name):g.name),el("span","n",g.n+""));
       chips.append(c);
     }
     const hidden = a.models.listed - a.models.shown;
@@ -3665,8 +3666,7 @@ async function openAgentModels(a, anchor, ev) {
       r.title = t("Drag to move · Alt+↑/↓ from the keyboard");
       const lg = m.group === ROUTING_GROUPS || m.route ? svg(FAN, 14, 1.5) : icon(m.logo || m.icon || "generic");
       lg.classList.add("lg");
-      r.append(el("span", "grip"), el("span", "ix", String(i + 1)), lg, el("span", "n", m.name),
-        el("span", "x", m.group === ROUTING_GROUPS ? t(m.group) : m.route ? t(ROUTING_GROUPS) + " · " + m.group : m.group));
+      r.append(el("span","grip"),el("span","ix",i+1+""),lg,el("span",oc(m.ownName,"n"),m.name),el("span",oc(m.ownName,"x"),m.group===ROUTING_GROUPS?t(m.group):m.route?t(ROUTING_GROUPS)+" · "+m.group:m.group));
       r.onkeydown = (e) => {
         if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
         e.preventDefault();
@@ -3703,7 +3703,7 @@ async function openAgentModels(a, anchor, ev) {
       const tw = el("span", "tw");
       tw.append(svg(CHEV, 10, 1.7));
       fold.append(tw, g.routes ? svg(FAN, 14, 1.5) : icon(g.icon || "generic"),
-        el("span", "gn", gname(g)), el("span", "c", `${on} / ${g.models.length}`));
+        el("span",oc(g.ownName,"gn"),gname(g)),el("span","c",on+" / "+g.models.length));
       fold.onclick = () => { shut.has(g.name) ? shut.delete(g.name) : shut.add(g.name); draw(); };
       const free = g.models.filter((m) => !m.inUse);
       const allOn = free.every((m) => !m.hidden);
@@ -3725,7 +3725,7 @@ async function openAgentModels(a, anchor, ev) {
           r.setAttribute("role", "menuitemcheckbox");
           r.setAttribute("aria-checked", String(!m.hidden));
           r.title = m.off ? t("Turned off for agents on the Gateway page") : m.inUse ? t("{agent} is set to it, so it stays", { agent: a.name }) : m.id;
-          const n = el("span", "n", m.name);
+          const n=el("span",oc(m.ownName,"n"),m.name);
           if (m.inUse && !m.off) n.append(el("span", "am-tag", t("Current")));
           const ck = el("span", "ck");
           if (!m.hidden) ck.append(svg("m3.5 8.5 3 3 6-7", 12, 1.9));
@@ -6329,7 +6329,7 @@ function renderProviders(quiet) {
     const row = el("div", "row provider" + (open ? " selected" : "") + (p.off ? " off" : ""));
     row.dataset.id = p.id;
     const who = el("div", "who");
-    const name = el("div", "name", p.name);
+    const name=el("div",oc(p.ownName,"name"),p.name);
     if (p.sponsored) name.append(el("span", "badge", t("sponsored")));
     if (p.off) name.append(el("span", "badge off", t("Switched off")));
     if (p.self) name.append(Object.assign(el("span", "badge" + (p.keepSelf ? "" : " off"), t("This magpie")), { title: selfNote(p) }));
@@ -9539,7 +9539,7 @@ function drawEditor(p, presetID) {
   {
     const h = el("div", "ehead");
     const copyOf = draft.copyOf && providers.providers.find((x) => x.id === draft.copyOf);
-    h.append(icon(p?.icon || (copyOf && draft.icon) || pr?.icon || "generic"), el("b", "", p ? p.name : copyOf ? t("Copy of {name}", { name: copyOf.name }) : pr ? pr.name : t("Custom provider")));
+    h.append(icon(p?.icon||(copyOf&&draft.icon)||pr?.icon||"generic"),el("b",oc(p?.ownName),p?p.name:copyOf?t("Copy of {name}",{name:copyOf.name}):pr?pr.name:t("Custom provider")));
     if (pr?.kind === "partner") { if (partnerNote(pr)) h.append(el("span", "note", partnerNote(pr))); } else if (pr?.note) h.append(el("span", "note", t(pr.note)));
     h.append(el("span", "grow"));
     // a region's own page (Tencent Cloud's), following the region picked
@@ -15613,7 +15613,7 @@ function openProtoMenu(anchor, opts, value, choose, head = "Protocol this key sp
     if (o.title) b.title = o.title;
     b.setAttribute("role", o.group || multi && o.v && o.v !== "\x00" || typeof o.ticked === "boolean" ? "menuitemcheckbox" : "menuitemradio");
     const words = el("span", "pm-words");
-    words.append(el("span", "pm-name", o.literalName ? o.name : t(o.name)), el("span", "pm-note", t(o.note)));
+    words.append(el("span",oc(o.ownName,"pm-name"),o.literalName?o.name:t(o.name)),el("span","pm-note",t(o.note)));
     b.append(el("span", "pm-tick"), words);
     tick(b, o);
     b.onclick = (e) => {
@@ -16348,7 +16348,7 @@ function renderQuotas(lazy) {
     if (!first.user) card.dataset.card = first.provider;
     if (!first.user && first.balanceCard) card.dataset.balCard = first.balanceCard;
     const head = el("div", "subscription-head");
-    head.append(groups.length > 1 ? usageHandle(first, card) : icon(first.icon), el("b", "", quotaName(first)));
+    head.append(groups.length > 1 ? usageHandle(first, card) : icon(first.icon), qN(first));
     // a card with no account's name (a plugin's ZCode): named in its head
     if (!first.user && first.alias) head.append(...quotaWho(first));
     if (!first.user && (first.plan || first.until)) head.append(planSpan(first));
@@ -17914,7 +17914,7 @@ function shortWindow(name) {
 // panelWho names a card's account; a name the user gave it is their own
 // words, kept when Hide accounts masks account names.
 function panelWho(q) {
-  return el("span", "pq-user" + (q.alias && q.named ? " own-name" : ""), q.alias || q.user || q.name);
+  return el("span",oc(q.alias&&q.named||q.ownName&&!q.user&&!q.alias,"pq-user"),q.alias||q.user||q.name);
 }
 
 function panelQuotaCard(q, first = false) {

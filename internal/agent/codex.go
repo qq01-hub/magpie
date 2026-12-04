@@ -2600,7 +2600,7 @@ func codexIn(at place) *Agent {
 					for _, e := range provider.CodexSubagentPicks() {
 						if e.Group != "" {
 							groups = append(groups, Option{Value: e.ID, Label: e.Name, Note: "routing group · via magpie",
-								Icon: e.Provider.Icon, Icons: e.Icons, Group: RoutingGroups, Ref: e.ID})
+								Icon: e.Provider.Icon, Icons: e.Icons, Group: RoutingGroups, OwnName: e.Named, Ref: e.ID})
 							continue
 						}
 						note := e.Provider.Name + " · via magpie"
@@ -2628,7 +2628,7 @@ func codexIn(at place) *Agent {
 					for _, e := range provider.CodexSubagentPicks() {
 						if e.Group != "" {
 							groups = append(groups, Option{Value: e.ID, Label: e.Name, Note: "routing group · via magpie",
-								Icon: e.Provider.Icon, Icons: e.Icons, Group: RoutingGroups, Ref: e.ID})
+								Icon: e.Provider.Icon, Icons: e.Icons, Group: RoutingGroups, OwnName: e.Named, Ref: e.ID})
 							continue
 						}
 						note := e.Provider.Name + " · via magpie"

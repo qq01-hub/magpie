@@ -46,10 +46,15 @@ func TestSummarySumsCallsByProvider(t *testing.T) {
 		t.Fatalf("providers: %+v", ps)
 	}
 	q := ps[0]
-	if q.ID != "qwen" || q.Name != "Qwen (China)" || q.Icon == "" {
+	if q.ID != "qwen" || q.Name != "Qwen (China)" || !q.OwnName || q.Icon == "" {
 		t.Fatalf("named %q %q icon %q", q.ID, q.Name, q.Icon)
 	}
 	if q.Calls != 3 || q.Input != 160 || q.Output != 26 {
 		t.Fatalf("summed calls %d input %d output %d, want 3, 160, 26", q.Calls, q.Input, q.Output)
+	}
+	for _, model := range State(usage.All).Models {
+		if model.Provider == "qwen" && !model.OwnName {
+			t.Fatalf("model provider metadata: %+v", model)
+		}
 	}
 }

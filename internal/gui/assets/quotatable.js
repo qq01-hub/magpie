@@ -214,7 +214,7 @@ function quotaTable(subs) {
       const b = el("button", "qt-id qt-fold");
       b.type = "button";
       b.setAttribute("aria-expanded", String(open));
-      b.append(el("span", "chev", svg(CHEV_R, 10, 1.6)), icon(g.rows[0].sub.icon), el("b", "", quotaName(g.rows[0].sub)));
+      b.append(el("span", "chev", svg(CHEV_R, 10, 1.6)), icon(g.rows[0].sub.icon), qN(g.rows[0].sub));
       s.append(b);
       tr.append(s);
       const n = t("{n} accounts", { n: g.rows.length });
@@ -253,7 +253,7 @@ function quotaTable(subs) {
       const s = el("td", "qt-sub");
       if (!several) {
         const who = el("div", "qt-id");
-        who.append(icon(sub.icon), el("b", "", quotaName(sub)));
+        who.append(icon(sub.icon), qN(sub));
         s.append(who);
       }
       if (sub.plan || sub.until) s.append(planSpan(sub));

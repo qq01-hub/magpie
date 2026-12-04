@@ -9,7 +9,7 @@
 //                      drops the list with its search field atop
 //   provPop(anchor, o) that list alone, for an action (Merge into…)
 //
-// o.items are {id, name, icon?, note?}; a row with no icon takes its
+// o.items are {id, name, icon?, note?, ownName?}; a row with no icon takes its
 // provider's from /api/providers. Imported the first time one is drawn
 // (provCombo in app.js), so the core scripts don't carry it. The guard,
 // tests/provider-pick-guard.test.cjs, fails when a provider is picked any
@@ -41,7 +41,7 @@ function pcList(s) {
     li.setAttribute("role", "option");
     li.setAttribute("aria-selected", String(on));
     li.title = x.id;
-    li.append(pcIcon(x), el("span", "v", x.name));
+    li.append(pcIcon(x), el("span", x.ownName ? "v own-name" : "v", x.name));
     if (x.note) li.append(el("span", "n", x.note));
     const c = el("span", "check");
     c.append(svg(CHECK, 13, 1.9));
@@ -130,7 +130,7 @@ window.provPick = function (btn, o) {
   const face = (v) => {
     const cur = o.items.find((x) => x.id === v);
     btn.classList.toggle("set", !!v);
-    btn.replaceChildren(...(v ? [pcIcon(cur || { id: v })] : []), el("span", "", v ? cur?.name || v : t(o.all)), svg(CHEV, 11, 1.6));
+    btn.replaceChildren(...(v ? [pcIcon(cur || { id: v })] : []), el("span", cur?.ownName ? "own-name" : "", v ? cur?.name || v : t(o.all)), svg(CHEV, 11, 1.6));
     btn.title = v || "";
   };
   face(o.value);
@@ -184,7 +184,7 @@ function pcField(box) {
       rm.append(svg(CROSS, 9, 1.8));
       rm.onmousedown = (e) => e.preventDefault();
       rm.onclick = (e) => { e.stopPropagation(); drop(id); };
-      c.append(pcIcon(x), el("span", "", x.name), rm);
+      c.append(pcIcon(x), el("span", x.ownName ? "own-name" : "", x.name), rm);
       return c;
     }));
     s.input.placeholder = s.on.size ? "" : t(s.o.placeholder);

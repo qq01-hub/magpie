@@ -47,7 +47,18 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
 
         // a key held to a group says it by its name
         const models = (id) => row(id).getByRole("button", { name: w.models, exact: true });
+        await page.evaluate(() => {
+          noteAccounts({ user: "Day" });
+          const sample = document.createElement("span");
+          sample.id = "group-mask-check";
+          sample.textContent = "Day";
+          document.querySelector("#view-gateway").append(sample);
+          hideAccounts.set(true, true);
+        });
+        await page.waitForFunction(() => document.querySelector("#group-mask-check .pii")?.dataset.raw === "Day");
         assert.equal((await models("server").textContent()).trim(), "Day");
+        assert.match(await models("server").locator(".own-name").getAttribute("class"), /\bown-name\b/);
+        assert.equal(await models("server").locator(".pii").count(), 0, "the group name stays in sight");
 
         // the editor: the group there, its account named
         await page.getByRole("button", { name: w.open, exact: true }).click();
@@ -56,7 +67,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert.equal(await page.locator("select").count(), 0, "no native select");
         const group = (id) => ed.locator(`.agp-row[data-group="${id}"]`);
         assert.equal(await group("gday").getByRole("textbox", { name: w.name, exact: true }).inputValue(), "Day");
-        assert.equal((await group("gday").getByRole("button", { name: w.accounts, exact: true }).textContent()).trim(), "relay/me@example.com");
+        const dayAccounts = group("gday").getByRole("button", { name: w.accounts, exact: true });
+        await page.waitForFunction(() => document.querySelector('.agp-row[data-group="gday"] .agp-accounts .pii')?.dataset.raw === "me@example.com");
+        assert.notEqual((await dayAccounts.textContent()).trim(), "relay/me@example.com");
         const box = await ed.boundingBox();
         assert(box.x >= 0 && box.x + box.width <= width + 1, "the editor inside the window");
 
@@ -69,7 +82,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await group("g1").getByRole("button", { name: w.accounts, exact: true }).click();
         await menu.waitFor();
         assert.equal((await menu.locator(".pm-head").textContent()).trim(), w.accounts);
-        await menu.locator(".pm-item", { hasText: "spare@example.com" }).click();
+        await menu.locator('.pm-item:has(.pii[data-raw="spare@example.com"])').click();
         await menu.locator(".pm-item", { hasText: "k-1a2b3c" }).click();
         assert.equal(sent("group-save").length, 1, "a pick was sent before the menu closed");
         await page.keyboard.press("Escape");
@@ -121,7 +134,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await menu.waitFor({ state: "detached" });
         await until(() => sent("accounts-key").length);
         assert.deepEqual(sent("accounts-key"), [{ key: "work", accounts: ["!@g1"] }]);
-        await page.waitForFunction((one) => document.querySelector('#gatewayKeys .acc[data-key="work"] .key-out')?.textContent.trim() === one, w.notOne);
+        assert.equal(await row("work").locator(".key-out .own-name").textContent(), "Night");
+        assert.equal(await row("work").locator(".key-out .own-name .pii").count(), 0);
 
         assert.deepEqual(await scrolled(), at, "a click moved the page");
         assert(!(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)), "the page scrolls sideways");

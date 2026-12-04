@@ -604,7 +604,9 @@ async function gatewayAccountGroupsEditor() {
   const draw = () => {
     // a name being typed when a save comes back keeps its words and focus
     const typing = list.contains(document.activeElement) && document.activeElement.classList.contains("agp-name")
-      ? { id: document.activeElement.closest(".agp-row").dataset.group, value: document.activeElement.value } : null;
+      ? { id: document.activeElement.closest(".agp-row").dataset.group, value: document.activeElement.value,
+        start: document.activeElement.selectionStart, end: document.activeElement.selectionEnd,
+        direction: document.activeElement.selectionDirection } : null;
     list.replaceChildren();
     for (const g of groups) {
       const row = el("div", "acc agp-row");
@@ -618,7 +620,9 @@ async function gatewayAccountGroupsEditor() {
       name.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") name.blur(); else if (e.key === "Escape") { name.value = g.name; name.blur(); } };
       const pick = el("button", "amodels agp-accounts" + (g.accounts.length ? " set" : ""));
       pick.type = "button";
-      pick.textContent = !g.accounts.length ? t("No accounts") : g.accounts.length === 1 ? accountShown(g.accounts[0]) : t("{n} accounts", { n: g.accounts.length });
+      if (!g.accounts.length) pick.textContent = t("No accounts");
+      else if (g.accounts.length === 1) pick.replaceChildren(accountShownNode(g.accounts[0]));
+      else pick.textContent = t("{n} accounts", { n: g.accounts.length });
       pick.title = g.accounts.map(accountShown).join(", ");
       pick.setAttribute("aria-label", t("Accounts in this group"));
       pick.setAttribute("aria-haspopup", "menu");
@@ -647,6 +651,7 @@ async function gatewayAccountGroupsEditor() {
       if (typing?.id === g.id) {
         name.value = typing.value;
         name.focus({ preventScroll: true });
+        if (typing.start != null && typing.end != null) name.setSelectionRange(typing.start, typing.end, typing.direction || "none");
       }
     }
     if (!groups.length) list.append(el("div", "none", t("No account groups yet")));
@@ -684,9 +689,13 @@ async function gatewayAccountGroupsEditor() {
 // A group the list names, "@<id>", is said by its name.
 const accountShown = (a) => a.startsWith("@") ? groupShown(a) : gatewayAccountNames[a] || a;
 const groupShown = (a) => gatewayAccountGroups.find((g) => "@" + g.id === a)?.name || a;
+const accountShownNode = (a) => {
+  const g = a.startsWith("@") && gatewayAccountGroups.find((x) => "@" + x.id === a);
+  return g ? el("span", "own-name", g.name) : el("span", "", accountShown(a));
+};
 // groupOptions are the account groups as a menu's options: "@<id>" to use
 // one's accounts, or "!@<id>" (out) to keep them out
-const groupOptions = (groups, out) => (groups || []).map((g) => ({ v: (out ? "!@" : "@") + g.id, name: g.name, literalName: true,
+const groupOptions = (groups, out) => (groups || []).map((g) => ({ v: (out ? "!@" : "@") + g.id, name: g.name, literalName: true, ownName: true,
   note: t("Account group") + " · " + (g.accounts.length === 1 ? accountShown(g.accounts[0]) : t("{n} accounts", { n: g.accounts.length })) }));
 
 // the key whose models menu waits on its list: the badge drawn last opens
@@ -707,9 +716,11 @@ function gatewayModelsBadge(k) {
   // a key held to no model (access.NoModels, "-") is for MCP servers
   // only (ifitscolorful on X)
   const none = ms[0] === "-";
-  b.textContent = none ? t("No model") : !ms.length && !as.length ? t("All models")
-    : ms.length ? (ms.length === 1 && !as.length ? ms[0] : t("{n} models", { n: ms.length }))
-      : (as.length === 1 ? accountShown(as[0]) : t("{n} accounts", { n: as.length }));
+  if (none) b.textContent = t("No model");
+  else if (!ms.length && !as.length) b.textContent = t("All models");
+  else if (ms.length) b.textContent = ms.length === 1 && !as.length ? ms[0] : t("{n} models", { n: ms.length });
+  else if (as.length === 1) b.replaceChildren(accountShownNode(as[0]));
+  else b.textContent = t("{n} accounts", { n: as.length });
   // an account picked and no model holds the key to the accounts'
   // providers' models (access.HeldModels, Linka on Discord): it is not
   // let off to every other provider's
@@ -906,7 +917,15 @@ function gatewayKeptOutBadge(k) {
   if (!out.length) return [];
   const b = el("button", "amodels key-out set");
   b.type = "button";
-  b.textContent = out.length === 1 ? t("Not {name}", { name: accountShown(keptIn(out[0])) }) : t("{n} accounts kept out", { n: out.length });
+  if (out.length === 1) {
+    const a = keptIn(out[0]), g = a.startsWith("@") && gatewayAccountGroups.find((x) => "@" + x.id === a);
+    if (g) {
+      const marker = "\u0000";
+      const parts = t("Not {name}", { name: marker }).split(marker);
+      b.append(parts[0], el("span", "own-name", g.name), parts[1]);
+    }
+    else b.textContent = t("Not {name}", { name: accountShown(a) });
+  } else b.textContent = t("{n} accounts kept out", { n: out.length });
   b.title = t("Every account but: {list}", { list: out.map((v) => accountShown(keptIn(v))).join(", ") });
   b.setAttribute("aria-label", t("Accounts this key keeps out"));
   b.setAttribute("aria-haspopup", "menu");

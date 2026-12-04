@@ -50,9 +50,10 @@ func Tilde(p string) string {
 // Group is a usage.Group with what the UI needs to draw it.
 type Group struct {
 	usage.Group
-	Name string `json:"name"`
-	Sub  string `json:"sub,omitempty"`  // models: the provider's name
-	Icon string `json:"icon,omitempty"` // a real logo, or "generic" for an unknown client
+	Name    string `json:"name"`
+	OwnName bool   `json:"ownName,omitempty"`
+	Sub     string `json:"sub,omitempty"`  // models: the provider's name
+	Icon    string `json:"icon,omitempty"` // a real logo, or "generic" for an unknown client
 	// Asked is the router a model's calls asked for when the model is the
 	// one it picked (usage.Picked): Name says both, "auto → …", and the
 	// row's price and clear act on the router's calls, which is what they
@@ -126,7 +127,7 @@ func stateOf(s usage.Summary) Usage {
 	out.Providers = providerGroups(s.Models, all)
 	for _, g := range s.Models {
 		p := which(g.Provider)
-		ug := Group{Group: g, Name: g.PickedName(), Sub: p.Name, Icon: p.Icon, Asked: g.Asked()}
+		ug := Group{Group: g, Name: g.PickedName(), Sub: p.Name, OwnName: p.OwnName, Icon: p.Icon, Asked: g.Asked()}
 		// as the Providers page names the model; a router's pick after
 		// the router as it was asked for
 		if name := names.of(g.Provider, g.Model); name != "" {
@@ -147,7 +148,7 @@ func stateOf(s usage.Summary) Usage {
 	// saying "account not recorded"
 	for _, g := range s.Accounts {
 		p := which(g.Provider)
-		ug := Group{Group: g, Name: provider.AccountShownOf(g.Provider, g.Account), Sub: p.Name, Icon: p.Icon}
+		ug := Group{Group: g, Name: provider.AccountShownOf(g.Provider, g.Account), Sub: p.Name, OwnName: p.OwnName, Icon: p.Icon}
 		out.Accounts = append(out.Accounts, ug)
 	}
 	out.CallerKeys = callerGroups(s)
@@ -184,7 +185,7 @@ func providerGroups(models []usage.Group, all []provider.Provider) []Group {
 		if name == "" {
 			name = p.ID
 		}
-		out = append(out, Group{Group: *sum, Name: name, Icon: icon})
+		out = append(out, Group{Group: *sum, Name: name, OwnName: provider.OwnName(p), Icon: icon})
 	}
 	return out
 }
@@ -204,7 +205,7 @@ func providerFaces(all []provider.Provider) func(id string) Named {
 	return func(id string) Named {
 		a := Named{ID: id}
 		if p, ok := set[id]; ok && p.Name != "" {
-			a.Name, a.Icon = p.Name, p.Icon
+			a.Name, a.OwnName, a.Icon = p.Name, provider.OwnName(p), p.Icon
 		} else if d, ok := renames.Gone(id); ok {
 			at := d.At
 			a.Name, a.Icon, a.Deleted = d.Shown(), d.Icon, &at
@@ -413,9 +414,10 @@ type Account struct {
 }
 
 type Named struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Icon string `json:"icon"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	OwnName bool   `json:"ownName,omitempty"`
+	Icon    string `json:"icon"`
 	// Deleted is when the provider was deleted, for one whose calls are
 	// kept apart from a provider's added under its id since
 	Deleted *time.Time `json:"deleted,omitempty"`
