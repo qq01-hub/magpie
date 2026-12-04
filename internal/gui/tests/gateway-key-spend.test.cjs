@@ -86,6 +86,21 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert.ok(box.over <= 0, `page overflows by ${box.over}px`);
         assert.ok(!box.out, "a part of the line runs past the list");
         assert.ok(box.heights.every((h) => h <= box.lh * 1.5), `a part wrapped: ${box.heights} at ${box.lh}`);
+        if (width <= 520) {
+          const layout = await page.evaluate(() => {
+            const row = document.querySelector('#gatewayKeys .acc[data-key="laptop"]');
+            const spend = row.querySelector('.key-spend');
+            const more = row.querySelector('.gw-key-more');
+            return {
+              spendTop: spend.getBoundingClientRect().top,
+              firstTop: row.querySelector('.dot').getBoundingClientRect().top,
+              moreTop: more.getBoundingClientRect().top,
+              rowTop: row.getBoundingClientRect().top,
+            };
+          });
+          assert.ok(layout.moreTop < layout.spendTop, `more button wrapped below badges: ${JSON.stringify(layout)}`);
+          assert.ok(layout.spendTop - layout.firstTop < 48, `spend line left a blank badge row: ${JSON.stringify(layout)}`);
+        }
         if (process.env.ARTIFACT_DIR && lang === "zh") await page.locator("#gatewayKeys").screenshot({ path: `${process.env.ARTIFACT_DIR}/key-spend-${engine}-${width}.png` });
         assert.deepEqual(errors, []);
       });
