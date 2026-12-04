@@ -1,0 +1,24 @@
+# Magpie R12
+
+已修复并回复 3 个开放 Issue（R12 目标至少 50 项，当前完成 3 项）
+
+基线：`151bc2ab4a9ae936b99f9ffe61adea21f0caf2ad`
+
+| 原帖回复 | 改动 | 发布提交 |
+| --- | --- | --- |
+| [#8958](https://github.com/yetone/magpie/issues/8958#issuecomment-7408548523) | 自定义 OpenAI 图片媒体模型走 generations/edits 图片接口，图片请求使用 upstream wire model 名称并支持明确 403 接口回退 | [a149a747f](https://github.com/qq01-hub/magpie/commit/a149a747fa8a9f2df2ec685154b13437437243f) |
+| [#8728](https://github.com/yetone/magpie/issues/8728#issuecomment-7408549188) | state/providers 到达竞态下重绘 Gateway 端口占用者文案，保留 Tailscale、进程、Magpie 自身和保留端口提示 | [ecbb05fac](https://github.com/qq01-hub/magpie/commit/ecbb05fac660d4d3a809835767f02bd10884e7ab) |
+| [#8775](https://github.com/yetone/magpie/issues/8775#issuecomment-7408754850) | Messages 与图片 Chat 中继遇到 stream-only 400/422 或空响应时改用流式重试并通过共享 SSE 收集，malformed 部分输出返回 502 | [76159a91b](https://github.com/qq01-hub/magpie/commit/76159a91b8f05b7ab19d3e4d7699ca954596765b) |
+
+## 验证
+
+- #8958：离线 Docker gofmt、`go vet -tags nogui ./internal/gateway`、6 个 focused Gateway 测试通过
+- #8728：离线 Playwright Chromium/WebKit 五语言 10/10，通过 node syntax、diff check、TestCoreScriptBudget
+- #8775：离线 focused Gateway/GUI 测试、Gateway race、go vet、gofmt、diff check 通过
+- 未运行全仓 Go/GUI 套件、真实供应商或真实 relay 凭据联调
+
+## 说明
+
+R11 汇总见 [issue-fixes-20261203-r11.md](https://github.com/qq01-hub/magpie/blob/85d2a83851b2a60da90b2a74abeab59c1b771a97/docs/issue-fixes-20261203-r11.md)
+
+R12 后续只计入经过发布树复验、推送 fork 并完成原帖回帖的项目
