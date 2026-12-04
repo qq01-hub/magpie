@@ -132,8 +132,8 @@ func UsageUnread(agent string) string {
 		why := "usage not read: asking Google for it every few minutes puts the account at risk"
 		switch pp.ID {
 		case agyCLIID:
-			// read when the user asks, the account agy is on (agy_asked.go)
-			why = "usage read only when you ask, for the account agy is on: magpie quota refresh agy-cli"
+			// read when the user asks, per account (agy_asked.go)
+			why = "usage read only when you ask: magpie quota refresh agy-cli [<account>]"
 		case agyTUIID:
 			// read when the user asks, each account (agyTUICardFetches)
 			why = "usage read only when you ask: magpie quota refresh agy-tui <account>"

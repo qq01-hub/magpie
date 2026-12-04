@@ -5,16 +5,20 @@ package provider
 // routing, warm-up or quota history asks agy for it. Google's Antigravity
 // team asked third-party tools to run agy through ACP or its headless
 // `-p` (plugins#1824), so a refresh of agy-cli's card or account row, or
-// `magpie quota refresh agy-cli`, reads once: the account agy is signed
-// in to and no other, through `agy -p /usage` alone (the plugin's
-// printOnly, never agy acp or agy's TUI). The reading is kept (keepLast)
-// and shown, as of when it was read, until the next one the user asks
-// for.
+// `magpie quota refresh agy-cli [<account>]`, reads once through the
+// plugin's printOnly path (`agy usage` on 1.5.22+, `agy -p /usage` before,
+// never agy acp or agy's TUI): a bare refresh without an account name
+// still reads only the account agy is on (never bursting every account at
+// once), while an explicit single-account refresh reads that account (via
+// its isolated metadata.agyHome directory or agy's keyring). The reading
+// is kept (keepLast) and shown, as of when it was read, until the next
+// one the user asks for.
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -81,6 +85,45 @@ func agyPluginOld(pp plugin.Provider) bool {
 // agyPluginVersion is the agy-cli installed (tests set it).
 var agyPluginVersion = func(pp plugin.Provider) string { return plugin.Version(pp.Spec) }
 
+// agyReadLoginQuota reads one agy-cli login's usage (tests swap it when
+// bun isn't present).
+var agyReadLoginQuota = pluginLoginQuota
+
+// agyOwnHomeUsers are the lower-cased agy-cli account users that have an
+// isolated home directory (metadata.agyHome in plugin-auth.json), so agy
+// can read their usage independently of the system keyring.
+func agyOwnHomeUsers(pp plugin.Provider) map[string]bool {
+	auths, err := plugin.AuthEntries()
+	if err != nil {
+		return nil
+	}
+	out := map[string]bool{}
+	for _, x := range pluginLogins(pp) {
+		raw, ok := auths[x.acct.Key]
+		if !ok {
+			continue
+		}
+		if _, homeID := agyAuthOf(raw); agyAccountHome(homeID) != "" {
+			out[strings.ToLower(strings.TrimSpace(x.User))] = true
+		}
+	}
+	return out
+}
+
+// agyCanRefresh reports whether agy-cli account l can be read on an
+// explicit manual refresh: any account with its own isolated agyHome
+// directory, any account while Only switch agy's sign-in is off, or the
+// account agy's keyring is currently signed in to.
+func agyCanRefresh(l Login, on Login, ownHomes map[string]bool, switchesKeyring bool) bool {
+	if ownHomes[strings.ToLower(strings.TrimSpace(l.User))] {
+		return true
+	}
+	if !switchesKeyring {
+		return true
+	}
+	return on.User != "" && strings.EqualFold(l.User, on.User)
+}
+
 // oneCardKey marks a read as a refresh of one card the user asked for
 // (RefreshUsage, RefreshReport), not of all of them (RefreshEach).
 type oneCardKey struct{}
@@ -128,9 +171,9 @@ func agyOnAmong(ls []Login) (Login, string) {
 }
 
 // agyCardFetches are agy-cli's cards: on a refresh of its card the user
-// asked for, the one reading of the account agy is on; otherwise what was
-// kept of each account, the one agy is on saying it is read when the user
-// refreshes it. Only a refresh asks agy.
+// asked for, one reading (of the named account, or of the account agy is
+// on when none is named); otherwise what was kept of each account, or that
+// it is read when the user refreshes it. Only a refresh asks agy.
 func agyCardFetches(ctx context.Context, via func(string) context.Context, hidden map[string]bool) []func() SubscriptionQuota {
 	pp, ok := agyCLIPlugin()
 	if !ok || hidden[PluginID(pp.ID)] || hidden[pp.ID] {
@@ -146,24 +189,27 @@ func agyCardFetches(ctx context.Context, via func(string) context.Context, hidde
 		return q
 	}
 	if r, ok := agyRefreshed(ctx, pp); ok {
+		if r.user != "" && !slices.ContainsFunc(ls, func(l Login) bool { return strings.EqualFold(l.User, r.user) }) {
+			return nil
+		}
 		return []func() SubscriptionQuota{func() SubscriptionQuota {
 			q, user := agyAskedCard(via(PluginID(pp.ID)), pp, ls, r.user)
 			return named(q, user)
 		}}
 	}
 	var out []func() SubscriptionQuota
-	for user, q := range keptAgyUsage(ls) {
+	for user, q := range keptAgyUsage(pp, ls) {
 		out = append(out, func() SubscriptionQuota { return named(q, user) })
 	}
 	return out
 }
 
 // agyAskedCard is the reading a refresh of agy-cli's card makes, and the
-// account it is of: the account agy is on, read once, as printOnly. A
-// refresh of another account, or with agy's account unknown, reads
-// nothing and says why.
+// account it is of: read once, as printOnly. A bare refresh (user == "")
+// reads only the account agy is on so one command never bursts every
+// account; a named refresh reads that account unless SwitchOnly is on and
+// the account has neither an isolated agyHome nor agy's active keyring.
 func agyAskedCard(ctx context.Context, pp plugin.Provider, ls []Login, user string) (SubscriptionQuota, string) {
-	on, why := agyOnAmong(ls)
 	refused := func(l Login, err string) (SubscriptionQuota, string) {
 		q := keptAgyReading(l)
 		if q.AsOf == nil {
@@ -173,29 +219,43 @@ func agyAskedCard(ctx context.Context, pp plugin.Provider, ls []Login, user stri
 		}
 		return q, l.User
 	}
-	if user != "" && !strings.EqualFold(user, on.User) {
-		l := Login{Agent: pluginAgent(pp), User: user}
+	var target Login
+	if user == "" {
+		on, why := agyOnAmong(ls)
+		if why != "" {
+			return SubscriptionQuota{Provider: PluginID(pp.ID), Windows: []QuotaWindow{}, Error: why}, user
+		}
+		target = on
+	} else {
+		found := false
 		for _, x := range ls {
 			if strings.EqualFold(x.User, user) {
-				l = x
+				target = x
+				found = true
+				break
 			}
 		}
-		if why == "" {
-			why = errAgyNotOn
+		if !found {
+			return refused(Login{Agent: pluginAgent(pp), User: user}, errAgyNotOn)
 		}
-		return refused(l, why)
-	}
-	if why != "" {
-		return SubscriptionQuota{Provider: PluginID(pp.ID), Windows: []QuotaWindow{}, Error: why}, user
+		if agySwitchesKeyring() && !agyOwnHomeUsers(pp)[strings.ToLower(strings.TrimSpace(target.User))] {
+			on, why := agyOnAmong(ls)
+			if !strings.EqualFold(target.User, on.User) {
+				if why == "" {
+					why = errAgyNotOn
+				}
+				return refused(target, why)
+			}
+		}
 	}
 	if agyPluginOld(pp) {
-		return refused(on, errAgyPluginOld)
+		return refused(target, errAgyPluginOld)
 	}
-	forgetLoginReading(on)
+	forgetLoginReading(target)
 	rctx := context.WithValue(ctx, agyAskedKey{}, true)
-	q := readNow(namedFor(on, pluginLoginQuota(rctx, on)))
-	agyAskedRoom(pp, on.User, q)
-	return keepReading(rctx, q, on.User), on.User
+	q := readNow(namedFor(target, agyReadLoginQuota(rctx, target)))
+	agyAskedRoom(pp, target.User, q)
+	return keepReading(rctx, q, target.User), target.User
 }
 
 // agyAskedRoom tells the gateway (OnEased) what a reading the user asked
@@ -219,14 +279,19 @@ func agyAskedRoom(pp plugin.Provider, user string, q SubscriptionQuota) {
 }
 
 // keptAgyUsage is what was kept of agy-cli's accounts ls, asking no one:
-// each account's last reading, as of when it was made, and the account
-// agy is on, which says it is read when the user refreshes it.
-func keptAgyUsage(ls []Login) map[string]SubscriptionQuota {
-	on, _ := agyOnAmong(ls)
+// each account's last reading, as of when it was made, and each account
+// that can be manually refreshed on demand.
+func keptAgyUsage(pp plugin.Provider, ls []Login) map[string]SubscriptionQuota {
+	switches := agySwitchesKeyring()
+	var on Login
+	if switches {
+		on, _ = agyOnAmong(ls)
+	}
+	ownHomes := agyOwnHomeUsers(pp)
 	out := map[string]SubscriptionQuota{}
 	for _, l := range ls {
 		q := keptAgyReading(l)
-		if q.AsOf != nil || on.User != "" && strings.EqualFold(l.User, on.User) {
+		if q.AsOf != nil || agyCanRefresh(l, on, ownHomes, switches) {
 			out[l.User] = q
 		}
 	}
