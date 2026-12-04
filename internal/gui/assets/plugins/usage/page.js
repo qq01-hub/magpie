@@ -316,6 +316,10 @@ function renderPeriod(loading) {
 function pickPeriod(id) {
   period = id; ledDay = ""; ledOffset = 0;
   if (keptPeriod(id)) try { localStorage.setItem("magpie.usagePeriod", id); } catch {}
+  // Allowance cards use the selected period for their daily credit bars. A
+  // range change keeps the already-read quotas, so redraw those cards here
+  // instead of waiting for another quota request.
+  if (quotas) renderQuotas(true);
   loadUsage(false, true).catch((e) => status(e.message, "err"));
 }
 
