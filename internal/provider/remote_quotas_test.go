@@ -330,8 +330,12 @@ func TestRemoteQuotaHistories(t *testing.T) {
 func keyCards(cs []SubscriptionQuota) map[string]SubscriptionQuota {
 	out := map[string]SubscriptionQuota{}
 	for _, q := range cs {
-		if q.Provider == "office/"+remoteKeyCard {
-			out[q.User] = q
+		if q.Provider == "office/"+remoteKeyCard || q.Provider == "tun/"+remoteKeyCard || q.Provider == "far/"+remoteKeyCard {
+			name := q.User
+			if q.Named {
+				name = q.Alias
+			}
+			out[name] = q
 		}
 	}
 	return out
@@ -366,7 +370,7 @@ func TestRemoteMagpieKeyLimits(t *testing.T) {
 		t.Fatalf("key cards: %+v", ks)
 	}
 	l := ks["laptop"]
-	if l.Name != "Office" || l.From != "Office" || l.Kind != "plan" || l.Error != "" || l.GatewayKey == nil || !l.GatewayKey.Limited || l.GatewayKey.Period != "day" ||
+	if l.Name != "Office" || l.From != "Office" || l.Kind != "plan" || l.User != Mask("sk-magpie-office") || l.Alias != "laptop" || !l.Named || l.Error != "" || l.GatewayKey == nil || !l.GatewayKey.Limited || l.GatewayKey.Period != "day" ||
 		l.GatewayKey.TokensLeft == nil || *l.GatewayKey.TokensLeft != 8950 || l.GatewayKey.CostLeft == nil || *l.GatewayKey.CostLeft != 1.5433 || l.GatewayKey.Calls != 3 {
 		t.Fatalf("laptop: %+v %+v", l, l.GatewayKey)
 	}
@@ -388,7 +392,7 @@ func TestRemoteMagpieKeyLimits(t *testing.T) {
 	peer.Lock()
 	peer.limits["sk-magpie-office"] = `{"limited":true,"key":"laptop","limit":{"period":"day","reset":"2026-10-12T00:00:00Z","tokens":2000,"tokenLimit":10000,"tokensLeft":8000}}`
 	peer.Unlock()
-	RefreshUsage(ctx, "office/"+remoteKeyCard, "laptop")
+	RefreshUsage(ctx, "office/"+remoteKeyCard, Mask("sk-magpie-office"))
 	if peer.limitAsks != 3 {
 		t.Errorf("refresh asked %d times in all, want 3", peer.limitAsks)
 	}

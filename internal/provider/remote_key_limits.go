@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -143,11 +144,19 @@ func remoteKeyCards(ctx context.Context, p Provider, fresh bool, only string) []
 		go func() {
 			defer wg.Done()
 			defer slots.take(ctx, p.ID)()
-			out[i] = remoteKeyCardOf(ctx, p, names[i], keys[i], fresh && (only == "" || only == names[i]))
+			out[i] = remoteKeyCardOf(ctx, p, names[i], keys[i], fresh && (only == "" || only == names[i] || only == Mask(keys[i])))
 		}()
 	}
 	wg.Wait()
 	return out
+}
+
+func remoteKeyAlias(name, key string) string {
+	mask := Mask(key)
+	if name == mask {
+		return ""
+	}
+	return strings.TrimSuffix(name, " · "+mask)
 }
 
 func remoteKeyCardOf(ctx context.Context, p Provider, name, key string, fresh bool) SubscriptionQuota {
@@ -174,7 +183,8 @@ func remoteKeyCardOf(ctx context.Context, p Provider, name, key string, fresh bo
 		c.Unlock()
 	}
 	from := remoteName(p)
-	q := SubscriptionQuota{Provider: p.ID + "/" + remoteKeyCard, Name: from, Icon: "magpie", User: name, Kind: "plan", From: from, Windows: []QuotaWindow{}}
+	alias := remoteKeyAlias(name, key)
+	q := SubscriptionQuota{Provider: p.ID + "/" + remoteKeyCard, Name: from, Icon: "magpie", User: Mask(key), Alias: alias, Named: alias != "", Kind: "plan", From: from, Windows: []QuotaWindow{}}
 	if r.got == nil {
 		q.Error = r.err
 		return q
