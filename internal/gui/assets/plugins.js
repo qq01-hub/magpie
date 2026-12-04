@@ -560,9 +560,9 @@
     b.disabled = busy.size > 0 || checking;
     if (npm) {
       b.title = t("Update to {v}", { v: "v" + e.latest });
-      // one magpie updates by itself would come within the hour: Update
-      // brings it now
-      if (e.auto) b.title += "\n" + t("magpie updates it by itself within the hour; Update does it now");
+      // an automatic update waits until the plugins are idle, and no longer
+      // than 12 hours; Update installs it now
+      if (e.auto) b.title += "\n" + t("magpie updates it when the plugins are idle, or after at most 12 hours; Update does it now");
     } else b.title = t("Fetches it from {repo} again", { repo: e.spec }) + "\n" + t("{have} installed, {repo} is at {head}", { have: e.commit, repo: e.spec, head: e.head });
     b.onclick = (ev) => {
       ev.stopPropagation();

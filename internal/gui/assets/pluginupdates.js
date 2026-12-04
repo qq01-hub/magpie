@@ -25,7 +25,7 @@
       const on = !!e.auto;
       const sw = libSwitch("pm-auto", on, t("Automatic updates"));
       const moved = (e.moved || []).map((id) => SUBS.find((x) => x.agent === id)?.name || id);
-      sw.title = on ? t("Updates by itself within the hour") : moved.length ? t("Waits for you to update it. {names} still gets the version it needs", { names: moved.join(t(", ")) }) : t("Waits for you to update it");
+      sw.title = on ? t("Updates by itself when the plugins are idle, or after at most 12 hours") : moved.length ? t("Waits for you to update it. {names} still gets the version it needs", { names: moved.join(t(", ")) }) : t("Waits for you to update it");
       sw.onclick = async (ev) => {
         ev.stopPropagation();
         sw.disabled = true;

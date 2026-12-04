@@ -60,11 +60,11 @@ function server(lang, posted) {
 // what the window says, as i18n.js has it: checked here word for word, so
 // a key renamed in one place and not the other turns this red
 const L = {
-  en: { installed: "Installed", auto: "Automatic updates", on: "Updates by itself within the hour", off: "Waits for you to update it", still: "still gets the version it needs", close: "Close", comes: "magpie updates it by itself within the hour" },
-  zh: { installed: "已安装", auto: "自动更新", on: "一小时内自动更新", off: "等你手动更新", still: "仍会更新到它需要的版本", close: "关闭", comes: "一小时内自动更新；点“更新”立即更新" },
-  "zh-TW": { installed: "已安裝", auto: "自動更新", on: "一小時內自動更新", off: "等你手動更新", still: "仍會更新到它需要的版本", close: "關閉", comes: "一小時內自動更新；點「更新」立即更新" },
-  ja: { installed: "インストール済み", auto: "自動アップデート", on: "1時間以内に自動でアップデート", off: "手動でアップデートするまで待ちます", still: "に必要なバージョンにはアップデートされます", close: "閉じる", comes: "magpie が1時間以内に自動でアップデートします" },
-  de: { installed: "Installiert", auto: "Automatische Updates", on: "Aktualisiert sich innerhalb einer Stunde selbst", off: "Wartet, bis du es aktualisierst", still: "bekommt trotzdem die Version, die es braucht", close: "Schließen", comes: "magpie aktualisiert es innerhalb einer Stunde selbst" },
+  en: { installed: "Installed", auto: "Automatic updates", update: "Update to v{v}", on: "Updates by itself when the plugins are idle, or after at most 12 hours", off: "Waits for you to update it", still: "still gets the version it needs", close: "Close", comes: "magpie updates it when the plugins are idle, or after at most 12 hours; Update does it now" },
+  zh: { installed: "已安装", auto: "自动更新", update: "更新到 v{v}", on: "插件空闲时自动更新，或最多等待 12 小时", off: "等你手动更新", still: "仍会更新到它需要的版本", close: "关闭", comes: "插件空闲时 magpie 会自动更新，或最多等待 12 小时；点“更新”立即更新" },
+  "zh-TW": { installed: "已安裝", auto: "自動更新", update: "更新到 v{v}", on: "外掛閒置時自動更新，或最多等待 12 小時", off: "等你手動更新", still: "仍會更新到它需要的版本", close: "關閉", comes: "外掛閒置時 magpie 會自動更新，或最多等待 12 小時；點「更新」立即更新" },
+  ja: { installed: "インストール済み", auto: "自動アップデート", update: "v{v} にアップデート", on: "プラグインがアイドル状態になれば自動更新、または最大12時間後に更新", off: "手動でアップデートするまで待ちます", still: "に必要なバージョンにはアップデートされます", close: "閉じる", comes: "プラグインがアイドル状態になれば magpie が自動更新、または最大12時間後に更新、「アップデート」で今すぐ更新します" },
+  de: { installed: "Installiert", auto: "Automatische Updates", update: "Auf v{v} aktualisieren", on: "Wird automatisch aktualisiert, sobald die Plugins inaktiv sind, spätestens nach 12 Stunden", off: "Wartet, bis du es aktualisierst", still: "bekommt trotzdem die Version, die es braucht", close: "Schließen", comes: "magpie aktualisiert es, sobald die Plugins inaktiv sind, spätestens nach 12 Stunden; „Aktualisieren“ tut es jetzt" },
 };
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
@@ -88,12 +88,6 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.locator(":is(.lib-tabs .opt, .nav-s):visible", { hasText: w.installed }).click();
         const row = (spec) => view.locator(".pm-row").filter({ has: page.locator(".name span", { hasText: new RegExp("^" + spec.replace(/[/@.-]/g, "\\$&") + "$") }) });
         await row(OURS).waitFor();
-        // the row's Update says it would come by itself only for the one
-        // that would
-        const comes = w.comes;
-        assert.match(await row(OURS).locator(".pm-up").getAttribute("title"), new RegExp(comes.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), where);
-        assert.doesNotMatch(await row(THEIRS).locator(".pm-up").getAttribute("title"), new RegExp(comes.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), where);
-
         const detail = page.locator(".pm-detail");
         const fact = detail.locator(".pm-fact").filter({ has: page.locator(".k", { hasText: new RegExp("^" + w.auto + "$") }) });
         const sw = fact.locator("button.lib-switch.pm-auto[role=switch]");
@@ -112,6 +106,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert.equal(await sw.getAttribute("aria-checked"), "true", where);
         assert.equal(await sw.getAttribute("aria-label"), w.auto, where);
         assert.equal(await sw.getAttribute("title"), w.on, where);
+        const comes = w.comes;
+        assert.equal(await row(OURS).locator(".pm-up").getAttribute("title"), `${w.update.replace("{v}", "0.1.4")}\n${comes}`, where);
         // it fits the page, wide or narrow
         assert.ok(await sw.evaluate((b) => { const r = b.getBoundingClientRect(), d = b.closest(".pm-detail").getBoundingClientRect(); return r.width > 0 && r.left >= d.left && r.right <= d.right + 0.5; }), `${where}: the switch fits`);
         await sw.click();
@@ -130,11 +126,12 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await sw.waitFor();
         assert.equal(await sw.getAttribute("aria-checked"), "false", where);
         assert.equal(await sw.getAttribute("title"), w.off, where);
+        assert.ok(!(await row(THEIRS).locator(".pm-up").getAttribute("title")).includes(comes), where);
         await sw.click();
         await page.waitForFunction(() => document.querySelector(".pm-detail button.pm-auto")?.getAttribute("aria-checked") === "true");
         assert.deepEqual(posted.at(-1), { spec: THEIRS + "@latest", value: "on" }, where);
         await close();
-        assert.match(await row(THEIRS).locator(".pm-up").getAttribute("title"), new RegExp(comes.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), `${where}: switched on, its Update says it would come by itself`);
+        assert.equal(await row(THEIRS).locator(".pm-up").getAttribute("title"), `${w.update.replace("{v}", "1.1.0")}\n${comes}`, `${where}: switched on, its Update says it would come by itself`);
 
         // pinned to a version, or a folder: no switch
         for (const spec of [PINNED, "Mine"]) {
