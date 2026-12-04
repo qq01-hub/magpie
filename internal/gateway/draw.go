@@ -2218,7 +2218,9 @@ func drawPrompt(d drawing) string {
 }
 
 // drawChat asks a chat model to answer with an image, once for each image
-// asked for.
+// asked for. A relay that only streams (refusing stream:false with 400/422
+// or answering it empty) is asked again streamed and remembered under
+// streamOnlyRefused (#8775), unless the provider is held whole (AsksWhole).
 func (s *Server) drawChat(ctx context.Context, p provider.Provider, model string, d drawing) (drawn, int, error) {
 	content := []map[string]any{{"type": "text", "text": drawPrompt(d)}}
 	for _, pic := range d.Images {
@@ -2229,84 +2231,196 @@ func (s *Server) drawChat(ctx context.Context, p provider.Provider, model string
 	if c := chatImageConfig(model, d); c != nil {
 		req["image_config"] = c
 	}
-	body, _ := json.Marshal(req)
+	wholeBody, _ := json.Marshal(req)
+	wholeBody = p.Prepare(wholeBody)
+	req["stream"] = true
+	streamBody, _ := json.Marshal(req)
+	streamBody = p.Prepare(streamBody)
 	url := strings.TrimRight(p.Base(provider.Chat), "/") + "/chat/completions"
 	return s.eachDrawing(ctx, d.N, func(ctx context.Context) (drawn, int, error) {
-		b, code, err := s.send(ctx, p, url, "application/json", p.Prepare(body), true)
+		stream := !p.AsksWhole() && ((p.Account != nil && p.Account.Stream) || !s.fits(p.ID, streamOnlyRefused(model), provider.Chat))
+		body := wholeBody
+		if stream {
+			body = streamBody
+		}
+		b, code, err := s.send(ctx, p, url, "application/json", body, true)
+		retryStream := false
+		if !stream && !p.AsksWhole() {
+			if err != nil {
+				retryStream = !p.PassesErrors() && badRequest(code) && provider.StreamRequired(wordsOf(b))
+			} else if len(bytes.TrimSpace(b)) == 0 {
+				retryStream = true
+			}
+		}
+		if retryStream {
+			s.markUnfit(p.ID, streamOnlyRefused(model), provider.Chat)
+			heardReply(ctx, p, nil)
+			b, code, err = s.send(ctx, p, url, "application/json", streamBody, true)
+		}
 		if err != nil {
 			return drawn{}, code, err
 		}
-		var res struct {
-			Choices []struct {
-				Message struct {
-					Content json.RawMessage `json:"content"`
-					Images  []struct {
-						ImageURL struct {
-							URL string `json:"url"`
-						} `json:"image_url"`
-					} `json:"images"`
-					// AIHubMix's Gemini: the parts as Gemini gives them
-					MultiMod []struct {
-						InlineData struct {
-							Data     string `json:"data"`
-							MimeType string `json:"mime_type"`
-						} `json:"inline_data"`
-					} `json:"multi_mod_content"`
-				} `json:"message"`
-			} `json:"choices"`
-			Usage struct {
-				Prompt     int `json:"prompt_tokens"`
-				Completion int `json:"completion_tokens"`
-			} `json:"usage"`
-		}
-		if err := json.Unmarshal(b, &res); err != nil {
-			return drawn{}, 502, fmt.Errorf("%s's answer isn't chat completions': %v", p.Name, err)
-		}
-		out := drawn{Input: res.Usage.Prompt, Output: res.Usage.Completion}
-		if len(res.Choices) == 0 {
-			return out, code, nil
-		}
-		msg := res.Choices[0].Message
-		var srcs []string
+		return readDrawChatAnswer(p, url, b, code)
+	})
+}
+
+// readDrawChatAnswer reads the images, text, and usage from a chat
+// completions answer, whether one JSON body or a Chat Completions SSE
+// stream (#8775).
+func readDrawChatAnswer(p provider.Provider, url string, b []byte, code int) (drawn, int, error) {
+	type drawChatMsg struct {
+		Content json.RawMessage   `json:"content"`
+		Images  []json.RawMessage `json:"images"`
+		// AIHubMix's Gemini: the parts as Gemini gives them
+		MultiMod []struct {
+			InlineData struct {
+				Data     string `json:"data"`
+				MimeType string `json:"mime_type"`
+			} `json:"inline_data"`
+		} `json:"multi_mod_content"`
+	}
+	type drawChatUsage struct {
+		Prompt     int `json:"prompt_tokens"`
+		Completion int `json:"completion_tokens"`
+	}
+	var out drawn
+	var srcs []string
+	var text strings.Builder
+	addMsg := func(msg drawChatMsg) {
 		for _, im := range msg.Images {
-			srcs = append(srcs, im.ImageURL.URL)
+			srcs = append(srcs, imageSources(im)...)
 		}
 		for _, part := range msg.MultiMod {
 			if in := part.InlineData; in.Data != "" {
 				srcs = append(srcs, "data:"+cmp.Or(in.MimeType, "image/png")+";base64,"+in.Data)
 			}
 		}
-		var text string
-		if json.Unmarshal(msg.Content, &text) != nil {
-			var parts []struct {
-				Type     string          `json:"type"`
-				Text     string          `json:"text"`
-				ImageURL json.RawMessage `json:"image_url"`
-			}
-			json.Unmarshal(msg.Content, &parts)
+		if !carries(msg.Content) {
+			return
+		}
+		var s string
+		if json.Unmarshal(msg.Content, &s) == nil {
+			text.WriteString(s)
+			return
+		}
+		var parts []struct {
+			Type     string          `json:"type"`
+			Text     string          `json:"text"`
+			ImageURL json.RawMessage `json:"image_url"`
+		}
+		if json.Unmarshal(msg.Content, &parts) == nil {
 			for _, part := range parts {
-				text += part.Text
+				text.WriteString(part.Text)
 				srcs = append(srcs, imageSources(part.ImageURL)...)
 			}
 		}
-		out.Text = strings.TrimSpace(text)
-		// a model that puts the image in its text, as markdown
-		if len(srcs) == 0 {
-			for _, f := range strings.Split(text, "(data:image/")[1:] {
-				if end := strings.IndexByte(f, ')'); end > 0 {
-					srcs = append(srcs, "data:image/"+f[:end])
+	}
+
+	var failure []byte
+	t := bytes.TrimSpace(b)
+	if len(t) > 0 && t[0] == '{' {
+		var res struct {
+			Choices []struct {
+				Message drawChatMsg `json:"message"`
+			} `json:"choices"`
+			Usage *drawChatUsage  `json:"usage"`
+			Error json.RawMessage `json:"error"`
+		}
+		if err := json.Unmarshal(t, &res); err != nil {
+			return drawn{}, 502, fmt.Errorf("%s's answer isn't chat completions': %v", p.Name, err)
+		}
+		if len(res.Choices) == 0 && carries(res.Error) {
+			status := namedEventStatus(string(t))
+			msg := provider.APIError(t, string(t))
+			if status == 0 {
+				status = streamStatus(msg)
+			}
+			return drawn{}, status, fmt.Errorf("%s: %s", provider.HostOf(url), msg)
+		}
+		if res.Usage != nil {
+			out.Input, out.Output = res.Usage.Prompt, res.Usage.Completion
+		}
+		if len(res.Choices) == 0 {
+			return out, code, nil
+		}
+		addMsg(res.Choices[0].Message)
+	} else {
+		sawData := false
+		if err := readSSE(bytes.NewReader(b), func(eventName, data string) error {
+			data = strings.TrimSpace(data)
+			if data == "" || data == "[DONE]" {
+				if data == "[DONE]" {
+					sawData = true
+				}
+				return nil
+			}
+			var chunk struct {
+				Choices []struct {
+					Index   int         `json:"index"`
+					Delta   drawChatMsg `json:"delta"`
+					Message drawChatMsg `json:"message"`
+				} `json:"choices"`
+				Usage *drawChatUsage  `json:"usage"`
+				Error json.RawMessage `json:"error"`
+			}
+			if err := json.Unmarshal([]byte(data), &chunk); err != nil {
+				return fmt.Errorf("%s's stream contains invalid JSON: %v", p.Name, err)
+			}
+			sawData = true
+			if carries(chunk.Error) || eventName == "error" {
+				failure = []byte(data)
+				return nil
+			}
+			if chunk.Usage != nil {
+				if chunk.Usage.Prompt > 0 {
+					out.Input = chunk.Usage.Prompt
+				}
+				if chunk.Usage.Completion > 0 {
+					out.Output = chunk.Usage.Completion
 				}
 			}
-		}
-		for _, src := range srcs {
-			pic, err := pictureOf(src)
-			if err != nil {
-				return out, 502, fmt.Errorf("%s's image: %v", p.Name, err)
+			for _, ch := range chunk.Choices {
+				if ch.Index != 0 {
+					continue
+				}
+				addMsg(ch.Delta)
+				addMsg(ch.Message)
 			}
-			out.Images = append(out.Images, pic)
+			return nil
+		}); err != nil {
+			return drawn{}, 502, err
 		}
-		return out, code, nil
-	})
+		if !sawData {
+			return drawn{}, 502, fmt.Errorf("%s's answer isn't chat completions': unexpected end of JSON input", p.Name)
+		}
+	}
+
+	allText := text.String()
+	out.Text = strings.TrimSpace(allText)
+	// a model that puts the image in its text, as markdown
+	if len(srcs) == 0 {
+		for _, f := range strings.Split(allText, "(data:image/")[1:] {
+			if end := strings.IndexByte(f, ')'); end > 0 {
+				srcs = append(srcs, "data:image/"+f[:end])
+			}
+		}
+	}
+	if failure != nil {
+		status := namedEventStatus(string(failure))
+		msg := provider.APIError(failure, string(failure))
+		if status == 0 {
+			status = streamStatus(msg)
+		}
+		return drawn{}, status, fmt.Errorf("%s: %s", provider.HostOf(url), msg)
+	}
+	for _, src := range srcs {
+		pic, err := pictureOf(src)
+		if err != nil {
+			return out, 502, fmt.Errorf("%s's image: %v", p.Name, err)
+		}
+		out.Images = append(out.Images, pic)
+	}
+	return out, code, nil
 }
 
 // drawGemini asks Gemini at Google on its own API, which answers with

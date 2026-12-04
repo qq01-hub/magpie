@@ -6,14 +6,34 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net/http"
 	"strings"
 
+	"github.com/yetone/magpie/internal/memdistill"
 	"github.com/yetone/magpie/internal/provider"
 )
 
-// gatherMessages reads one Messages stream from a remote magpie, or from
-// the relay magpie's searcher asked (#8772). An HTTP 200 can still carry
-// an API error, or end before the reply is complete.
+// ownMessagesAsk says r is a Messages request magpie makes for itself:
+// search (searching, including another magpie's), advisor, review, memory
+// distill, and other OwnAgent calls (#8772, #8775).
+func ownMessagesAsk(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
+	if searching(r.Context()) || magpiesOwnAsk(r) || ownReview(r) {
+		return true
+	}
+	switch callerOf(r).agent {
+	case OwnAgent, memdistill.Agent, "magpie-advisor", "magpie-review", "magpie-search":
+		return true
+	}
+	return false
+}
+
+// gatherMessages reads one Messages stream from a remote magpie, from a
+// relay magpie asked for itself (#8772, #8775), or from a Messages relay
+// that only streams. An HTTP 200 can still carry an API error, or end
+// before the reply is complete.
 func gatherMessages(rd io.Reader) ([]byte, int, error) {
 	var message, usage obj
 	content := []obj{}

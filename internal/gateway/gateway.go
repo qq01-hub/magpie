@@ -7239,9 +7239,11 @@ func (s *Server) attempt(w http.ResponseWriter, r *http.Request, from provider.P
 		relay, ownAPI = false, true
 	}
 	// and a backend that turned a request for one body away because it
-	// only streams (stream_only.go) is asked streamed, translated
-	streamOnly := (from == provider.Chat || from == provider.Responses) && !streamOf(body) && !s.fits(p.ID, streamOnlyRefused(model), from)
-	if relay && !keep && streamOnly {
+	// only streams (stream_refused.go) is asked streamed, translated
+	streamOnly := func() bool {
+		return (from == provider.Chat || from == provider.Responses) && !p.AsksWhole() && !streamOf(body) && !s.fits(p.ID, streamOnlyRefused(model), from)
+	}
+	if relay && !keep && streamOnly() {
 		relay, ownAPI = false, true
 	}
 	if (keep || sealed) && relayable {
@@ -7265,7 +7267,7 @@ func (s *Server) attempt(w http.ResponseWriter, r *http.Request, from provider.P
 		// or it turned the custom tools away just now: speak it translated,
 		// except a compaction or a sealed subagent task, which a
 		// translation would leave out
-		if customOff() || itemsOff() || !s.fits(p.ID, streamOnlyRefused(model), from) && !streamOf(body) {
+		if customOff() || itemsOff() || streamOnly() {
 			if keep || sealed {
 				return writeError(w, from, status, msg), msg
 			}
@@ -8176,12 +8178,14 @@ func (s *Server) passthrough(w http.ResponseWriter, r *http.Request, p provider.
 	// asked streamed, so a proxy in front of it (a Cloudflare Tunnel's 524
 	// at about 100s) sees the remote's keepalives while the model is
 	// quiet, and the stream gathered into the body (gatherMessages, #8484).
-	// So is magpie's searcher (searching, search.go's searchWith): a relay
-	// that only streams wrote its search's server_tool_use and
-	// web_search_tool_result blocks into a stream alone, and answered
-	// stream:false with the text, so the pages found were lost (#8772);
-	// others turn stream:false away or answer it with nothing
-	wholeMessages := proto == provider.Anthropic && (p.IsRemoteMagpie() || searching(r.Context())) && !streamOf(body)
+	// So are magpie's own asks on Messages (ownMessagesAsk: search,
+	// advisor, review, memory distill, OwnAgent; #8772, #8775) and a
+	// Messages model remembered as stream-only (streamOnlyRefused), except
+	// a provider held whole (AsksWhole): a relay that only streams wrote
+	// its search's server_tool_use and web_search_tool_result blocks into
+	// a stream alone, and others turn stream:false away or answer it empty
+	wholeMessages := proto == provider.Anthropic && !p.AsksWhole() && !streamOf(body) &&
+		(p.IsRemoteMagpie() || ownMessagesAsk(r) || !s.fits(p.ID, streamOnlyRefused(model), proto))
 	if wholeMessages {
 		body = withFields(body, map[string]any{"stream": true})
 	}
@@ -8764,7 +8768,7 @@ func (s *Server) passthrough(w http.ResponseWriter, r *http.Request, p provider.
 			s.markUnfit(p.ID, inputKindsRefused(model), proto)
 			return res.StatusCode, providerError(p, res.Status, b), false
 		}
-		if gather == nil && refusesWhole(proto, body, b) {
+		if gather == nil && !p.AsksWhole() && refusesWhole(proto, body, b) {
 			// a backend that only streams (stream_only.go): the request
 			// is translated on the same API, which asks it streamed and
 			// gives the client one body, and so from then on
@@ -9034,6 +9038,22 @@ func (s *Server) passthrough(w http.ResponseWriter, r *http.Request, p provider.
 				heardReply(r.Context(), p, res)
 			} else {
 				res = off
+			}
+		}
+	}
+	if proto == provider.Anthropic && !wholeMessages && !p.AsksWhole() && !streamOf(body) && badRequest(res.StatusCode) {
+		b, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+		res.Body.Close()
+		res.Body = io.NopCloser(bytes.NewReader(b))
+		if refusesWhole(proto, body, b) {
+			// a Messages backend that only streams (stream_refused.go, #8775):
+			// asked again streamed and gathered into one body, and so from
+			// then on
+			s.markUnfit(p.ID, streamOnlyRefused(model), proto)
+			wholeMessages = true
+			body = withFields(body, map[string]any{"stream": true})
+			if res, err = s.forward(r.Context(), p, proto, model, path, p.Prepare(body), r.Header); err != nil {
+				return writeError(w, proto, 502, nameOnce(p, err.Error())), err.Error(), true
 			}
 		}
 	}
