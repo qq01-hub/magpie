@@ -1035,6 +1035,14 @@ func fetchPage(ctx context.Context, url, key string, anthropic bool, headers map
 			// list was named separately
 			ins = Kinds(r.Modalities.Flat)
 		}
+		if ins == nil {
+			if mt, ok := r.ModelType.(string); ok && strings.EqualFold(strings.TrimSpace(mt), "vlm") {
+				// oMLX's /v1/models declares vision models by model_type: "vlm"
+				// with no modalities field (#8918); an explicit input list
+				// above still wins.
+				ins = []string{"text", "image"}
+			}
+		}
 		// a model the list says makes videos: another magpie's kind, or,
 		// where the list marks no kind, Ark's domain "VideoGeneration" or
 		// an output of video without text (doubao-seedance-*, wan2-1-*),
@@ -1317,6 +1325,10 @@ type liveModel struct {
 	// "realtime" or "evaluation" (read for its list alone; Anthropic's
 	// rows say "model")
 	Type string `json:"type"`
+	// what oMLX and similar servers say a model is: "vlm" takes text
+	// and images (#8918). any, as a vendor's odd value mustn't lose
+	// the whole list
+	ModelType any `json:"model_type"`
 	// a Codex catalog entry's (CodexEntry): its id, its window and the
 	// most it may be raised to, and what it takes. any, as an odd value
 	// mustn't lose the whole list

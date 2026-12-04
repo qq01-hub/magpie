@@ -766,13 +766,17 @@ The vendor's model list can name `modalities` as an object (`input`/`output`
 or Ark's `input_modalities`/`output_modalities`) or as a flat string array
 (#7901). `catalog.fetchPage` reads the flat array as inputs only when no
 input list was given, after the top-level `input_modalities` and
-`output_modalities`, so a video or embedding output keeps its API. An
-empty input array says the model takes no images; a missing or unexpected
-value says nothing. An unexpected valid JSON value in `modalities` is
-ignored without losing that model or its neighbors. A repeated field is
-read from its last value, without carrying facts from an earlier shape.
-`TestFetchNonObjectModalities` and `TestFetchModalitiesShapes` exercise the
-list through its HTTP reader.
+`output_modalities`, so a video or embedding output keeps its API. When no
+input list was given, a row's `"model_type": "vlm"` (oMLX's `/v1/models`,
+#8918) supplies `["text", "image"]`, while other or non-string `model_type`
+values say nothing without losing the list. An empty input array says the
+model takes no images; a missing or unexpected value says nothing. An
+unexpected valid JSON value in `modalities` is ignored without losing that
+model or its neighbors. A repeated field is read from its last value,
+without carrying facts from an earlier shape.
+`TestFetchNonObjectModalities`, `TestFetchModalitiesShapes` and
+`TestOMLXVLMModelTypeReachesModelsListAndVision` exercise the list through
+its HTTP reader and gateway output.
 
 The provider editor's icon lookups and picture uploads belong to the editor
 that started them (`iconPicker` in [app.js](../../internal/gui/assets/app.js)).

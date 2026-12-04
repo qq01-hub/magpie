@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -644,5 +645,173 @@ func TestImageWalkReadsToolResultsInPlace(t *testing.T) {
 		if got := hasImage(c.proto, []byte(strings.ReplaceAll(c.body, "%u", "\x5cu"))); got != c.want {
 			t.Errorf("case %d (%v): hasImage = %v, want %v", i, c.proto, got, c.want)
 		}
+	}
+}
+
+// oMLX's /v1/models declares vision models with "model_type": "vlm" and no
+// "modalities" field (#8918, elijahxb). Both custom providers and the built-in
+// oMLX preset keep that capability for models absent from models.dev: /v1/models
+// emits modalities.input with image, model spec reports vision on from the
+// vendor's list, user --vision overrides still win, and images reach oMLX
+// directly instead of being described.
+func TestOMLXVLMModelTypeReachesModelsListAndVision(t *testing.T) {
+	fresh(t)
+	const imgB64 = "aGVsbG8="
+	var omlxBodies []string
+	var describerCalls int
+	omlxSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/v1/models":
+			io.WriteString(w, `{"object":"list","data":[`+
+				`{"id":"qwen3.8-flash-uncensored","object":"model","owned_by":"omlx","model_type":"vlm","max_model_len":524288},`+
+				`{"id":"qwen3.8-text-only","object":"model","owned_by":"omlx","model_type":"llm","max_model_len":262144}`+
+				`]}`)
+		case "/v1/models/status":
+			io.WriteString(w, `{"models":[`+
+				`{"id":"qwen3.8-flash-uncensored","engine_type":"vlm","model_type":"vlm","is_hidden":false,"max_context_window":524288},`+
+				`{"id":"qwen3.8-text-only","engine_type":"batched","model_type":"llm","is_hidden":false,"max_context_window":262144}`+
+				`]}`)
+		case "/v1/chat/completions":
+			raw, _ := io.ReadAll(r.Body)
+			omlxBodies = append(omlxBodies, string(raw))
+			io.WriteString(w, `{"id":"omlx-1","choices":[{"index":0,"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer omlxSrv.Close()
+
+	seerSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		describerCalls++
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"id":"seer-1","choices":[{"index":0,"message":{"role":"assistant","content":"DESCRIBED"},"finish_reason":"stop"}]}`)
+	}))
+	defer seerSrv.Close()
+
+	custom := provider.Provider{ID: "omlx-custom", Name: "oMLX Custom", Chat: omlxSrv.URL + "/v1", Key: "omlx-key"}
+	preset := provider.Provider{
+		ID: "omlx", Name: "oMLX", Preset: provider.OMLXPreset,
+		Chat: omlxSrv.URL + "/v1", Responses: omlxSrv.URL + "/v1", Anthropic: omlxSrv.URL, Decide: omlxSrv.URL + "/v1",
+	}
+	seer := provider.Provider{ID: "seer", Name: "Seer", Chat: seerSrv.URL + "/v1", Key: "seer-key", Models: []string{"eye"}}
+	for _, p := range []provider.Provider{custom, preset, seer} {
+		if err := provider.Save(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := catalog.SaveLive("seer", seerSrv.URL+"/v1", []catalog.Model{
+		{ID: "eye", Images: true, ImageInput: imageInputBool(true)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	st := settings.Load()
+	st.Vision = "seer/eye"
+	if err := settings.Save(st); err != nil {
+		t.Fatal(err)
+	}
+	for _, pid := range []string{"omlx-custom", "omlx"} {
+		p, err := provider.Find(pid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := p.Fetch(t.Context()); err != nil {
+			t.Fatalf("fetch %s: %v", pid, err)
+		}
+	}
+
+	for _, pid := range []string{"omlx-custom", "omlx"} {
+		vlmRef := pid + "/qwen3.8-flash-uncensored"
+		spec, ok := provider.SpecOf(vlmRef)
+		if !ok {
+			t.Fatalf("SpecOf(%q) missing", vlmRef)
+		}
+		if spec.Vision.Value != "on" || spec.Vision.From != "" {
+			t.Errorf("%s vision spec = %+v, want on from vendor list", vlmRef, spec.Vision)
+		}
+		llmRef := pid + "/qwen3.8-text-only"
+		llmSpec, ok := provider.SpecOf(llmRef)
+		if !ok {
+			t.Fatalf("SpecOf(%q) missing", llmRef)
+		}
+		if llmSpec.Vision.Value != "unknown" || llmSpec.Vision.From != "" {
+			t.Errorf("%s vision spec = %+v, want unknown", llmRef, llmSpec.Vision)
+		}
+	}
+
+	srv := New()
+	fetchModels := func() map[string]*struct {
+		Input  []string `json:"input"`
+		Output []string `json:"output"`
+	} {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/v1/models", nil))
+		if rec.Code != 200 {
+			t.Fatalf("GET /v1/models: %d %s", rec.Code, rec.Body.String())
+		}
+		var list struct {
+			Data []struct {
+				ID         string `json:"id"`
+				Modalities *struct {
+					Input  []string `json:"input"`
+					Output []string `json:"output"`
+				} `json:"modalities"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
+			t.Fatal(err)
+		}
+		out := make(map[string]*struct {
+			Input  []string `json:"input"`
+			Output []string `json:"output"`
+		}, len(list.Data))
+		for _, row := range list.Data {
+			out[row.ID] = row.Modalities
+		}
+		return out
+	}
+
+	rows := fetchModels()
+	for _, pid := range []string{"omlx-custom", "omlx"} {
+		vlmID := pid + "/qwen3.8-flash-uncensored"
+		mod, ok := rows[vlmID]
+		if !ok || mod == nil || !slices.Equal(mod.Input, []string{"text", "image"}) {
+			t.Errorf("/v1/models %s modalities = %+v (present=%v), want input [text image]", vlmID, mod, ok)
+		}
+		llmID := pid + "/qwen3.8-text-only"
+		if mod, ok := rows[llmID]; !ok || mod != nil {
+			t.Errorf("/v1/models %s modalities = %+v (present=%v), want nil", llmID, mod, ok)
+		}
+	}
+
+	// Image requests go straight to oMLX instead of being sent to the describer.
+	reqBody := `{"model":"omlx-custom/qwen3.8-flash-uncensored","messages":[{"role":"user","content":[{"type":"text","text":"ocr"},{"type":"image_url","image_url":{"url":"data:image/png;base64,` + imgB64 + `"}}]}]}`
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(reqBody)))
+	if rec.Code != 200 {
+		t.Fatalf("POST chat completions: %d %s", rec.Code, rec.Body.String())
+	}
+	if describerCalls != 0 {
+		t.Errorf("describer called %d times for oMLX vlm, want 0", describerCalls)
+	}
+	if len(omlxBodies) != 1 || !strings.Contains(omlxBodies[0], imgB64) {
+		t.Errorf("oMLX upstream did not receive raw image: %v", omlxBodies)
+	}
+
+	// User --vision off override still wins, and --vision auto returns to oMLX's vlm.
+	off := "off"
+	if err := provider.SetModelSpec("omlx-custom/qwen3.8-flash-uncensored", provider.SpecChange{Vision: &off}); err != nil {
+		t.Fatal(err)
+	}
+	if mod := fetchModels()["omlx-custom/qwen3.8-flash-uncensored"]; mod == nil || !slices.Equal(mod.Input, []string{"text"}) {
+		t.Errorf("after --vision off: modalities = %+v, want [text]", mod)
+	}
+	auto := provider.Auto
+	if err := provider.SetModelSpec("omlx-custom/qwen3.8-flash-uncensored", provider.SpecChange{Vision: &auto}); err != nil {
+		t.Fatal(err)
+	}
+	if mod := fetchModels()["omlx-custom/qwen3.8-flash-uncensored"]; mod == nil || !slices.Equal(mod.Input, []string{"text", "image"}) {
+		t.Errorf("after --vision auto: modalities = %+v, want [text image]", mod)
 	}
 }

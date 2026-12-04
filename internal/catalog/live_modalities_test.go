@@ -31,6 +31,21 @@ func TestFetchModalitiesShapes(t *testing.T) {
 		{"object then array", `"modalities":{"input":["text"],"output":["video"]},"modalities":["text","image"]`, []string{"text", "image"}, nil, true, true, ""},
 		{"array then null", `"modalities":["image"],"modalities":null`, nil, nil, false, false, ""},
 		{"object then number", `"modalities":{"input":["image"]},"modalities":42`, nil, nil, false, false, ""},
+		{"model_type vlm", `"model_type":"vlm"`, []string{"text", "image"}, nil, true, true, ""},
+		{"model_type vlm uppercase trimmed", `"model_type":" VLM "`, []string{"text", "image"}, nil, true, true, ""},
+		{"model_type llm stays unknown", `"model_type":"llm"`, nil, nil, false, false, ""},
+		{"model_type number ignored", `"model_type":42`, nil, nil, false, false, ""},
+		{"model_type array ignored", `"model_type":["vlm"]`, nil, nil, false, false, ""},
+		{"model_type null ignored", `"model_type":null`, nil, nil, false, false, ""},
+		{"explicit modalities wins over vlm", `"model_type":"vlm","modalities":{"input":["text"],"output":["text"]}`, []string{"text"}, []string{"text"}, true, false, ""},
+		{"explicit empty input wins over vlm", `"model_type":"vlm","input_modalities":[]`, []string{}, nil, true, false, ""},
+		{"explicit richer modalities kept over vlm", `"model_type":"vlm","modalities":{"input":["text","image","audio"]}`, []string{"text", "image", "audio"}, nil, true, true, ""},
+		{"explicit flat modalities kept over vlm", `"model_type":"vlm","modalities":["text","image","video"]`, []string{"text", "image", "video"}, nil, true, true, ""},
+		{"model_type vlm with output only", `"model_type":"vlm","output_modalities":["text"]`, []string{"text", "image"}, []string{"text"}, true, true, ""},
+		{"model_type vlm with embedding output", `"model_type":"vlm","output_modalities":["embeddings"]`, []string{"text", "image"}, []string{"embeddings"}, true, true, ServesEmbedding},
+		{"model_type vlm with null modalities", `"model_type":"vlm","modalities":null`, []string{"text", "image"}, nil, true, true, ""},
+		{"model_type vlm with malformed modalities", `"model_type":"vlm","modalities":42`, []string{"text", "image"}, nil, true, true, ""},
+		{"model_type repeated last wins", `"model_type":"vlm","model_type":"llm"`, nil, nil, false, false, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
