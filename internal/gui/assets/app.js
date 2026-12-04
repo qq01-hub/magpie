@@ -20038,6 +20038,22 @@ function setSetTab(tab, remember) {
 // and library.css' scroll-padding-top, #8669). One out of the page is kept
 // watched: Plugins' is put back on every draw.
 const headRoom = new ResizeObserver((es) => { for (const { target: h } of es) if (h.isConnected) h.closest(".view")?.style.setProperty("--head-h", h.offsetHeight + "px"); });
+// Providers has two conditional sticky heads: the multi-select bar and the
+// Add sheet's row head. Keep their combined height as scroll padding so Tab
+// and scrollIntoView never leave a control hidden under either head (#8701)
+const providerHeadRoom = () => {
+  const view = $("#view-providers");
+  if (!view) return;
+  const pick = view.classList.contains("pv-picking") ? $("#pvSel") : null;
+  const add = !document.body.classList.contains("side-nav") ? $("#addSheet > .row-head") : null;
+  const h = (pick && !pick.hidden ? pick.offsetHeight : 0) + (add && !add.closest("#addSheet")?.hidden ? add.offsetHeight : 0);
+  view.style.setProperty("--pv-head-h", h + "px");
+};
+const providerHeadResize = new ResizeObserver(providerHeadRoom);
+providerHeadResize.observe($("#pvSel"));
+const providerHeadMutate = new MutationObserver(() => { const h = $("#addSheet > .row-head"); if (h) providerHeadResize.observe(h); providerHeadRoom(); });
+providerHeadMutate.observe($("#view-providers"), { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
+providerHeadRoom();
 {
   const tabs = $("#setTabs");
   tabs.onclick = (e) => {
