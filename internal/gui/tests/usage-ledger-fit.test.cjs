@@ -25,14 +25,17 @@ const R = (i, req, inn, out, ms, ttft, ref) => ({ route_id: 900 + i, t: new Date
   provider: "openai", providerName: "openai", host: "chatgpt.com", ep: "/v1/responses", req, model: req, served: req, effort: "medium",
   in: inn, out, cache_read: 110000, cache_write: 0, ms, ttft_ms: ttft, status: 200, rid: "r" + i, cost: 0.02, priced: true, ...(ref ? { pricing_model: ref } : {}) });
 const ROWS = [R(0, "gpt-6.1-sol", 3660, 240, 14000, 11000), R(1, "gpt-6.1-sol", 4102, 145, 11000, 10000), R(2, "codex-auto-review", 4493, 134, 11000, 6400, "gpt-5.6-luna"), R(3, "gpt-6.1-sol", 1030, 93, 8900, 6900)];
+const LONG_ERROR = "https://developers.cloudflare.com/" + "support/troubleshooting/http-status-codes/cloudflare-524-gateway-timeout/".repeat(12);
+const ERROR_ROWS = ROWS.map((row, i) => i === 2 ? { ...row, status: 524, err_type: LONG_ERROR, err: "upstream timeout" } : row);
+const LANGS = ["en", "zh", "zh-TW", "ja", "de"];
 const FAST = { id: "gpt-6.1-sol", calls: 3, input: 1, output: 478, cache_read: 0, cache_write: 0, cost: 0.06, timed: 3, ttft_ms: 27900, decode_ms: 6000, decode_out: 478 };
 const SLOW = { id: "codex-auto-review", calls: 1, input: 1, output: 134, cache_read: 0, cache_write: 0, cost: 0.02, timed: 1, ttft_ms: 6400, decode_ms: 4600, decode_out: 134 };
 const part = (x) => ({ calls: x.calls, tokens: x.output, cost: x.cost, timed: x.timed, ttft_ms: x.ttft_ms, decode_ms: x.decode_ms, decode_out: x.decode_out });
 const sum = (k) => FAST[k] + SLOW[k];
 
-function ledger(period) {
+function ledger(period, rows = ROWS) {
   return {
-    period, rows: ROWS, offset: 0, total: ROWS.length, calls: ROWS.length, errors: 0,
+    period, rows, offset: 0, total: rows.length, calls: rows.length, errors: 0,
     input: sum("input"), output: sum("output"), cache_read: 0, cache_write: 0, cost: sum("cost"), unpriced: 0,
     // 3665 tokens in 50.6 s after the first: 72 tok/s
     timed: sum("timed"), ttft_ms: sum("ttft_ms"), decode_ms: sum("decode_ms"), decode_out: sum("decode_out"),
@@ -57,14 +60,14 @@ const STATE = (lang) => ({
   profiles: [], settings: { lang, theme: "light" }, fx: { rate: 7.2, at: new Date().toISOString() },
 });
 
-function server(lang) {
+function server(lang, rows = ROWS) {
   return async (route) => {
     const url = new URL(route.request().url());
     const json = (data) => route.fulfill({ json: data });
     if (url.pathname === "/boot.js") return route.fulfill({ contentType: "text/javascript", body: `window.bootPrefs = {lang:"${lang}",theme:"light",web:false};` });
     if (url.pathname === "/wails/runtime.js") return route.fulfill({ contentType: "text/javascript", body: "export const Window = {};" });
     if (url.pathname === "/api/state") return json(STATE(lang));
-    if (url.pathname === "/api/usage/requests") return json(ledger(url.searchParams.get("period")));
+    if (url.pathname === "/api/usage/requests") return json(ledger(url.searchParams.get("period"), rows));
     if (url.pathname === "/api/usage/quotas") return json([]);
     if (url.pathname === "/api/usage") return json({ calls: 0, errors: 0, input: 0, output: 0, reasoning: 0, unpriced: 0, cost: 0, bucket: "day", series: [], agents: [], models: [], path: "" });
     if (url.pathname === "/api/providers") return json({ providers: [], presets: [], excluded: [], models: [], gateway: { running: false } });
@@ -79,20 +82,18 @@ function server(lang) {
 }
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
-  for (const lang of ["en", "zh"]) {
+  for (const lang of LANGS) {
     test(`${engine} ${lang}: the reporter's rows fit a narrow window`, async (t) => {
       const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
       t.after(() => browser.close());
       const errors = [];
-      const open = async (width) => {
+      const open = async (width, rows = ROWS) => {
         const p = await (await browser.newContext({ viewport: { width, height: 760 }, reducedMotion: "reduce" })).newPage();
         p.setDefaultTimeout(5000);
         p.setDefaultNavigationTimeout(60000);
         p.on("pageerror", (e) => errors.push(e.message));
-        await p.route("**/*", server(lang));
-        await p.goto("http://magpie.test/");
-        await p.locator('[data-view="usage"]').first().click();
-        await p.locator(":is(#usageTab .opt, .nav-s):visible").nth(1).click();
+        await p.route("**/*", server(lang, rows));
+        await p.goto("http://magpie.test/?view=usage&tab=requests");
         await p.locator("#ledWrap .led tbody tr").first().waitFor();
         await p.waitForTimeout(300);
         return p;
@@ -116,7 +117,12 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       // beside the page)
       const q = await open(1320);
       assert.deepEqual(await fits(q), { scroll: true, status: true });
-      assert(await q.locator(".led tbody tr.led-row").nth(2).locator(".price-reference").isVisible(), "the price reference line at a wider window");
+      const error = await open(1320, ERROR_ROWS);
+      assert(await error.locator(".led tbody tr.led-row").nth(2).locator("td.cache-hit").isVisible(), "Cache hit rate remains visible beside the long error");
+      const status = error.locator(".led tbody tr.led-row").nth(2).locator("td").last();
+      assert.doesNotMatch(await status.locator(".st").textContent(), new RegExp(LONG_ERROR), "the visible status stays concise");
+      assert((await status.getAttribute("title")).includes(LONG_ERROR), "the complete error type remains available");
+      assert((await status.getAttribute("title")).includes("upstream timeout"), "the complete error remains available");
       assert.deepEqual(errors, []);
     });
   }

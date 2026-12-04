@@ -4547,15 +4547,17 @@ function renderLedger() {
     const st = el("span", "st");
     // a status when the gateway logged the call; a session file has none,
     // and says only whether it went well
-    let word = r.status ? String(r.status) : r.source === "log" || mcp || search ? (bad ? r.err_type || t("Failed") : t("Succeeded")) : "—";
-    if (r.status && bad && r.err_type) word += " · " + r.err_type;
+    const longErrorType = r.err_type?.length > 32;
+    let word = r.status ? String(r.status) : r.source === "log" || mcp || search ? (bad ? (longErrorType ? t("Failed") : r.err_type || t("Failed")) : t("Succeeded")) : "—";
+    if (r.status && bad && r.err_type && !longErrorType) word += " · " + r.err_type;
     if (r.canceled) word += " · " + t("canceled");
     if (r.handed_on) word += " · " + t("handed on");
     else if (r.tries > 1) word += " · " + t("{n} tries", { n: r.tries });
     st.append(el("i", "dot"), document.createTextNode(word));
+    const errorType = r.err_type && (longErrorType || !String(r.err || "").includes(r.err_type)) ? r.err_type : "";
     td(st, "", [r.handed_on && t("This try failed and the request was handed on to the next: the request is counted by how it ended, not by this try"),
       r.canceled && t("Canceled by the agent before an answer came: a reply stopped, or a message sent while it was coming. Not counted as failed."),
-      bad ? (r.err || t("Failed: the agent was answered {status}", { status: r.status })) : ""].filter(Boolean).join("\n"));
+      bad ? (r.err || t("Failed: the agent was answered {status}", { status: r.status })) : "", errorType].filter(Boolean).join("\n"));
     // a click that ends a text selection is the reader copying, not asking
     tr.onclick = (e) => { if (!String(getSelection() || "")) ledReqOpen(r, e); };
     tr.onkeydown = (e) => { if (e.target === tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); ledReqOpen(r, e); } };
