@@ -1269,6 +1269,8 @@ func viaFor(p provider.Provider, model string) drawVia {
 		return viaGemini
 	case vertexDrawsGemini(p, model):
 		return viaGemini
+	case p.MediaAPI == provider.MediaOpenAI:
+		return viaImages
 	case p.ModelKind(model) == provider.KindImage:
 		// one the user said is an image model is asked at the images API
 		// first, as the editor's Makes: Image model says (a relay's
@@ -1560,7 +1562,7 @@ func (s *Server) drawAsked(ctx context.Context, p provider.Provider, model strin
 // chat completions. The model is then asked there, as when the API it was
 // asked on isn't served at all (404, 405).
 func pointsAway(via drawVia, code int, err error) bool {
-	if code != http.StatusBadRequest && code != http.StatusUnprocessableEntity {
+	if code != http.StatusBadRequest && code != http.StatusUnprocessableEntity && code != http.StatusForbidden {
 		return false
 	}
 	if via == viaChat {
@@ -1759,8 +1761,9 @@ func errorSaid(b []byte) string {
 // drawImages asks an images API: generations, or edits with the images
 // sent along.
 func (s *Server) drawImages(ctx context.Context, p provider.Provider, model string, d drawing) (drawn, int, error) {
+	sentModel := provider.UpstreamName(p, model)
 	if isOpenRouter(p) {
-		return s.drawOpenRouterImages(ctx, p, model, d)
+		return s.drawOpenRouterImages(ctx, p, sentModel, d)
 	}
 	if isModelScope(p) {
 		return s.drawModelScope(ctx, p, model, d)
@@ -1791,7 +1794,7 @@ func (s *Server) drawImages(ctx context.Context, p provider.Provider, model stri
 	size := imagesAPISize(p, model, d)
 	if drawsGrok(p) {
 		// Grok's Imagine API takes an aspect ratio, not a size or a quality
-		req := grokImagesReq(model, d)
+		req := grokImagesReq(sentModel, d)
 		if len(d.Images) > 0 {
 			var imgs []map[string]string
 			for _, pic := range d.Images {
@@ -1804,7 +1807,7 @@ func (s *Server) drawImages(ctx context.Context, p provider.Provider, model stri
 		}
 		body, _ = json.Marshal(req)
 	} else if len(d.Images) == 0 {
-		req := map[string]any{"model": model, "prompt": d.Prompt, "n": d.N}
+		req := map[string]any{"model": sentModel, "prompt": d.Prompt, "n": d.N}
 		fields := map[string]string{"size": size, "quality": d.Quality, "background": d.Background, "output_format": d.Format}
 		if drawsCopilot(p) {
 			// Copilot CLI sends model, prompt, size and quality
@@ -1834,7 +1837,7 @@ func (s *Server) drawImages(ctx context.Context, p provider.Provider, model stri
 		// ChatGPT's backend takes an edit only as JSON, each image a data URL;
 		// so does SenseNova's for its U1 models, which answer in a URL unless
 		// asked for base64
-		req := map[string]any{"model": model, "prompt": d.Prompt, "n": d.N}
+		req := map[string]any{"model": sentModel, "prompt": d.Prompt, "n": d.N}
 		if senseNovaDrawer(m) {
 			req["response_format"] = imagesFormat(d.Want)
 			senseNovaFields(req, d)
@@ -1860,7 +1863,7 @@ func (s *Server) drawImages(ctx context.Context, p provider.Provider, model stri
 	} else {
 		var buf bytes.Buffer
 		mw := multipart.NewWriter(&buf)
-		for k, v := range map[string]string{"model": model, "prompt": d.Prompt, "n": strconv.Itoa(d.N), "size": size, "quality": d.Quality, "complexity": d.Complexity, "background": d.Background, "output_format": d.Format} {
+		for k, v := range map[string]string{"model": sentModel, "prompt": d.Prompt, "n": strconv.Itoa(d.N), "size": size, "quality": d.Quality, "complexity": d.Complexity, "background": d.Background, "output_format": d.Format} {
 			if v != "" {
 				mw.WriteField(k, v)
 			}
