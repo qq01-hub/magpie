@@ -530,8 +530,9 @@ function renderAgents() {
     // so the controls line up down the list
     const fields = el("div", "fields");
     const wide = (f) => f.label === "model" || f.label === "large" || f.label === "executor" || f.label === "planner";
-    // a field with nothing to pick and nothing set isn't drawn (#1499)
-    const none = (f) => (f.key === "effort" || toggled(f) || f.label === "subagents" || f.label === "gateway" || f.label === SUB_EFFORT || f.label === SUB_MODEL || f.label === AUTO_MODE || f.label === ADVISOR || f.label === MEMORIES || f.label === COMPACT_MODEL || f.label === "sign-in" || f.key === "small" || asideAccount(a, f)) && !f.options.length && !f.value;
+    const optional = ["subagents", "gateway", SUB_EFFORT, SUB_MODEL, AUTO_MODE, ADVISOR, MEMORIES, COMPACT_MODEL, "sign-in"];
+    const none = (f) => !f.options.length && !f.value && !claudeRole(a, f) &&
+      (optional.includes(f.label) || f.key === "effort" || f.key === "small" || toggled(f) || asideAccount(a, f));
     const shownFields = a.fields.filter((f) => !(subLine(a) && f.key.startsWith("subagent")) && !grouped(a, f) && !none(f) && !codexOwnSub(a, f) && !codexRowed(a, f) && !hermesBot(f) && !ompAdvisorKey(f) && !protocolField(f));
     const tiers = tierMenu(a);
     if (tiers) shownFields.push(tiers);
@@ -2283,9 +2284,11 @@ function connectPanel(a, { fields, fieldBtn }) {
   if (a.fields.some(hermesBot)) window.hermesRows?.(a, kv, line, fieldBtn);
   // Claude Code's tiers, each with the /model that picks it
   if (kindOf(a) === "claude") {
-    const tiers = a.fields.filter((f) => TIERS.includes(f.label) && f.options.length);
-    const hint = { opus: "/model opus", sonnet: "/model sonnet", haiku: "/model haiku", fable: "/model fable" };
+    const listed = (f) => a.wired || f.options.length;
+    const tiers = a.fields.filter((f) => TIERS.includes(f.label) && listed(f));
     const also = { sonnet: " · " + t("the default tier"), haiku: " · " + t("also for small background tasks") };
+    const pickLine = (label, f) => line(el("span", "ag-tier", label), fieldBtn(f, "ag-pick"));
+    const effort = (label) => a.fields.find((f) => f.label === label && (f.options.length || f.value));
     // a tier's own effort (#536) or the subagents', while there are levels
     // to pick; unset, at the effort Claude Code asks for (off: no model)
     const effortBtn = (e, off) => {
@@ -2297,25 +2300,30 @@ function connectPanel(a, { fields, fieldBtn }) {
       return b;
     };
     const rows = tiers.map((f) => {
-      const l = line(el("span", "ag-tier", f.label[0].toUpperCase() + f.label.slice(1)), fieldBtn(f, "ag-pick"));
-      const e = a.fields.find((x) => x.label === f.label + " effort" && (x.options.length || x.value));
+      const l = pickLine(f.label[0].toUpperCase() + f.label.slice(1), f);
+      const e = effort(f.label + " effort");
       if (e) l.append(effortBtn(e));
-      l.append(el("span", "ag-hint", (hint[f.label] || "") + (also[f.label] || "")));
+      l.append(el("span", "ag-hint", "/model " + f.label + (also[f.label] || "")));
       return l;
     });
-    const sub = a.fields.find((f) => f.label === "subagents" && (f.options.length || f.value));
+    const role = (label) => a.fields.find((f) => f.label === label && (listed(f) || f.value));
+    const sub = role("subagents");
     if (sub) {
-      const l = line(el("span", "ag-tier", t("Subagents")), fieldBtn(sub, "ag-pick"));
-      const e = a.fields.find((x) => x.label === SUB_EFFORT && (x.options.length || x.value));
+      const l = pickLine(t("Subagents"), sub);
+      const e = effort(SUB_EFFORT);
       if (e) l.append(effortBtn(e, !sub.value));
       rows.push(l);
     }
-    // the model its auto mode classifier runs on; unset, Claude Code's own
-    const auto = a.fields.find((f) => f.label === AUTO_MODE && (f.options.length || f.value));
-    if (auto) rows.push(line(el("span", "ag-tier", t("Auto mode")), fieldBtn(auto, "ag-pick"), el("span", "ag-hint", t("the model that checks each action in auto mode"))));
-    // the model its advisor (/advisor) asks; unset, off
-    const adv = a.fields.find((f) => f.label === ADVISOR && (f.options.length || f.value));
-    if (adv) rows.push(line(el("span", "ag-tier", t("Advisor")), fieldBtn(adv, "ag-pick"), el("span", "ag-hint", "/advisor")));
+    for (const [key, label, hint] of [
+      [AUTO_MODE, t("Auto mode"), t("the model that checks each action in auto mode")],
+      [ADVISOR, t("Advisor"), "/advisor"],
+    ]) {
+      const f = role(key);
+      if (!f) continue;
+      const l = pickLine(label, f);
+      l.append(el("span", "ag-hint", hint));
+      rows.push(l);
+    }
     if (rows.length) kv(t("Tiers"), ...rows);
     const main = a.fields.find((f) => f.key === "model");
     const hasSub = main?.options.some((o) => (o.ref || "").startsWith("claude/"));
@@ -4080,6 +4088,9 @@ const SUB_MODEL_SET = "Every subagent runs on this model, even when the lead nam
 const DESKTOP_SUB_UNSET = "The lead names opus, sonnet, haiku or fable for each subagent, which runs on that tier's model in Tiers. A model picked here runs every subagent.";
 const DESKTOP_SUB_NOTE = "the tier the lead names, on its model in Tiers";
 const deskSub = (a, f) => a.id === "claude-desktop" && f.label === SUB_MODEL;
+// Wired Claude model pickers still offer a typed value or reset with no suggestions.
+const claudeRole = (a, f) => a.wired && (deskSub(a, f) ||
+  kindOf(a) === "claude" && ["subagents", AUTO_MODE, ADVISOR].includes(f.label));
 const SUB_MODEL_OLD = "Codex's config still starts subagents on {model} when the lead names none; picking here replaces it.";
 // codexSubSaid: the subagent model's name, what it does
 function codexSubSaid(a, f) {
@@ -4211,7 +4222,8 @@ const LAUNCH_GLYPH = "M2.5 3.5h11v9h-11zM5 6.5l2 1.75L5 10M8.5 10h2.5";
 function tierMenu(a) {
   const omp = ompAgent(a);
   const tiers = a.fields.filter((f) => menuRoles(a).includes(f.label));
-  if (!tiers.length || !tiers.some((f) => f.options.length)) return null;
+  const wiredClaude = a.wired && ["claude", "claude-desktop"].includes(kindOf(a));
+  if (!tiers.length || (!wiredClaude && !tiers.some((f) => f.options.length))) return null;
   const main = a.fields.find((f) => f.key === "model");
   const mainName = main && (optionFor(main, main.value)?.label || main.value);
   const unset = (f) => omp && OMP_OWN_PICK.includes(f.label) ? t(OMP_UNSET[f.label])
@@ -4799,7 +4811,7 @@ function placePop(anchor, w, h) {
     holdPop(pop, r.top - 5 - top);
     return;
   }
-  if (y + h > innerHeight - pad) y = Math.max(top, innerHeight - pad - h);
+  y = Math.max(top, Math.min(y, innerHeight - pad - h));
   pop.style.bottom = "auto";
   pop.style.top = y + "px";
   holdPop(pop, innerHeight - pad - y);
@@ -5257,7 +5269,7 @@ function filter(keep) {
   if (q) scored.sort((a, b) => b.s - a.s || (pick.modelPicker ? speedRank(a.o) - speedRank(b.o) : 0) || a.i - b.i);
   pick.items = scored.map((x) => x.o);
   const typed = $("#q").value.trim();
-  if (typed && pick.free && ["model", "small", "large", "executor", "planner", ...ROLE_MODELS].includes(pick.field.label) && !pick.items.some((o) => o.value === typed)) {
+  if (typed && pick.free && (["model", "small", "large", "executor", "planner", ...ROLE_MODELS].includes(pick.field.label) || claudeRole(pick.agent, pick.field)) && !pick.items.some((o) => o.value === typed)) {
     pick.items.push({ value: typed, note: t("use as typed"), custom: true });
   }
   // a picker that takes a name it doesn't list (a rule's agents: one known
