@@ -202,6 +202,12 @@ section under the computer's name and a hairline; a balance run never
 joins two computers. The arranging lists the rows in the same order.
 `usage-remote-group.test.cjs` covers both, in both engines and all five
 languages, at 1000/420px and 440/360px, with the gaps to the cards beside.
+A remote whose routing group the user ticked, on a magpie there too old
+to tell the group's providers, has a `<remote>/~groups` card in its
+group: `fromName` names it *Routing groups*, and its reason is
+translated with the other remote errors in app.js
+(`usage-remote-groups-untold.test.cjs`, both engines, every language,
+1000/420px).
 
 ### Streamed output speed
 
@@ -1507,7 +1513,7 @@ See `TestWindowQuitAsksFirst`, `TestQuitListsWiredAgents`,
 Disconnect and quit was the only way to stop the gateway, and it quits
 magpie too (me2seeks on X). Pause does the same without the quit: the
 tray's Pause Gateway (Resume Gateway while paused), Settings › General ›
-Gateway (`#gatewayPauseRow`, On/Paused, the app's only) and the Gateway
+Gateway (`#gatewayPauseRow`, Paused/On, the app's only) and the Gateway
 page's Resume gateway, all through `POST /api/gateway/pause {"on": bool}`
 ([`gatewaypause.go`](../../internal/gui/gatewaypause.go)).
 
