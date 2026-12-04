@@ -913,6 +913,7 @@ magpie.plugin("library", (ctx) => {
   // at once, and the whole page after it; only the Skills tab shows what
   // the glance left out, so the others aren't drawn again for it.
   async function load(quiet) {
+    const layoutReady = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     let glanced = false;
     readFollow();
     if (!lib) {
@@ -923,6 +924,7 @@ magpie.plugin("library", (ctx) => {
         if (!lib && taken === at) {
           take(g);
           glanced = true;
+          await layoutReady();
           render();
         }
       } catch {}
@@ -947,6 +949,7 @@ magpie.plugin("library", (ctx) => {
       rtk = null; // asked again when its tab is drawn: an agent may have been installed since
       bili = null;
       piView = null;
+      await layoutReady();
       render();
     } catch (e) {
       status(e.message, "err");
@@ -12763,11 +12766,11 @@ magpie.plugin("library", (ctx) => {
       document.addEventListener("visibilitychange", () => { if (!document.hidden) quietLoad(); });
       window.addEventListener("focus", quietLoad);
     },
-    open: () => {
+    open: async () => {
       askedTab = "";
       loading = load("open");
       if (askedLibLink) { const v = askedLibLink; askedLibLink = ""; openLibLink(v); }
-      return loading;
+      await loading;
     },
     // the tabs it shows, [id, name], for the phone's More before the page
     // has drawn them (phonetabs.js)
