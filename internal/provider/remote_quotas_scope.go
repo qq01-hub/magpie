@@ -164,20 +164,37 @@ func memberCards(p Provider, model string) []string {
 	if !p.IsRemoteMagpie() {
 		return []string{p.ID}
 	}
-	if strings.HasPrefix(model, GroupPrefix) || strings.HasPrefix(model, AutoPrefix) {
-		// one of that magpie's own groups: what its list told of it
-		e, ok := EntryOf(p.ID + "/" + model)
-		if !ok || !e.CardsTold {
+	return RemoteCardsOf(p, model, nil)
+}
+
+// RemoteCardsOf is the ids here of the quota cards of model, a model the
+// Remote magpie p serves as p lists it: for one of p's own routing groups,
+// the providers p's list told in magpie_cards (GroupCards: "office/codex",
+// "office/home/claude"), or nil when p is too old to tell them (unknown
+// stays unknown) or told none; for any other model, RemoteCardOf. entry
+// is p's served Entry for model when the caller already has it, else nil.
+func RemoteCardsOf(p Provider, model string, entry *Entry) []string {
+	if !p.IsRemoteMagpie() {
+		return nil
+	}
+	if entry == nil {
+		if found, ok := entryIn(providerEntries(), p.ID+"/"+model); ok {
+			entry = &found
+		}
+	}
+	if entry != nil {
+		if cards, ok := GroupCards(*entry, nil); ok {
+			if len(cards) == 0 {
+				return nil
+			}
+			return cards
+		}
+		if entry.RemoteGroup() {
 			return nil
 		}
-		out := make([]string, 0, len(e.Cards))
-		for _, c := range e.Cards {
-			out = append(out, p.ID+"/"+c)
-		}
-		return out
 	}
-	if c := RemoteCardOf(p, model); c != "" {
-		return []string{c}
+	if card := RemoteCardOf(p, model); card != "" {
+		return []string{card}
 	}
 	return nil
 }
@@ -193,7 +210,7 @@ func memberCards(p Provider, model string) []string {
 // routing group of the remote's, its members on several of them).
 func RemoteCardOf(p Provider, model string) string {
 	i := strings.LastIndex(model, "/")
-	if !p.IsRemoteMagpie() || i <= 0 || strings.HasPrefix(model, GroupPrefix) {
+	if !p.IsRemoteMagpie() || i <= 0 || strings.HasPrefix(model, GroupPrefix) || strings.HasPrefix(model, AutoPrefix) {
 		return ""
 	}
 	return p.ID + "/" + model[:i]

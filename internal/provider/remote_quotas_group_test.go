@@ -159,3 +159,61 @@ func TestCardWantedForGroupPaths(t *testing.T) {
 		}
 	}
 }
+
+func TestRemoteCardsOf(t *testing.T) {
+	remoteQuotaHome(t, groupPeer())
+	tickRemote(t, `{"object":"list","data":[
+		{"id":"group/astra","object":"model","owned_by":"office","magpie_by":"routing group","magpie_cards":["codex","home/claude"]},
+		{"id":"auto/pool","object":"model","owned_by":"office","magpie_by":"routing group","magpie_cards":["codex"]},
+		{"id":"home/group/fast","object":"model","owned_by":"office","magpie_by":"routing group","magpie_cards":["home/claude"]},
+		{"id":"group/empty","object":"model","owned_by":"office","magpie_by":"routing group","magpie_cards":[]},
+		{"id":"group/old","object":"model","owned_by":"office","magpie_by":"routing group"},
+		{"id":"auto/old","object":"model","owned_by":"office"},
+		{"id":"home/group/old","object":"model","owned_by":"office","magpie_by":"routing group"},
+		{"id":"zhipu/glm-5","object":"model","owned_by":"zhipu"},
+		{"id":"solo","object":"model","owned_by":"office"}]}`,
+		"group/astra", "auto/pool", "home/group/fast", "group/empty", "group/old", "auto/old", "home/group/old", "zhipu/glm-5", "solo")
+	p, err := Find("office")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// unlisted remote ("Only through routing groups") still resolves told cards
+	p.Unlisted = true
+	if err := Save(*p); err != nil {
+		t.Fatal(err)
+	}
+	p, _ = Find("office")
+	cases := []struct {
+		model string
+		want  []string
+	}{
+		{"group/astra", []string{"office/codex", "office/home/claude"}},
+		{"auto/pool", []string{"office/codex"}},
+		{"home/group/fast", []string{"office/home/claude"}},
+		{"group/empty", nil},
+		{"group/old", nil},
+		{"auto/old", nil},
+		{"home/group/old", nil},
+		{"zhipu/glm-5", []string{"office/zhipu"}},
+		{"solo", nil},
+	}
+	for _, tc := range cases {
+		if got := RemoteCardsOf(*p, tc.model, nil); !slices.Equal(got, tc.want) {
+			t.Errorf("RemoteCardsOf(office, %q, nil) = %q, want %q", tc.model, got, tc.want)
+		}
+	}
+	// local provider gets nil from RemoteCardsOf and its own id from memberCards
+	local := Provider{ID: "local", Name: "Local"}
+	if got := RemoteCardsOf(local, "codex/gpt-6", nil); got != nil {
+		t.Errorf("RemoteCardsOf(local) = %q, want nil", got)
+	}
+	if got := memberCards(local, "gpt-6"); !slices.Equal(got, []string{"local"}) {
+		t.Errorf("memberCards(local) = %q, want [local]", got)
+	}
+	if got := memberCards(*p, "home/group/fast"); !slices.Equal(got, []string{"office/home/claude"}) {
+		t.Errorf("memberCards(office, home/group/fast) = %q, want [office/home/claude]", got)
+	}
+	if got := memberCards(*p, "home/group/old"); got != nil {
+		t.Errorf("memberCards(office, home/group/old) = %q, want nil", got)
+	}
+}

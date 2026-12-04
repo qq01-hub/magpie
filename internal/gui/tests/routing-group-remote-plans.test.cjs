@@ -29,7 +29,7 @@ const members = [
   ["office/solo", "Solo", "office", "solo", ""],
 ];
 const models = members.map(([id, name, p]) => ({ id, name, providerName: pname[p], icon: "generic" }));
-const memberInfo = members.map(([id, , provider, model, cards]) => ({ id, ready: true, provider, name: pname[provider], model, ...(cards ? { cards } : {}) }));
+const memberInfo = members.map(([id, , provider, model, cards]) => ({ id, ready: true, provider, name: pname[provider], model, ...(cards ? { cards: [cards] } : {}) }));
 const groups = [{ id: "mix", name: "Mixed", members: members.map(([id]) => id), routing: "order", ready: true, memberInfo }];
 const at = (days) => new Date(Date.now() + days * 864e5).toISOString();
 const remote = (provider, name, more) => ({ provider, name, from: "Office", kind: "subscription", icon: "generic", readAt: new Date().toISOString(), ...more });
