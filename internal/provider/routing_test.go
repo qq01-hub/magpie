@@ -104,6 +104,19 @@ func TestAllowancePace(t *testing.T) {
 	}
 }
 
+func TestAllowanceCapUsedTreatsUnknownSpanAsBudget(t *testing.T) {
+	now := time.Now()
+	if got := (Allowance{{Used: 95, Resets: now.Add(time.Hour)}}).CapUsed("m", now); got != 0 {
+		t.Fatalf("unknown span with a reset is a budget, cap used %v", got)
+	}
+	if got := (Allowance{{Used: 95}}).CapUsed("m", now); got != 0 {
+		t.Fatalf("unknown span without a reset is a budget, cap used %v", got)
+	}
+	if got := (Allowance{{Used: 95, Resets: now.Add(time.Hour), Span: 5 * time.Hour}}).CapUsed("m", now); got != 95 {
+		t.Fatalf("known short span remains a rate cap, cap used %v", got)
+	}
+}
+
 // A window counts only the models it is for, and one whose reset has
 // passed is empty again.
 func TestAllowanceFor(t *testing.T) {

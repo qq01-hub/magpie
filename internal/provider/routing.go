@@ -611,7 +611,7 @@ func (a Allowance) CapUsed(model string, now time.Time) float64 {
 	model = strings.ToLower(model)
 	used := 0.0
 	for _, l := range a {
-		if !l.applies(model) || l.Span >= budgetSpan {
+		if !l.applies(model) || l.Span == 0 || l.Span >= budgetSpan {
 			continue
 		}
 		if !l.Resets.IsZero() && !l.Resets.After(now) {
