@@ -18,9 +18,10 @@ const providers = {
     { id: "acme", name: "Acme", icon: "generic", agents: [], chat: "https://acme.test/v1", models: [
       { id: "gpt-5.5", name: "GPT-5.5", on: true, context: 400000 },
     ] },
-    { id: "cf", name: "Workers AI", icon: "generic", agents: [], decide: "https://api.cloudflare.com/client/v4/accounts/a/ai/run", models: [
-      { id: "@cf/typesafe/jev", name: "Jev", on: true },
-      { id: "@cf/cloudflare/clef", name: "Clef", on: true },
+    { id: "cf", name: "Workers AI", icon: "generic", agents: [], decide: "https://api.cloudflare.com/client/v4/accounts/a/ai/run", deciders: ["@cf/typesafe/jev", "@cf/cloudflare/clef"], models: [
+      { id: "@cf/typesafe/jev", name: "Jev", on: false },
+      { id: "@cf/cloudflare/clef", name: "Clef", on: false },
+      { id: "@cf/chat-only", name: "Chat only", on: false },
     ] },
   ],
   gateway: { running: true, window: true, mine: true, url: "http://127.0.0.1:3999", models: 3, calls: [], groups: [] },
@@ -61,7 +62,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
         const context = await browser.newContext({ viewport: { width: 900, height: 1000 }, reducedMotion: "reduce", colorScheme: theme });
         const page = await context.newPage();
-        await page.addInitScript(() => { try { localStorage.setItem("magpie.gwConnectFolded", "0"); } catch {} }); // Connect opened, as a user who reads it
+        await page.addInitScript(() => { try { localStorage.setItem("magpie.gwConnectFolded", "0"); localStorage.setItem("magpie.snipOS", "unix"); } catch {} }); // Connect opened, as a user who reads it
         page.setDefaultTimeout(5000);
         page.setDefaultNavigationTimeout(60000);
         const errors = [];
@@ -88,6 +89,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
 
         await tabs.filter({ hasText: "System One" }).click();
         assert.equal(await modelCode(), "cf/@cf/typesafe/jev", "a decision model");
+        assert.equal(await rowOf(page, "cf/@cf/chat-only").count(), 0, "only server-provided decision models");
         assert(await connect.getByText(w.note).isVisible());
         assert(await connect.getByText(w.hint).isVisible());
         const langs = await connect.locator(".segs").nth(1).locator(".opt").allTextContents();
