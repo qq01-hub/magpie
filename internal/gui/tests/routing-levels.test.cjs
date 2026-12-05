@@ -6,7 +6,7 @@
 // starting from the shared ones, each toggled with nothing moved; saved,
 // they go as levels, lowest first, and the group's family stays; a group
 // with its own opens on them, and back to shared saves none. None picked
-// is refused. In English and Chinese.
+// is refused. In all five languages.
 // Each level reads as a toggle of its own (connor_yang on Discord: the
 // row read as single-select): a picked one has its tick and the accent,
 // says aria-pressed, and one just clicked off looks like one never
@@ -16,6 +16,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { test } = require("node:test");
 const { chromium, webkit } = require("playwright");
+const { settled } = require("./reader.cjs");
 
 const assets = path.resolve(__dirname, "../assets");
 const all = ["none", "low", "medium", "high", "xhigh", "max"];
@@ -34,6 +35,15 @@ const words = {
   zh: { edit: "编辑", save: "保存", levels: "推理档位", shared: "成员共有", named: "自定",
     sharedHint: "对 Agent 提供所有模型都有的档位：low, high, max。", namedHint: "向 Agent 提供这些档位。模型没有所选档位时按最接近的发送。",
     none: "请至少选一个档位，或改回成员共有" },
+  "zh-TW": { edit: "編輯", save: "儲存", levels: "推理檔位", shared: "成員共有", named: "自定",
+    sharedHint: "對 Agent 提供所有模型都有的檔位：low, high, max。", namedHint: "向 Agent 提供這些檔位。模型沒有所選檔位時按最接近的傳送。",
+    none: "請至少選一個檔位，或改回成員共有" },
+  ja: { edit: "編集", save: "保存", levels: "レベル", shared: "メンバー共通", named: "指定",
+    sharedHint: "エージェントには、すべてのモデルにあるレベルを提示します：low, high, max。", namedHint: "エージェントにはこれらを提示します。指定されたレベルがないモデルには、最も近いレベルで送ります。",
+    none: "提示するレベルを選ぶか、モデルに任せてください" },
+  de: { edit: "Bearbeiten", save: "Speichern", levels: "Stufen", shared: "Gemeinsame der Modelle", named: "Benannt",
+    sharedHint: "Agenten werden die Stufen angeboten, die jedes Modell hat: low, high, max.", namedHint: "Agenten werden diese angeboten. Ein Modell ohne die verlangte Stufe erhält seine nächstgelegene.",
+    none: "Wählen Sie eine anzubietende Stufe oder überlassen Sie sie den Modellen" },
 };
 
 function serve(lang, posts) {
@@ -63,7 +73,7 @@ function serve(lang, posts) {
 }
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
-  for (const lang of ["en", "zh"]) {
+  for (const lang of (process.env.LANGS || "en,zh,zh-TW,ja,de").split(",")) {
     const w = words[lang];
     test(`${engine} ${lang}: a group names the reasoning levels agents are offered`, async (t) => {
       const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
@@ -85,10 +95,11 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         // (the view wheeled down to it, as the reader would — the page
         // keeps still for any other scroll — and clicked where it shows)
         const b = ed.locator("button.primary", { hasText: w.save });
+        await settled(page);
         await page.mouse.move(550, 600);
         for (let i = 0; i < 10 && (await b.boundingBox()).y > 1400 - 160; i++) {
           await page.mouse.wheel(0, 300);
-          await page.waitForTimeout(150);
+          await settled(page);
         }
         const bb = await b.boundingBox();
         await page.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
@@ -106,10 +117,11 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       // WebKit's own scroll left a sliver of it over the footer and clicked
       // the footer)
       const wheelToRow = async () => {
+        await settled(page);
         await page.mouse.move(550, 600);
         for (let i = 0; i < 10 && (await row().boundingBox()).y > 1400 - 260; i++) {
           await page.mouse.wheel(0, 300);
-          await page.waitForTimeout(150);
+          await settled(page);
         }
       };
       await wheelToRow();
@@ -117,9 +129,17 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       assert.equal(await row().locator(".hint").textContent(), w.namedHint);
       assert.deepEqual(await chips().allTextContents(), ["none", "minimal", "low", "medium", "high", "xhigh", "max"]);
       assert.deepEqual(await lit(), ["low", "high", "max"]);
-      const at = () => page.evaluate(() => [...document.querySelectorAll("*")].filter((e) => e.scrollTop).map((e) => [e.id || e.className, e.scrollTop]).join(";") + "|" + Math.round(document.querySelector(".rt-gedit").getBoundingClientRect().top));
+      const at = async () => {
+        let last;
+        for (let i = 0; i < 40; i++) {
+          await settled(page);
+          const now = await page.evaluate(() => [...document.querySelectorAll("*")].filter((e) => e.scrollTop).map((e) => [e.id || e.className, e.scrollTop]).join(";") + "|" + Math.round(document.querySelector(".rt-gedit").getBoundingClientRect().top));
+          if (now === last) return now;
+          last = now;
+        }
+        assert.fail("the editor's scroll and position did not settle: " + last);
+      };
       await row().evaluate((x) => x.scrollIntoView({ block: "center" })); // by the test, as the reader would
-      await page.waitForTimeout(200);
       const before = await at();
       const widths = () => chips().evaluateAll((cs) => cs.map((c) => c.getBoundingClientRect().width));
       const wide = await widths();
@@ -139,7 +159,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       }));
       const on = ["low", "medium", "high", "xhigh", "max"];
       let seen;
-      const settled = async () => {
+      const colorsSettled = async () => {
         for (let i = 0; i < 40; i++) { // its colour eases in: waited for, not timed
           seen = await looks();
           const by = Object.fromEntries(seen.map((x) => [x.v, x]));
@@ -148,7 +168,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         }
         return false;
       };
-      assert(await settled(), "none, clicked off, looks as minimal does, and the picked ones alike: " + JSON.stringify(seen));
+      assert(await colorsSettled(), "none, clicked off, looks as minimal does, and the picked ones alike: " + JSON.stringify(seen));
       for (const x of seen) {
         const picked = on.includes(x.v);
         assert.equal(x.pressed, String(picked), `${x.v} says it is ${picked ? "" : "not "}picked`);
