@@ -1,6 +1,6 @@
 # Magpie R13
 
-目标 100 个不同 Issue，当前已核实修复、推送并回复 1 项
+目标 100 个不同 Issue，当前已核实修复、推送并回复 6 项
 
 基线 `28350f9d6`，发布分支 `fix/r13-publish-current`
 
@@ -9,6 +9,11 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 | 原帖回复 | 改动 | 发布提交 |
 | --- | --- | --- |
 | [#9036](https://github.com/yetone/magpie/issues/9036#issuecomment-7438760925) | 菜单滚动测试通过共享导航错误函数处理 WebKit 切换页面中止的 drift 读取 | [6258ec568](https://github.com/qq01-hub/magpie/commit/6258ec56858377904e22e5109f36d0f115f5eef4) |
+| [#9078](https://github.com/yetone/magpie/issues/9078#issuecomment-7439719811) | 导入来源显示横向滚动条，鼠标可访问末尾来源并保留其他勾选 | [07b6e536d](https://github.com/qq01-hub/magpie/commit/07b6e536df33c62064744455c518f19150b2a158) |
+| [#9011](https://github.com/yetone/magpie/issues/9011#issuecomment-7439783195) | Memory 分页测试等待 Select 聚焦完成并向末行发送翻页按键 | [95e79a96f](https://github.com/qq01-hub/magpie/commit/95e79a96fbffc721a44b3efb5c1acf9540e5749d) |
+| [#9111](https://github.com/yetone/magpie/issues/9111#issuecomment-7439936583) | Gallery 工具栏换行，420px 卡片、搜索与排序控件保持在页面内 | [0c5541fe8](https://github.com/qq01-hub/magpie/commit/0c5541fe88559b164f418f113a6ac3b6f2a6267f) |
+| [#9128](https://github.com/yetone/magpie/issues/9128#issuecomment-7439937451) | Routing levels 在滚动与编辑器位置稳定后采样，保留点击不滚动断言 | [9337ca5bd](https://github.com/qq01-hub/magpie/commit/9337ca5bdf30d3ebaa497cce6b6b103837aee31d) |
+| [#9069](https://github.com/yetone/magpie/issues/9069#issuecomment-7440036832) | 插件流中断保留已发送字节，并用最终响应 URL 标明断开的主机 | [e7cb79ca7](https://github.com/qq01-hub/magpie/commit/e7cb79ca7c82ed5fb51f4e31a989f49598d4313e) |
 
 ## 验证
 
@@ -17,6 +22,14 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 - Node 语法检查和 git diff --check 通过
 - 检查使用离线 Linux Playwright 容器和临时 HOME
 - 此项改动仅涉及测试，未运行全仓 Go 或完整 GUI 套件
+- #9078 发布树双引擎导入定向检查 90/90，Windows 11 原生 Chrome 五语言三宽度检查 15/15
+- #9078 原 CSS 的滚动条高度断言失败，更大定向套件 144/145，Safari 15 CSS 既有红项由 #9045 跟踪，Windows 10/Wails 宿主与完整 Go/GUI 套件未验证
+- #9011 延后聚焦注入使旧测试在两引擎等待 200 行失败，修复后通过，禁用键盘翻页和限制 All 选择范围的变异均被捕获
+- #9011 发布树双引擎五语言两宽度 22/22，原帖窄屏 viewport 超时与 macOS 高负载未复现，完整 Go/GUI 套件未运行
+- #9111 最终测试配旧 CSS 出现 445px 超出 410px，修复发布树双引擎五语言六布局 60/60，分支基线 budget 两项通过，完整套件和原生桌面未验证
+- #9128 注入 1600ms 位移，旧采样 10/10 失败，修复 10/10 通过，发布树五语言双引擎 10/10，完整套件及原生 WSL 未验证
+- #9069 direct/hook/clone/redirect 旧实现红测，六场景修复后通过，发布树 FetchReset/UsageReset/StreamReset 的 race count=3 通过，17.152s
+- #9069 早先整包超时，四项失败在原生目录通过，Pi 安装超时后跳过，整包仍未全绿，真实供应商流未验证
 
 ## 计数
 
