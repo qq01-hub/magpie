@@ -31,6 +31,8 @@ func otelInt(key string, value int64) otelAttribute {
 // when the user turned bodies on (#538). The gateway key a call came with
 // goes by the name the user gave it (gatewayKeyAttr), never its id or
 // secret.
+// Session skill loads also send a name-only input and a success marker
+// independently of bodies so Langfuse can identify the loaded skill
 func otelAttributes(r Record) []otelAttribute {
 	op := r.Operation
 	if op == "" {
@@ -75,6 +77,7 @@ type OTelSpan struct {
 	End                              time.Time
 	Name, Type, SessionID, TraceName string
 	Session, Inferred, Update        bool
+	SkillsAvailable, OriginalTool    string
 }
 
 func (e *otelExporter) traces(items []otelItem) any {
@@ -185,6 +188,12 @@ func (e *otelExporter) traces(items []otelItem) any {
 					if r.BodyOut != "" {
 						a = append(a, otelString("langfuse.observation.output", r.BodyOut))
 					}
+				}
+				if sp.SkillsAvailable != "" {
+					a = append(a, otelString("langfuse.observation.skills_available", sp.SkillsAvailable))
+				}
+				if sp.OriginalTool != "" {
+					a = append(a, otelString("magpie.tool.name", sp.OriginalTool))
 				}
 			}
 			span["attributes"] = a

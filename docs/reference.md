@@ -4987,6 +4987,23 @@ and user input/output follow **Include request and response bodies**, masking
 secrets and respecting the whole-body preference. Session directory/title
 metadata, credentials and account names are not exported.
 
+Codex, Pi and omp session traces link skills to Langfuse through the JSON-string
+attribute `langfuse.observation.skills_available`. The names come from Codex's
+recorded available-skill manifest, Pi's expanded skill prompt, and successful
+`SKILL.md` reads recognized by the session parsers. A generation reports only
+skills known in its context at that point. An unknown catalog is omitted.
+Local transcripts supply no Langfuse skill version, so those entries carry
+names only. A supplied Langfuse version is preserved by the exporter.
+Successful skill reads use `loadSkill` with a name-only input and preserve the
+original tool name in `magpie.tool.name`. A batch read produces one observation
+per skill. With bodies off, the output is the boolean success marker `true`
+and the skill text, descriptions, paths and original commands are omitted.
+Failed, unfinished and empty reads produce no skill-load metadata.
+See `TestSessionSkillsLangfuseWire` in
+[`internal/otlp/otel_skills_test.go`](../internal/otlp/otel_skills_test.go)
+and `TestCodexSkillTraceTurnOrdering` in
+[`internal/sessions/traces_skills_test.go`](../internal/sessions/traces_skills_test.go).
+
 Conversation tracing replaces standalone gateway traces for these local
 clients to avoid duplicate token usage. Unsupported clients and remote
 forwarded requests retain gateway tracing; the local usage ledger is unchanged.

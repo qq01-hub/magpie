@@ -2,6 +2,7 @@ package otlp
 
 import (
 	"context"
+	"encoding/json"
 	"reflect"
 	"time"
 
@@ -93,11 +94,24 @@ func sessionRecord(s sessions.TraceSpan, config settings.OTel) (Record, *OTelSpa
 		status = 500
 	}
 	typ := s.Kind
+	var skills string
+	if len(s.SkillsAvailable) > 0 && (typ == "generation" || typ == "tool" && !s.Error && s.SkillName != "") {
+		encoded, _ := json.Marshal(s.SkillsAvailable)
+		skills = string(encoded)
+	}
+	input, output := sessionBody(s.Input, config), sessionBody(s.Output, config)
+	if s.SkillName != "" && !s.Error {
+		encoded, _ := json.Marshal(map[string]string{"name": s.SkillName})
+		input = string(encoded)
+		if output == "" {
+			output = "true"
+		}
+	}
 	return Record{Agent: s.Agent, Model: s.Model, Served: s.Served, Provider: s.Provider, Time: s.Start, Millis: s.End.Sub(s.Start).Milliseconds(), Status: status,
 			Input: s.Tokens.Input, Output: s.Tokens.Output, CacheRead: s.Tokens.CacheRead, CacheWrite: s.Tokens.CacheWrite, CacheWrite1h: s.Tokens.CacheWrite1h, Reasoning: s.Reasoning,
-			BodyIn: sessionBody(s.Input, config), BodyOut: sessionBody(s.Output, config)},
+			BodyIn: input, BodyOut: output},
 		&OTelSpan{TraceID: sessions.TraceID(s.Agent, s.Session, s.Turn), SpanID: s.ID, ParentID: s.Parent, Root: s.Parent == "", End: s.End,
-			Name: s.Name, Type: typ, SessionID: s.Session, TraceName: s.Agent + " interaction", Session: true, Inferred: s.Inferred, Update: s.Update}
+			Name: s.Name, Type: typ, SessionID: s.Session, TraceName: s.Agent + " interaction", Session: true, Inferred: s.Inferred, Update: s.Update, SkillsAvailable: skills, OriginalTool: s.OriginalTool}
 }
 
 func (e *otelExporter) offerSession(s sessions.TraceSpan, config settings.OTel) {

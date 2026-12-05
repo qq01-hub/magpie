@@ -27,7 +27,10 @@ type TraceSpan struct {
 	Reasoning                                                             int
 	Error, Inferred                                                       bool
 	Update                                                                bool
-	Pending                                                               bool // ancestry only; export the root when the interaction finishes
+	Pending                                                               bool         // ancestry only; export the root when the interaction finishes
+	SkillsAvailable                                                       []TraceSkill `json:"-"`
+	OriginalTool, SkillName                                               string       `json:"-"`
+	skillReads                                                            []string     `json:"-"`
 }
 
 type traceTurn struct {
@@ -37,6 +40,7 @@ type traceTurn struct {
 	failed, completed    bool
 	finishAfter          time.Time
 	codex                codexTranscript
+	skills               []TraceSkill
 }
 
 // Allow a timing extension to append its final event across reader polls.
@@ -56,6 +60,7 @@ type traceCursor struct {
 	parents                  map[string]string
 	claudeMessage            *claudeTraceMessage
 	codexBase                string // Codex base instructions, kept only with bodies
+	skills                   []TraceSkill
 }
 
 // TraceReader follows supported local agent stores modified since activation.
@@ -143,7 +148,13 @@ func traceTime(raw json.RawMessage, millis bool) time.Time {
 	return time.Time{}
 }
 func (c *traceCursor) span(turn, id, name, kind string, start, end time.Time) TraceSpan {
-	return TraceSpan{Agent: c.agent, Session: c.session, Turn: turn, ID: traceSpanID(c.agent, c.session, turn, id), Parent: traceSpanID(c.agent, c.session, turn, "root"), Name: name, Kind: kind, Start: start, End: end}
+	s := TraceSpan{Agent: c.agent, Session: c.session, Turn: turn, ID: traceSpanID(c.agent, c.session, turn, id), Parent: traceSpanID(c.agent, c.session, turn, "root"), Name: name, Kind: kind, Start: start, End: end}
+	if kind == "generation" {
+		if t := c.turns[turn]; t != nil {
+			s.SkillsAvailable = slices.Clone(t.skills)
+		}
+	}
+	return s
 }
 func (c *traceCursor) root(t *traceTurn, end time.Time, failed bool) TraceSpan {
 	s := c.span(t.id, "root", c.agent+" interaction", "span", t.start, end)
@@ -166,7 +177,7 @@ func (c *traceCursor) turn(id string, at time.Time) *traceTurn {
 			}
 			delete(c.turns, oldest)
 		}
-		t = &traceTurn{id: id, start: at, last: at}
+		t = &traceTurn{id: id, start: at, last: at, skills: slices.Clone(c.skills)}
 		c.turns[id] = t
 	}
 	return t
@@ -394,6 +405,7 @@ func (c *traceCursor) codex(line []byte, bodies bool) []TraceSpan {
 			TurnID string `json:"turn_id"`
 		} `json:"internal_chat_message_metadata_passthrough"`
 		BaseInstructions         json.RawMessage `json:"base_instructions"`
+		DeveloperInstructions    json.RawMessage `json:"developer_instructions"`
 		CallID                   string          `json:"call_id"`
 		Input, Arguments, Output json.RawMessage
 		TurnID                   string          `json:"turn_id"`
@@ -438,11 +450,13 @@ func (c *traceCursor) codex(line []byte, bodies bool) []TraceSpan {
 		c.session = p.ID
 		c.provider = p.ModelProvider
 		c.codexBase = ""
+		c.skills = nil
+		var base struct{ Text string }
+		if json.Unmarshal(p.BaseInstructions, &base) != nil {
+			json.Unmarshal(p.BaseInstructions, &base.Text)
+		}
+		c.skills, _ = traceSkillManifest(base.Text)
 		if bodies {
-			var base struct{ Text string }
-			if json.Unmarshal(p.BaseInstructions, &base) != nil {
-				json.Unmarshal(p.BaseInstructions, &base.Text)
-			}
 			c.codexBase = base.Text
 		}
 		return nil
@@ -452,10 +466,25 @@ func (c *traceCursor) codex(line []byte, bodies bool) []TraceSpan {
 			return nil
 		}
 		interrupted := c.interruptCodexTurn(p.TurnID, o.Timestamp)
+		skills, manifest := traceSkillManifest(resultText(p.DeveloperInstructions))
+		if manifest {
+			c.skills = skills
+		}
 		c.current = p.TurnID
 		t := c.turn(p.TurnID, o.Timestamp)
+		if manifest {
+			t.skills = slices.Clone(skills)
+		}
 		t.model = p.Model
 		return interrupted
+	}
+	var skills []TraceSkill
+	var manifest bool
+	if o.Type == "response_item" && p.Type == "message" && (p.Role == "developer" || p.Role == "system" || p.Role == "user") {
+		skills, manifest = traceSkillManifest(resultText(codexTraceContent(p.Content)))
+		if manifest {
+			c.skills = skills
+		}
 	}
 	id := p.TurnID
 	if id == "" {
@@ -468,6 +497,9 @@ func (c *traceCursor) codex(line []byte, bodies bool) []TraceSpan {
 		return nil
 	}
 	t := c.turn(id, o.Timestamp)
+	if manifest {
+		t.skills = slices.Clone(skills)
+	}
 	switch {
 	case o.Type == "response_item":
 		switch p.Type {
@@ -475,12 +507,19 @@ func (c *traceCursor) codex(line []byte, bodies bool) []TraceSpan {
 			if bodies && (p.Role == "user" || p.Role == "developer" || p.Role == "system" || p.Role == "assistant") {
 				t.codex.message(p.Role, p.Content)
 			}
-		case "custom_tool_call", "function_call":
+		case "custom_tool_call", "function_call", "local_shell_call":
+			if p.Type == "local_shell_call" && p.Name == "" {
+				p.Name = p.Type
+				if p.CallID == "" {
+					p.CallID = p.ID
+				}
+			}
 			if p.CallID == "" || len(c.tools) >= 256 {
 				return nil
 			}
 			s := c.span(id, p.CallID, p.Name, "tool", o.Timestamp, o.Timestamp)
 			s.Inferred = true
+			s.skillReads = cxSkillReads(line, p.Name)
 			if bodies {
 				s.Input = string(p.Arguments)
 				if s.Input == "" {
@@ -509,7 +548,7 @@ func (c *traceCursor) codex(line []byte, bodies bool) []TraceSpan {
 			if s.End.After(t.last) {
 				t.last = s.End
 			}
-			return []TraceSpan{s}
+			return c.loadedSkills(s, p.Output)
 		}
 	case o.Type == "event_msg" && p.Type == "task_started":
 		interrupted := c.interruptCodexTurn(id, o.Timestamp)
@@ -572,6 +611,7 @@ func (c *traceCursor) codex(line []byte, bodies bool) []TraceSpan {
 			// Keep those operations beneath the enclosing exec, rather than
 			// showing two independent executions of the same command.
 			if p.Item.Type == "CommandExecution" {
+				s.skillReads = skillReadsIn(resultText(p.Item.Command))
 				var parent string
 				for _, call := range c.tools {
 					if call.Turn == id && call.Name == "exec" {
@@ -589,7 +629,13 @@ func (c *traceCursor) codex(line []byte, bodies bool) []TraceSpan {
 			if end.After(t.last) {
 				t.last = end
 			}
-			return []TraceSpan{s}
+			output := p.Item.Output
+			if p.Item.AggregatedOutput != "" {
+				output, _ = json.Marshal(p.Item.AggregatedOutput)
+			} else if len(output) == 0 {
+				output = p.Item.Result
+			}
+			return c.loadedSkills(s, output)
 		}
 	case o.Type == "token_usage_record":
 		if p.ResponseID == "" {
@@ -659,6 +705,7 @@ func (c *traceCursor) pi(line []byte, bodies bool) []TraceSpan {
 	}
 	if o.Type == "session" {
 		c.session = o.ID
+		c.skills = nil
 		return nil
 	}
 	m := o.Message
@@ -723,6 +770,10 @@ func (c *traceCursor) pi(line []byte, bodies bool) []TraceSpan {
 		c.current = o.ID
 		c.parents[o.ID] = o.ID
 		t := c.turn(o.ID, o.Timestamp)
+		if name := piSkillBlock(ccText(m.Content)); name != "" {
+			addTraceSkill(&c.skills, name)
+			addTraceSkill(&t.skills, name)
+		}
 		if bodies {
 			t.input = string(m.Content)
 		}
@@ -754,7 +805,7 @@ func (c *traceCursor) pi(line []byte, bodies bool) []TraceSpan {
 			s.Output = string(m.Content)
 		}
 		t.last = o.Timestamp
-		return []TraceSpan{s}
+		return c.loadedSkills(s, m.Content)
 	}
 	if m.Role != "assistant" {
 		return nil
@@ -789,6 +840,12 @@ func (c *traceCursor) pi(line []byte, bodies bool) []TraceSpan {
 			}
 			tool := c.span(id, part.ID, part.Name, "tool", o.Timestamp, o.Timestamp)
 			tool.Inferred = true
+			var read piPart
+			read.Name = part.Name
+			json.Unmarshal(part.Arguments, &read.Arguments)
+			if skill := piSkillRead(read); skill != "" {
+				tool.skillReads = []string{skill}
+			}
 			if bodies {
 				tool.Input = string(part.Arguments)
 			}
