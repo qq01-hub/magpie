@@ -1140,11 +1140,14 @@ func turnedAway(resp *http.Response) bool {
 // offers it. An OpenID provider gives a refresh token only to a sign-in that
 // asks for it (Vercel's: the server names only "openid", and without
 // offline_access its access token runs out in an hour with nothing to renew
-// it by, #615); the MCP spec lets a client add it. A sign-in that names no
-// scope is left as the server's default.
+// it by, #615); the MCP spec lets a client add it. This is also needed when
+// the server names no scope, as with Ampcode's static clients (#9133)
 func withOffline(scope string, supported []string) string {
-	if scope == "" || !contains(supported, "offline_access") || contains(strings.Fields(scope), "offline_access") {
+	if !contains(supported, "offline_access") || contains(strings.Fields(scope), "offline_access") {
 		return scope
+	}
+	if scope == "" {
+		return "offline_access"
 	}
 	return scope + " offline_access"
 }

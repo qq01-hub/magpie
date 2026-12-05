@@ -48,6 +48,8 @@ Gateway health checks and MCP routing read the last saved Library configuration 
 
 Remote MCP sign-in uses `mcpauth` metadata discovery. When an authorization-server issuer has a path, discovery tries the RFC 8414 path-inserted OAuth and OpenID URLs, the issuer's OpenID metadata URL, then the issuer path-appended `/.well-known/oauth-authorization-server` URL (#7091: a host whose root `/.well-known/` paths answer its web app's HTML page). Each reply is read on its own, so two replies that each lack an endpoint aren't taken together as one (`TestSignInPathAppendedASMetadata`, `TestSignInPathAppendedASMetadataDoesNotCombineCandidates`).
 
+When the authorization server advertises `offline_access`, discovery includes it once in the requested scopes even when the resource and its 401 name none, so a static OAuth app can receive and renew a refresh token (#9133, `TestStaticAppOfflineScope`). Other requested scopes are kept, and discovery adds no scope when the authorization server does not advertise `offline_access`
+
 ## Constraints and failure behavior
 
 - Off means off: no tool is listed, a call says the router is off, and no server is started (`TestHubMCPOff`, `TestHubToolsAndCalls`).
