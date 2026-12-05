@@ -25,7 +25,7 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 | [#9139](https://github.com/yetone/magpie/issues/9139#issuecomment-7442234401) | 修正日文提示重复的 agent 占位符 | [b2fdf21ad](https://github.com/qq01-hub/magpie/commit/b2fdf21adb9ab6c9012dbf2808156a88628f2b71) |
 | [#8796](https://github.com/yetone/magpie/issues/8796#issuecomment-7442235049) | 非 GitHub 技能仓库显示短仓库名并提供首字母头像，保留完整仓库搜索 | [6fc063375](https://github.com/qq01-hub/magpie/commit/6fc06337526f1dc1e04233beee8aa73e5fff2d89) |
 | [#9079](https://github.com/yetone/magpie/issues/9079#issuecomment-7442235696) | Codex compact 配置保存失败时恢复限制、所有权和 Undo 状态 | [b19007b6a](https://github.com/qq01-hub/magpie/commit/b19007b6ad0ff2074040e8a00b037dd0dc061527) 及 [29aefdba6](https://github.com/qq01-hub/magpie/commit/29aefdba6d4c154ddc5e0f70905fc805b5cd8ced) |
-| [#9118](https://github.com/yetone/magpie/issues/9118#issuecomment-7442236319) | Crush 技能副本使用符合其规则且与目录匹配的名称，覆盖迁移和编辑回写 | [5e914c2c8](https://github.com/qq01-hub/magpie/commit/5e914c2c8d7786088718475e6139e58ec50bc60e) |
+| [#9118](https://github.com/yetone/magpie/issues/9118#issuecomment-7442236319) | Crush 技能副本使用符合其规则且与目录匹配的名称，覆盖迁移、编辑回写及目录碰撞保护 | [5e914c2c8](https://github.com/qq01-hub/magpie/commit/5e914c2c8d7786088718475e6139e58ec50bc60e) 及 [788ec9c47](https://github.com/qq01-hub/magpie/commit/788ec9c47bed498543e2bc4bcd404c032a7396e2) |
 | [#9147](https://github.com/yetone/magpie/issues/9147#issuecomment-7442236898) | Hermes provider 缺失 discover_models 时默认关闭并保留显式设置 | [01ddcb3f9](https://github.com/qq01-hub/magpie/commit/01ddcb3f90a9aac3ce8bb87d0f90bd0184272806) |
 | [#8820](https://github.com/yetone/magpie/issues/8820#issuecomment-7442237749) | Linux bind mount 文件 rename 返回 EBUSY 时原地写入并保留挂载 inode | [49431758e](https://github.com/qq01-hub/magpie/commit/49431758e5238565eaf1226706cdd7fc7babe664) |
 | [#8603](https://github.com/yetone/magpie/issues/8603#issuecomment-7442238222) | 路由组账号模型列表导致拒绝时给出账号 Models 和 Routing 两处诊断 | [3b4332d81](https://github.com/qq01-hub/magpie/commit/3b4332d81d70deb6964c3ba4e4574823c1ad97df) |
@@ -60,7 +60,7 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 - #9139 日文目标 1/1、i18n 邻近 8/8、双浏览器九项和 Paseo 20/20 通过，完整 GUI、Go 套件及原生应用未运行
 - #8796 相关浏览器回归 53/53，GUI 脚本预算与图标 guard 通过，完整套件、原生宿主和真实 Codeup 安装未验证
 - #9079 agent、provider、gui、cli focused 和 agent race count=20 通过，四包 vet 通过，完整仓库、原生系统和真实 Codex 会话未验证
-- #9118 Crush 与 #9119 回归、Windows 原生目标、Linux/Windows vet 通过，完整 library 仅有已知 #8680 测试红，完整仓库和真实 agent 未验证
+- #9118 Crush 与 #9119 回归、Windows 原生目标、Linux/Windows vet 通过，新增目录碰撞回归在原始实现上两种插入顺序均红，在修正提交上重复三轮通过，完整 library 仅有已知 #8680 测试红，完整仓库和真实 agent 未验证
 - #9147 Hermes 25/25、定向 race count=20、Linux/Windows/Darwin agent vet 通过，完整套件和真实 Hermes 客户端未验证
 - #8820 bind mount 真实 EBUSY 回归、edit/steady/filememo/root 测试及 race 通过，完整仓库 vet 在相关包后停止
 - #8603 定向测试、race count=3、Linux/Windows gateway vet 通过，完整套件、原生运行和真实 WorkBuddy 未验证
