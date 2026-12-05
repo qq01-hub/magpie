@@ -56,6 +56,7 @@ window.agentEnvActs = (a) => a.env && !gatewayMode && !featuresOff.has("library"
 magpie.plugin("library", (ctx) => {
   let page = null;
   let loading = null;    // the read open started, which server waits for
+  let quietReading = null;
 
   let lib = null;        // the page, as /api/library gives it
   let taken = 0;         // how many times lib was set, for a read to tell a newer answer came first
@@ -79,6 +80,7 @@ magpie.plugin("library", (ctx) => {
   let autoChecked = false; // the page checked by itself, as the server said it was due (#1449)
   let updatingAll = false; // Update all, picked from the bar's menu
   let regrouping = false; // the skills' repositories fetched to group them again
+  let refreshingLocal = false;
   let modal = null;      // what the library has open in the dialog
   const hid = new Set(); // the write failures the reader hid, by agent and what (#3745)
 
@@ -955,6 +957,25 @@ magpie.plugin("library", (ctx) => {
       status(e.message, "err");
     }
   }
+  function markSkillRefresh(b) {
+    b.classList.toggle("busy", refreshingLocal);
+    b.setAttribute("aria-disabled", String(refreshingLocal));
+    b.setAttribute("aria-busy", String(refreshingLocal));
+  }
+  async function refreshLocalSkills(e, b) {
+    if (refreshingLocal) return;
+    refreshingLocal = true;
+    markSkillRefresh(b);
+    try {
+      // Let older reads finish before asking for a new scan.
+      await Promise.all([loading, quietReading]);
+      await load(true);
+    } finally {
+      refreshingLocal = false;
+      const current = page.querySelector(".lib-skills-refresh");
+      if (current) markSkillRefresh(current);
+    }
+  }
   // the library as the page shows it: what a change did is said once, not shown
   const seen = (v) => JSON.stringify({ ...v, result: undefined });
 
@@ -1365,6 +1386,15 @@ magpie.plugin("library", (ctx) => {
     // the buttons keep together at the end, on a line of their own when the
     // window is too narrow for the tabs and them
     const acts = el("span", "lib-headacts");
+    if (lib && tab === "skills") {
+      const refresh = button("", "lib-icon lib-skills-refresh", refreshLocalSkills);
+      refresh.dataset.lib = "skills-refresh";
+      refresh.append(glyph(REAPPLY, "lib-mini"));
+      refresh.title = t("Refresh local skills");
+      refresh.setAttribute("aria-label", refresh.title);
+      markSkillRefresh(refresh);
+      acts.append(refresh);
+    }
     // The market sits under everything the tab lists, many screens down with
     // dozens of skills (#1348): the strip that stays at the top goes to it.
     if (lib && (tab === "mcp" || tab === "skills")) {
@@ -12694,10 +12724,11 @@ magpie.plugin("library", (ctx) => {
   // unsaved text, or a lookup under way.
   // What changed there changes what the market calls added, too: take asks it again.
   async function quietLoad() {
-    if (page.hidden || modal || dirty() || memDirty() || probing) return;
+    if (page.hidden || modal || dirty() || memDirty() || probing || refreshingLocal || quietReading) return;
     // what agents saved meanwhile
     if (tab === "memory" && mem) loadMemory();
-    await load(true);
+    quietReading = load(true);
+    try { await quietReading; } finally { quietReading = null; }
   }
   const shelf = () => JSON.stringify([lib?.servers?.map((x) => x.name), lib?.skills?.map((x) => x.name)]);
 

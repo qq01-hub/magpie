@@ -26,7 +26,11 @@ function server(lang, state) {
     if (url.pathname === "/boot.js") return route.fulfill({ contentType: "text/javascript", body: `window.bootPrefs = {lang:"${lang}",theme:"light",web:true};` });
     if (url.pathname === "/wails/runtime.js") return route.fulfill({ contentType: "text/javascript", body: "export const Window = {};" });
     if (url.pathname === "/api/state") return json({ agents: [], profiles: [], settings: { lang, theme: "light" } });
-    if (url.pathname === "/api/library") return json(state.lib);
+    if (url.pathname === "/api/library") {
+      if (url.searchParams.has("glance")) return json({ ...state.lib, partial: true, foundSkills: [] });
+      state.reads?.push(req.method());
+      return json(state.lib);
+    }
     if (url.pathname === "/api/providers") return json({ providers: [], presets: [], excluded: [], gateway: { running: true, window: true }, plugins: [] });
     if (url.pathname === "/api/groups") return json({ groups: [], pools: [] });
     if (url.pathname === "/api/usage/quotas") return json([]);
@@ -60,6 +64,58 @@ const L = {
 };
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
+  test(engine + ": refreshing local skills discovers additions and removals (#9063)", async (t) => {
+    const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || "chromium" }));
+    t.after(() => browser.close());
+    const labels = {
+      en: "Refresh local skills",
+      zh: "刷新本机技能",
+      "zh-TW": "重新整理本機技能",
+      ja: "このコンピュータのスキルを更新",
+      de: "Lokale Skills aktualisieren",
+    };
+    for (const [lang, label] of Object.entries(labels)) {
+      await t.test(lang, async (t) => {
+        const ctx = await browser.newContext({ viewport: { width: lang === "en" ? 1100 : 420, height: 900 }, reducedMotion: "reduce" });
+        t.after(() => ctx.close());
+        await ctx.addInitScript(() => localStorage.setItem("magpie.libTab", "skills"));
+        const page = await ctx.newPage();
+        page.setDefaultTimeout(5000);
+        page.setDefaultNavigationTimeout(60000);
+        const state = {
+          reads: [],
+          lib: {
+            dir: `${HOME}/.magpie/library`, backups: `${HOME}/.magpie/backups`, home: HOME,
+            agents: [agent("claude", "Claude Code", "claudecode-color")],
+            instructions: { agents: [], sets: [] }, servers: [], foundServers: [], projects: [], problems: [],
+            skills: [], foundSkills: [],
+          },
+        };
+        await page.route("**/*", server(lang, state));
+        await page.goto("http://magpie.test/");
+        const read = page.waitForResponse("http://magpie.test/api/library");
+        await page.locator('button[data-view="library"]').click();
+        await read;
+
+        const view = page.locator("#view-library");
+        const refresh = view.getByRole("button", { name: label, exact: true });
+        const skill = view.getByText("new-local-skill", { exact: true });
+        await refresh.waitFor();
+        state.lib.foundSkills = [{ name: "new-local-skill", description: "Added outside magpie", agents: ["claude"] }];
+        await refresh.click();
+        await skill.waitFor();
+        assert.deepEqual(state.reads, ["GET", "GET"]);
+
+        state.lib.foundSkills = [];
+        await refresh.click();
+        await skill.waitFor({ state: "detached" });
+        assert.deepEqual(state.reads, ["GET", "GET", "GET"]);
+        assert.equal(await refresh.isVisible(), true);
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no sideways scroll");
+      });
+    }
+  });
+
   test(engine + ": GitHub's skills above, this computer's below, an author's one group", async (t) => {
     assert(["chromium", "webkit"].includes(engine), "BROWSER must be chromium or webkit");
     const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || "chromium" }));
