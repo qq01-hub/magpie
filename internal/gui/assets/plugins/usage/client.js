@@ -142,12 +142,24 @@ magpie.plugin("usage", (ctx) => {
     <p class="usage-note" id="sessNote"></p>
   </div>
 `,
-    mount() { mountUsageFolds(); },
+    mount() {
+      mountUsageFolds();
+      document.addEventListener("magpie-language-changed", () => magpie.call("usage", "relang"));
+    },
     open() { return loadUsage(true).catch((e) => status(e.message, "err")); },
     refresh(again) {
       // on the Overview, where the allowances are, coming back is opening them (#1588)
       if (again && usageTab === "usage") quotasOpened();
       return (again && usageDrawn() ? refreshUsage() : loadUsage()).catch((e) => status(e.message, "err"));
+    },
+    relang() {
+      renderUsageTab();
+      renderUsageEvery();
+      if (usageTab === "context") window.renderContext?.();
+      else if (usageTab === "sessions" && sessions) renderSessions();
+      else if (usageTab === "requests" && ledger) renderLedger();
+      else if (usage) renderUsage();
+      if (typeof renderQuotas === "function") renderQuotas();
     },
     reload() { return refreshUsage(true); },
     costs() { renderCosts(); },

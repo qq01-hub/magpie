@@ -31,7 +31,9 @@ magpie.plugin("redact", (ctx) => {
   <section class="msk-one" id="maskOne" hidden></section>
 `,
     open() { return maskPageOpen(); },
+    mount() { document.addEventListener("magpie-language-changed", () => magpie.call("masking", "relang")); },
     refresh(again) { return maskPageLoad(again); },
+    relang() { maskDrawn = ""; maskDrawAll(); },
     reload() { return maskPageLoad(true); },
     leave() { maskTipOff(); },
     focus(key) { maskOneOpen(String(key)); },

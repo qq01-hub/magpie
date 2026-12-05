@@ -4424,7 +4424,6 @@ async function load(again) {
     if (applyPrefs(state.settings, state.fx) || relang) {
       again = false; // the Usage page too is drawn again, in the new language
       if (view === "plugins") window.loadPlugins?.();
-      magpie.call(view, "relang"); // a plugin's page
     }
     // a Library drawn before the state came counted the hidden agents too,
     // and the ones not chosen
@@ -22790,7 +22789,11 @@ function savePrefs(body) {
     // what is saved, a choice that failed put back
     const spoke = applyPrefs(prefs);
     renderSettings();
-    if (spoke) { renderAgents(); providers = null; usage = null; }
+    if (spoke) {
+      renderAgents();
+      providers = null;
+      usage = null;
+    }
     if (!failed) status(t("Saved"), "ok", 1500);
   }));
   return prefsQueue;
@@ -23289,7 +23292,7 @@ async function show(v) {
   if (v !== "providers" && editing !== null) cancelEdit(true);
   // a plugin's page loads what it shows; back once it has
   magpie.call(v, "open")?.then?.(back);
-  if (v === "providers" && providersBehind) renderProviders();
+  if (v === "providers" && providersBehind && providers) renderProviders();
   if (v === "providers" || rtView(v) || providersPage(v)) loadProviders().then(back, statusErr);
   // Routing's accounts' windows as Usage read them (#1833), never an asked read
   // and Providers' balances (rowBalance, plugins/usage/page.js)

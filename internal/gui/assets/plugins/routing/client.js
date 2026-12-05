@@ -45,6 +45,7 @@ magpie.plugin("routing", (ctx) => {
     html: `<div class="rt-gpage" id="rtGroups"></div>`,
     // Try again filled the page with its markup anew: the groups go back in
     mount(main) { window.routingGroupsHome?.(main); },
+    relang() { window.routingGroupsRelang?.(); },
   });
   // The groups others shared on usemagpie.ai, a page of their own (11-30):
   // inside the groups page's Import they went unseen, and a box there had
@@ -59,6 +60,7 @@ magpie.plugin("routing", (ctx) => {
     html: `<div class="rt-galpage" id="rtGallery"></div>`,
     mount(main) { window.routingGalleryHome?.(main); },
     open() { return window.routingGalleryOpen?.(); },
+    relang() { window.routingGalleryRelang?.(); },
   });
 });
 
@@ -6886,7 +6888,8 @@ function routingPage(part) {
     renderGroups();
     renderPanel();
   }
-  new MutationObserver(words).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+  part.relang = words;
+  document.addEventListener("magpie-language-changed", () => { words(); window.routingGroupsRelang?.(); window.routingGalleryRelang?.(); });
   // a count follows Settings' number units, the panel's "today" with it
   document.addEventListener("magpie-costs-changed", () => { steady(renderHist); renderPanel(); });
 
@@ -6992,6 +6995,14 @@ function routingPage(part) {
   gMore.dataset.feature = "groups";
   gMoreList.append(gOne);
   gsec.append(gHead, gList, gOff, sHead, gSet, gMore, pHead, pList);
+  function groupWords() {
+    gBack.querySelector("span").textContent = t("Routing");
+    gOff.querySelector(".row-head .label").textContent = t("Routing groups");
+    gOffBox.querySelector(".rt-goffwhy").textContent = t("Routing groups are off in Plugins › Built-in: the groups magpie finds, one model several providers serve, still route, but your own can't be made or changed here.");
+    gOn.textContent = t("Turn on routing groups");
+    sHead.querySelector(".label").textContent = t("Settings");
+    gMore.querySelector("summary").textContent = t("Advanced");
+  }
   // on the Routing groups page, a page of their own; Try again on it puts
   // them back in its markup made anew. With the groups off, that page's
   // tab leaves the sidebar (yyddbds on Discord: it stayed), and what is
@@ -7003,6 +7014,7 @@ function routingPage(part) {
     const to = featuresOff.has("groups") ? more : main?.querySelector("#rtGroups") || gHome();
     if (to && gsec.parentElement !== to) to.append(gsec);
   };
+  window.routingGroupsRelang = () => { groupWords(); renderGroups(); };
   window.routingGroupsHome();
   if (gHome()) byWidth(gHome(), { max520: (w) => w <= 520, max720: (w) => w <= 720 });
   const GLOBE = "M13.5 8a5.5 5.5 0 1 1-11 0a5.5 5.5 0 1 1 11 0M2.5 8h11M8 2.5c1.5 1.6 2.2 3.4 2.2 5.5S9.5 11.9 8 13.5M8 2.5C6.5 4.1 5.8 5.9 5.8 8s.7 3.9 2.2 5.5";
@@ -8459,6 +8471,7 @@ function routingPage(part) {
       if (galMore.isConnected && !gComm.busy) near.observe(galMore);
     }
   }
+  window.routingGalleryRelang = renderGallery;
   // likeButton: ♥ and how many like it; a click likes or unlikes it
   function likeButton(c) {
     const like = el("button", "rt-gal-like" + (c.liked ? " on" : ""));

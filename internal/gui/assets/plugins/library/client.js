@@ -12749,6 +12749,7 @@ magpie.plugin("library", (ctx) => {
     title: "Library",
     mount(main) {
       page = main;
+      document.addEventListener("magpie-language-changed", () => magpie.call("library", "relang"));
       // app.js's: the Built-in row's own line (featGo)
       if (typeof featWho === "object") featWho.library = sectionsLink;
       wireLists();

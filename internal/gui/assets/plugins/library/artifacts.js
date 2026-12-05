@@ -122,6 +122,8 @@ function artifactsPage() {
   function draw() {
     if (!main) return;
     const box = main.querySelector("#artList"), find = main.querySelector("#artQ");
+    find.placeholder = t("Find an artifact");
+    find.setAttribute("aria-label", find.placeholder);
     find.closest(".art-head").hidden = list.length < 8;
     const words = q.trim().toLocaleLowerCase();
     const shown = words ? list.filter((a) => (a.title + " " + (a.description || "")).toLocaleLowerCase().includes(words)) : list;
@@ -202,6 +204,7 @@ function artifactsPage() {
 `,
     mount(m) {
       main = m;
+      document.addEventListener("magpie-language-changed", () => magpie.call("artifacts", "relang"));
       main.querySelector("#artQ").oninput = (e) => { q = e.target.value; draw(); };
     },
     open() { return load(); },

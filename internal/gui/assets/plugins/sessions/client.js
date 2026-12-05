@@ -2333,7 +2333,10 @@ magpie.plugin("sessions", (ctx) => {
   ctx.slots.add("page", {
     key: "sessions",
     title: "Sessions",
-    mount(main) { page = main; },
+    mount(main) {
+      page = main;
+      document.addEventListener("magpie-language-changed", () => magpie.call("sessions", "relang"));
+    },
     open: () => load(),
     relang: () => load(),
     reveal,

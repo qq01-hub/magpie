@@ -649,18 +649,18 @@ function renderConnect() {
   const note = $("#connectNote");
   note.replaceChildren();
   note.classList.toggle("brief", connectFolded);
-  if (connectFolded) note.append(el("code", "", base), copyBtn(base, "Base URL"));
+  if (connectFolded) note.append(el("code", "", base), copyBtn(base, t("Base URL")));
   else note.textContent = t(remote ? "Local network · an enabled gateway key is required" : g.lan && gatewayKeys?.length ? "Use a gateway key to track usage" : "Loopback only · the key can be anything");
 
-  box.append(...field("API", segs(Object.entries(FLAVORS).map(([k, v]) => [k, v.name]), flavor, (id) => { flavor = id; localStorage.setItem("magpie.flavor", id); renderConnect(); }), t(f.note)));
+  box.append(...field(t("API"), segs(Object.entries(FLAVORS).map(([k, v]) => [k, v.name]), flavor, (id) => { flavor = id; localStorage.setItem("magpie.flavor", id); renderConnect(); }), t(f.note)));
 
   const b = el("div", "val");
   if (urls.length > 1) b.append(connectPick("connectAddress", "Address", base,
     urls.map((u) => ({ v: u, name: f.base(u), note: addrWho(g, u, gwLAN(g).others) })), connectURL,
     (u) => { connectWant = u; keepPick("magpie.connectAddress", u); renderConnect(); }));
   else b.append(el("code", "", base));
-  b.append(copyBtn(base, "Base URL"));
-  box.append(...field("Base URL", b, f.baseEnv ? t("What {env} takes.", { env: f.baseEnv }) : t("Requests go to POST {url}.", { url: base + "/systemone" })));
+  b.append(copyBtn(base, t("Base URL")));
+  box.append(...field(t("Base URL"), b, f.baseEnv ? t("What {env} takes.", { env: f.baseEnv }) : t("Requests go to POST {url}.", { url: base + "/systemone" })));
 
   const k = el("div", "val");
   const options = keys.map((k) => ({ v: k.id, name: k.name, literalName: true, note: k.masked }));
@@ -782,6 +782,8 @@ function renderGatewayModels() {
     q.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Escape" && q.value) { q.value = modelQuery = ""; renderGatewayModels(); } };
     $("#agentsFor").before(q);
   }
+  q.placeholder = t("Find a model…");
+  q.setAttribute("aria-label", q.placeholder);
   q.hidden = all.length < 5 || list.hidden;
   q.title = t("Words match a model's id, name, provider or a group's models");
   const words = modelQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -1006,6 +1008,7 @@ magpie.plugin("gateway", (ctx) => {
       };
       new MutationObserver(gatewayKeysTicks).observe($("#view-gateway"), { attributes: true, attributeFilter: ["hidden"] });
       document.addEventListener("visibilitychange", gatewayKeysTicks);
+      document.addEventListener("magpie-language-changed", () => magpie.call("gateway", "relang"));
       gatewayKeysTicks();
     },
     // nothing read yet: the page's skeleton (#123)
@@ -1032,6 +1035,9 @@ magpie.plugin("gateway", (ctx) => {
     // generic not-running line
     state() {
       if (providers && !$("#view-gateway").classList.contains("loading")) renderGateway();
+    },
+    relang() {
+      if (providers && !$("#view-gateway").classList.contains("loading")) renderGatewayView();
     },
     // the recent calls again, a page of them (the setting changed)
     calls() {

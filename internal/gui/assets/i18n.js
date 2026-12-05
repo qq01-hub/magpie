@@ -24635,6 +24635,7 @@ const NOTICES = [
 // preference, then the system.
 let locale = "en";
 function setLocale(pref) {
+  const was = locale;
   const p = params.get("locale") || pref || "system";
   const sys = (navigator.language || "").toLowerCase();
   locale = p === "system" ? sysLocale(sys) : p;
@@ -24643,6 +24644,7 @@ function setLocale(pref) {
   const lang = LANG_TAGS[locale] || "en";
   if (document.documentElement.lang !== lang) document.documentElement.lang = lang;
   translateStatic();
+  if (was !== locale) document.dispatchEvent(new Event("magpie-language-changed"));
 }
 
 // sysLocale is the language a system tag reads in: Traditional Chinese for

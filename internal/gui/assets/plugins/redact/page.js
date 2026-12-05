@@ -524,6 +524,10 @@ function maskRefresh() {
 function drawMaskList() {
   const box = $("#maskList");
   if (!box) return;
+  if (maskQField) {
+    maskQField.placeholder = t("Find a masked word");
+    maskQField.setAttribute("aria-label", maskQField.placeholder);
+  }
   const sum = (maskSumDays === maskDays && maskSum) || null;
   maskTipOff();
   const qf = maskQField, typing = qf && document.activeElement === qf, [qa, qb] = typing ? [qf.selectionStart, qf.selectionEnd] : [];
