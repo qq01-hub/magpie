@@ -1,6 +1,6 @@
 # Magpie R13
 
-目标 100 个不同 Issue，当前已核实修复、推送并回复 6 项
+目标 100 个不同 Issue，当前已核实修复、推送并回复 9 项
 
 基线 `28350f9d6`，发布分支 `fix/r13-publish-current`
 
@@ -14,6 +14,9 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 | [#9111](https://github.com/yetone/magpie/issues/9111#issuecomment-7439936583) | Gallery 工具栏换行，420px 卡片、搜索与排序控件保持在页面内 | [0c5541fe8](https://github.com/qq01-hub/magpie/commit/0c5541fe88559b164f418f113a6ac3b6f2a6267f) |
 | [#9128](https://github.com/yetone/magpie/issues/9128#issuecomment-7439937451) | Routing levels 在滚动与编辑器位置稳定后采样，保留点击不滚动断言 | [9337ca5bd](https://github.com/qq01-hub/magpie/commit/9337ca5bdf30d3ebaa497cce6b6b103837aee31d) |
 | [#9069](https://github.com/yetone/magpie/issues/9069#issuecomment-7440036832) | 插件流中断保留已发送字节，并用最终响应 URL 标明断开的主机 | [e7cb79ca7](https://github.com/qq01-hub/magpie/commit/e7cb79ca7c82ed5fb51f4e31a989f49598d4313e) |
+| [#9022](https://github.com/yetone/magpie/issues/9022#issuecomment-7440269314) | Appearance 测试避开被延迟模块阻塞的 load，并等待颜色过渡达到目标值 | [cee1a0dce](https://github.com/qq01-hub/magpie/commit/cee1a0dce) 及 [11d911143](https://github.com/qq01-hub/magpie/commit/11d911143a784ff1896bbeb1a210828b0b9acbfa) |
+| [#9133](https://github.com/yetone/magpie/issues/9133#issuecomment-7440270131) | MCP OAuth 未声明 scope 时仍按授权服务器能力请求 offline_access | [8852d54fa](https://github.com/qq01-hub/magpie/commit/8852d54fa42270c84f2816de253ea1bfa0f5ab37) |
+| [#9086](https://github.com/yetone/magpie/issues/9086#issuecomment-7440284113) | 搜索和组审阅归属发起会话，审阅保留独立 purpose，补齐浏览器导航错误收集 | [23ff2a608](https://github.com/qq01-hub/magpie/commit/23ff2a608f1a06be8e161027388765c6ffefb5e9) 及 [e7d8603a](https://github.com/qq01-hub/magpie/commit/e7d8603a0f762146b392807cd33e82c8d25e3e5f) |
 
 ## 验证
 
@@ -30,6 +33,9 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 - #9128 注入 1600ms 位移，旧采样 10/10 失败，修复 10/10 通过，发布树五语言双引擎 10/10，完整套件及原生 WSL 未验证
 - #9069 direct/hook/clone/redirect 旧实现红测，六场景修复后通过，发布树 FetchReset/UsageReset/StreamReset 的 race count=3 通过，17.152s
 - #9069 早先整包超时，四项失败在原生目录通过，Pi 安装超时后跳过，整包仍未全绿，真实供应商流未验证
+- #9022 提前请求模块的旧测试双引擎 load 超时，延迟颜色过渡四例旧红修复绿，最终发布树完整文件 44/44，完整套件与原生桌面未验证
+- #9133 六场景真实 HTTP fixture 旧红修复绿，完整包及 race 通过，新回归 race count=20 通过，Linux/Windows vet 通过，发布树完整包 race 9.823s，真实 Ampcode 登录和全仓未验证
+- #9086 发布树 gateway/usage/gui 目标 race count=3 全部通过，Linux/Windows vet 通过，浏览器初次 47/48 的导航错误修正后受影响文件 14/14，生成目录函数检查通过，完整套件与真实供应商未验证
 
 ## 计数
 
