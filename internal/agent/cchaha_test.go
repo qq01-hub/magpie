@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -124,8 +125,10 @@ func TestCcHaha(t *testing.T) {
 	if !reflect.DeepEqual(m["providerOrder"], want["providerOrder"]) {
 		t.Fatalf("order: %v", m["providerOrder"])
 	}
-	if fi, _ := os.Stat(path); fi.Mode().Perm() != 0o600 {
-		t.Fatalf("mode %v", fi.Mode())
+	if runtime.GOOS != "windows" {
+		if fi, _ := os.Stat(path); fi.Mode().Perm() != 0o600 {
+			t.Fatalf("mode %v", fi.Mode())
+		}
 	}
 	if f.Get() != "deepseek/pro" || a.Check() != "" || !a.Wired() {
 		t.Fatalf("on: %q %q %v", f.Get(), a.Check(), a.Wired())
@@ -260,8 +263,10 @@ func TestCcHahaMadeFile(t *testing.T) {
 	if got := m["providerOrder"].([]any); len(got) != 5 || got[0] != "magpie" {
 		t.Fatalf("order: %v", got)
 	}
-	if fi, _ := os.Stat(path); fi.Mode().Perm() != 0o600 {
-		t.Fatalf("mode %v", fi.Mode())
+	if runtime.GOOS != "windows" {
+		if fi, _ := os.Stat(path); fi.Mode().Perm() != 0o600 {
+			t.Fatalf("mode %v", fi.Mode())
+		}
 	}
 	if err := f.Set(""); err != nil {
 		t.Fatal(err)
