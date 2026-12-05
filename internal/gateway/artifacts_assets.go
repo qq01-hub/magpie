@@ -25,6 +25,7 @@ const artifactBlobPath = artifact.BlobPath
 const artifactUploadMost = 60
 
 var artifactUploads = newMinuteLimit(artifactUploadMost)
+var artifactUploadNow = time.Now
 
 // artifactAssetsCall is a list or a delete, as runtime.js sends it.
 type artifactAssetsCall struct {
@@ -76,7 +77,7 @@ func (s *Server) artifactUpload(w http.ResponseWriter, r *http.Request) {
 		artifactAPIError(w, http.StatusRequestEntityTooLarge, "too_large", fmt.Sprintf("an asset is at most %d MiB", artifact.MaxAsset>>20))
 		return
 	}
-	if !artifactUploads.allow(a.ID, time.Now()) {
+	if !artifactUploads.allow(a.ID, artifactUploadNow()) {
 		artifactAPIError(w, http.StatusTooManyRequests, "rate_limited", fmt.Sprintf("a page uploads at most %d assets a minute", artifactUploadMost))
 		return
 	}

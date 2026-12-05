@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/yetone/magpie/internal/artifact"
 )
@@ -146,6 +147,9 @@ func TestArtifactPageAssetsRefused(t *testing.T) {
 	// a page uploads at most artifactUploadMost a minute
 	c := selfPage(t, `{"assets": {}}`, nil)
 	ctok := ptok(t, c.ID)
+	was := artifactUploadNow
+	artifactUploadNow = func() time.Time { return time.Unix(0, 0) }
+	t.Cleanup(func() { artifactUploadNow = was })
 	for i := 1; i <= artifactUploadMost+1; i++ {
 		code, out := pageUpload(h, c.ID, ctok, "text/plain", "x")
 		if i <= artifactUploadMost && code != 200 || i > artifactUploadMost && (code != 429 || errCode(out) != "rate_limited") {
