@@ -5,7 +5,8 @@
 // so nothing jumps. The bars show against the card in light and dark, and
 // shimmer unless motion is reduced. A skeleton card is never a
 // .rt-gal-card, which tests and code take for a group. In every language,
-// Chromium and WebKit, at the window's width and its least (560px);
+// Chromium and WebKit, at the window's width, its least (560px) and a
+// 420px phone's width (#9111), where the cards and tools stay inside it;
 // `MAGPIE_ASSETS` selects older assets to see it fail, `BROWSER`, `LANGS`
 // narrow a run, and `ARTIFACT_DIR` keeps a screenshot of each.
 const assert = require("node:assert/strict");
@@ -19,12 +20,12 @@ const LANGS = process.env.LANGS ? process.env.LANGS.split(",") : ["en", "zh", "z
 const card = (i) => ({ id: "g" + String(i).padStart(11, "0"), url: `https://usemagpie.ai/g/${i}`, title: `Group ${i}`, author: "ZYY", description: "x first, then y", version: 1, members: ["a/x", "b/y"], routing: "order", rules: 2, likes: 0, here: 1 });
 const GROUPS = Array.from({ length: 6 }, (_, i) => card(i));
 
-function serve(lang, theme, hold) {
+function serve(lang, theme, hold, web) {
   const state = { agents: [], profiles: [], settings: { lang, theme } };
   return async (r) => {
     const url = new URL(r.request().url());
     const json = (data, status = 200) => r.fulfill({ status, json: data });
-    if (url.pathname === "/boot.js") return r.fulfill({ contentType: "text/javascript", body: `window.bootPrefs = {lang:"${lang}",theme:"${theme}",web:false};` });
+    if (url.pathname === "/boot.js") return r.fulfill({ contentType: "text/javascript", body: `window.bootPrefs = {lang:"${lang}",theme:"${theme}",web:${!!web}};` });
     if (url.pathname === "/wails/runtime.js") return r.fulfill({ contentType: "text/javascript", body: "export const Window = {};" });
     if (url.pathname === "/api/state") return json(state);
     if (url.pathname === "/api/plugins") return json({ plugins: [] });
@@ -49,7 +50,42 @@ function serve(lang, theme, hold) {
 const CASES = [
   { name: "window", width: 1024, height: 691, theme: "light", reducedMotion: "no-preference" },
   { name: "narrow-dark", width: 560, height: 700, theme: "dark", reducedMotion: "reduce" },
+  { name: "phone-light", width: 420, height: 760, theme: "light", reducedMotion: "reduce" },
+  { name: "phone-dark", width: 420, height: 760, theme: "dark", reducedMotion: "reduce" },
+  { name: "phone-web-light", width: 420, height: 760, theme: "light", reducedMotion: "reduce", web: true },
+  { name: "phone-web-dark", width: 420, height: 760, theme: "dark", reducedMotion: "reduce", web: true },
 ];
+
+async function fitsPage(view, selector, width) {
+  const layout = await view.evaluate((view, selector) => {
+    const box = view.getBoundingClientRect();
+    const bounds = (e) => {
+      const r = e.getBoundingClientRect();
+      return { name: e.className, left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    };
+    return {
+      left: box.left, right: box.left + view.clientWidth,
+      clientWidth: view.clientWidth, scrollWidth: view.scrollWidth,
+      head: bounds(view.querySelector(".rt-gal-head")),
+      tools: [...view.querySelectorAll(".rt-gal-head input, .rt-gal-head button")].map(bounds),
+      cards: [...view.querySelectorAll(selector)].map(bounds),
+      likes: [...view.querySelectorAll(".rt-gal-like")].map(bounds),
+    };
+  }, selector);
+  assert(layout.scrollWidth <= layout.clientWidth, `the gallery scrolls sideways: ${JSON.stringify(layout)}`);
+  for (const box of [...layout.tools, ...layout.cards, ...layout.likes]) {
+    assert(box.left >= layout.left - 1 && box.right <= layout.right + 1, `past the page: ${JSON.stringify(box)}`);
+  }
+  for (const box of layout.tools) {
+    assert(box.top >= layout.head.top - 1 && box.bottom <= layout.head.bottom + 1, `past the toolbar: ${JSON.stringify(box)}`);
+  }
+  if (width <= 420) {
+    for (const [i, card] of layout.cards.entries()) {
+      assert(Math.abs(card.left - layout.cards[0].left) <= 1, "phone cards are not in one column");
+      if (i) assert(card.top >= layout.cards[i - 1].bottom, "phone cards overlap");
+    }
+  }
+}
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
   for (const lang of LANGS) {
@@ -69,11 +105,12 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         page.setDefaultTimeout(5000);
         page.setDefaultNavigationTimeout(60000);
         page.on("pageerror", (e) => { if (!/^ResizeObserver loop/.test(e.message)) errors.push(e.stack || e.message); });
-        await page.route("**/*", serve(lang, c.theme, hold));
+        await page.route("**/*", serve(lang, c.theme, hold, c.web));
         await page.goto("http://magpie.test/?view=gallery");
         const view = page.locator("#view-gallery");
         const sk = view.locator(".rt-gal-sk .rt-gal-skcard");
         await sk.first().waitFor();
+        await view.evaluate(async (e) => { await Promise.all(e.getAnimations().map((a) => a.finished)); });
 
         // the skeleton, not a line of text, and no card taken for a group
         assert.equal(await view.locator(".rt-gal-none").count(), 0, "a Loading… line is shown");
@@ -96,6 +133,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         else assert.equal(look.anim, "skeleton-shift");
         const skH = await sk.first().evaluate((e) => e.getBoundingClientRect().height);
         await snap("waiting");
+        await fitsPage(view, ".rt-gal-skcard", c.width);
 
         // the page comes in: the cards take the skeleton's place, about as tall
         let_go();
@@ -103,6 +141,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await cards.nth(GROUPS.length - 1).waitFor();
         assert.equal(await view.locator(".rt-gal-sk").count(), 0, "the skeleton stays under the list");
         await snap("in");
+        await fitsPage(view, ".rt-gal-card", c.width);
         // a skeleton stands for a card whose parts take a line each; a
         // part the language wraps (ja's facts) makes that card taller
         const cardH = await cards.first().evaluate((card) => {
