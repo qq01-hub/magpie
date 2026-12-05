@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -234,7 +235,7 @@ func SetModelCompacts(providerID string, cs map[string]int) error {
 // SetAgentCompact gives an agent of CompactAgents a Long conversations of
 // its own, c, over the one for every agent; nil takes it away, and the
 // agent follows that one again.
-func SetAgentCompact(agent string, c *settings.AgentCompact) error {
+func SetAgentCompact(agent string, c *settings.AgentCompact) (err error) {
 	if !slices.Contains(settings.CompactAgents, agent) {
 		return errorf("%q writes no compaction window magpie sets", agent)
 	}
@@ -242,9 +243,15 @@ func SetAgentCompact(agent string, c *settings.AgentCompact) error {
 		return errorf("a compaction threshold is a number of tokens, not %d", c.At)
 	}
 	if agent == "codex" && CodexCompactCheck != nil {
-		if err := CodexCompactCheck(); err != nil {
-			return err
+		undo, checkErr := CodexCompactCheck()
+		if checkErr != nil {
+			return checkErr
 		}
+		defer func() {
+			if err != nil && undo != nil {
+				err = errors.Join(err, undo())
+			}
+		}()
 	}
 	s := settings.Load()
 	cur, had := s.AgentCompacts[agent]
@@ -278,7 +285,7 @@ func SetAgentCompact(agent string, c *settings.AgentCompact) error {
 // SetAgentCompactPct has an agent of settings.CompactPctAgents compact at
 // pct percent of its window (settings.AgentCompactPcts); 0 takes it away,
 // and the agent compacts where it does by default again.
-func SetAgentCompactPct(agent string, pct int) error {
+func SetAgentCompactPct(agent string, pct int) (err error) {
 	if !slices.Contains(settings.CompactPctAgents, agent) {
 		return errorf("%q takes no percent of its window to compact at", agent)
 	}
@@ -286,9 +293,15 @@ func SetAgentCompactPct(agent string, pct int) error {
 		return errorf("a compaction threshold is a percent from 1 to 100, not %d", pct)
 	}
 	if agent == "codex" && CodexCompactCheck != nil {
-		if err := CodexCompactCheck(); err != nil {
-			return err
+		undo, checkErr := CodexCompactCheck()
+		if checkErr != nil {
+			return checkErr
 		}
+		defer func() {
+			if err != nil && undo != nil {
+				err = errors.Join(err, undo())
+			}
+		}()
 	}
 	s := settings.Load()
 	if s.AgentCompactPcts[agent] == pct {
@@ -315,7 +328,8 @@ func SetAgentCompactPct(agent string, pct int) error {
 
 // CodexCompactCheck, set by agent, retires an unchanged tune-owned limit and
 // refuses a save while Codex's own config overrides Long conversations
-var CodexCompactCheck func() error
+// Its undo restores the retired limit if saving the new settings fails
+var CodexCompactCheck func() (undo func() error, err error)
 
 // SetCompactAt has every model without a threshold of its own compacted at
 // n tokens, Full window turned off; 0 is the working window again

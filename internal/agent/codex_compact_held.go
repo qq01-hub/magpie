@@ -14,6 +14,7 @@ package agent
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strconv"
@@ -58,25 +59,45 @@ func CodexCompactHeld(home string) []CodexCompactHold {
 
 // codexCompactCheck retires a previous tune write before a new explicit pick
 // replaces it. An apply timestamp does not prove ownership of a config key
-func codexCompactCheck(home string) error {
+func codexCompactCheck(home string) (func() error, error) {
 	p := hostCodexPlace(home)
 	if _, err := codexTopOf(p.path); err != nil {
-		return err
+		return nil, err
 	}
+	var undo func() error
+	key := tuneKey("codex", TuneCompact, "")
 	if st, ok := tuneStashed("codex", TuneCompact, ""); ok {
 		if v, has := p.get(); has && strings.Trim(v, `"'`) == st.Set {
+			raw := stashShared()[key]
+			undo = func() error {
+				if err := edit.SetTOMLTop(p.path, edit.KV{Path: p.key, Value: tomlRaw(compactValue(v))}); err != nil {
+					return err
+				}
+				return stash(map[string]string{key: raw})
+			}
 			var err error
 			if st.Had {
-				err = edit.SetTOMLTop(p.path, edit.KV{Path: p.key, Value: tomlRaw(st.Raw)})
+				err = edit.SetTOMLTop(p.path, edit.KV{Path: p.key, Value: tomlRaw(compactValue(st.Raw))})
 			} else {
 				err = edit.DelTOMLTop(p.path, p.key)
 			}
 			if err != nil {
-				return err
+				return nil, err
 			}
-			forget(tuneKey("codex", TuneCompact, ""))
+			if err := forget(key); err != nil {
+				return nil, errors.Join(err, undo())
+			}
+		} else if err := forget(key); err != nil {
+			return nil, err
 		}
 	}
+	if err := codexCompactHeldError(home); err != nil {
+		return nil, err
+	}
+	return undo, nil
+}
+
+func codexCompactHeldError(home string) error {
 	holds := CodexCompactHeld(home)
 	if len(holds) == 0 {
 		return nil
@@ -89,7 +110,7 @@ func codexCompactCheck(home string) error {
 		}
 		parts = append(parts, key)
 	}
-	return fmt.Errorf("%s overrides Long conversations with %s, take it out before changing Codex's compaction settings", p.path, strings.Join(parts, ", "))
+	return fmt.Errorf("%s overrides Long conversations with %s, take it out before changing Codex's compaction settings", holds[0].Path, strings.Join(parts, ", "))
 }
 
 // DropCodexCompactHolds takes those keys out of the config, so Codex

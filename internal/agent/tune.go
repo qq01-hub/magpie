@@ -125,11 +125,20 @@ func longApply(agent string, n int) error {
 	}
 	st.Set = n
 	b, _ := json.Marshal(st)
-	stash(map[string]string{key: string(b)})
-	if key != tuneLongKey {
-		return provider.SetAgentCompact(agent, &settings.AgentCompact{At: n})
+	previous := stashShared()[key]
+	if err := stash(map[string]string{key: string(b)}); err != nil {
+		return err
 	}
-	return provider.SetCompactAt(n) // Full window off too
+	var err error
+	if key != tuneLongKey {
+		err = provider.SetAgentCompact(agent, &settings.AgentCompact{At: n})
+	} else {
+		err = provider.SetCompactAt(n) // Full window off too
+	}
+	if err != nil {
+		return errors.Join(err, stash(map[string]string{key: previous}))
+	}
+	return nil
 }
 
 // longUndo puts Long conversations back as it was before tune, unless the
@@ -141,17 +150,21 @@ func longUndo(agent string) error {
 	if !ok {
 		return fmt.Errorf("magpie didn't set Long conversations")
 	}
-	defer forget(key)
 	if !longOurs(s, agent) {
-		return nil
+		return forget(key)
 	}
+	var err error
 	if key != tuneLongKey {
-		return provider.SetAgentCompact(agent, &settings.AgentCompact{At: st.CompactAt, Full: st.Full})
+		err = provider.SetAgentCompact(agent, &settings.AgentCompact{At: st.CompactAt, Full: st.Full})
+	} else if st.Full {
+		err = provider.SetFullContext(true)
+	} else {
+		err = provider.SetCompactAt(st.CompactAt)
 	}
-	if st.Full {
-		return provider.SetFullContext(true)
+	if err != nil {
+		return err
 	}
-	return provider.SetCompactAt(st.CompactAt)
+	return forget(key)
 }
 
 // tuneMigrateCodex moves a model_auto_compact_token_limit tune wrote into
@@ -268,14 +281,27 @@ func compactTakeOver(home string) error {
 	if !ok {
 		return fmt.Errorf("%s = %s is no token count", codexCompactKey, raw)
 	}
+	before := stashShared()
+	long := longKey(settings.Load(), "codex")
+	compact := tuneKey("codex", TuneCompact, "")
+	previous := map[string]string{tuneFileKey: before[tuneFileKey], long: before[long], compact: before[compact]}
 	// kept before the key goes, so a write cut short loses nothing
-	stash(map[string]string{tuneFileKey: raw})
-	if err := edit.DelTOMLTop(p.path, p.key); err != nil {
+	if err := stash(map[string]string{tuneFileKey: raw}); err != nil {
 		return err
 	}
-	if err := longApply("codex", codexLongTakes(n)); err != nil {
+	if err := edit.DelTOMLTop(p.path, p.key); err != nil {
+		return errors.Join(err, stash(previous))
+	}
+	err := codexCompactHeldError(home)
+	if err == nil {
+		err = longApply("codex", codexLongTakes(n))
+	}
+	if err != nil {
 		// A failed settings save gives the user's limit back before returning
-		return errors.Join(err, edit.SetTOMLTop(p.path, edit.KV{Path: p.key, Value: tomlRaw(raw)}))
+		if restoreErr := edit.SetTOMLTop(p.path, edit.KV{Path: p.key, Value: n}); restoreErr != nil {
+			return errors.Join(err, restoreErr)
+		}
+		return errors.Join(err, stash(previous))
 	}
 	return nil
 }

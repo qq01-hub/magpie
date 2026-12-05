@@ -70,7 +70,7 @@ func init() {
 	// but not when Codex's account is switched while its provider takes
 	// no ChatGPT account: the app-server goes by none
 	provider.CodexNoAccount = codexNoAccount
-	provider.CodexCompactCheck = func() error { return codexCompactCheck("") }
+	provider.CodexCompactCheck = func() (func() error, error) { return codexCompactCheck("") }
 	// and whether the takeover was turned off by the user rather than
 	// ended by the reset (Keep on ChatGPT, Always ChatGPT, a Disconnect)
 	// and when magpie's list is named for the Codex app after its
