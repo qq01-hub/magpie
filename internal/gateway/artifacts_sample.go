@@ -394,6 +394,8 @@ func (q *sampleQueue) enter(ctx context.Context, id string) (release func(), ok 
 
 var artifactSamples = newMinuteLimit(artifactSampleMost)
 
+var artifactSampleClock = time.Now
+
 // ---- the cache --------------------------------------------------------------
 
 // sampleAnswer is an answer kept to replay to the same call.
@@ -552,7 +554,7 @@ func (s *Server) artifactSample(w http.ResponseWriter, r *http.Request) {
 		artifactAPIError(w, http.StatusBadRequest, "invalid_request", fmt.Sprintf("a call offers at most %d tools", artifactSampleTools))
 		return
 	}
-	now := time.Now()
+	now := artifactSampleClock()
 	caches := len(c.Tools) == 0 && !c.Cache.Off
 	key := ""
 	if caches {
@@ -649,7 +651,7 @@ func (s *Server) artifactSample(w http.ResponseWriter, r *http.Request) {
 	end := sampleEnd{Stop: got.stop, Truncated: got.truncated, Tier: got.Tier, Model: got.Model, Content: got.content}
 	sampleWrite(w, sampleLine{End: &end})
 	if caches && got.stop != "refusal" && strings.TrimSpace(text) != "" && (!c.JSON || !got.truncated && sampleJSONOK(text)) {
-		sampleKeep(key, &sampleAnswer{text: text, truncated: got.truncated, tier: got.Tier, named: got.Model, at: time.Now(), gc: sampleGC(&c)})
+		sampleKeep(key, &sampleAnswer{text: text, truncated: got.truncated, tier: got.Tier, named: got.Model, at: artifactSampleClock(), gc: sampleGC(&c)})
 	}
 }
 

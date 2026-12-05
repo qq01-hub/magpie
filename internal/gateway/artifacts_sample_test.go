@@ -376,6 +376,9 @@ func TestArtifactPageSampleRefused(t *testing.T) {
 	// a page asks at most artifactSampleMost times a minute
 	p := selfPage(t, `{"sample": {}}`, nil)
 	ptk := ptok(t, p.ID)
+	oldClock := artifactSampleClock
+	artifactSampleClock = func() time.Time { return time.Time{} }
+	t.Cleanup(func() { artifactSampleClock = oldClock })
 	for i := 1; i <= artifactSampleMost+1; i++ {
 		code, _, out := pageSample(h, p.ID, map[string]any{"t": ptk, "messages": pageAsks("again"), "cache": map[string]any{"off": true}})
 		if i <= artifactSampleMost && code != 200 || i > artifactSampleMost && (code != 429 || errCode(out) != "rate_limited") {
