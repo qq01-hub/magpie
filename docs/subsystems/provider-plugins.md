@@ -30,6 +30,8 @@ A retired built-in (`retiredBuiltins` in [`migrate.go`](../../internal/provider/
 | Usage and upstream errors | Built-in implementation | Plugin, exposed through magpie's provider integration |
 | Migration state and required version | Magpie | Magpie |
 
+An OpenCode plugin may set `config.provider[id].website` to give its provider card a vendor site. The plugin host passes only absolute HTTPS URLs through `plugin.Provider.Website` to the provider card. For a moved or retired built-in, its built-in card's site takes precedence (`movedCards` in [`plugin_usage.go`](../../internal/provider/plugin_usage.go)); `TestMovedProviderName` covers that behavior.
+
 For a moved subscription, its built-in upstream implementation does not run. Plugin accounts use `Account.Agent == "plugin"`; requests reach `plugin.Fetch` through `Provider.Do` and bypass the built-in subscription adapter. Magpie still handles routing, protocol conversion, quota handling, and compatibility adjustments, as well as the plugin host, provider integration, migration code, and GUI plugin paths.
 
 Before the GUI or CLI offers to take a pasted callback address for a plugin's browser sign-in, `PluginPastesCallback` looks for the loopback ports the sign-in page sends the browser back to (`loopbackPorts` in [`pluginsignin_paste.go`](../../internal/provider/pluginsignin_paste.go)). It reads the page's query, and the query of a hash-routed page's fragment (`#/login?redirect_uri=…`, LobsterAI, #7385, `TestLoopbackPorts`). Command Code stays on its pasted key, since its page posts the key itself.
