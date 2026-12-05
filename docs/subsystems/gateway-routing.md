@@ -73,6 +73,8 @@ byte cap and teaches no cap. Explicit request-size refusals and proxy HTML
 pages keep their existing handling (`TestEmpty502IsNotByteCap`,
 `TestCodexBigBodyEmpty502IsGatewayError`).
 
+
+A model or API endpoint rejected by a provider is remembered as unavailable for five minutes, and a successful Detect APIs or per-model detection at the same saved provider URL clears that memory sooner. This lets a recovered Claude model return to the provider's Anthropic Messages endpoint after a transient failure (#9076).
 ## Responsibilities and sources of truth
 
 | Part | Responsibility | Source |

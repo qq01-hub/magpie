@@ -200,7 +200,11 @@ func (q Provider) detectOne(proto Protocol, m string, wait time.Duration) (Detec
 		sent := UpstreamName(q, m)
 		u, body := tiny(ctx, k, proto, sent)
 		ctx, b := k.tested(ctx, sent, u, body)
-		return probe(ctx, k, proto, u, b, m, wait)
+		r := probe(ctx, k, proto, u, b, m, wait)
+		if r.OK {
+			q.noteAPIProbe(m, proto)
+		}
+		return r
 	}
 }
 

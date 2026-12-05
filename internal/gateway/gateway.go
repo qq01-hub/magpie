@@ -663,7 +663,8 @@ type Server struct {
 	calls  uint64 // the last Call.ID given
 	// unfit remembers the endpoints each provider's models were turned away
 	// from, so every later turn goes straight to one that takes them.
-	unfit map[string]bool
+	unfit       map[string]bool
+	apiRefusals map[string]time.Time
 	// effortsTaken is the reasoning levels each provider's model was said
 	// to take by a refusal of another (effort_clamp.go)
 	effortsTaken map[string][]string
@@ -9122,12 +9123,12 @@ func (s *Server) passthrough(w http.ResponseWriter, r *http.Request, p provider.
 		b, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 		msg := explained(p, model, res, b)
 		if s.noChannelElsewhere(p, model, proto, res.StatusCode, b) {
-			s.markUnfit(p.ID, model, proto)
+			s.markEndpoint(p.ID, model, proto)
 			u.RequestID = ""
 			return res.StatusCode, msg, false
 		}
 		if wrongEndpoint(res.StatusCode, b) {
-			s.markUnfit(p.ID, model, proto)
+			s.markEndpoint(p.ID, model, proto)
 			s.markAPI(p.ID, proto, res.StatusCode, b)
 			if len(s.usable(p, model)) > 0 {
 				u.RequestID = "" // another endpoint answers, with its own id
@@ -9906,7 +9907,7 @@ const apiRefused = "\x01api"
 // the API itself, not of model on it.
 func (s *Server) markAPI(providerID string, proto provider.Protocol, status int, body []byte) {
 	if catalog.APIRefused(status, body) {
-		s.markUnfit(providerID, apiRefused, proto)
+		s.markEndpoint(providerID, apiRefused, proto)
 	}
 }
 
@@ -9934,7 +9935,7 @@ func (s *Server) usable(p provider.Provider, model string) []provider.Protocol {
 	apis := p.APIs(model)
 	var out []provider.Protocol
 	for _, proto := range p.Speaks() {
-		if s.fits(p.ID, model, proto) && s.fits(p.ID, apiRefused, proto) && (apis == nil && !p.NamedOnlyOn(proto) || slices.Contains(apis, proto)) {
+		if s.endpointFits(p, model, proto) && (apis == nil && !p.NamedOnlyOn(proto) || slices.Contains(apis, proto)) {
 			out = append(out, proto)
 		}
 	}
@@ -10655,7 +10656,7 @@ func (s *Server) forwardTranslated(ctx context.Context, p provider.Provider, to 
 		if !cacheOnly && !wrongEndpoint(res.StatusCode, b) && !s.noChannelElsewhere(p, model, to, res.StatusCode, b) {
 			return res, to, nil
 		}
-		s.markUnfit(p.ID, model, to)
+		s.markEndpoint(p.ID, model, to)
 		s.markAPI(p.ID, to, res.StatusCode, b)
 		next := s.usable(p, model)
 		if len(next) == 0 {
