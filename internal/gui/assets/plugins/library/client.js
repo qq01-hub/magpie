@@ -11455,7 +11455,9 @@ magpie.plugin("library", (ctx) => {
     // picking, a row is its box, as Finder's are in a selection: its own
     // buttons give way to the bar's
     if (pickFound) return foundPickRow(row, f.name);
-    row.append(b, rm);
+    const actions = el("div", "lib-found-actions");
+    actions.append(b, rm);
+    row.append(actions);
     return row;
   }
 

@@ -131,7 +131,20 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const r = row(page, name);
         const box = await r.boundingBox(), rm = await r.locator("button.lib-icon.danger").boundingBox(), bring = await r.locator("button.action").boundingBox();
         assert(rm && rm.width >= 16 && rm.height >= 16, name + ": the trash is too small " + JSON.stringify(rm));
-        assert(rm.x + rm.width <= box.x + box.width + 0.5 && bring.x >= box.x - 0.5, name + ": a button sticks out of the row");
+        assert(box && bring, name + ": a row or Bring in button has no layout box " + JSON.stringify({ box, bring }));
+        assert(rm.x + rm.width <= box.x + box.width + 0.5 && bring.x >= box.x - 0.5 && bring.x + bring.width <= box.x + box.width + 0.5, name + ": a button sticks out of the row");
+      }
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, "no sideways scroll");
+    });
+
+    await t.test("980px wide", async () => {
+      const page = await open("de", [], 980);
+      for (const name of ["notes", "dev", "grilling"]) {
+        const r = row(page, name);
+        const box = await r.boundingBox(), rm = await r.locator("button.lib-icon.danger").boundingBox(), bring = await r.locator("button.action").boundingBox();
+        assert(box && rm && bring, name + ": a row action has no layout box");
+        assert(rm.x + rm.width <= box.x + box.width + 0.5 && bring.x >= box.x - 0.5 && bring.x + bring.width <= box.x + box.width + 0.5, name + ": a button sticks out of the row");
+        assert(Math.abs(bring.y + bring.height / 2 - rm.y - rm.height / 2) <= 0.5, name + ": row actions no longer share a line");
       }
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, "no sideways scroll");
     });
