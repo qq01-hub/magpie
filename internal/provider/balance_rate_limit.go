@@ -63,6 +63,7 @@ type balanceReadLimitsT struct {
 	mu      sync.Mutex
 	origins map[string]*balanceOriginState
 	retries map[string]balanceRetryState
+	next    uint64
 	now     func() time.Time
 	jitter  func(time.Duration) time.Duration
 }
@@ -183,8 +184,9 @@ func (l *balanceReadLimitsT) rateLimitedHeaders(raw, retryAfter string) *balance
 	if r.until.After(until) {
 		until = r.until
 	}
-	r.generation++
-	generation := r.generation
+	l.next++
+	generation := l.next
+	r.generation = generation
 	r.until = until
 	l.retries[id] = r
 	if s := l.origins[balanceReadOrigin(raw)]; s != nil {
@@ -215,6 +217,11 @@ func (a *balanceRateLimitAttempt) finish(body []byte) error {
 		a.limits.mu.Unlock()
 		return nil
 	}
+	a.limits.mu.Lock()
+	if r := a.limits.retries[a.id]; r.until.After(a.until) {
+		a.until = r.until
+	}
+	a.limits.mu.Unlock()
 	return &balanceRateLimitError{until: a.until, now: a.limits.now}
 }
 
