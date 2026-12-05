@@ -66,6 +66,13 @@ goes to its model (`AutoStandIn`); a group of one that one of the user's
 holds keeps it on until taken out (`foundHeld`, as `SetAutoGroups` does;
 `TestAutoGroupsOfOne`).
 
+An empty or whitespace-only upstream HTTP 502 stays a gateway error, including
+after history images have been left out and after the fitting retries end
+(`pageOverSize` in `body_cap.go`, #9084). It supplies no evidence of a request
+byte cap and teaches no cap. Explicit request-size refusals and proxy HTML
+pages keep their existing handling (`TestEmpty502IsNotByteCap`,
+`TestCodexBigBodyEmpty502IsGatewayError`).
+
 ## Responsibilities and sources of truth
 
 | Part | Responsibility | Source |

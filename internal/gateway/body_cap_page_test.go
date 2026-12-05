@@ -1,6 +1,10 @@
 package gateway
 
 import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -30,7 +34,6 @@ func TestBigBodyProxyPageIsByteCap(t *testing.T) {
 	for _, stream := range []bool{false, true} {
 		for _, page := range []struct{ name, ctype, body string }{
 			{"nginx", "text/html", nginx502},
-			{"empty", "", ""},
 		} {
 			name := page.name
 			if stream {
@@ -53,6 +56,78 @@ func TestBigBodyProxyPageIsByteCap(t *testing.T) {
 					t.Fatalf("the same body was sent %d times", n)
 				}
 			})
+		}
+	}
+}
+
+func TestEmpty502IsNotByteCap(t *testing.T) {
+	for _, c := range []struct {
+		name        string
+		imageMiB    int
+		textMiB     int
+		replies     []reply
+		wantCalls   int
+		wantLearned bool
+	}{
+		{"no history images", 0, 5, []reply{{502, "", ""}}, 1, false},
+		{"history images", 3, 2, []reply{{502, "", ""}}, 1, false},
+		{"whitespace", 3, 2, []reply{{502, "", " \r\n\t"}}, 1, false},
+		{"after fitting", 3, 2, []reply{{502, "text/html", nginx502}, {502, "", ""}}, 2, false},
+		{"after fitting still large", 6, 4, []reply{{502, "text/html", nginx502}, {502, "", ""}}, 2, false},
+		{"last fitting retry", 3, 2, []reply{{502, "text/html", nginx502}, {502, "text/html", nginx502}, {502, "text/html", nginx502}, {502, "", ""}}, 4, false},
+		{"after explicit refusal", 3, 2, []reply{{413, "", ""}, {502, "", ""}}, 2, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			fresh(t)
+			up := &scripted{replies: c.replies}
+			vendor := httptest.NewServer(up)
+			t.Cleanup(vendor.Close)
+			p := provider.Provider{ID: "fake", Name: "Relay", Key: "k", Responses: vendor.URL}
+			body := `{"model":"m1","input":[`
+			if c.imageMiB > 0 {
+				body += `{"role":"user","content":[{"type":"input_image","image_url":"data:image/png;base64,` + strings.Repeat("A", c.imageMiB<<20) + `"}]},`
+			}
+			body += `{"role":"user","content":[{"type":"input_text","text":"` + strings.Repeat("x", c.textMiB<<20) + `"}]}]}`
+			s := New()
+			res, err := s.forward(context.Background(), p, provider.Responses, "m1", "/v1/responses", []byte(body), http.Header{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer res.Body.Close()
+			got, err := io.ReadAll(res.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.StatusCode != 502 || string(got) != c.replies[len(c.replies)-1].body {
+				t.Fatalf("empty upstream 502 became %d: %.600s", res.StatusCode, got)
+			}
+			if up.n != c.wantCalls {
+				t.Errorf("upstream calls = %d, want %d", up.n, c.wantCalls)
+			}
+			if learned := s.bodyCaps.of(p.ID); (learned > 0) != c.wantLearned {
+				t.Errorf("learned cap = %d, want learned %v", learned, c.wantLearned)
+			}
+		})
+	}
+}
+
+func TestCodexBigBodyEmpty502IsGatewayError(t *testing.T) {
+	fresh(t)
+	up := &scripted{replies: []reply{{502, "", ""}}}
+	vendor := httptest.NewServer(up)
+	t.Cleanup(vendor.Close)
+	p := provider.Provider{ID: "fake", Name: "Relay", Key: "k", Models: []string{"m1"}, Responses: vendor.URL, Patience: provider.PatienceOff}
+	if err := provider.Save(p); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"model":"fake/m1","stream":true,"input":[{"role":"user","content":[{"type":"input_image","image_url":"data:image/png;base64,` + strings.Repeat("A", 3<<20) + `"}]},{"role":"user","content":[{"type":"input_text","text":"` + strings.Repeat("x", 2<<20) + `"}]}]}`
+	code, out := postResponses(t, New(), body)
+	if code != 502 || !strings.Contains(out, "502") {
+		t.Fatalf("Codex's empty upstream 502 became %d: %.600s", code, out)
+	}
+	for _, wrong := range []string{"request_too_large", "context_length_exceeded", "context_window_exceeded"} {
+		if strings.Contains(out, wrong) {
+			t.Errorf("gateway error contains %q: %.600s", wrong, out)
 		}
 	}
 }
@@ -83,6 +158,9 @@ func TestPageOverSize(t *testing.T) {
 		want         bool
 	}{
 		{502, 8 << 20, nginx502, true},
+		{502, 8 << 20, "", false},
+		{502, 8 << 20, " \r\n\t", false},
+		{502, 8 << 20, commandCodeCap, false},
 		{413, 8 << 20, nginx413, true},
 		{504, 8 << 20, "", true},
 		{524, 8 << 20, "<!DOCTYPE html><html><head><title>A timeout occurred</title></head></html>", true},

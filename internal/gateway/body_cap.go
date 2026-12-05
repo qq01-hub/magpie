@@ -80,9 +80,13 @@ const pageCapLeast = 4 << 20
 // and every --resume of the session met the same page. Said as a 413 it
 // goes to the route's next member, isn't asked again unchanged, and tells
 // the user to compact. A small request's page is the relay's own fault
-// and stays what it was.
+// and stays what it was. An empty 502 is also kept as a gateway error:
+// it gives no evidence of a byte cap, even after images were left out.
 func pageOverSize(status int, errBody []byte, sent int) bool {
 	if sent < pageCapLeast {
+		return false
+	}
+	if status == http.StatusBadGateway && len(bytes.TrimSpace(errBody)) == 0 {
 		return false
 	}
 	switch {
