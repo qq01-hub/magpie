@@ -362,14 +362,22 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     const log = [];
     let release;
     const held = new Promise((r) => (release = r));
+    t.after(release);
     await page.route("**/*", serve({ wallpaper: 1700000000000 }, log));
+    // Start the lazy module before load in both engines, even on a fast runner
+    await page.route("http://magpie.test/?view=settings", async (r) => {
+      const html = await fs.readFile(path.join(assets, "index.html"), "utf8");
+      await r.fulfill({ contentType: "text/html", body: html.replace("</head>", '<script async type="module" src="/appearance.js"></script></head>') });
+    });
     // appearance.js is held back, so the page shows the rows before their controls
     await page.route("**/appearance.js", async (r) => { await held; await r.fallback(); });
-    await page.goto("http://magpie.test/?view=settings");
+    // The held module blocks load until after the rows have been measured
+    await page.goto("http://magpie.test/?view=settings", { waitUntil: "domcontentloaded" });
     await page.locator("#colorblindRow").waitFor();
     const ids = ["accentRow", "wallpaperRow", "colorblindRow", "reduceMotionRow", "birdRow"];
     const heights = () => page.evaluate((ids) => ids.map((id) => [id, Math.round(document.getElementById(id)?.getBoundingClientRect().height)]), ids);
     await page.waitForFunction(() => document.querySelector("#view-settings")?.offsetParent !== null);
+    assert.equal(await page.evaluate(() => document.readyState), "interactive", "the held module still blocks load while the rows are visible");
     const before = await heights();
     release();
     await page.locator("#wallpaperPick .wall-thumb").waitFor();
