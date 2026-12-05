@@ -319,8 +319,16 @@ func ours(p, name string) bool {
 		return false
 	}
 	if fi.IsDir() {
-		_, err := os.Stat(filepath.Join(p, marker))
-		return err == nil
+		b, err := os.ReadFile(filepath.Join(p, marker))
+		if err != nil {
+			return false
+		}
+		line, _, _ := strings.Cut(string(b), "\n")
+		from, ok := strings.CutPrefix(strings.TrimSpace(line), "copied from ")
+		from = strings.TrimSuffix(from, " by magpie, and copied again when it changes")
+		// A renamed folder can also be another library skill's name
+		from = filepath.FromSlash(strings.ReplaceAll(from, "\\", "/"))
+		return ok && samePlace(filepath.Base(from), name)
 	}
 	return false
 }
