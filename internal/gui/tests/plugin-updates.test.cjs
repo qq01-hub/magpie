@@ -106,8 +106,14 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await bar.waitFor();
         assert.equal(await bar.locator(".grow").textContent(), w.bar);
         assert.equal(await view.locator(".lib-tabs .opt.on").getAttribute("data-sub"), "installed");
-        assert.ok(await bar.evaluate((b) => b.getBoundingClientRect().right <= b.closest("#view-plugins").getBoundingClientRect().right + 0.5), "the bar fits");
-        assert.ok(await bar.evaluate((b) => b.compareDocumentPosition(b.parentElement.querySelector(".pm-list")) & Node.DOCUMENT_POSITION_FOLLOWING), "above the list");
+        assert.ok(await view.evaluate((v) => {
+          const b = v.querySelector(".pm-updates");
+          return b && b.getBoundingClientRect().right <= v.getBoundingClientRect().right + 0.5;
+        }), "the bar fits");
+        assert.ok(await view.evaluate((v) => {
+          const b = v.querySelector(".pm-updates"), list = v.querySelector(".pm-list");
+          return b && list && (b.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING);
+        }), "above the list");
         const pin = view.locator(".pm-ver", { hasText: w.pin });
         await pin.waitFor();
         const pinTitle = await pin.getAttribute("title");
