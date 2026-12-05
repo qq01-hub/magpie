@@ -82,7 +82,11 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.route("**/*", serve(lang));
         await page.goto("http://magpie.test/");
         const row = page.locator('.row.agent[data-id="codex"]');
-        await row.locator(".ag-link").click();
+        const link = row.locator(".ag-link");
+        // Wait for the expansion state this test needs. Under load, WebKit can
+        // outlast Playwright's fixed five-second click action timeout
+        await link.evaluate((button) => button.click());
+        await row.locator('.ag-link[aria-expanded="true"]').waitFor();
         const entry = row.locator(".ag-exp .ag-chips .ag-quiet");
         await entry.waitFor();
         await entry.click();
