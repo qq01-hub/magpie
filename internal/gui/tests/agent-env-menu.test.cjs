@@ -127,8 +127,14 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           assert.deepEqual(picked, ["codex"]);
           assert.deepEqual(await sideways(page), []);
 
-          await ed.locator("input").first().fill("NO_PROXY");
-          await ed.locator("input").nth(1).fill("localhost");
+          const name = ed.getByPlaceholder(w("e.g. HTTPS_PROXY"), { exact: true });
+          const value = ed.getByPlaceholder(w("e.g. http://127.0.0.1:7890"), { exact: true });
+          // Let the editor's scheduled name focus finish before filling either field
+          await page.waitForFunction(() => document.activeElement === document.querySelector("#modal .lib-envedit input"));
+          await name.fill("NO_PROXY");
+          await value.fill("localhost");
+          assert.equal(await name.inputValue(), "NO_PROXY");
+          assert.equal(await value.inputValue(), "localhost");
           await ed.getByRole("button", { name: w("Add"), exact: true }).click();
           for (let i = 0; i < 40 && !posts.length; i++) await page.waitForTimeout(50);
           assert.equal(posts.length, 1);
