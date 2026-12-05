@@ -14,12 +14,21 @@ func TestCodexSkillTraceReads(t *testing.T) {
 		loads                         int
 	}{
 		{"shell", "shell", `{"command":["cat","/a/skills/pdf/SKILL.md"]}`, `"skill body"`, 1},
-		{"code mode", "exec", `const r = await tools.exec_command({cmd:"cat /a/skills/pdf/SKILL.md /a/skills/docx/SKILL.md"}); text(r.output)`, `"Process exited with code 0\nFinal output:\nskill bodies"`, 2},
+		{"code mode", "exec", `const r = await tools.exec_command({cmd:"cat /a/skills/pdf/SKILL.md"}); text(r.output)`, `"Process exited with code 0\nFinal output:\nskill body"`, 1},
+		{"batch empty sibling", "exec_command", `{"cmd":"cat /a/skills/pdf/SKILL.md /a/skills/empty/SKILL.md"}`, `"Process exited with code 0\nOutput:\npdf body"`, 0},
+		{"batch masked failure", "exec", `const a = await tools.exec_command({cmd:"cat /a/skills/missing/SKILL.md"}); const b = await tools.exec_command({cmd:"cat /a/skills/pdf/SKILL.md"}); text(b.output)`, `"Process exited with code 0\nOutput:\npdf body"`, 0},
 		{"patch", "apply_patch", "*** Begin Patch\n*** Add File: /a/skills/pdf/SKILL.md\n+body\n*** End Patch", `"success"`, 0},
 		{"redirect", "exec_command", `{"cmd":"cat > /a/skills/pdf/SKILL.md"}`, `"success"`, 0},
 		{"failed structured", "exec_command", `{"cmd":"cat /a/skills/pdf/SKILL.md"}`, `{"output":"missing","metadata":{"exit_code":1}}`, 0},
 		{"failed tool", "exec_command", `{"cmd":"cat /a/skills/pdf/SKILL.md"}`, `{"is_error":true,"content":"denied"}`, 0},
 		{"running", "exec_command", `{"cmd":"cat /a/skills/pdf/SKILL.md"}`, `"Process running with session ID 123"`, 0},
+		{"running structured", "exec_command", `{"cmd":"cat /a/skills/pdf/SKILL.md"}`, `{"output":"partial body","session_id":123,"exit_code":null}`, 0},
+		{"failed string exit", "exec_command", `{"cmd":"cat /a/skills/pdf/SKILL.md"}`, `{"output":"denied","metadata":{"exit_code":"1"}}`, 0},
+		{"empty exec output", "exec_command", `{"cmd":"cat /a/skills/pdf/SKILL.md"}`, `"Chunk ID: abc\nWall time: 0.01 seconds\nProcess exited with code 0\nOriginal token count: 0\nOutput:\n"`, 0},
+		{"metadata only", "exec_command", `{"cmd":"cat /a/skills/pdf/SKILL.md"}`, `{"exit_code":0}`, 0},
+		{"content blocks empty", "exec_command", `{"cmd":"cat /a/skills/pdf/SKILL.md"}`, `{"content":[{"type":"text","text":""}]}`, 0},
+		{"content blocks body", "exec_command", `{"cmd":"cat /a/skills/pdf/SKILL.md"}`, `{"content":[{"type":"text","text":"skill body"}]}`, 1},
+		{"shell body exit text", "exec_command", `{"cmd":"cat /a/skills/pdf/SKILL.md"}`, `"Process exited with code 0\nOriginal token count: 12\nOutput:\nProcess exited with code 1\nThis is skill documentation"`, 1},
 		{"empty", "exec_command", `{"cmd":"cat /a/skills/pdf/SKILL.md"}`, `""`, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -50,7 +59,29 @@ func TestCodexSkillTraceReads(t *testing.T) {
 			if loads != tc.loads {
 				t.Fatalf("compatible skill loads = %d, want %d", loads, tc.loads)
 			}
+			generation := traceLine(t, c, at.Add(2*time.Second), "token_usage_record", map[string]any{"response_id": "after"}, false)[0]
+			if len(generation.SkillsAvailable) != tc.loads {
+				t.Fatalf("generation learned unconfirmed skills: %+v", generation.SkillsAvailable)
+			}
 		})
+	}
+}
+
+func TestCodexSkillTraceReadSnapshot(t *testing.T) {
+	c := traceTestCursor("codex")
+	at := time.Now().UTC()
+	feed := func(typ string, p map[string]any) []TraceSpan {
+		at = at.Add(time.Millisecond)
+		return traceLine(t, c, at, typ, p, false)
+	}
+	feed("session_meta", map[string]any{"id": "session"})
+	feed("turn_context", map[string]any{"turn_id": "turn"})
+	feed("response_item", map[string]any{"type": "function_call", "call_id": "call", "name": "exec_command", "arguments": `{"cmd":"cat /a/skills/pdf/SKILL.md"}`})
+	before := feed("token_usage_record", map[string]any{"response_id": "before"})[0]
+	loads := feed("response_item", map[string]any{"type": "function_call_output", "call_id": "call", "output": "Process exited with code 0\nOutput:\npdf body"})
+	after := feed("token_usage_record", map[string]any{"response_id": "after"})[0]
+	if len(before.SkillsAvailable) != 0 || len(loads) != 1 || loads[0].SkillName != "pdf" || len(after.SkillsAvailable) != 1 || after.SkillsAvailable[0].Name != "pdf" {
+		t.Fatalf("skills crossed generation boundaries: before=%+v loads=%+v after=%+v", before.SkillsAvailable, loads, after.SkillsAvailable)
 	}
 }
 

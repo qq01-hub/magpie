@@ -29,6 +29,13 @@ func TestSessionSkillsLangfuseWire(t *testing.T) {
 				if !bodies && strings.Contains(string(wire), "PRIVATE") {
 					t.Fatal("skill metadata exported private bodies")
 				}
+				if !bodies {
+					for _, private := range []string{"C:/skills/", `C:\\skills\\`, "skill://", "Get-Content", "SKILL.md", "description"} {
+						if strings.Contains(string(wire), private) {
+							t.Fatalf("disabled bodies exported %q", private)
+						}
+					}
+				}
 				var envelope struct {
 					ResourceSpans []struct {
 						ScopeSpans []struct {
@@ -191,6 +198,7 @@ func skillSessionSpans(t *testing.T, agent string, bodies bool) []sessions.Trace
 func TestSessionSkillsVersionAndEmptyWire(t *testing.T) {
 	for _, tc := range []struct{ skills, want string }{
 		{`[{"name":"pdf-tools","version":2},{"name":"local"}]`, `[{"name":"pdf-tools","version":2},{"name":"local"}]`},
+		{`[{"name":"unversioned","version":0}]`, `[{"name":"unversioned"}]`},
 		{`[]`, ""},
 	} {
 		s := sessions.TraceSpan{Kind: "generation"}

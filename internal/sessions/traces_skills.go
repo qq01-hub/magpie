@@ -52,23 +52,39 @@ func addTraceSkill(skills *[]TraceSkill, name string) {
 }
 
 // loadedSkills normalizes only confirmed reads using the existing agent parsers
-// Batch reads keep deterministic sibling IDs and the original tool name
+// Aggregate output cannot confirm which files in a batch supplied skill bodies
 func (c *traceCursor) loadedSkills(s TraceSpan, output json.RawMessage) []TraceSpan {
 	if len(s.skillReads) == 0 || s.Error {
 		return []TraceSpan{s}
 	}
 	value := gjson.ParseBytes(output)
 	text := resultText(output)
-	if value.IsObject() && value.Get("output").Exists() {
-		text = value.Get("output").String()
-	}
-	failed := value.Get("is_error").Bool() || value.Get("isError").Bool() || value.Get("error").Exists()
-	for _, key := range []string{"exit_code", "metadata.exit_code"} {
-		if code := value.Get(key); code.Exists() && code.Type == gjson.Number && code.Int() != 0 {
-			failed = true
+	if value.IsObject() {
+		text = ""
+		for _, key := range []string{"output", "content"} {
+			if content := value.Get(key); content.Exists() {
+				text = resultText(json.RawMessage(content.Raw))
+				break
+			}
 		}
 	}
+	failed := value.Get("is_error").Bool() || value.Get("isError").Bool() || value.Get("error").Exists()
+	completed, pending := false, false
+	for _, key := range []string{"exit_code", "metadata.exit_code"} {
+		if code := value.Get(key); code.Exists() {
+			n, err := strconv.Atoi(code.String())
+			pending = pending || err != nil
+			completed = completed || err == nil
+			failed = failed || err == nil && n != 0
+		}
+	}
+	for _, key := range []string{"session_id", "metadata.session_id"} {
+		pending = pending || value.Get(key).Exists() && !completed
+	}
 	header, body, wrapped := strings.Cut(text, "\nFinal output:\n")
+	if !wrapped {
+		header, body, wrapped = strings.Cut(text, "\nOutput:\n")
+	}
 	for line := range strings.SplitSeq(header, "\n") {
 		if code, ok := strings.CutPrefix(strings.TrimSpace(line), "Process exited with code "); ok {
 			n, err := strconv.Atoi(strings.TrimSpace(code))
@@ -79,27 +95,18 @@ func (c *traceCursor) loadedSkills(s TraceSpan, output json.RawMessage) []TraceS
 		s.Error = true
 		return []TraceSpan{s}
 	}
-	if !value.Exists() || strings.TrimSpace(text) == "" || text == "null" || text == "[]" || strings.Contains(header, "Process running with session ID ") || wrapped && strings.TrimSpace(body) == "" {
+	if pending || len(s.skillReads) != 1 || !value.Exists() || strings.TrimSpace(text) == "" || text == "null" || text == "[]" || strings.Contains(header, "Process running with session ID ") || wrapped && strings.TrimSpace(body) == "" {
 		return []TraceSpan{s}
 	}
 	t := c.turns[s.Turn]
 	if t == nil {
 		return []TraceSpan{s}
 	}
-	for _, name := range s.skillReads {
-		addTraceSkill(&c.skills, name)
-		addTraceSkill(&t.skills, name)
-	}
-	var spans []TraceSpan
-	for i, name := range s.skillReads {
-		load := s
-		load.OriginalTool, load.SkillName, load.Name = s.Name, name, "loadSkill"
-		load.SkillsAvailable = slices.Clone(t.skills)
-		load.skillReads = nil
-		if i > 0 {
-			load.ID = traceSpanID(s.ID, "skill", name)
-		}
-		spans = append(spans, load)
-	}
-	return spans
+	name := s.skillReads[0]
+	addTraceSkill(&c.skills, name)
+	addTraceSkill(&t.skills, name)
+	s.OriginalTool, s.SkillName, s.Name = s.Name, name, "loadSkill"
+	s.SkillsAvailable = slices.Clone(t.skills)
+	s.skillReads = nil
+	return []TraceSpan{s}
 }

@@ -4995,8 +4995,9 @@ skills known in its context at that point. An unknown catalog is omitted.
 Local transcripts supply no Langfuse skill version, so those entries carry
 names only. A supplied Langfuse version is preserved by the exporter.
 Successful skill reads use `loadSkill` with a name-only input and preserve the
-original tool name in `magpie.tool.name`. A batch read produces one observation
-per skill. With bodies off, the output is the boolean success marker `true`
+original tool name in `magpie.tool.name`. Reads naming several skills retain
+their original tool observation because aggregate output cannot confirm each
+file's contents. With bodies off, the output is the boolean success marker `true`
 and the skill text, descriptions, paths and original commands are omitted.
 Failed, unfinished and empty reads produce no skill-load metadata.
 See `TestSessionSkillsLangfuseWire` in
