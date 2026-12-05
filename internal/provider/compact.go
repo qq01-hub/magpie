@@ -241,6 +241,11 @@ func SetAgentCompact(agent string, c *settings.AgentCompact) error {
 	if c != nil && c.At < 0 {
 		return errorf("a compaction threshold is a number of tokens, not %d", c.At)
 	}
+	if agent == "codex" && CodexCompactCheck != nil {
+		if err := CodexCompactCheck(); err != nil {
+			return err
+		}
+	}
 	s := settings.Load()
 	cur, had := s.AgentCompacts[agent]
 	if c == nil {
@@ -280,6 +285,11 @@ func SetAgentCompactPct(agent string, pct int) error {
 	if pct < 0 || pct > 100 {
 		return errorf("a compaction threshold is a percent from 1 to 100, not %d", pct)
 	}
+	if agent == "codex" && CodexCompactCheck != nil {
+		if err := CodexCompactCheck(); err != nil {
+			return err
+		}
+	}
 	s := settings.Load()
 	if s.AgentCompactPcts[agent] == pct {
 		return nil
@@ -302,6 +312,10 @@ func SetAgentCompactPct(agent string, pct int) error {
 	catalog.Touched()
 	return nil
 }
+
+// CodexCompactCheck, set by agent, retires an unchanged tune-owned limit and
+// refuses a save while Codex's own config overrides Long conversations
+var CodexCompactCheck func() error
 
 // SetCompactAt has every model without a threshold of its own compacted at
 // n tokens, Full window turned off; 0 is the working window again

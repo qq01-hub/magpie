@@ -1,11 +1,97 @@
 package agent
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/yetone/magpie/internal/edit"
+	"github.com/yetone/magpie/internal/provider"
+	"github.com/yetone/magpie/internal/settings"
 )
+
+// A new explicit pick retires only the unchanged tune-owned key. The user's
+// original value comes back and still blocks the pick until they remove it
+func TestCodexCompactSaveRetiresOnlyTuneOwnedLimit(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		old  tuneStash
+		want string
+	}{
+		{name: "old lower limit", old: tuneStash{Set: "120000"}},
+		{name: "restore original", old: tuneStash{Set: "120000", Had: true, Raw: "800000"}, want: "800000"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home := tuneSandbox(t)
+			if err := settings.Save(settings.Settings{AgentCompacts: map[string]settings.AgentCompact{"codex": {At: 900000}}}); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(home, ".codex", "config.toml")
+			tuneWrite(t, path, "model_auto_compact_token_limit = 120000\n")
+			b, err := json.Marshal(tc.old)
+			if err != nil {
+				t.Fatal(err)
+			}
+			stash(map[string]string{tuneKey("codex", TuneCompact, ""): string(b)})
+			err = provider.SetAgentCompact("codex", &settings.AgentCompact{At: 400000})
+			if tc.want != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.want) {
+					t.Fatalf("original limit: %v, want %s conflict", err, tc.want)
+				}
+				if got := settings.Load().ForAgent("codex").Compact(); got != 900000 {
+					t.Fatalf("refused pick persisted %d", got)
+				}
+			} else if err != nil || settings.Load().ForAgent("codex").Compact() != 400000 {
+				t.Fatalf("new pick did not replace old tune limit: %v", err)
+			}
+			if v, _ := edit.GetTOMLTop(path, codexCompactKey); v != tc.want {
+				t.Fatalf("config limit = %q, want %q", v, tc.want)
+			}
+			if _, ok := tuneStashed("codex", TuneCompact, ""); ok {
+				t.Fatal("retired tune key still claims ownership")
+			}
+		})
+	}
+}
+
+func TestCodexCompactSaveRefusesUnreadConfig(t *testing.T) {
+	home := tuneSandbox(t)
+	path := filepath.Join(home, ".codex", "config.toml")
+	const bad = "model_auto_compact_token_limit = [\n"
+	tuneWrite(t, path, bad)
+	if err := provider.SetAgentCompact("codex", &settings.AgentCompact{At: 400000}); err == nil {
+		t.Fatal("saved a threshold with Codex's override unknown")
+	}
+	if got := tuneFile(t, path); got != bad {
+		t.Fatalf("unread config changed: %q", got)
+	}
+	if _, own := settings.Load().AgentCompacts["codex"]; own {
+		t.Fatal("refused save persisted a threshold")
+	}
+}
+
+func TestCodexCompactTakeoverWithOwnLong(t *testing.T) {
+	home := tuneSandbox(t)
+	if err := provider.SetAgentCompact("codex", &settings.AgentCompact{At: 400000}); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(home, ".codex", "config.toml")
+	tuneWrite(t, path, "model_auto_compact_token_limit = 900000\n")
+	if err := TuneTakeOver(home, "codex"); err != nil {
+		t.Fatal(err)
+	}
+	if got := settings.Load().ForAgent("codex").Compact(); got != 400000 {
+		t.Fatalf("takeover changed own Long conversations to %d", got)
+	}
+	if err := TuneUndo(home, "codex", TuneCompact, ""); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := edit.GetTOMLTop(path, codexCompactKey); v != "900000" {
+		t.Fatalf("Undo lost the user's original limit: %q", v)
+	}
+}
 
 // A model_context_window or model_auto_compact_token_limit in Codex's
 // config.toml comes before the window and threshold magpie's catalog gives

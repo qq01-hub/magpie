@@ -14,6 +14,7 @@ package agent
 
 import (
 	"cmp"
+	"fmt"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -53,6 +54,42 @@ func CodexCompactHeld(home string) []CodexCompactHold {
 		}
 	}
 	return out
+}
+
+// codexCompactCheck retires a previous tune write before a new explicit pick
+// replaces it. An apply timestamp does not prove ownership of a config key
+func codexCompactCheck(home string) error {
+	p := hostCodexPlace(home)
+	if _, err := codexTopOf(p.path); err != nil {
+		return err
+	}
+	if st, ok := tuneStashed("codex", TuneCompact, ""); ok {
+		if v, has := p.get(); has && strings.Trim(v, `"'`) == st.Set {
+			var err error
+			if st.Had {
+				err = edit.SetTOMLTop(p.path, edit.KV{Path: p.key, Value: tomlRaw(st.Raw)})
+			} else {
+				err = edit.DelTOMLTop(p.path, p.key)
+			}
+			if err != nil {
+				return err
+			}
+			forget(tuneKey("codex", TuneCompact, ""))
+		}
+	}
+	holds := CodexCompactHeld(home)
+	if len(holds) == 0 {
+		return nil
+	}
+	parts := make([]string, 0, len(holds))
+	for _, h := range holds {
+		key := h.Key + " = " + h.Value
+		if h.Profile != "" {
+			key = "[profiles." + h.Profile + "] " + key
+		}
+		parts = append(parts, key)
+	}
+	return fmt.Errorf("%s overrides Long conversations with %s, take it out before changing Codex's compaction settings", p.path, strings.Join(parts, ", "))
 }
 
 // DropCodexCompactHolds takes those keys out of the config, so Codex

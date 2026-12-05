@@ -1,12 +1,59 @@
 package cli
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/settings"
 )
+
+// A config override must be named before the command reports a new threshold
+func TestModelCompactRefusesCodexConfigOverride(t *testing.T) {
+	groupsHome(t)
+	catalog.Changed = nil
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(home, ".codex", "config.toml")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const cfg = "model_auto_compact_token_limit = 900000\n"
+	if err := os.WriteFile(path, []byte(cfg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"compact", "codex"}, {"compact-pct", "codex"}} {
+		if err := modelCmd(args); err != nil {
+			t.Fatalf("reading %v under an override: %v", args, err)
+		}
+	}
+	for _, args := range [][]string{{"compact", "codex", "400k"}, {"compact", "codex", "off"}, {"compact-pct", "codex", "65"}} {
+		err := modelCmd(args)
+		if err == nil || !strings.Contains(err.Error(), "model_auto_compact_token_limit") || !strings.Contains(err.Error(), "900000") {
+			t.Fatalf("%v returned %v; want the 900K override named", args, err)
+		}
+	}
+	if got := settings.Load(); len(got.AgentCompacts) != 0 || len(got.AgentCompactPcts) != 0 {
+		t.Fatalf("refused commands changed settings: %v %v", got.AgentCompacts, got.AgentCompactPcts)
+	}
+	if b, err := os.ReadFile(path); err != nil || string(b) != cfg {
+		t.Fatalf("refused commands changed config: %v\n%s", err, b)
+	}
+	if err := agent.DropCodexCompactHolds(home); err != nil {
+		t.Fatal(err)
+	}
+	if err := modelCmd([]string{"compact", "codex", "400k"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := settings.Load().ForAgent("codex").Compact(); got != 400000 {
+		t.Fatalf("after removing the override: %d, want 400000", got)
+	}
+}
 
 // magpie model compact off runs Codex's and Claude Code's conversations to
 // the model's whole window, on compacts them at the working window again

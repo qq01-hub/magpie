@@ -19,6 +19,7 @@ package agent
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -267,12 +268,16 @@ func compactTakeOver(home string) error {
 	if !ok {
 		return fmt.Errorf("%s = %s is no token count", codexCompactKey, raw)
 	}
-	if err := longApply("codex", codexLongTakes(n)); err != nil {
-		return err
-	}
 	// kept before the key goes, so a write cut short loses nothing
 	stash(map[string]string{tuneFileKey: raw})
-	return edit.DelTOMLTop(p.path, p.key)
+	if err := edit.DelTOMLTop(p.path, p.key); err != nil {
+		return err
+	}
+	if err := longApply("codex", codexLongTakes(n)); err != nil {
+		// A failed settings save gives the user's limit back before returning
+		return errors.Join(err, edit.SetTOMLTop(p.path, edit.KV{Path: p.key, Value: tomlRaw(raw)}))
+	}
+	return nil
 }
 
 // codexLongUndo is Undo on Codex's window in Long conversations: Long
