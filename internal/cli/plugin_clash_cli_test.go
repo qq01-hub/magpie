@@ -57,3 +57,42 @@ func TestPluginListSaysClash(t *testing.T) {
 		t.Error("use took a plugin that isn't installed")
 	}
 }
+
+func TestPluginAddSaysNewClash(t *testing.T) {
+	bun := testenv.Bun(t)
+	groupsHome(t)
+	t.Setenv("MAGPIE_BUN", bun)
+	t.Setenv("MAGPIE_PLUGIN_MARKET", "off")
+	t.Setenv("NO_COLOR", "1")
+	t.Cleanup(plugin.Settle)
+	src, err := os.ReadFile("../plugin/testdata/fake/index.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	mine, theirs := filepath.Join(dir, "mine", "index.js"), filepath.Join(dir, "theirs", "index.js")
+	for _, f := range []string{mine, theirs} {
+		if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, src, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := plugin.Add(context.Background(), mine); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := plugin.Plugins(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	out, err := stdoutOf(t, func() error {
+		return pluginCmd([]string{"plugin", "add", theirs})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "new provider clash: fakeco is served by " + theirs + ", which also signs in to it · magpie plugin use " + theirs + " fakeco to choose this plugin"
+	if !strings.Contains(out, want) {
+		t.Fatalf("plugin add did not announce the new clash:\n%s", out)
+	}
+}

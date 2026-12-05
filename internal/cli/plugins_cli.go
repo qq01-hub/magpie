@@ -56,6 +56,7 @@ func pluginCmd(args []string) error {
 		if len(rest) != 1 {
 			return errors.New(pluginUsage)
 		}
+		beforeClashes := pluginClashes(ctx, rest[0])
 		if !plugin.IsPath(rest[0]) && !plugin.HasBun() {
 			fmt.Println(muted.Render("Downloading Bun " + plugin.BunInUse() + ", which plugins run on…"))
 		}
@@ -70,6 +71,7 @@ func pluginCmd(args []string) error {
 		}
 		// a deprecated built-in it serves, not signed in to, is its now
 		provider.HandOver(ctx, false)
+		sayNewPluginClashes(ctx, e.Spec, beforeClashes)
 		return listPlugins(ctx, false)
 	case "rm", "remove", "uninstall":
 		if len(rest) != 1 {
@@ -234,6 +236,49 @@ func pluginCmd(args []string) error {
 		return nil
 	}
 	return errors.New(pluginUsage)
+}
+
+func pluginClashes(ctx context.Context, typed string) map[string]bool {
+	name := plugin.Name(typed)
+	if plugin.IsPath(typed) {
+		name = typed
+	}
+	l := plugin.Load()
+	if !slices.ContainsFunc(l.Plugins, func(e plugin.Entry) bool { return e.Spec == typed || plugin.Name(e.Spec) == name }) {
+		return nil
+	}
+	loaded, ok := plugin.LastLoaded()
+	if !ok {
+		loaded, _ = plugin.Plugins(ctx)
+	}
+	clashes := plugin.Clashes(loaded)
+	ids := make(map[string]bool)
+	for _, c := range clashes[typed] {
+		ids[c.ID] = true
+	}
+	if len(ids) == 0 {
+		for spec, cs := range clashes {
+			if spec == typed || plugin.Name(spec) == name {
+				for _, c := range cs {
+					ids[c.ID] = true
+				}
+			}
+		}
+	}
+	return ids
+}
+
+func sayNewPluginClashes(ctx context.Context, spec string, before map[string]bool) {
+	loaded, err := plugin.Plugins(ctx)
+	if err != nil {
+		return
+	}
+	for _, c := range plugin.Clashes(loaded)[spec] {
+		if before[c.ID] {
+			continue
+		}
+		fmt.Printf("  %s\n", amber.Render("new provider clash: "+c.ID+" is served by "+c.By+", which also signs in to it · magpie plugin use "+spec+" "+c.ID+" to choose this plugin"))
+	}
 }
 
 func listPlugins(ctx context.Context, asJSON bool) error {
