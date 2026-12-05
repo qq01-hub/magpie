@@ -3755,6 +3755,7 @@ body.window .ag-sk-icon { width: 22px; height: 22px; border-radius: 6px; }
 .proto-menu .pm-item:disabled { background: none; }
 .proto-menu .pm-item:disabled .pm-name { color: var(--muted); }
 .proto-menu .pm-tick { width: 14px; height: 16px; flex: none; display: grid; place-items: center; color: var(--fg); }
+.agp-menu .pm-tick { height: 14px; border: 1px solid var(--muted); border-radius: 3px; }
 /* a menu of actions, where nothing is or can be ticked, keeps no room for
    a tick: its items line up with its heading */
 .proto-menu.pm-bare .pm-tick { display: none; }

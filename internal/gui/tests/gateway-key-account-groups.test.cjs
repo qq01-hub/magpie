@@ -20,6 +20,44 @@ const words = {
 };
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
+  test(`${engine}: account group membership has visible checkboxes`, async (t) => {
+    const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
+    t.after(() => browser.close());
+    const page = await browser.newPage({ viewport: { width: 440, height: 700 }, reducedMotion: "reduce" });
+    page.setDefaultTimeout(6000);
+    await page.route("**/*", fixture("en", "dark", [], { lan: true, web: true,
+      accountGroups: [{ id: "gday", name: "Day", accounts: ["relay/me@example.com"] }] }));
+    await page.goto("http://magpie.test/?view=gateway");
+    await page.getByRole("button", { name: words.en.open, exact: true }).click();
+    const picker = page.locator('#modal .agp-row[data-group="gday"]').getByRole("button", { name: words.en.accounts, exact: true });
+    await picker.click();
+    const menu = page.getByRole("menu").filter({ hasText: words.en.accounts });
+    const choices = menu.getByRole("menuitemcheckbox");
+    const member = choices.filter({ hasText: "me@example.com" });
+    const spare = choices.filter({ hasText: "spare@example.com" });
+    const ticks = choices.locator(".pm-tick");
+    assert.equal(await ticks.count(), 3);
+    assert(await ticks.evaluateAll((boxes) => boxes.every((box) => {
+      const style = getComputedStyle(box);
+      return box.getBoundingClientRect().width > 0 && style.visibility === "visible" &&
+        style.borderTopStyle === "solid" && parseFloat(style.borderTopWidth) > 0 && style.borderTopColor !== "rgba(0, 0, 0, 0)";
+    })), "every account has a visible checkbox outline, even when unchecked");
+    assert.equal(await member.locator(".pm-tick svg").isVisible(), true);
+    assert.equal(await spare.locator(".pm-tick svg").isVisible(), false);
+
+    await spare.locator(".pm-name").click();
+    assert.equal(await spare.getAttribute("aria-checked"), "true");
+    assert.equal(await spare.locator(".pm-tick svg").isVisible(), true);
+    await member.locator(".pm-tick").click();
+    assert.equal(await member.getAttribute("aria-checked"), "false");
+    assert.equal(await member.locator(".pm-tick svg").isVisible(), false);
+    const saved = page.waitForResponse("**/api/account-groups/save");
+    await page.keyboard.press("Escape");
+    const response = await saved;
+    assert.equal(response.ok(), true);
+    assert.deepEqual(response.request().postDataJSON().accounts, ["relay/spare@example.com"]);
+  });
+
   for (const width of [1100, 440]) {
     for (const [lang, w] of Object.entries(words)) {
       test(`${engine} ${width} ${lang}: account groups are made in their editor and named by a key's lists`, async (t) => {
