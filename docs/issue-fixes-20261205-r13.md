@@ -1,6 +1,6 @@
 # Magpie R13
 
-目标 100 个不同 Issue，当前已核实修复、推送并回复 22 项
+目标 100 个不同 Issue，当前已核实修复、推送并回复 24 项
 
 基线 `28350f9d6`，发布分支 `fix/r13-publish-current`
 
@@ -19,17 +19,19 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 | [#9086](https://github.com/yetone/magpie/issues/9086#issuecomment-7440284113) | 搜索和组审阅归属发起会话，审阅保留独立 purpose，补齐浏览器导航错误收集 | [23ff2a608](https://github.com/qq01-hub/magpie/commit/23ff2a608f1a06be8e161027388765c6ffefb5e9) 及 [e7d8603a](https://github.com/qq01-hub/magpie/commit/e7d8603a0f762146b392807cd33e82c8d25e3e5f) |
 | [#9110](https://github.com/yetone/magpie/issues/9110#issuecomment-7440709523) | 订阅入口测试点击名称以避开风险标签，并覆盖迁移后的兄弟订阅入口 | [e3ffa6493](https://github.com/qq01-hub/magpie/commit/e3ffa6493) 及 [42cb0272a](https://github.com/qq01-hub/magpie/commit/42cb0272a18aec59eda884e37d479cb69c079982) |
 | [#9000](https://github.com/yetone/magpie/issues/9000#issuecomment-7440767977) | 本机 digest 略过根目录均缺失的项目，保留远端项目持久化、同步及缓存内容 | [c704790c8](https://github.com/qq01-hub/magpie/commit/c704790c89a7103bfb90886cb62cd7298e7be42a) |
-| [#9095](待回帖) | OTLP 会话向 Langfuse 记录可用技能及成功加载的技能 | [64f6988dd](https://github.com/qq01-hub/magpie/commit/64f6988dd62f36ac5012475d2f4f0907086ea62a) 及 [7f8c0f827](https://github.com/qq01-hub/magpie/commit/7f8c0f82707edb73d42609219bf3e77bcd964ceb) |
-| [#9074](待回帖) | ChatGPT WebSocket 设置贯穿保存、重载、CLI、GUI 及原生 Codex 请求 | [da95851d3](https://github.com/qq01-hub/magpie/commit/da95851d32ad117a57b16f5945ac82f70f1708ec) |
-| [#9140](待回帖) | 修正模型种类菜单 guard 对应的资源文件名 | [6ff4e73ff](https://github.com/qq01-hub/magpie/commit/6ff4e73ff5651878770b6917c544a08210a105f6) |
-| [#9139](待回帖) | 修正日文提示重复的 agent 占位符 | [b2fdf21ad](https://github.com/qq01-hub/magpie/commit/b2fdf21adb9ab6c9012dbf2808156a88628f2b71) |
-| [#8796](待回帖) | 非 GitHub 技能仓库显示短仓库名并提供首字母头像，保留完整仓库搜索 | [6fc063375](https://github.com/qq01-hub/magpie/commit/6fc06337526f1dc1e04233beee8aa73e5fff2d89) |
-| [#9079](待回帖) | Codex compact 配置保存失败时恢复限制、所有权和 Undo 状态 | [b19007b6a](https://github.com/qq01-hub/magpie/commit/b19007b6ad0ff2074040e8a00b037dd0dc061527) 及 [29aefdba6](https://github.com/qq01-hub/magpie/commit/29aefdba6d4c154ddc5e0f70905fc805b5cd8ced) |
-| [#9118](待回帖) | Crush 技能副本使用符合其规则且与目录匹配的名称，覆盖迁移和编辑回写 | [5e914c2c8](https://github.com/qq01-hub/magpie/commit/5e914c2c8d7786088718475e6139e58ec50bc60e) |
-| [#9147](待回帖) | Hermes provider 缺失 discover_models 时默认关闭并保留显式设置 | [01ddcb3f9](https://github.com/qq01-hub/magpie/commit/01ddcb3f90a9aac3ce8bb87d0f90bd0184272806) |
-| [#8820](待回帖) | Linux bind mount 文件 rename 返回 EBUSY 时原地写入并保留挂载 inode | [49431758e](https://github.com/qq01-hub/magpie/commit/49431758e5238565eaf1226706cdd7fc7babe664) |
-| [#8603](待回帖) | 路由组账号模型列表导致拒绝时给出账号 Models 和 Routing 两处诊断 | [3b4332d81](https://github.com/qq01-hub/magpie/commit/3b4332d81d70deb6964c3ba4e4574823c1ad97df) |
-| [#8969](待回帖) | spawn_agent 遵循 Codex 自有模型可见性开关 | [cdc287084](https://github.com/qq01-hub/magpie/commit/cdc2870844cf14611f7408edc340224255b8062b) |
+| [#9095](https://github.com/yetone/magpie/issues/9095#issuecomment-7442232611) | OTLP 会话向 Langfuse 记录可用技能及成功加载的技能 | [64f6988dd](https://github.com/qq01-hub/magpie/commit/64f6988dd62f36ac5012475d2f4f0907086ea62a) 及 [7f8c0f827](https://github.com/qq01-hub/magpie/commit/7f8c0f82707edb73d42609219bf3e77bcd964ceb) |
+| [#9074](https://github.com/yetone/magpie/issues/9074#issuecomment-7442233183) | ChatGPT WebSocket 设置贯穿保存、重载、CLI、GUI 及原生 Codex 请求 | [da95851d3](https://github.com/qq01-hub/magpie/commit/da95851d32ad117a57b16f5945ac82f70f1708ec) |
+| [#9140](https://github.com/yetone/magpie/issues/9140#issuecomment-7442233851) | 修正模型种类菜单 guard 对应的资源文件名 | [6ff4e73ff](https://github.com/qq01-hub/magpie/commit/6ff4e73ff5651878770b6917c544a08210a105f6) |
+| [#9139](https://github.com/yetone/magpie/issues/9139#issuecomment-7442234401) | 修正日文提示重复的 agent 占位符 | [b2fdf21ad](https://github.com/qq01-hub/magpie/commit/b2fdf21adb9ab6c9012dbf2808156a88628f2b71) |
+| [#8796](https://github.com/yetone/magpie/issues/8796#issuecomment-7442235049) | 非 GitHub 技能仓库显示短仓库名并提供首字母头像，保留完整仓库搜索 | [6fc063375](https://github.com/qq01-hub/magpie/commit/6fc06337526f1dc1e04233beee8aa73e5fff2d89) |
+| [#9079](https://github.com/yetone/magpie/issues/9079#issuecomment-7442235696) | Codex compact 配置保存失败时恢复限制、所有权和 Undo 状态 | [b19007b6a](https://github.com/qq01-hub/magpie/commit/b19007b6ad0ff2074040e8a00b037dd0dc061527) 及 [29aefdba6](https://github.com/qq01-hub/magpie/commit/29aefdba6d4c154ddc5e0f70905fc805b5cd8ced) |
+| [#9118](https://github.com/yetone/magpie/issues/9118#issuecomment-7442236319) | Crush 技能副本使用符合其规则且与目录匹配的名称，覆盖迁移和编辑回写 | [5e914c2c8](https://github.com/qq01-hub/magpie/commit/5e914c2c8d7786088718475e6139e58ec50bc60e) |
+| [#9147](https://github.com/yetone/magpie/issues/9147#issuecomment-7442236898) | Hermes provider 缺失 discover_models 时默认关闭并保留显式设置 | [01ddcb3f9](https://github.com/qq01-hub/magpie/commit/01ddcb3f90a9aac3ce8bb87d0f90bd0184272806) |
+| [#8820](https://github.com/yetone/magpie/issues/8820#issuecomment-7442237749) | Linux bind mount 文件 rename 返回 EBUSY 时原地写入并保留挂载 inode | [49431758e](https://github.com/qq01-hub/magpie/commit/49431758e5238565eaf1226706cdd7fc7babe664) |
+| [#8603](https://github.com/yetone/magpie/issues/8603#issuecomment-7442238222) | 路由组账号模型列表导致拒绝时给出账号 Models 和 Routing 两处诊断 | [3b4332d81](https://github.com/qq01-hub/magpie/commit/3b4332d81d70deb6964c3ba4e4574823c1ad97df) |
+| [#8969](https://github.com/yetone/magpie/issues/8969#issuecomment-7442238768) | spawn_agent 遵循 Codex 自有模型可见性开关 | [cdc287084](https://github.com/qq01-hub/magpie/commit/cdc2870844cf14611f7408edc340224255b8062b) |
+| [#9119](https://github.com/yetone/magpie/issues/9119#issuecomment-7442286130) | Gemini CLI、Kimi Code、Qwen Code、Goose 和 Alma 的缺名技能副本补入库目录名 | [ddd782d18](https://github.com/qq01-hub/magpie/commit/ddd782d1833cdfb7faf9c7cb3478621f082cc3fb) |
+| [#9049](https://github.com/yetone/magpie/issues/9049#issuecomment-7442286564) | Codex reset usage 读取使用测试上下文并在清理前等待最终读取 | [589750fb4](https://github.com/qq01-hub/magpie/commit/589750fb4936a2f02dcf048e024687bc08643571) |
 
 ## 验证
 
@@ -63,6 +65,8 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 - #8820 bind mount 真实 EBUSY 回归、edit/steady/filememo/root 测试及 race 通过，完整仓库 vet 在相关包后停止
 - #8603 定向测试、race count=3、Linux/Windows gateway vet 通过，完整套件、原生运行和真实 WorkBuddy 未验证
 - #8969 gateway 定向、race count=20、Linux/Windows vet、Windows 编译和 focused 运行通过，Windows provider 另有两个未改动 cache guard 红项
+- #9119 原始缺名回归 9 项红修复绿，Linux 定向 count=3、Windows 九项目标测试和 Linux/Windows library vet 通过，权限测试在 UID1000 下通过，完整 library 与真实 agent 未完整复跑
+- #9049 原 helper 两项受控生命周期回归红，修复后 gateway focused 与 race count=20 通过，gateway vet 通过，完整 gateway 与仓库套件未运行
 
 ## 计数
 
