@@ -1,6 +1,6 @@
 # Magpie R12
 
-已修复并回复 25 个开放 Issue（R12 目标至少 50 项，当前完成 25 项）
+已修复并回复 50 个开放 Issue（R12 目标至少 50 项，当前完成 50 项）
 
 基线：`151bc2ab4a9ae936b99f9ffe61adea21f0caf2ad`
 
@@ -31,6 +31,17 @@
 | [#8701](https://github.com/yetone/magpie/issues/8701#issuecomment-7430381861) | Providers 页面根据条件 sticky head 高度更新滚动内边距，避免 Tab 控件被遮住 | [4ac6a9d09](https://github.com/qq01-hub/magpie/commit/4ac6a9d09) |
 | [#8711](https://github.com/yetone/magpie/issues/8711#issuecomment-7430381741) | Library 原生列表展开重绘后恢复视图滚动位置 | [afcd5d3b4](https://github.com/qq01-hub/magpie/commit/afcd5d3b427ae5d309c6fd260f2ec58ef040a102) |
 | [#9032](https://github.com/yetone/magpie/issues/9032) | Git commit pin 检查报告 pinned 状态并展示完整 pin，避免将固定提交描述为仓库最新提交 | [eb8c0d005](https://github.com/qq01-hub/magpie/commit/eb8c0d005) |
+| [#9046](https://github.com/yetone/magpie/issues/9046#issuecomment-7436693442) | GUI 测试共享 WebKit 导航切断 pageerror 过滤逻辑，并保留测试自身的错误诊断 | [7a611e1ab](https://github.com/qq01-hub/magpie/commit/7a611e1ab) |
+| [#9009](https://github.com/yetone/magpie/issues/9009#issuecomment-7436693813) | 增加 llama.cpp 本地 preset、System One 决策模型目录、地址迁移和真实 llama-server fixture | [87d14e2e0](https://github.com/qq01-hub/magpie/commit/87d14e2e0) |
+| [#9093](https://github.com/yetone/magpie/issues/9093#issuecomment-7437214534) | 为 Usage 页面历史用量价格编辑菜单登记明确的模型选择检查豁免，并保留其他模型选择检查 | [e623c3706](https://github.com/qq01-hub/magpie/commit/e623c3706) |
+| [#9097](https://github.com/yetone/magpie/issues/9097#issuecomment-7437212784) | GUI 测试按翻译后的 Name 和 Value placeholder 定位环境变量输入框，避免重绘后填写到同一字段 | [ff305e375](https://github.com/qq01-hub/magpie/commit/ff305e375) |
+| [#9090](https://github.com/yetone/magpie/issues/9090#issuecomment-7437212065) | Library MCP 折叠测试复用导航错误过滤 helper，忽略 WebKit 中止读取产生的 access-control 诊断 | [b0825ddc8](https://github.com/qq01-hub/magpie/commit/b0825ddc8) |
+| [#9075](https://github.com/yetone/magpie/issues/9075#issuecomment-7437213578) | Codex expiring-reset 轮询跳过已知完全过期的 access-token-only 账户，并在重新导入后恢复轮询 | [9a6e40edc](https://github.com/qq01-hub/magpie/commit/9a6e40edc) |
+| [#9099](https://github.com/yetone/magpie/issues/9099#issuecomment-7437211484) | GUI 测试等待网关密钥脱敏 badge 重绘完成后再检查 opacity | [e36282517](https://github.com/qq01-hub/magpie/commit/e36282517) |
+| [#9084](https://github.com/yetone/magpie/issues/9084#issuecomment-7437653089) | 空的上游 HTTP 502 在图片裁剪重试后保持网关错误，避免误合成为 413 和 context_window_exceeded | [d1eb85564](https://github.com/qq01-hub/magpie/commit/d1eb85564) |
+| [#9085](https://github.com/yetone/magpie/issues/9085#issuecomment-7437652534) | 已知 agent 的 generation span 增加 gen_ai.agent.name，并保留 magpie.agent | [1e5fb2c41](https://github.com/qq01-hub/magpie/commit/1e5fb2c41) |
+| [#9080](https://github.com/yetone/magpie/issues/9080#issuecomment-7437653964) | provider models 窄化暴露模型列表时提示受影响的 routing group 成员 | [b2cc44bb9](https://github.com/qq01-hub/magpie/commit/b2cc44bb9) |
+| [#9076](https://github.com/yetone/magpie/issues/9076#issuecomment-7437963007) | 端点拒绝记忆五分钟后过期，成功 Detect APIs 可清除同一保存 URL 的拒绝状态 | [e7324df67](https://github.com/qq01-hub/magpie/commit/e7324df67) |
 
 ## 验证
 
@@ -50,6 +61,17 @@
 - #8708：离线 Docker gofmt、Gateway vet 与两个 Copilot 拒绝专项测试通过
 - #8971：最新上游 Provider 红测在旧实现下失败，离线 Docker `TestRemoteMagpieKeyLimits` 通过，Playwright Chromium/WebKit 五语言双宽度 20/20，node check 与 diff check 通过
 - #9032：离线 Playwright Chromium/WebKit 插件更新回归各 11/11 通过，Docker `go vet -tags nogui ./internal/plugin ./internal/gui` 和 pinned Git 定向测试通过，node 语法与 diff check 通过；涉及 Bun 的安装更新测试因离线容器没有 Bun 按仓库设计跳过
+- #9046：共享 pageerror helper 的行为测试、node 语法检查和 focused GUI 回归完成，既有 GUI 套件中的无关布局和时序失败未归因于本修复
+- #9009：Docker 离线 `go test -tags nogui -count=1 ./internal/provider` 和 focused GUI provider 保存测试通过
+- #9093：model-picker-only 5/5、node 语法检查和 diff check 通过
+- #9097：agent-env-menu 32/32，覆盖 Chromium、WebKit、五种语言和三种布局，node 语法检查和 diff check 通过
+- #9090：library-mcp-off-fold 22/22，导航错误注入回归、node 语法检查和 diff check 通过
+- #9075：Codex expiring-poller 定向测试、已有刷新和 token 过期测试、重复 race 测试、provider vet 和 gofmt 通过
+- #9099：gateway-key-redact 60/60，覆盖 Chromium、WebKit、两种宽度、五种语言和三种脱敏设置，node 语法检查和 diff check 通过
+- #9084：Gateway body-cap、Codex、图片裁剪、compaction 和历史拒绝 focused tests 通过，`go vet -tags nogui ./internal/gateway` 通过
+- #9085：OTLP 定向测试、trace-focused sessions 测试和 `go vet -tags nogui ./internal/otlp ./internal/sessions` 通过
+- #9080：provider models 和 routing group CLI 定向测试通过，`go vet -tags nogui ./internal/cli` 通过
+- #9076：合并冲突解决后 Gateway 定向测试、provider detection 定向测试和 `go vet -tags nogui ./internal/gateway ./internal/provider` 通过
 - 未运行全仓 Go/GUI 套件、真实供应商或真实 relay 凭据联调
 
 ## 说明
