@@ -13459,7 +13459,7 @@ const I18N = {
     "No models": "モデルなし",
     "Connected · {n} models in {agent}'s model menu": "接続済み · {agent} のモデルメニューに {n} モデル",
     "Connected · {n} models in {agent}'s {menu} model menu": "接続済み · {agent} の {menu} のモデルメニューに {n} モデル",
-    "{menu} is off in {agent} · turn it on there to use magpie's {n} models": "{agent} で {menu} がオフです · magpie の {n} モデルを使うには {agent} でオンにしてください",
+    "{menu} is off in {agent} · turn it on there to use magpie's {n} models": "{agent} で {menu} がオフです · magpie の {n} モデルを使うにはそこでオンにしてください",
     "for {other} in {agent}, connect {other}": "{agent} で {other} を使うには {other} を接続",
     "{agent}'s model menu takes only the first {max} models: the last {n} can't be picked there. In Pick, turn off the ones you don't use, or drag the ones you use to the front under Order.": "{agent} のモデルメニューが受け取るのは先頭の {max} モデルだけで、残りの {n} モデルはそこで選べません。「選択」で使わないモデルをオフにするか、「並び順」で使うモデルを先頭へドラッグしてください。",
     "{agent}'s model menu takes {max} entries, one per effort, so it has no effort to pick for {names}. In Pick, turn off the models you don't use, or drag the ones you want efforts for to the front under Order.": "{agent} のモデルメニューが受け取るのは {max} 項目までで、推論レベルごとに 1 項目を使うため、{names} はそこで推論レベルを選べません。「選択」で使わないモデルをオフにするか、「並び順」で推論レベルを選びたいモデルを先頭へドラッグしてください。",
