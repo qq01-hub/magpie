@@ -42,8 +42,18 @@ type balanceOriginState struct {
 }
 
 type balanceRetryState struct {
-	until    time.Time
-	failures int
+	until      time.Time
+	failures   int
+	generation uint64
+}
+
+type balanceRateLimitAttempt struct {
+	limits         *balanceReadLimitsT
+	id             string
+	generation     uint64
+	previous       balanceRetryState
+	previousActive bool
+	until          time.Time
 }
 
 // balanceReadLimits spaces reads to one balance origin and pauses an endpoint after
@@ -156,14 +166,15 @@ func (l *balanceReadLimitsT) cooldownError(raw string) error {
 // rateLimited records only a rate-limit refusal. Credit exhaustion is a
 // different failure and must not be retried as a transient 429.
 func (l *balanceReadLimitsT) rateLimited(raw, retryAfter string, body []byte) error {
-	if balanceCreditsExhausted(body) {
-		l.clear(raw)
-		return nil
-	}
+	return l.rateLimitedHeaders(raw, retryAfter).finish(body)
+}
+
+func (l *balanceReadLimitsT) rateLimitedHeaders(raw, retryAfter string) *balanceRateLimitAttempt {
 	id := balanceReadID(raw)
 	now := l.now()
 	l.mu.Lock()
-	r := l.retries[id]
+	previous := l.retries[id]
+	r := previous
 	r.failures = min(r.failures+1, 10)
 	until := balanceRetryAfter(retryAfter, now)
 	if !until.After(now) {
@@ -172,6 +183,8 @@ func (l *balanceReadLimitsT) rateLimited(raw, retryAfter string, body []byte) er
 	if r.until.After(until) {
 		until = r.until
 	}
+	r.generation++
+	generation := r.generation
 	r.until = until
 	l.retries[id] = r
 	if s := l.origins[balanceReadOrigin(raw)]; s != nil {
@@ -179,7 +192,30 @@ func (l *balanceReadLimitsT) rateLimited(raw, retryAfter string, body []byte) er
 		s.changed = make(chan struct{})
 	}
 	l.mu.Unlock()
-	return &balanceRateLimitError{until: until, now: l.now}
+	return &balanceRateLimitAttempt{
+		limits:         l,
+		id:             id,
+		generation:     generation,
+		previous:       previous,
+		previousActive: previous.until.After(now),
+		until:          until,
+	}
+}
+
+func (a *balanceRateLimitAttempt) finish(body []byte) error {
+	if balanceCreditsExhausted(body) {
+		a.limits.mu.Lock()
+		if r := a.limits.retries[a.id]; r.generation == a.generation {
+			if a.previousActive {
+				a.limits.retries[a.id] = a.previous
+			} else {
+				delete(a.limits.retries, a.id)
+			}
+		}
+		a.limits.mu.Unlock()
+		return nil
+	}
+	return &balanceRateLimitError{until: a.until, now: a.limits.now}
 }
 
 func (l *balanceReadLimitsT) clear(raw string) {

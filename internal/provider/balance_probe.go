@@ -379,9 +379,13 @@ func askProbe(ctx context.Context, p Provider, raw string) (ok bool, code int, r
 		return false, 0, nil
 	}
 	defer res.Body.Close()
-	b, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	var rateLimit *balanceRateLimitAttempt
 	if res.StatusCode == http.StatusTooManyRequests {
-		if err := balanceReadLimits.rateLimited(req.URL.String(), res.Header.Get("Retry-After"), b); err != nil {
+		rateLimit = balanceReadLimits.rateLimitedHeaders(req.URL.String(), res.Header.Get("Retry-After"))
+	}
+	b, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if rateLimit != nil {
+		if err := rateLimit.finish(b); err != nil {
 			return false, res.StatusCode, err
 		}
 	} else {

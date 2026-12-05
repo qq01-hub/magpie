@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"sort"
@@ -184,6 +185,107 @@ func TestBalanceReadsToOneOriginAreStaggered(t *testing.T) {
 			}
 		}
 	})
+}
+
+type delayedBalanceBody struct {
+	release <-chan struct{}
+	reader  *strings.Reader
+	once    sync.Once
+}
+
+func (b *delayedBalanceBody) Read(p []byte) (int, error) {
+	b.once.Do(func() { <-b.release })
+	return b.reader.Read(p)
+}
+
+func (b *delayedBalanceBody) Close() error { return nil }
+
+type delayedBalance429Transport struct {
+	requests   atomic.Int32
+	firstStart chan struct{}
+	release    chan struct{}
+}
+
+func (t *delayedBalance429Transport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if t.requests.Add(1) == 1 {
+		close(t.firstStart)
+		return &http.Response{
+			StatusCode: http.StatusTooManyRequests,
+			Header:     http.Header{"Retry-After": {"30"}},
+			Body: &delayedBalanceBody{
+				release: t.release,
+				reader:  strings.NewReader("TooMany Requests"),
+			},
+			Request: req,
+		}, nil
+	}
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Body:       io.NopCloser(strings.NewReader(`{"data":{"total_available":1000000}}`)),
+		Request:    req,
+	}, nil
+}
+
+func TestBalance429StartsCooldownBeforeBodyFinishes(t *testing.T) {
+	balanceRateLimitSandbox(t)
+	var clockOffset atomic.Int64
+	base := time.Now()
+	balanceReadLimits.now = func() time.Time {
+		return base.Add(time.Duration(clockOffset.Load()))
+	}
+	transport := &delayedBalance429Transport{
+		firstStart: make(chan struct{}),
+		release:    make(chan struct{}),
+	}
+	old := http.DefaultClient.Transport
+	http.DefaultClient.Transport = transport
+	t.Cleanup(func() { http.DefaultClient.Transport = old })
+
+	p := Provider{
+		ID:          "balance-delayed-429-test",
+		Name:        "Relay",
+		Key:         "sk",
+		BalanceURL:  "https://relay.example/api/usage/token",
+		BalancePath: "data.total_available",
+	}
+	firstDone := make(chan error, 1)
+	go func() {
+		_, _, err := Balance(context.Background(), p)
+		firstDone <- err
+	}()
+	select {
+	case <-transport.firstStart:
+	case <-time.After(time.Second):
+		t.Fatal("first balance request did not start")
+	}
+
+	clockOffset.Store(int64(balanceReadStagger))
+	secondDone := make(chan error, 1)
+	go func() {
+		_, _, err := Balance(context.Background(), p)
+		secondDone <- err
+	}()
+	var secondErr error
+	select {
+	case secondErr = <-secondDone:
+	case <-time.After(time.Second):
+		close(transport.release)
+		<-firstDone
+		t.Fatal("second balance read did not finish")
+	}
+	gotRequests := transport.requests.Load()
+
+	close(transport.release)
+	firstErr := <-firstDone
+	if gotRequests != 1 {
+		t.Errorf("second balance request reached transport while first body was blocked: got %d requests, want 1", gotRequests)
+	}
+	if secondErr == nil || !strings.Contains(secondErr.Error(), "429") {
+		t.Errorf("second balance result = %v, want the recorded 429 cooldown", secondErr)
+	}
+	if firstErr == nil || !strings.Contains(firstErr.Error(), "429") {
+		t.Fatalf("first balance result = %v, want 429", firstErr)
+	}
 }
 
 func TestBalance429WithoutRetryAfterBacksOff(t *testing.T) {
