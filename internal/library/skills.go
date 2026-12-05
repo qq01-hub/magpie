@@ -900,7 +900,22 @@ func (l *Library) syncSkills(t *Target, res *Result, all []*Target) {
 	var mine []string
 	for _, name := range a.Skills {
 		s := l.skill(name)
-		p := filepath.Join(t.Skills, name)
+		p := skillPath(t, name)
+		// An older Crush entry used the library's folder name. takeEdits
+		// has read its edits before this sync replaces it
+		old := filepath.Join(t.Skills, name)
+		if old != p && ours(old, name) {
+			if l.blocked(old) {
+				mine = append(mine, name)
+				continue
+			}
+			if err := unlink(old); err != nil {
+				res.fail(id, "skill:"+name, err)
+				mine = append(mine, name)
+				continue
+			}
+			res.changed(id)
+		}
 		if l.blocked(p) {
 			mine = append(mine, name)
 			continue
@@ -928,7 +943,7 @@ func (l *Library) syncSkills(t *Target, res *Result, all []*Target) {
 			}
 			continue
 		}
-		p := filepath.Join(t.Skills, s.Name)
+		p := skillPath(t, s.Name)
 		if l.blocked(p) {
 			if !slices.Contains(mine, s.Name) {
 				mine = append(mine, s.Name)
@@ -2708,7 +2723,7 @@ func takeLibrary(l *Library, ss []*Skill, t *Target) error {
 	others := sharing(t)
 	for _, s := range ss {
 		name := s.Name
-		p := filepath.Join(t.Skills, name)
+		p := skillPath(t, name)
 		if _, err := os.Lstat(p); err == nil && !ours(p, name) && realDir(p) != realDir(skillDir(name)) {
 			if _, err := setAside(t.Agent.ID, p); err != nil {
 				return err
