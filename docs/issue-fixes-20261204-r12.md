@@ -1,8 +1,8 @@
 # Magpie R12
 
-已核实修复、推送并回复 49 个不同 Issue，R12 目标 50 项，尚差 1 项
+已核实修复、推送并回复 50 个不同 Issue，R12 目标 50 项已完成
 
-2026-12-05 审计更正了此前的 50 项记录，原表 36 行，加上遗漏的 14 项，再扣除已计入 R11 的 #8783、#8787、#8903，共 47 项，本次补入 #9014 和 #9068 后为 49 项
+2026-12-05 审计更正了此前的 50 项记录，原表 36 行，加上遗漏的 14 项，再扣除已计入 R11 的 #8783、#8787、#8903，共 47 项，本次补入 #9014、#9068 和 #9025 后为 50 项
 
 按不同 Issue 计数，#8711 与 #8792 共用相同补丁，#9032 主修复来自 Ethereal49，Q 补充测试和验证，贡献者提交数量以 GitHub 采纳后的统计为准
 
@@ -59,11 +59,13 @@
 | [#9099](https://github.com/yetone/magpie/issues/9099#issuecomment-7437211484) | GUI 测试等待网关密钥脱敏 badge 重绘完成后再检查 opacity | [e36282517](https://github.com/qq01-hub/magpie/commit/e36282517dd929a2b36be840620dd88bb5fc9791) |
 | [#9014](https://github.com/yetone/magpie/issues/9014#issuecomment-7438535195) | found-group 布局测试计入新增 savings 卡片并保留组列表及设置列表顺序断言 | [7c4b7c093](https://github.com/qq01-hub/magpie/commit/7c4b7c093f2c25dd79624564b5f9acbb3b59cc94) |
 | [#9068](https://github.com/yetone/magpie/issues/9068#issuecomment-7438535607) | input-look 测试复用 WebKit 导航错误收集函数 | [2eaaea756](https://github.com/qq01-hub/magpie/commit/2eaaea75657380ab58a45e41d86655850c0422a7) |
+| [#9025](https://github.com/yetone/magpie/issues/9025#issuecomment-7438760291) | Memory stats 重载测试复用共享导航错误收集函数，保留每项和整文件的其他错误记录 | [2b477185e](https://github.com/qq01-hub/magpie/commit/2b477185e1fdff6f8b6793025a201eb4816b3fcd) |
 
 ## 验证
 
 - #9014 未修改基线在 Chromium 英文场景因额外 sv-hero 失败，修改后双引擎中英文 4/4 通过
 - #9068 未修改基线在 WebKit 英文 420px 场景复现中止读取错误，修改后双引擎五语言两宽度 20/20 及错误收集函数 4/4 通过
+- #9025 原始自然 WebKit 检查通过，重载时注入原帖 groups/saved 中止事件后十个语言及宽度场景失败，修复后与菜单滚动及收集函数合跑双引擎 92/92 通过
 - 本次审计核实历史提交与原帖回复，历史测试记录沿用原提交与回复中的结果
 
 - #8958：离线 Docker gofmt、`go vet -tags nogui ./internal/gateway`、6 个 focused Gateway 测试通过
