@@ -5,6 +5,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { test } = require("node:test");
 const { chromium, webkit } = require("playwright");
+const { recordNavigationErrors } = require("./reader.cjs");
 // Wheel into view before clicking: the app undoes unsolicited auto-scroll.
 // Cover the long ledger and the Routing filters below a narrow-window stage.
 async function click(page, locator) {
@@ -93,7 +94,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       // in that same frame, so its own observers are told once more. Under
       // load that lands past the loop's depth. Nothing is lost or painted
       // wrong: the round is delivered on the next frame.
-      page.on("pageerror", (e) => { if (!/^ResizeObserver loop completed with undelivered notifications/.test(e.message)) errors.push(e.message); });
+      recordNavigationErrors(page, engine, errors, (e) => { if (!/^ResizeObserver loop completed with undelivered notifications/.test(e.message)) errors.push(e.message); });
       await page.route("**/*", server(lang, asked));
       const choose = async (id, value) => {
         const routing = id === "#rtPurpose";
@@ -216,7 +217,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       page.setDefaultTimeout(7000);
       page.setDefaultNavigationTimeout(60000);
       const errors = [];
-      page.on("pageerror", (e) => { if (!/^ResizeObserver loop completed with undelivered notifications/.test(e.message)) errors.push(e.message); });
+      recordNavigationErrors(page, engine, errors, (e) => { if (!/^ResizeObserver loop completed with undelivered notifications/.test(e.message)) errors.push(e.message); });
       await page.route("**/*", server(lang, []));
       await page.goto("http://magpie.test/?view=routing");
       await page.locator(".rt-req").nth(7).waitFor();
