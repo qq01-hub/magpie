@@ -148,12 +148,12 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       return { got: sel.map((s) => { const e = document.querySelector(s); return e ? getComputedStyle(e).color : "missing " + s; }), fg: ink("var(--fg)"), mark: ink("var(--mark)") };
     }, sel);
     const same = (r, want, what) => assert.deepEqual(r.got, r.got.map(() => want), what);
-    // what is chosen eases to its colour (.18s): read it once it stands still
+    // Read the current controls at their target ink, then require a stable sample
     const settled = async (page, sel) => {
       let last = "";
       for (let i = 0; i < 40; i++) {
         const r = await inks(page, sel), now = JSON.stringify(r);
-        if (now === last) return r;
+        if (now === last && r.got.every((color) => color === r.mark)) return r;
         last = now;
         await page.waitForTimeout(100);
       }
@@ -166,6 +166,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       const st = { theme, wallpaper: 1700000000000 };
       const { page, errors } = await open(browser, st, 1200);
       await page.waitForFunction(() => document.body.classList.contains("side-nav"));
+      // Keep the old ink across two samples before the colour transition starts
+      await page.addStyleTag({ content: "#themeSegs .opt, #birdSegs .opt { transition-delay: .4s, 0s; }" });
       const sel = ["#themeSegs .opt.on", "#birdSegs .opt.on", "body.side-nav #prefs.on svg"];
       const before = await settled(page, sel);
       same(before, before.fg, "magpie's own look: what is chosen is in the text's ink");
