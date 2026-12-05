@@ -95,7 +95,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const s = document.querySelector(".rt-gsec");
         return [...s.children].map((c) => c.className).filter((c) => c !== "rt-goff");
       });
-      assert.deepEqual(order.slice(0, 4), ["row-head", "list rt-groups", "row-head rt-gset-head", "list rt-gset"]);
+      assert.deepEqual(order.slice(0, 5), ["row-head", "sv-hero", "list rt-groups", "row-head rt-gset-head", "list rt-gset"]);
       assert.deepEqual(await page.evaluate(() => [...document.querySelector(".rt-gset").children].map((c) => c.className)), ["rt-gfound hint-row", "rt-gnames hint-row", "rt-gdef rt-gdef-sink hint-row", "rt-gdef rt-gdef-first hint-row", "rt-gdef rt-gdef-patience hint-row"]);
       const border = await sw.evaluate((e) => { const c = getComputedStyle(e); return c.borderLeftWidth !== c.borderRightWidth || c.borderLeftColor !== c.borderRightColor; });
       assert.equal(border, false, "no left-border accent");
