@@ -43,6 +43,10 @@ const group = { id: "main", name: "Main", routing: "", members: ["chatgpt/" + M,
 const route = (id, tries, extra = {}) => ({ id, seq: id, time: ago(60 - id), agent: "codex", model: "main", provider: "chatgpt", done: tries.every((x) => x.done),
   status: 200, ms: 900, tokens: 1200, group, order: order(), tries, ...extra });
 const first = route(1, [{ id: "chatgpt@p1@x.test", model: M, start: ago(59), done: true, status: 200, ms: 900 }]);
+const quotaCards = () => order().filter((w) => w.kind === "account").map((w) => ({
+  provider: w.provider, name: w.name, kind: "subscription", user: w.who, plan: w.plan,
+  windows: [{ name: "5 hours", used: 20, resetsAt: ahead(120) }],
+}));
 
 function serve(lang, live) {
   return async (request) => {
@@ -62,6 +66,12 @@ function serve(lang, live) {
     if (url.pathname === "/api/gateway/history") return json({ cut: false, days: [], routes: [] });
     if (url.pathname === "/api/groups") return json({ groups: [], pools: [] });
     if (url.pathname === "/api/providers") return json({ providers: [], excluded: [], gateway: { running: true, window: true } });
+    if (url.pathname === "/api/usage/quotas") {
+      live.quotaRequests++;
+      await live.quota;
+      live.quotaDone = true;
+      return json(quotaCards());
+    }
     if (url.pathname.startsWith("/api/")) return json({});
     const file = path.join(assets, url.pathname === "/" ? "index.html" : url.pathname);
     const contentType = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png" }[path.extname(file)];
@@ -69,7 +79,7 @@ function serve(lang, live) {
   };
 }
 
-async function open(t, engine, lang, width = 1100) {
+async function open(t, engine, lang, width = 1100, options = {}) {
   const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
   t.after(() => browser.close());
   // tall enough for the whole stage at 420 too: a route too tall for the
@@ -80,12 +90,23 @@ async function open(t, engine, lang, width = 1100) {
   page.setDefaultNavigationTimeout(60000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const live = { pending: [], queued: [], seq: 1 };
+  const live = { pending: [], queued: [], seq: 1, quota: options.quota || Promise.resolve(), quotaDone: false, quotaRequests: 0 };
   await page.route("**/*", serve(lang, live));
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("routing-depth-test-started")) return;
+    localStorage.clear();
+    sessionStorage.setItem("routing-depth-test-started", "1");
+  });
   const ready = async () => {
     await page.goto("http://magpie.test/?view=routing");
     await page.locator(".rt-accts li.rt-sub").first().waitFor();
-    await page.waitForFunction(() => document.querySelector(".rt-accts li.rt-fold em")?.textContent.trim());
+    await page.waitForFunction(() => {
+      if (!Array.isArray(quotas) || !quotas.length) return false;
+      return [...document.querySelectorAll(".rt-accts li")].some((li) => {
+        const text = li.querySelector("em, .st")?.textContent || "";
+        return text.includes("20") || li.querySelector(".wins > span");
+      });
+    });
   };
   await ready();
   const send = (...routes) => {
@@ -104,7 +125,7 @@ async function open(t, engine, lang, width = 1100) {
   const names = () => page.locator(".rt-accts > li").evaluateAll((lis) => lis.map((li) => li.classList.contains("rt-sub") ? "sub:" + li.querySelector("b").textContent + (li.classList.contains("open") ? "+" : "-")
     : li.classList.contains("rt-fold") ? "fold:" + li.querySelector(".who").textContent + (li.classList.contains("open") ? "+" : "-") : li.querySelector(".who")?.textContent));
   const viewTop = () => page.evaluate(() => document.querySelector("#view-routing").scrollTop);
-  return { page, errors, send, say, sub, fold, names, ready, viewTop };
+  return { page, errors, send, say, sub, fold, names, ready, viewTop, quotaDone: () => live.quotaDone, quotaRequests: () => live.quotaRequests };
 }
 
 const spills = (page, sel) => page.locator(sel).evaluateAll((els) => els.filter((e) => !e.hidden && e.offsetParent && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > document.documentElement.clientWidth))
@@ -114,7 +135,15 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
   for (const lang of ["en", "zh", "zh-TW", "ja", "de"]) {
     for (const width of [1100, 420]) {
       test(`${engine} ${lang} ${width}: Expand opens the stage to models or to accounts, kept across a reload`, async (t) => {
-        const { page, errors, say, names, ready } = await open(t, engine, lang, width);
+        let release;
+        const quota = engine === "chromium" && lang === "en" && width === 1100
+          ? new Promise((resolve) => { release = resolve; setTimeout(resolve, 1000); }) : undefined;
+        const { page, errors, say, names, ready, quotaDone, quotaRequests } = await open(t, engine, lang, width, { quota });
+        if (quota) {
+          assert.equal(quotaRequests(), 1);
+          assert.equal(quotaDone(), true, "ready returned before the quota figure was rendered");
+          release?.();
+        }
         const fold = (name) => page.locator(".rt-accts li.rt-fold", { has: page.locator(".who", { hasText: new RegExp(`^${name}$`) }) });
         const auto = ["sub:Pool-", "fold:Team+", ...team, "fold:Big-", ...duo, "solo-1"];
         assert.deepEqual(await names(), auto);
