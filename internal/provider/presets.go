@@ -888,6 +888,12 @@ var presets = []PresetDef{
 		Chat: "http://localhost:11234/v1", Responses: "http://localhost:11234/v1", Anthropic: "http://localhost:11234",
 		Decide: "http://localhost:11234/v1",
 		Note:   "local server, port 11234 by default", Website: "https://github.com/ddalcu/mlx-serve"},
+	// llama.cpp's llama-server serves decision models at /v1/systemone and
+	// marks them in /v1/models' architecture.output_modalities.
+	{ID: LlamaCppPreset, Name: "llama.cpp", Icon: "llmapi", Kind: KindLocal, NoKey: true,
+		Chat: "http://localhost:9931/v1", Responses: "http://localhost:9931/v1", Anthropic: "http://localhost:9931",
+		Decide: "http://localhost:9931/v1",
+		Note:   "local server, port 9931 by default", Website: "https://github.com/ggml-org/llama.cpp"},
 
 	// another computer's magpie, shared on its network (remote_magpie.go):
 	// its providers, routing groups and usage stay there, each request

@@ -33,6 +33,7 @@ func TestProviderSaveLocalPresetAtItsURLs(t *testing.T) {
 		{"ollama", "Ollama", "http://127.0.0.1:1/v1", "", "http://127.0.0.1:1", "http://127.0.0.1:1/v1"},
 		{"omlx", "oMLX", "http://127.0.0.1:2/v1", "http://127.0.0.1:2/v1", "http://127.0.0.1:2", "http://127.0.0.1:2/v1"},
 		{"lmstudio", "LM Studio", "http://127.0.0.1:3/v1", "", "", ""},
+		{"llamacpp", "llama.cpp", "http://127.0.0.1:4/v1", "http://127.0.0.1:4/v1", "http://127.0.0.1:4", "http://127.0.0.1:4/v1"},
 	} {
 		// at the default, as the editor sends it with no address: no URLs
 		post(`{"id":"` + c.id + `","name":"` + c.name + `","preset":"` + c.id + `","key":"","new":true}`)
@@ -66,7 +67,7 @@ func TestProviderSaveLocalPresetAtItsURLs(t *testing.T) {
 		m.ID, m.Chat, m.Responses, m.Anthropic, m.Decide = "", "", "", "", ""
 		d.Name, m.Name = "", ""
 		d.Models, m.Models = nil, nil
-		if d.Preset != c.id || d.Icon != c.id || !reflect.DeepEqual(d, m) {
+		if d.Preset != c.id || d.Icon != (*provider.Preset(c.id)).Icon || !reflect.DeepEqual(d, m) {
 			t.Fatalf("%s moved lost its preset's: default %+v\nmoved %+v", c.id, d, m)
 		}
 	}

@@ -7,13 +7,13 @@ import (
 )
 
 // A local server's preset (KindLocal: Ollama, LM Studio, oMLX,
-// MLX-Serve) has the default port on this machine. The server can listen on another port, or
+// MLX-Serve, llama.cpp) has the default port on this machine. The server can listen on another port, or
 // run on another computer, so its address is the user's to give: only the
 // origin of each URL changes, each API keeping its own path (/v1 for chat,
 // the root for Anthropic).
 
 // AtAddress is pr reached at addr: the scheme, host and port of each of its
-// URLs replaced by addr's, its decision API's (oMLX's System One, #1641)
+// URLs replaced by addr's, its decision API's (oMLX's or llama.cpp's System One, #1641)
 // among them, which the same server serves. An empty addr leaves pr as it
 // is.
 func AtAddress(pr PresetDef, addr string) (PresetDef, error) {
