@@ -212,6 +212,14 @@ the market's `logo` does (`mark` with a name)
 - Generated skill-name suffixes use lowercase for the source owner, repository and group folder (`withSuffix`; rodrigueez, #6737), so a lowercase skill name stays lowercase when disambiguated for DeepSeek Harness. The original skill name and source metadata keep their case. Collision checks use the resulting name before trying the next suffix or number. Existing saved aliases keep their names on reinstall, update and sync. An old uppercase alias reaches DeepSeek Harness under a name it takes all the same: its copy there says a spec name (`agentNames`, above) (`TestSkillAliasLowercasesSourceSuffix`, `TestSkillAliasLowercaseCollision`).
 - bili is found by name and identity: `biliPath` takes the first program named `bili` on PATH or in a folder a user's tools are installed in (the documented `~/.local` prefix included) whose `--version` is bili's (`biliOwn`). Another tool's `bili`, as bilibili-cli's (`bili, version 0.6.2`), is passed over; with none, the page offers bili's install rather than running `plugin list` on it. Each path keeps only its latest identity result by file size and modification time; a failed version command isn't kept and is asked again on the next read. A `bili` whose `--version` failed is unknown, not another tool's: with no `bili` answering as bili's it is the one taken, so the card shows its error rather than offering an install over it (tiramisugg, #6854; `TestBiliPathSkipsAnotherToolsBili`, `TestBiliPathRejectsAnotherToolsBili`, `TestBiliPathKeepsABiliThatFailedToAnswer`, `TestReadBiliUsesTheBiliOfBillionContext`, `TestBiliCollisionWindowsRetriesFailedVersion`, `TestBiliCollisionWindowsCachesUnchangedIdentity`, `TestBiliCollisionWindowsRechecksChangedTimestamp`, `TestBiliCollisionWindowsKeepsFailedVersionAsUnknown`).
 
+## Config file writes
+
+Agent config edits use [`edit.WriteAtomic`](../../internal/edit/file.go).
+A file bind mount that refuses rename with `EBUSY` is written in place,
+as a hard-linked config is, keeping the mount, file mode and owner.
+The complete new text is synced to a recovery file beside the config before
+the in-place write, and a failed write keeps that copy and names it in the error.
+
 ## Verification
 
 The Library's MCP server list aligns All and the on/off switches across
@@ -264,3 +272,9 @@ node --test internal/gui/tests/mcp-accounts.test.cjs internal/gui/tests/library-
 
 The package's `TestMain` runs in a home of its own (`testenv`), never the
 user's real agent files.
+
+`TestWriteAtomicBindMount` in `internal/edit` needs a disposable Linux file
+bind mount named by `MAGPIE_TEST_BIND_MOUNT`, with an optional read-only
+mount of the same file at `MAGPIE_TEST_BIND_MOUNT_RO`.
+It checks writes, truncation, the BOM, linked paths, Batch, mount identity,
+mode, temporary-file cleanup and refusal of a read-only mount.
