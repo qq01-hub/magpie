@@ -4,7 +4,7 @@
 // version", whose tick sends its Responses turns over the Responses
 // WebSocket. Ticked it saves auto; one set on from the CLI opens ticked
 // and keeps on; unticked it saves off. One without a Responses URL and a
-// signed-in account show none, and their Save sends none. KawaiiZapic on
+// subscription other than ChatGPT show none, and their Save sends none. KawaiiZapic on
 // X, then the owner: OpenAI's own API and a relay at an https address go
 // over it unset, so their row opens ticked with Advanced shut, unticked
 // saves off and ticked again saves unset; plain http and another magpie
@@ -30,10 +30,10 @@ const chat = { ...base, id: "chat", name: "Chat Hub", chat: "https://chat.exampl
 // Mistral's Responses API has no socket (provider.TakesSocket)
 const mistral = { ...base, id: "mistral", name: "Mistral", preset: "mistral", chat: "https://api.mistral.ai/v1", responses: "https://api.mistral.ai/v1", takesSocket: false, socket: "" };
 const codex = {
-  id: "codex", name: "Codex", icon: "codex-color", chat: "", responses: "", anthropic: "", catalog: "",
+  id: "codex", name: "ChatGPT", icon: "codex-color", chat: "", responses: "", anthropic: "", catalog: "",
   models: [{ id: "gpt-6", name: "GPT-6", on: true }], agents: [], fallback: [], headers: {}, keyList: [],
   account: { agent: "codex", agentName: "Codex", user: "me@example.com", plan: "PLUS", logins: [{ user: "me@example.com", plan: "PLUS", active: true, on: true }] },
-  proxy: "", takesSocket: false,
+  proxy: "", takesSocket: true, socket: "",
 };
 
 function serve(lang, posts) {
@@ -142,7 +142,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert.deepEqual(errors, []);
       });
 
-      for (const [name, id] of [["OpenAI Key", "oai"], ["Secure Hub", "secure"]]) {
+      for (const [name, id] of [["OpenAI Key", "oai"], ["Secure Hub", "secure"], ["ChatGPT", "codex"]]) {
         test(`${engine} ${lang} ${width}: ${name} opens ticked, saves off unticked and unset ticked again`, async (t) => {
           const { page, errors, posts, w } = await open(t, name);
           assert.equal(await adv(page).evaluate((d) => d.open), false, "Advanced stays shut for a default");
@@ -177,7 +177,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert.deepEqual(errors, []);
       });
 
-      test(`${engine} ${lang} ${width}: a provider without a Responses URL, Mistral's and a sign-in have no row, nor send one`, async (t) => {
+      test(`${engine} ${lang} ${width}: a provider without a Responses URL and Mistral's have no row, nor send one`, async (t) => {
         {
           const { page, errors, posts, w } = await open(t, "Chat Hub");
           await unfold(page);
@@ -194,9 +194,6 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           assert.equal("socket" in saved.body, false, `sent: ${JSON.stringify(saved.body)}`);
           assert.deepEqual(errors, []);
         }
-        const { page, errors, w } = await open(t, "Codex");
-        assert.equal(await row(page, w).isVisible(), false);
-        assert.deepEqual(errors, []);
       });
     }
   }

@@ -485,10 +485,10 @@ type Provider struct {
 	// Discord): SocketAuto tries it and falls back to HTTP, and leaves the
 	// host to HTTP for a while once it refuses the handshake, as
 	// chatgpt.com is; SocketOn tries it every time and falls back without
-	// that; SocketOff is HTTP alone. "", the default, is auto on OpenAI's
-	// own API and HTTP alone elsewhere (SocketMode). Only a provider of a
-	// key with a Responses URL takes it (TakesSocket). Set with `magpie
-	// provider set <id> socket=`.
+	// that; SocketOff is HTTP alone. "", the default, is auto for ChatGPT
+	// and https Responses providers (SocketMode). ChatGPT and a provider
+	// of a key with a Responses URL take it (TakesSocket)
+	// Set with `magpie provider set <id> socket=`
 	Socket string `json:"socket,omitempty"`
 
 	// NativeCompaction has Codex's compaction_trigger go to the provider
@@ -1382,6 +1382,7 @@ func accountSettings(a, pk Provider) Provider {
 	a.SwitchOnly, a.RestartApp, a.AutoSwitch, a.AutoSwitchSet = pk.SwitchOnly, pk.RestartApp, pk.AutoSwitch, pk.AutoSwitchSet
 	a.Sink, a.NoModels, a.BestInFamily, a.FreeOnly = pk.Sink, pk.NoModels, pk.BestInFamily, pk.FreeOnly
 	a.NativeCompaction = pk.NativeCompaction
+	a.Socket = pk.Socket
 	a.PromptAsWritten = pk.PromptAsWritten
 	// a deferred tool a tool search loaded goes where it was loaded, set
 	// with `magpie provider set <id> additional-tools=on` (#2660, #4738)
@@ -1540,6 +1541,13 @@ func Save(p Provider) error { return save(p, false) }
 func SavePicks(p Provider) error { return save(p, true) }
 
 func save(p Provider, picked bool) error {
+	mode, ok := ParseSocket(p.Socket)
+	if !ok {
+		return fmt.Errorf("socket=auto|on|off|default, not %q", p.Socket)
+	}
+	if mode != "" && !p.TakesSocket() {
+		return fmt.Errorf("socket=%s: %s has no Responses WebSocket", mode, p.ID)
+	}
 	// a key given a Vertex AI provider is refused here, before normalize
 	// drops it: it would never be sent
 	if p.IsVertex() && len(p.Keys) > 0 {

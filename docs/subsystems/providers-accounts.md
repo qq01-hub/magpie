@@ -9,6 +9,18 @@ The gateway can send a request to three kinds of upstream:
 Package `internal/provider` holds all three, the routing groups built over
 them, and what is left of each one's allowance.
 
+The built-in ChatGPT subscription (`codex`) keeps `Socket` with its account
+settings in providers.json (#9074). `magpie provider set codex
+socket=auto|on|off|default` and the editor's Advanced WebSocket row save the
+same choice. Off sends all backend Responses turns over HTTP, including
+native Codex pass-through with the client's own sign-in. Auto and the
+unset default try WebSocket with the existing HTTP fallback and host rest.
+On tries WebSocket each turn even while the host is rested. Default removes
+the saved choice. `accountSettings` preserves it on save and reload, and
+`SocketTurn` reads the cached stored generation for the native backend path.
+The CLI and save API reject a non-default socket choice for a provider
+without this capability, including off, and reject unknown mode values.
+
 Plugin ownership of the deprecated built-in subscriptions is in
 [Provider and plugin ownership](provider-plugins.md). How the gateway orders
 keys and accounts per request is in [Gateway routing and fallback](gateway-routing.md).

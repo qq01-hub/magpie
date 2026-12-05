@@ -10,8 +10,8 @@
 // so their editors have no row and save none, saved or picked from the
 // preset (pr): it returns socketable narrowed so, for app.js's save.
 window.socketRow = function ({ p, pr, draft, at, socketable: can, addressOf, remote, show }) {
-  const socketable = () => !["google-vertex", "mistral"].includes(p?.preset || pr?.id) && can();
-  const def = () => !remote() && /^\s*https:\/\/[^\s/?#]/i.test(addressOf("responses"));
+  const socketable = () => p?.id === "codex" || !["google-vertex", "mistral"].includes(p?.preset || pr?.id) && can();
+  const def = () => p?.id === "codex" || !remote() && /^\s*https:\/\/[^\s/?#]/i.test(addressOf("responses"));
   const [stk, scb] = tick(t("Send Responses turns over WebSocket"), draft.socket ? draft.socket !== "off" : def());
   stk.classList.add("socket-tick");
   scb.onchange = () => { draft.socket = scb.checked ? (p?.socket === "on" ? "on" : def() ? "" : "auto") : def() ? "off" : ""; };
@@ -23,3 +23,9 @@ window.socketRow = function ({ p, pr, draft, at, socketable: can, addressOf, rem
   });
   return socketable;
 };
+
+// The subscription editor saves its settings on its own path
+window.subscriptionSocketRow = (p, draft, at) => socketRow({
+  p, draft, at, socketable: () => true,
+  addressOf: () => p.responses || "", remote: () => false, show: (draw) => draw(),
+});
