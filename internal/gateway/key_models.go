@@ -833,11 +833,17 @@ func agentAccountsError(who access.Identity, model string) string {
 // left was one a routing group it went through — a group in the group, a
 // group a fallback reached — is held away from (Weighed.HeldBy).
 func groupsHeldError(model string, left []Weighed) string {
-	var by []string
+	var by, barred []string
 	for _, w := range left {
 		if w.HeldBy != "" && !slices.Contains(by, w.HeldBy) {
 			by = append(by, w.HeldBy)
 		}
+		if id := w.Provider + "/" + w.Model; w.Barred && !slices.Contains(barred, id) {
+			barred = append(barred, id)
+		}
+	}
+	if len(barred) > 0 {
+		return fmt.Sprintf("No eligible account behind %s can serve %s with the routing group's chosen accounts and each account's own list of models. In Providers, open the account's Models and add the model or choose All models, or change the group's accounts in Routing.", model, strings.Join(barred, ", "))
 	}
 	return fmt.Sprintf("Every account or key behind %s is one the routing group %s is held away from: it is held to other accounts, or names another account for the model. Change the group's accounts in magpie's Routing page, or use an account it has.",
 		model, strings.Join(by, ", "))

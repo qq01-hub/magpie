@@ -1105,6 +1105,10 @@ used only on the accounts it names, one it doesn't name on every account.
   group's usual error; when a key and the group share no account it is 403
   naming the group and the Routing page (`keyAccountsError`,
   `groupsHeldError`), and nothing upstream is asked.
+- If a group's chosen account leaves the model out of its local model list
+  while another account is outside the group, the 403 names both constraints
+  and points to the account's Models in Providers and the group's accounts
+  in Routing (`groupsHeldError`, `TestGroupAccountModelListRefusal`, #8603)
 - `provider.SaveGroup` resolves each entry (`cleanGroupAccounts`,
   `provider.ResolveAccount`): an account named by the name it is shown by is
   kept as its stable id, duplicates collapse, and a new unknown provider or

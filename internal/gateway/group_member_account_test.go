@@ -117,6 +117,40 @@ func TestGroupMemberAccountNeverSpills(t *testing.T) {
 	}
 }
 
+// A group's allowed account can exclude the model in its own local list
+// while another account serves it. The refusal names that list (#8603).
+func TestGroupAccountModelListRefusal(t *testing.T) {
+	for _, member := range []bool{false, true} {
+		t.Run(map[bool]string{false: "group accounts", true: "member account"}[member], func(t *testing.T) {
+			relay, other := groupAccountsSetup(t)
+			work := provider.KeyID("sk-work")
+			if err := provider.SetAccountModels("relay", work, []string{"small"}); err != nil {
+				t.Fatal(err)
+			}
+			g := provider.Group{Name: "Pinned", Routing: provider.Ordered, Members: []string{"relay/m"}}
+			if member {
+				g.Members[0] += "#" + work
+			} else {
+				g.Accounts = []string{"relay/" + work}
+			}
+			if err := provider.SaveGroup(g); err != nil {
+				t.Fatal(err)
+			}
+			h := New().Handler()
+			for _, rt := range groupRoutes("group/pinned")[:6] {
+				w := askGroup(h, "", rt[0], rt[1])
+				body := w.Body.String()
+				if w.Code != http.StatusForbidden || !strings.Contains(body, "own list of models") || !strings.Contains(body, "Providers") {
+					t.Errorf("%s %s: %d %s", rt[0], rt[1], w.Code, body)
+				}
+			}
+			if len(relay.asked()) != 0 || len(other.asked()) != 0 {
+				t.Fatalf("a refused request reached an upstream: relay %v, other %v", relay.asked(), other.asked())
+			}
+		})
+	}
+}
+
 // A member's account is kept as its id though typed by the name it is
 // shown by; one the provider has none such for, and one on a group, are
 // refused; a group saved before (no account) is as it was; a shared or
