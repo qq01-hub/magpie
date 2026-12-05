@@ -1,6 +1,6 @@
 # Magpie R13
 
-目标 100 个不同 Issue，当前已核实修复、推送并回复 11 项
+目标 100 个不同 Issue，当前已核实修复、推送并回复 22 项
 
 基线 `28350f9d6`，发布分支 `fix/r13-publish-current`
 
@@ -19,6 +19,17 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 | [#9086](https://github.com/yetone/magpie/issues/9086#issuecomment-7440284113) | 搜索和组审阅归属发起会话，审阅保留独立 purpose，补齐浏览器导航错误收集 | [23ff2a608](https://github.com/qq01-hub/magpie/commit/23ff2a608f1a06be8e161027388765c6ffefb5e9) 及 [e7d8603a](https://github.com/qq01-hub/magpie/commit/e7d8603a0f762146b392807cd33e82c8d25e3e5f) |
 | [#9110](https://github.com/yetone/magpie/issues/9110#issuecomment-7440709523) | 订阅入口测试点击名称以避开风险标签，并覆盖迁移后的兄弟订阅入口 | [e3ffa6493](https://github.com/qq01-hub/magpie/commit/e3ffa6493) 及 [42cb0272a](https://github.com/qq01-hub/magpie/commit/42cb0272a18aec59eda884e37d479cb69c079982) |
 | [#9000](https://github.com/yetone/magpie/issues/9000#issuecomment-7440767977) | 本机 digest 略过根目录均缺失的项目，保留远端项目持久化、同步及缓存内容 | [c704790c8](https://github.com/qq01-hub/magpie/commit/c704790c89a7103bfb90886cb62cd7298e7be42a) |
+| [#9095](待回帖) | OTLP 会话向 Langfuse 记录可用技能及成功加载的技能 | [64f6988dd](https://github.com/qq01-hub/magpie/commit/64f6988dd62f36ac5012475d2f4f0907086ea62a) 及 [7f8c0f827](https://github.com/qq01-hub/magpie/commit/7f8c0f82707edb73d42609219bf3e77bcd964ceb) |
+| [#9074](待回帖) | ChatGPT WebSocket 设置贯穿保存、重载、CLI、GUI 及原生 Codex 请求 | [da95851d3](https://github.com/qq01-hub/magpie/commit/da95851d32ad117a57b16f5945ac82f70f1708ec) |
+| [#9140](待回帖) | 修正模型种类菜单 guard 对应的资源文件名 | [6ff4e73ff](https://github.com/qq01-hub/magpie/commit/6ff4e73ff5651878770b6917c544a08210a105f6) |
+| [#9139](待回帖) | 修正日文提示重复的 agent 占位符 | [b2fdf21ad](https://github.com/qq01-hub/magpie/commit/b2fdf21adb9ab6c9012dbf2808156a88628f2b71) |
+| [#8796](待回帖) | 非 GitHub 技能仓库显示短仓库名并提供首字母头像，保留完整仓库搜索 | [6fc063375](https://github.com/qq01-hub/magpie/commit/6fc06337526f1dc1e04233beee8aa73e5fff2d89) |
+| [#9079](待回帖) | Codex compact 配置保存失败时恢复限制、所有权和 Undo 状态 | [b19007b6a](https://github.com/qq01-hub/magpie/commit/b19007b6ad0ff2074040e8a00b037dd0dc061527) 及 [29aefdba6](https://github.com/qq01-hub/magpie/commit/29aefdba6d4c154ddc5e0f70905fc805b5cd8ced) |
+| [#9118](待回帖) | Crush 技能副本使用符合其规则且与目录匹配的名称，覆盖迁移和编辑回写 | [5e914c2c8](https://github.com/qq01-hub/magpie/commit/5e914c2c8d7786088718475e6139e58ec50bc60e) |
+| [#9147](待回帖) | Hermes provider 缺失 discover_models 时默认关闭并保留显式设置 | [01ddcb3f9](https://github.com/qq01-hub/magpie/commit/01ddcb3f90a9aac3ce8bb87d0f90bd0184272806) |
+| [#8820](待回帖) | Linux bind mount 文件 rename 返回 EBUSY 时原地写入并保留挂载 inode | [49431758e](https://github.com/qq01-hub/magpie/commit/49431758e5238565eaf1226706cdd7fc7babe664) |
+| [#8603](待回帖) | 路由组账号模型列表导致拒绝时给出账号 Models 和 Routing 两处诊断 | [3b4332d81](https://github.com/qq01-hub/magpie/commit/3b4332d81d70deb6964c3ba4e4574823c1ad97df) |
+| [#8969](待回帖) | spawn_agent 遵循 Codex 自有模型可见性开关 | [cdc287084](https://github.com/qq01-hub/magpie/commit/cdc2870844cf14611f7408edc340224255b8062b) |
 
 ## 验证
 
@@ -41,6 +52,17 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 - #9110 原入口 42/42、兄弟入口 163/163，发布树八文件 128/128，真实订阅登录及完整套件未运行
 - #9000 原实现缺失项目回归失败，修复后完整 memory 包及 race 通过，发布树完整包 race 81.383s，Linux/Windows 全仓 vet 和两项 instructions 集成通过
 - #9000 额外 tmpfs 初次触发两项既有测试失败，默认 /tmp 下各重复 20 次及整包/race 通过，tmpfs 原因未确认，原生 Windows 与全仓运行测试未验证
+- #9095 focused Trace/Skill、race count=20、vet、build 通过，宽 race 保留原有 #4360 时区竞态，未运行完整仓库、原生 Windows 和真实 Langfuse
+- #9074 provider、gateway、gui、cli 定向检查通过，GUI 双引擎五语言双宽度 140/140，Linux/Windows vet 和 nogui build 通过，完整套件和真实账号未验证
+- #9140 目标及邻近 guard 3/3，完整 guard 另外两项属于 R12 #9093，未重复计数
+- #9139 日文目标 1/1、i18n 邻近 8/8、双浏览器九项和 Paseo 20/20 通过，完整 GUI、Go 套件及原生应用未运行
+- #8796 相关浏览器回归 53/53，GUI 脚本预算与图标 guard 通过，完整套件、原生宿主和真实 Codeup 安装未验证
+- #9079 agent、provider、gui、cli focused 和 agent race count=20 通过，四包 vet 通过，完整仓库、原生系统和真实 Codex 会话未验证
+- #9118 Crush 与 #9119 回归、Windows 原生目标、Linux/Windows vet 通过，完整 library 仅有已知 #8680 测试红，完整仓库和真实 agent 未验证
+- #9147 Hermes 25/25、定向 race count=20、Linux/Windows/Darwin agent vet 通过，完整套件和真实 Hermes 客户端未验证
+- #8820 bind mount 真实 EBUSY 回归、edit/steady/filememo/root 测试及 race 通过，完整仓库 vet 在相关包后停止
+- #8603 定向测试、race count=3、Linux/Windows gateway vet 通过，完整套件、原生运行和真实 WorkBuddy 未验证
+- #8969 gateway 定向、race count=20、Linux/Windows vet、Windows 编译和 focused 运行通过，Windows provider 另有两个未改动 cache guard 红项
 
 ## 计数
 
