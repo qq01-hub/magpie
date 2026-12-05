@@ -374,6 +374,7 @@ func spawnChoices(r *http.Request, lead string, codexPath bool) []spawnChoice {
 		// and those the codex provider's picks leave out, every one under
 		// Usage only (#2530), as codexModels leaves them out of its list
 		keep, narrowed := provider.CodexNativePicked()
+		leftOut := provider.CodexOwnLeftOut(codexModelNow())
 		type own struct {
 			spawnChoice
 			at int
@@ -381,7 +382,7 @@ func spawnChoices(r *http.Request, lead string, codexPath bool) []spawnChoice {
 		var owns []own
 		cached := codexcat.CacheEntries()
 		for slug, e := range cached {
-			if v, _ := e["visibility"].(string); v != "list" || hidden[slug] || narrowed && !keep[slug] {
+			if v, _ := e["visibility"].(string); v != "list" || hidden[slug] || narrowed && !keep[slug] || leftOut != nil && leftOut(slug) {
 				continue
 			}
 			name, _ := e["display_name"].(string)
