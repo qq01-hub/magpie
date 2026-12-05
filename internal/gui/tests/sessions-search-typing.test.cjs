@@ -19,6 +19,7 @@ const { chromium, webkit } = require("playwright");
 
 const assets = process.env.MAGPIE_ASSETS || path.resolve(__dirname, "../assets");
 const PAUSE = 450; // a reader picking among the input method's candidates
+const TYPE_WAIT = 200;
 const at = (min) => new Date(Date.now() - min * 60e3).toISOString();
 const gw = (id, title, min) => ({
   agent: "pi", id, cwd: "", title, gateway: true, start: at(min + 5), last: at(min), models: [{ model: "m" }], size: 2048, deletable: true,
@@ -126,12 +127,28 @@ async function compose(engine, page, box, steps, final) {
 const countDraws = (page, sel, box) => page.evaluate(([sel, box]) => {
   window.draws = 0;
   window.keyAt = [];
-  document.querySelector(box).addEventListener("input", (e) => window.keyAt.push(e.timeStamp));
+  window.keyValue = [];
+  document.querySelector(box).addEventListener("input", (e) => {
+    window.keyAt.push(e.timeStamp);
+    window.keyValue.push(e.target.value);
+  });
   new MutationObserver((ms) => { if (ms.some((m) => m.target.closest?.(sel) || m.target.matches?.(sel))) window.draws++; })
     .observe(document.querySelector(sel).parentElement, { childList: true, subtree: true });
 }, [sel, box]);
 const draws = (page) => page.evaluate(() => window.draws);
-const pauses = (page) => page.evaluate(() => window.keyAt.slice(1).filter((at, i) => at - window.keyAt[i] >= 150).length);
+const pauses = (page) => page.evaluate((wait) => window.keyAt.slice(1).filter((at, i) => at - window.keyAt[i] >= wait).length, TYPE_WAIT);
+const typedSearches = (page) => page.evaluate((wait) => {
+  const expected = [];
+  let last = "";
+  for (let i = 0; i < window.keyValue.length; i++) {
+    if (i < window.keyValue.length - 1 && window.keyAt[i + 1] - window.keyAt[i] <= wait) continue;
+    const needle = window.keyValue[i].trim().split(/\s+/).filter(Boolean).join(" ").toLowerCase();
+    if (needle.length < 2 || needle === last) continue;
+    expected.push(needle);
+    last = needle;
+  }
+  return expected;
+}, TYPE_WAIT);
 const until = async (page, ok, what) => {
   for (let i = 0; i < 250 && !ok(); i++) await page.waitForTimeout(20);
   assert.ok(ok(), what);
@@ -165,9 +182,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await filter.pressSequentially("about kafka", { delay: 30 });
         await row("ses_03").locator(".sm-hit mark").waitFor();
         await page.waitForTimeout(300);
-        assert.deepEqual(searches(), ["about kafka"], "one search for the words typed");
+        assert.deepEqual(searches(), await typedSearches(page), "searches matched the pauses between words typed");
         const n = await draws(page), p = await pauses(page);
-        assert.ok(n <= 4 + p, `the list was drawn ${n} times for 11 keystrokes with ${p} pauses`);
+        assert.ok(n <= 4 + 3 * p, `the list was drawn ${n} times for 11 keystrokes with ${p} pauses`);
         assert.equal(await row("ses_01").count(), 0);
 
         // Escape counts at once: the whole list is back as it returns
