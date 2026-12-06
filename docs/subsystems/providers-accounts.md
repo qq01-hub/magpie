@@ -1114,6 +1114,18 @@ all-provider limits, explicit region input declarations and fetched limits.
 `TestPlanCatalogUserOverrideOffersOnlyItsModels` covers a user replacing
 the region's catalog list, including with another plan's catalog.
 
+## Meta Model API images
+
+The `meta` API-key preset explicitly offers `muse-image-1.0` through
+`PlanDrawers`, even when its fetched text-model list omits it. The gateway
+recognizes Muse Image as an Images API model and sends generation to
+`/v1/images/generations`, using [Meta's documented](https://dev.meta.ai/docs/api-reference/images/create-image) OpenAI-shaped request and
+response. This is separate from a Muse subscription plugin, which still draws
+through `/responses`. `TestMetaModelAPIImages` and `TestMusePluginDraws` cover
+the two paths. [Meta's `/v1/asr/transcribe`](https://dev.meta.ai/docs/api-reference/voice/transcribe) needs its own `request` and `audio`
+multipart parts; the preset declares no transcribers while that API is not
+translated.
+
 ## Verification
 
 ```sh
