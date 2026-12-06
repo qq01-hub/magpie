@@ -52,7 +52,15 @@ it is too old, with its version and path, and how to update it
 
 A run is started with `--dangerously-skip-permissions` (`claudeCLIArgs`):
 its only tools are magpie's MCP ones, answered by the client, and
-Anthropic's web search. Claude Code run as root refuses that flag ("cannot
+Anthropic's web search. A client's web search uses Claude Code's own
+`WebSearch` unless Settings asks magpie to search for every model
+(`SearchAll`) and magpie has a searcher or search API (`magpieSearches`).
+Then the bridge offers only magpie's `web_search` MCP tool and turns off
+Claude Code's `WebSearch`, including when retrying in print mode. An
+internal searcher request always keeps native search; with no magpie
+searcher available, a client's request keeps it too
+(`TestClaudeSearchHasOneImplementation`).
+Claude Code run as root refuses that flag ("cannot
 be used with root/sudo privileges") unless `IS_SANDBOX` is `1` or
 `CLAUDE_CODE_BUBBLEWRAP` is set, so a run as root, magpie's own euid 0 or
 a WSL distro whose default user is root (the probe's `uid`,
