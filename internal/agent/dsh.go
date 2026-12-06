@@ -2038,10 +2038,12 @@ func dshPutProviders(providers *yaml.Node, on bool, models []catalog.Model, gw s
 		byRoute[dshRouteOf(m)] = append(byRoute[dshRouteOf(m)], m)
 	}
 	kinds := dshRouteKinds(models)
+	var prev []*yaml.Node
 	// a route of the other way of writing them goes: by provider's
 	// when Provider before model names is turned off, magpie's by
 	// protocol when it is turned on
 	for _, k := range dshRouteKeys(providers) {
+		prev = append(prev, yamlKey(providers, k))
 		if !slices.ContainsFunc(kinds, func(o dshKind) bool { return o.key == k }) {
 			yamlDelKey(providers, k)
 		}
@@ -2066,11 +2068,11 @@ func dshPutProviders(providers *yaml.Node, on bool, models []catalog.Model, gw s
 		}
 		routes = append(routes, routeOf{k.key, dshKindConfig(k, ms, api, gw), yamlKey(providers, k.key)})
 	}
-	cfgs, curs := make([]*dshPiRoute, len(routes)), make([]*yaml.Node, len(routes))
+	cfgs := make([]*dshPiRoute, len(routes))
 	for i := range routes {
-		cfgs[i], curs[i] = &routes[i].cfg, routes[i].cur
+		cfgs[i] = &routes[i].cfg
 	}
-	dshOutputsKept(cfgs, curs, gw)
+	dshOutputsKept(cfgs, prev, gw)
 	for _, r := range routes {
 		var route yaml.Node
 		cfg, cur := r.cfg, r.cur
@@ -2196,8 +2198,8 @@ func dshKeepCompat(cur, route *yaml.Node) {
 
 // dshOutputsKept keeps a maxTokens the user typed into one of magpie's
 // models on routes curs, in dsh's Models page or by hand, in rs, the
-// routes as magpie writes them (outputsKept), rs[i] the one curs[i] is in
-// the file now. One record serves every route and every file dsh keeps
+// routes as magpie writes them (outputsKept), including routes replaced
+// when models are regrouped. One record serves every route and every file dsh keeps
 // them in: what magpie wanted for a model is the same in each. Every
 // route goes in one call: a call a route wrote the record with only its
 // own models, so each sync wrote stash.json once a route, each dropping
