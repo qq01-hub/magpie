@@ -3630,6 +3630,11 @@ func claudeStandInAt(at place, path, model string) string {
 	m := strings.ToLower(model)
 	tier := func(k string) string {
 		if v := env(k); v != "" && bare(v) != bare(model) {
+			// A full Claude id takes its tier before unknown-model fallback
+			// A tier on a deleted or disabled provider has no model to give
+			if ref := bare(v); strings.Contains(ref, "/") && !isMagpie(ref) {
+				return ""
+			}
 			return v
 		}
 		return ""
