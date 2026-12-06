@@ -112,9 +112,11 @@ func piSubagentField(at place, id, dir, path string, writeMagpie func() error, m
 		OwnValue: func(v string) bool { return v != "" && !strings.HasPrefix(v, magpieID+"/") },
 		Set: func(v string) error {
 			cur := get()
-			// a pick since is the one that holds (a sync saves its own
-			// after it)
-			forget(gone)
+			// Keep a rename's migrated fallback until Apply catches up
+			// A user picking the current fallback still forgets the old pick
+			if g := piSubagentGoneLoad(gone); g.Pick != "" && (v == "" || v != g.Left || cur == g.Left) {
+				forget(gone)
+			}
 			// anything under magpie's provider is magpie's, one whose
 			// provider or group is gone too: what it replaced is the
 			// user's, never it
@@ -269,14 +271,22 @@ func piSubagentGoneSave(key string, g piSubagentGone) {
 	stash(map[string]string{key: v})
 }
 
-// piSubagentGoneRename moves a remembered pick off a renamed provider.
+// piSubagentGoneRename moves a remembered pick and its active fallback off a renamed provider.
 func piSubagentGoneRename(key, from, to string) {
 	g := piSubagentGoneLoad(key)
 	if g.Pick == "" {
 		return
 	}
-	if next, ok := renameRefList([]string{g.Pick}, from, to); ok && len(next) == 1 {
-		g.Pick = next[0]
+	changed := false
+	if next, ok := renameRef(g.Pick, from, to); ok {
+		g.Pick = next
+		changed = true
+	}
+	if next, ok := renameRef(g.Left, from, to); ok {
+		g.Left = next
+		changed = true
+	}
+	if changed {
 		piSubagentGoneSave(key, g)
 	}
 }
