@@ -155,6 +155,17 @@ now" (or, by its note, that its provider is switched off), picked or not,
 and its tooltip gives the reason before what a click does. Picking another member saves the group with its members unchanged
 (#7337; `TestManualPickUnavailable`, `group-pick-unavailable.test.cjs`).
 
+A tool-result request affinity keeps on the account holding its turn
+(`Kept` and `Within`, `staysWithin` in
+[`affinity.go`](../../internal/gateway/affinity.go)) waits for that
+account's lane instead of giving way to another account with room, both
+before queuing (`laneMate`) and while queued (`waitMate`). Moving it can
+replay a plugin's parked conversation on another account (#9058). Its
+`QueueLimit` and `QueueWait` still bound the queue, with 0 meaning no bound;
+a refusal or an exhausted queue wait can still pass it to the next
+candidate. A new turn keeps the usual giving-way behavior.
+`TestKeptTurnWaitsForItsOwnLane` covers the full request path.
+
 ## Routing recipes
 
 A routing group's templates (`provider.Templates` in
