@@ -16360,6 +16360,7 @@ function renderQuotas(lazy) {
       if (sub.user) {
         const who = el("div", "subscription-account" + (brief ? " brief" : ""));
         who.dataset.card = trayCardID(sub);
+        who.dataset.hideKey = cardHideKey(sub);
         if (sub.balanceCard) who.dataset.balCard = sub.balanceCard;
         who.append(...quotaWho(sub));
         const warm = quotaWarm(sub);
