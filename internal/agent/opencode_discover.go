@@ -233,7 +233,7 @@ func openCodePluginGone(path string) error {
 // sync would have written it, with what of the user's a sync keeps (a
 // variant of theirs, a limit.output they typed: openCodeKept,
 // openCodeNativeKept); pure is magpie's own. Of each model magpie lists,
-// what stays is the fields of kept's that say other than pure's
+// what stays is the on-disk fields that say other than pure's
 // (jsonDelta), which the plugin lays over magpie's. A model magpie doesn't
 // list was magpie's while magpie wrote the models whole, and goes the first
 // time (moved false); after that it is one the user added, and stays.
@@ -260,8 +260,14 @@ func (f ocFile) modelsLeft(key string, kept, pure any, moved bool) error {
 			}
 			continue
 		}
-		if k, ok := keptBy[p.k]; ok {
-			cur = k
+		// Only output needs the sync's resolution of a former generated
+		// limit; every other field comes from what the user left on disk
+		c, _ := cur.(map[string]any)
+		k, _ := keptBy[p.k].(map[string]any)
+		cl, _ := c["limit"].(map[string]any)
+		kl, _ := k["limit"].(map[string]any)
+		if output, ok := kl["output"]; ok && cl != nil {
+			cl["output"] = output
 		}
 		d, keep := jsonDelta(cur, base)
 		if !keep {
