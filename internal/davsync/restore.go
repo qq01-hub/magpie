@@ -292,6 +292,13 @@ func Undo() ([]string, error) {
 			if err := bring(kept, p, nil); err != nil {
 				return fmt.Errorf("bringing back the %s: %w", p, err)
 			}
+			// An empty remote order leaves this computer's order alone during
+			// sync, but Undo puts back the snapshot's default order
+			if p == "providers" && len(kept.GroupOrder) == 0 {
+				if err := provider.ResetGroupOrder(); err != nil {
+					return fmt.Errorf("clearing group order: %w", err)
+				}
+			}
 			back = append(back, p)
 		}
 		st.Undo, st.Notice = "", nil

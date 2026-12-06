@@ -83,6 +83,9 @@ clone a working tree or synchronize arbitrary files.
   any tick does (`TestAgentOnAnotherComputerThroughSync`).
 - [`restore.go`](../../internal/davsync/restore.go) replaces local parts from
   the remote bundle, first keeping the local setup for Undo.
+  Undo restores the default routing-group order when that local snapshot had
+  no manual order (`provider.ResetGroupOrder`), while normal sync still keeps
+  the local order when an older remote backup omits it (#9123).
 - [`backup.go`](../../internal/gui/backup.go), the Settings form in
   [`app.js`](../../internal/gui/assets/app.js) and
   [`webdav_cli.go`](../../webdav_cli.go) reach the same sync operations.

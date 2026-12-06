@@ -93,3 +93,14 @@ func MirrorGroupOrder(order []string) error {
 	f.GroupOrder = out
 	return store(f)
 }
+
+// ResetGroupOrder returns to the default order when Undo restores a
+// snapshot that had no manual order
+func ResetGroupOrder() error {
+	f, err := read()
+	if err != nil || len(f.GroupOrder) == 0 {
+		return err
+	}
+	f.GroupOrder = nil
+	return store(f)
+}
