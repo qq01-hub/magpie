@@ -275,6 +275,13 @@ func RestoreGroup(id string, v int) error {
 	}
 	g := cloneGroup(vs[i].Group)
 	g.ID = id
+	// SaveGroup preserves omitted fields, but a version is a full snapshot
+	if g.Redact == "" {
+		g.Redact = RedactFollow
+	}
+	if g.Keys == nil {
+		g.Keys = []string{}
+	}
 	for _, cur := range load().Groups {
 		if cur.ID == id && !cur.Hidden && slices.Contains(g.Members, cur.Pick) {
 			g.Pick = cur.Pick

@@ -358,7 +358,9 @@ can't be read is never written over, and the save goes through.
 `POST /api/groups/history` lists a group's versions;
 `POST /api/groups/restore` (`RestoreGroup`) saves version `version` as a
 new `restored` version, so going back can be undone, keeping whether the
-group is on and its pick when the version has that model. The Routing
+group is on and its pick when the version has that model. Restoring a
+version with default masking or no gateway key restriction clears the
+current group's override or key bindings too. The Routing
 page opens it from History in a group's row menu or editor heading
 (`historySheet`): the versions newest first, each with the fields it
 changed, and the picked one told apart field by field from Now (or Now
