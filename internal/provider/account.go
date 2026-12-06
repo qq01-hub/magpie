@@ -558,6 +558,42 @@ func claudeShownPlan(acct map[string]any) string {
 	return s
 }
 
+func claudeProfileFetched(acct map[string]any) bool {
+	switch at := acct["profileFetchedAt"].(type) {
+	case json.Number:
+		n, err := at.Float64()
+		return err == nil && n > 0
+	case float64:
+		return at > 0
+	default:
+		return false
+	}
+}
+
+func claudeProfileTier(acct map[string]any, user string) string {
+	if !claudeProfileFetched(acct) || !claudeProfileIs(acct, user) {
+		return ""
+	}
+	tier, _ := acct["organizationRateLimitTier"].(string)
+	tier = strings.ToLower(strings.TrimSpace(tier))
+	if strings.Contains(tier, "max_5x") || strings.Contains(tier, "max_20x") {
+		return tier
+	}
+	return ""
+}
+
+func claudeProfileTierForCredentials(c claudeCredentials, acct map[string]any) string {
+	if !claudeProfileFetched(acct) || !claudeProfileHolds(c, acct) {
+		return ""
+	}
+	tier, _ := acct["organizationRateLimitTier"].(string)
+	tier = strings.ToLower(strings.TrimSpace(tier))
+	if strings.Contains(tier, "max_5x") || strings.Contains(tier, "max_20x") {
+		return tier
+	}
+	return ""
+}
+
 // claudeUltraSince says a Pro or Max account (plan, as its credentials
 // name it) is Ultra now by the profile Claude Code read for it, acct.
 // Claude Code reads /api/oauth/profile again at most a day apart and
@@ -576,14 +612,7 @@ func claudeUltraSince(plan string, acct map[string]any) bool {
 	if plan != "pro" && plan != "max" || !strings.EqualFold(strings.TrimSpace(claudeShownPlan(acct)), "ultra") {
 		return false
 	}
-	switch at := acct["profileFetchedAt"].(type) {
-	case json.Number:
-		n, err := at.Float64()
-		return err == nil && n > 0
-	case float64:
-		return at > 0
-	}
-	return false
+	return claudeProfileFetched(acct)
 }
 
 // claudeProfileHolds says the profile acct is that of the account whose
@@ -623,7 +652,11 @@ func claudeLivePlan(c claudeCredentials, statusPlan string, acct map[string]any)
 	if statusPlan != "" {
 		sub = statusPlan
 	}
-	plan := claudePlanShown(sub, c.OAuth.RateLimitTier, claudeShownPlan(acct))
+	tier := c.OAuth.RateLimitTier
+	if profileTier := claudeProfileTierForCredentials(c, acct); profileTier != "" {
+		tier = profileTier
+	}
+	plan := claudePlanShown(sub, tier, claudeShownPlan(acct))
 	// the cheap checks first: the profile's owner is looked up in the
 	// saved accounts only for an account it may rename
 	if claudeUltraSince(plan, acct) && claudeProfileHolds(c, acct) {
