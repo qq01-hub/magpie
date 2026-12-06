@@ -3422,7 +3422,7 @@ async function openAgentModels(a, anchor, ev) {
   // provider's editor too (eiyuuzaki2333 on X)
   // left: providers it leaves out, serving only through routing groups,
   // which it names (agentleft.js; Sec_211 on X)
-  let models, ordered = false, only = false, own = false, ownHidden = false, joins = false, left;
+  let models, ordered = false, only = false, onlyChanged = 0, own = false, ownHidden = false, joins = false, left;
   try { [{ models, ordered, only = false, own = false, ownHidden = false, joins = false, left = [] }] = await Promise.all([api("agent-models/" + encodeURIComponent(a.id)), import("./agentjoin.js").catch(() => {}), import("./modelorder.js").catch(() => {}), import("./agentleft.js").catch(() => {})]); }
   catch (e) {
     if (agentModelsLoading === loading) { loading.drop(); statusErr(e); }
@@ -3614,10 +3614,16 @@ async function openAgentModels(a, anchor, ev) {
     } else renderAgents();
     // shown only its picks, the ones ticked are what is sent: a model that
     // came since the list was opened isn't among them, so it stays off
-    const body = only ? { shown: models.filter((m) => !m.hidden).map((m) => m.id) } : { hidden };
+    const version = onlyChanged, body = only ? { shown: models.filter((m) => !m.hidden).map((m) => m.id) } : { hidden };
     if (widen.length) body.widen = widen;
     me.saving = me.saving.then(() => api("agent-models/" + encodeURIComponent(a.id), body))
       .then((r) => {
+        if (r?.only !== undefined && version === onlyChanged) {
+          only = r.only;
+          onlySw.classList.toggle("on", only);
+          onlySw.setAttribute("aria-checked", String(only));
+          joinBox.hidden = !only;
+        }
         if (!widen.length || !r?.models) return;
         const still = new Map(r.models.map((m) => [m.id, !!m.kept]));
         for (const m of models) if (still.has(m.id)) m.kept = still.get(m.id);
@@ -3627,6 +3633,7 @@ async function openAgentModels(a, anchor, ev) {
   onlySw.onclick = (e) => {
     e.preventDefault();
     disarm();
+    onlyChanged++;
     only = !only;
     onlySw.classList.toggle("on", only);
     onlySw.setAttribute("aria-checked", String(only));

@@ -1701,6 +1701,9 @@ func save(p Provider, picked bool) error {
 		giveID(f.Providers, -1, p.ID, time.Now())
 		f.Providers = append(f.Providers, p)
 	}
+	if err := keepLegacyModelPicks(); err != nil {
+		return err
+	}
 	if err := store(f); err != nil {
 		return err
 	}

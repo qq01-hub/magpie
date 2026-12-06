@@ -66,8 +66,8 @@ func TestAgentModelsAPI(t *testing.T) {
 	}
 	// the one in use stays whatever is asked
 	got = call("POST", `{"hidden":["relay/m1","relay/m2"]}`)
-	if saved := settings.Load().HiddenModels["codex"]; !slices.Equal(saved, []string{"relay/m2"}) {
-		t.Fatalf("saved %v", saved)
+	if off := provider.PicksOff("codex"); !off("relay/m2") || off("relay/m1") || off("relay/m3") {
+		t.Fatal("the saved choices did not keep m1 and m3 alone")
 	}
 	if !find(got.Models, "relay/m2").Hidden || find(got.Models, "relay/m1").Hidden ||
 		got.Count == nil || got.Count.Shown != got.Count.Listed-1 {
@@ -205,7 +205,7 @@ func TestAgentModelsOnlyPicked(t *testing.T) {
 	if got := call("GET", ""); got.Only {
 		t.Fatal("a new agent is shown only its picks")
 	}
-	if got := call("POST", `{"hidden":["relay/a3"]}`); got.Only || !slices.Equal(off(got.Models), []string{"relay/a3"}) {
+	if got := call("POST", `{"hidden":["relay/a3"]}`); !got.Only || !slices.Equal(off(got.Models), []string{"relay/a3"}) {
 		t.Fatalf("hidden: %+v", got)
 	}
 	// on: the same shown, a3 still off

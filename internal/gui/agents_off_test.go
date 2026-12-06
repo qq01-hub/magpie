@@ -84,12 +84,12 @@ func TestAgentsOffAPI(t *testing.T) {
 	// the picker sends what it shows hidden, the ones off among them: the
 	// agent's own pick of each is what it was, m3 out and m2 in
 	call("POST", "/api/agent-models/codex", `{"hidden":["relay/m2","relay/m3","relay/m4"]}`, &list)
-	if got := settings.Load().HiddenModels["codex"]; !slices.Equal(got, []string{"relay/m3", "relay/m4"}) {
-		t.Fatalf("codex's own %v", got)
+	if off := provider.PicksOff("codex"); off("relay/m2") || !off("relay/m3") || !off("relay/m4") {
+		t.Fatal("the agent's own picks changed for a globally hidden model")
 	}
 	call("POST", "/api/agent-models/codex", `{"hidden":[]}`, &list)
-	if got := settings.Load().HiddenModels["codex"]; !slices.Equal(got, []string{"relay/m3"}) {
-		t.Fatalf("codex's own after all shown %v", got)
+	if off := provider.PicksOff("codex"); off("relay/m2") || !off("relay/m3") || off("relay/m4") {
+		t.Fatal("show all changed a globally hidden model's own pick")
 	}
 	if !find("relay/m2").Hidden || find("relay/m4").Hidden {
 		t.Fatalf("%+v", list.Models)

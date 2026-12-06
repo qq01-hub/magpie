@@ -110,8 +110,8 @@ func TestAgentModelsKeptByVisibility(t *testing.T) {
 	if v, ok := settings.Load().Visible["claude-desktop"]; ok {
 		t.Fatalf("still narrowed: %v", v)
 	}
-	if h := settings.Load().HiddenModels["claude-desktop"]; !slices.Equal(h, []string{"opencode-go/glm-5.1"}) {
-		t.Fatalf("taken out: %v", h)
+	if off := provider.PicksOff("claude-desktop"); !off("opencode-go/glm-5.1") || off("zen-x/z1") || off("opencode-go/kimi-k2.6") {
+		t.Fatal("widening changed the models picked for Desktop")
 	}
 }
 

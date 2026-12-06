@@ -49,7 +49,10 @@ function fixture(lang) {
         else if (only) {
           if (!body.shown) return route.fulfill({ status: 500, json: { error: "picks sent as hidden" } });
           for (const m of list) m.hidden = !body.shown.includes(m.id) && !m.inUse;
-        } else for (const m of list) m.hidden = (body.hidden || []).includes(m.id) && !m.inUse;
+        } else {
+          for (const m of list) m.hidden = (body.hidden || []).includes(m.id) && !m.inUse;
+          only = true;
+        }
         return json({ models: list, count: count(), only });
       }
       return json({ models: list, ordered: false, only, joins });
@@ -139,10 +142,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await settle();
         assert.deepEqual(fx.posts.at(-1), { hidden: ["relay/m2"] });
 
-        // switched on, by its words too: the models shown stay as they are
-        await only.locator("span").click();
-        await settle();
-        assert.deepEqual(fx.posts.at(-1), { only: true });
+        // #9136: a manual choice keeps the list without a second switch
         assert.equal(await sw.getAttribute("aria-checked"), "true");
         assert(!(await ticked("Relay m2")) && (await ticked("Relay m1")));
         // under it, its own row, off, its words whole inside the box

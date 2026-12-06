@@ -704,6 +704,10 @@ func agentModelsAPI(mux *http.ServeMux) {
 			fail(rw, err)
 			return
 		}
+		if err := provider.SetOnlyPicked(id, true); err != nil {
+			fail(rw, err)
+			return
+		}
 		answer()
 	})
 }

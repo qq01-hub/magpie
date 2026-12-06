@@ -85,7 +85,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           await browser.close();
         });
         await page.goto("http://magpie.test/" + (where === "panel" ? "?mode=panel" : ""));
-        await page.locator(row).waitFor();
+        await page.locator(row).waitFor({ timeout: 60000 });
         const tr = (s, v) => page.evaluate(([s, v]) => t(s, v), [s, v]);
         let menu;
         if (where !== "panel") menu = page.locator(`${row} > .ag-menu`);

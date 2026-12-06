@@ -73,8 +73,8 @@ func TestZCodeModelList(t *testing.T) {
 	if list.Count == nil || list.Count.Shown != 1 {
 		t.Fatalf("one taken out: %+v", list.Count)
 	}
-	if got := provider.HiddenModels("zcode"); !got["relay/m2"] || len(got) != 1 {
-		t.Fatalf("settings.hiddenModels.zcode: %v", got)
+	if off := provider.PicksOff("zcode"); !off("relay/m2") || off("relay/m1") {
+		t.Fatal("ZCode did not keep m1 alone")
 	}
 	if r := row(); r.Models == nil || r.Models.Shown != 1 || r.Models.Listed != 2 {
 		t.Fatalf("its row after: %+v", r.Models)

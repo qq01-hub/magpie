@@ -186,6 +186,9 @@ func SetOnlyPicked(agent string, on bool) error {
 	if agent == "" {
 		return errors.New("no agent")
 	}
+	if err := keepLegacyModelPicks(); err != nil {
+		return err
+	}
 	if _, only := PickedModels(agent); only == on {
 		return nil
 	}
@@ -223,6 +226,44 @@ func SetOnlyPicked(agent string, on bool) error {
 		return err
 	}
 	catalog.Touched()
+	return nil
+}
+
+// keepLegacyModelPicks freezes old per-agent hidden lists against the
+// current catalog, before a provider adds models to it (#9136)
+// The marker keeps an explicit switch back to showing new models intact
+func keepLegacyModelPicks() error {
+	s := settings.Load()
+	if s.ModelPicksKept {
+		return nil
+	}
+	changed := false
+	for agent, hidden := range s.HiddenModels {
+		if _, only := s.PickedModels[agent]; only || agent == EveryAgent || len(hidden) == 0 {
+			continue
+		}
+		listed, _ := ListedFor(agent)
+		var picks []string
+		off := HiddenModels(agent)
+		for _, e := range listed {
+			if !off[e.ID] {
+				picks = append(picks, e.ID)
+			}
+		}
+		if s.PickedModels == nil {
+			s.PickedModels = map[string][]string{}
+		}
+		s.PickedModels[agent] = sortedIDs(picks)
+		delete(s.HiddenModels, agent)
+		changed = true
+	}
+	s.ModelPicksKept = true
+	if err := settings.Save(s); err != nil {
+		return err
+	}
+	if changed {
+		catalog.Touched()
+	}
 	return nil
 }
 

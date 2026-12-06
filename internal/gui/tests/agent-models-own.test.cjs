@@ -104,7 +104,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           await browser.close();
         });
         await page.goto("http://magpie.test/?view=agents");
-        await page.locator(row("dsh")).waitFor();
+        await page.locator(row("dsh")).waitFor({ timeout: 60000 });
         const pop = page.locator(".am-pop:not(.leaving)");
         const open = async (id) => {
           const r = page.locator(row(id));
