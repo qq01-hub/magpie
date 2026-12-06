@@ -1,5 +1,11 @@
 # Dropdown browser regression
 
+`agent-models-badges.test.cjs` checks that an agent's Model list keeps long
+provider names and their counts inside its card, with several provider
+badges and a working Pick button (#8641). It opens the real Agents page with
+local API fixtures in all five languages at 420, 560, 600, 601, 868 and
+1100px on Chromium and WebKit; `ARTIFACT_DIR` keeps screenshots.
+
 `usage-range-pins.test.cjs` checks that the Usage page's Custom spans can be
 tabs (iXerol on X: why are This month and Last month only presets under
 Custom?). The pin at the end of the Custom menu's spans, or a right-click
