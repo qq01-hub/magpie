@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/yetone/magpie/internal/provider"
+	"github.com/yetone/magpie/internal/sqlitedb"
 )
 
 // OpenCode's own calls (#680): each assistant message is one, with its
@@ -89,6 +90,8 @@ var ocCallDBs = struct {
 
 type ocCallHandle struct {
 	db    *sql.DB
+	how   string
+	stamp string
 	users int
 	idle  *time.Timer
 }
@@ -98,6 +101,17 @@ const ocCallIdle = 10 * time.Second
 func withOCCallDB(path string, fn func(*sql.DB)) bool {
 	ocCallDBs.Lock()
 	h := ocCallDBs.m[path]
+	how, stamp := sqlitedb.How(path), ocStamp(path)
+	if h != nil && (h.how != how || h.how != sqlitedb.InPlace && h.stamp != stamp) {
+		delete(ocCallDBs.m, path)
+		if h.idle != nil {
+			h.idle.Stop()
+		}
+		if h.users == 0 {
+			h.db.Close()
+		}
+		h = nil
+	}
 	if h == nil {
 		db, err := provider.OpenReadOnly(path)
 		if err != nil {
@@ -105,7 +119,7 @@ func withOCCallDB(path string, fn func(*sql.DB)) bool {
 			return false
 		}
 		db.SetMaxOpenConns(4)
-		h = &ocCallHandle{db: db}
+		h = &ocCallHandle{db: db, how: how, stamp: stamp}
 		ocCallDBs.m[path] = h
 	}
 	if h.idle != nil {
@@ -118,6 +132,10 @@ func withOCCallDB(path string, fn func(*sql.DB)) bool {
 		ocCallDBs.Lock()
 		defer ocCallDBs.Unlock()
 		if h.users--; h.users > 0 {
+			return
+		}
+		if ocCallDBs.m[path] != h {
+			h.db.Close()
 			return
 		}
 		h.idle = time.AfterFunc(ocCallIdle, func() {

@@ -13,7 +13,8 @@
 // with no crash report (#2327: a DLP tool's injected dylib left a fragment
 // of its own path in the environment of apps Alfred started). Before
 // anything can open a database, this package hands libc a copy with those
-// entries left out.
+// entries left out. OpenReadOnly also provides a shared reader for another
+// app's database without creating WAL sidecars in its folder
 package sqlitedb
 
 import (

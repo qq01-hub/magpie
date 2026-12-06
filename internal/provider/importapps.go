@@ -27,7 +27,7 @@ import (
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/plugin"
 	"github.com/yetone/magpie/internal/settings"
-	_ "github.com/yetone/magpie/internal/sqlitedb"
+	"github.com/yetone/magpie/internal/sqlitedb"
 )
 
 // AppSource is one app magpie can import from, with what it holds.
@@ -999,19 +999,15 @@ func sqlitePath(path string) string {
 // openReadOnly opens another app's SQLite database without writing to it,
 // waiting out the app's own writes.
 func openReadOnly(path string) (*sql.DB, error) {
-	u := url.URL{Scheme: "file", Path: sqlitePath(path), RawQuery: "mode=ro&_pragma=busy_timeout(3000)"}
-	db, err := sql.Open("sqlite", u.String())
+	db, err := sqlitedb.OpenReadOnly(path)
 	if err != nil {
-		return nil, err
-	}
-	if err := db.Ping(); err != nil {
-		db.Close()
 		return nil, errors.New("can't open " + path + ": " + err.Error())
 	}
 	return db, nil
 }
 
-// OpenReadOnly opens another app's SQLite database without writing to it.
+// OpenReadOnly reads another app's SQLite database without adding files
+// beside it. Close also removes any private copy used to read an orphan WAL
 func OpenReadOnly(path string) (*sql.DB, error) { return openReadOnly(path) }
 
 // CCSwitchSkillsDir is the folder CC Switch keeps the skills it installs in.

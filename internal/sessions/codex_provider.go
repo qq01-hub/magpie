@@ -26,6 +26,7 @@ import (
 	"github.com/yetone/magpie/internal/filelock"
 	"github.com/yetone/magpie/internal/filememo"
 	"github.com/yetone/magpie/internal/settings"
+	"github.com/yetone/magpie/internal/sqlitedb"
 	"github.com/yetone/magpie/internal/steady"
 )
 
@@ -246,11 +247,7 @@ func forgetPaged() {
 
 func readPagedProviders(path string) map[string]string {
 	ids := map[string]string{}
-	u := url.URL{Scheme: "file", Path: filepath.ToSlash(path), RawQuery: "mode=ro&_pragma=busy_timeout(2000)"}
-	if len(u.Path) >= 2 && u.Path[1] == ':' {
-		u.Path = "/" + u.Path
-	}
-	db, err := sql.Open("sqlite", u.String())
+	db, err := sqlitedb.OpenReadOnly(path)
 	if err != nil {
 		return ids
 	}
@@ -513,11 +510,7 @@ func holdCodexThread(home, id string) (letGo func(), err error) {
 func CodexThreadProviders(home string) []string {
 	var out []string
 	for _, p := range codexStateDBs(home) {
-		u := url.URL{Scheme: "file", Path: filepath.ToSlash(p), RawQuery: "mode=ro&_pragma=busy_timeout(2000)"}
-		if len(u.Path) >= 2 && u.Path[1] == ':' {
-			u.Path = "/" + u.Path
-		}
-		db, err := sql.Open("sqlite", u.String())
+		db, err := sqlitedb.OpenReadOnly(p)
 		if err != nil {
 			continue
 		}
@@ -542,11 +535,7 @@ func CodexThreadProviders(home string) []string {
 func codexThreadsOn(home, p string) []string {
 	var out []string
 	for _, path := range codexStateDBs(home) {
-		u := url.URL{Scheme: "file", Path: filepath.ToSlash(path), RawQuery: "mode=ro&_pragma=busy_timeout(2000)"}
-		if len(u.Path) >= 2 && u.Path[1] == ':' {
-			u.Path = "/" + u.Path
-		}
-		db, err := sql.Open("sqlite", u.String())
+		db, err := sqlitedb.OpenReadOnly(path)
 		if err != nil {
 			continue
 		}
@@ -575,11 +564,7 @@ func CodexThreadsBy(home, p string) (threads map[string]CodexThreadBy, ok bool) 
 	threads = map[string]CodexThreadBy{}
 	ok = true
 	for _, path := range codexStateDBs(home) {
-		u := url.URL{Scheme: "file", Path: filepath.ToSlash(path), RawQuery: "mode=ro&_pragma=busy_timeout(2000)"}
-		if len(u.Path) >= 2 && u.Path[1] == ':' {
-			u.Path = "/" + u.Path
-		}
-		db, err := sql.Open("sqlite", u.String())
+		db, err := sqlitedb.OpenReadOnly(path)
 		if err != nil {
 			ok = false
 			continue
@@ -632,11 +617,7 @@ func CodexThreadsBusyOnBut(home, p string, skip func(id string) bool) bool {
 	now := time.Now()
 	locked := codexLockedIDs(home)
 	for _, path := range codexStateDBs(home) {
-		u := url.URL{Scheme: "file", Path: filepath.ToSlash(path), RawQuery: "mode=ro&_pragma=busy_timeout(2000)"}
-		if len(u.Path) >= 2 && u.Path[1] == ':' {
-			u.Path = "/" + u.Path
-		}
-		db, err := sql.Open("sqlite", u.String())
+		db, err := sqlitedb.OpenReadOnly(path)
 		if err != nil {
 			continue
 		}
@@ -851,11 +832,7 @@ func moveRecentCodexThreads(home, from, to string, since time.Time, budget int64
 	}
 	var ids []string
 	for _, p := range codexStateDBs(home) {
-		u := url.URL{Scheme: "file", Path: filepath.ToSlash(p), RawQuery: "mode=ro&_pragma=busy_timeout(2000)"}
-		if len(u.Path) >= 2 && u.Path[1] == ':' {
-			u.Path = "/" + u.Path
-		}
-		db, err := sql.Open("sqlite", u.String())
+		db, err := sqlitedb.OpenReadOnly(p)
 		if err != nil {
 			continue
 		}
@@ -1080,11 +1057,7 @@ func RelabelCodexThreads(home, from, to string) ([]string, error) {
 	type row struct{ db, id, path string }
 	var rows []row
 	for _, p := range codexStateDBs(home) {
-		u := url.URL{Scheme: "file", Path: filepath.ToSlash(p), RawQuery: "mode=ro&_pragma=busy_timeout(2000)"}
-		if len(u.Path) >= 2 && u.Path[1] == ':' {
-			u.Path = "/" + u.Path
-		}
-		db, err := sql.Open("sqlite", u.String())
+		db, err := sqlitedb.OpenReadOnly(p)
 		if err != nil {
 			continue
 		}
