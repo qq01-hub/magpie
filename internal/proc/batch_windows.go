@@ -31,6 +31,11 @@ func batch(cmd *exec.Cmd) {
 	}
 	switch strings.ToLower(filepath.Ext(cmd.Path)) {
 	case ".cmd", ".bat":
+	case ".ps1":
+		powershell := powershellExe()
+		cmd.Args = append([]string{powershell, "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", cmd.Path}, cmd.Args[1:]...)
+		cmd.Path = powershell
+		return
 	default:
 		return
 	}
@@ -111,4 +116,14 @@ func comSpec() string {
 		root = `C:\Windows`
 	}
 	return filepath.Join(root, "System32", "cmd.exe")
+}
+
+// powershellExe is Windows PowerShell's executable. It is used by the npm
+// PowerShell shim when PATHEXT makes its .ps1 file the selected command.
+func powershellExe() string {
+	root := os.Getenv("SystemRoot")
+	if root == "" {
+		root = `C:\Windows`
+	}
+	return filepath.Join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
 }
