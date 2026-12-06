@@ -1,5 +1,11 @@
 # Gateway routing and fallback
 
+An agy bridge refusal saying `model ... is unavailable to this agy account`
+is a model eligibility failure (`provider.ModelUnserved`, #9129): the model
+rests on that credential and the gateway tries the next credential or group
+member. Other models on that credential remain usable; a temporary outage
+without those account-specific words is not classified as that refusal.
+
 The gateway is magpie's local LLM endpoint (`127.0.0.1:3425` by default). It
 serves Chat Completions, Responses, Anthropic Messages and Gemini. It finds
 the provider, key or account and model for each request. When the upstream
