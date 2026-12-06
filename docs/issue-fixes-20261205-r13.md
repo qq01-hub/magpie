@@ -1,6 +1,6 @@
 # Magpie R13
 
-目标 100 个不同 Issue，当前已核实修复、推送并回复 24 项
+目标 100 个不同 Issue，当前已核实修复、推送并回复 25 项
 
 基线 `28350f9d6`，发布分支 `fix/r13-publish-current`
 
@@ -32,6 +32,7 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 | [#8969](https://github.com/yetone/magpie/issues/8969#issuecomment-7442238768) | spawn_agent 遵循 Codex 自有模型可见性开关 | [cdc287084](https://github.com/qq01-hub/magpie/commit/cdc2870844cf14611f7408edc340224255b8062b) |
 | [#9119](https://github.com/yetone/magpie/issues/9119#issuecomment-7442286130) | Gemini CLI、Kimi Code、Qwen Code、Goose 和 Alma 的缺名技能副本补入库目录名 | [ddd782d18](https://github.com/qq01-hub/magpie/commit/ddd782d1833cdfb7faf9c7cb3478621f082cc3fb) |
 | [#9049](https://github.com/yetone/magpie/issues/9049#issuecomment-7442286564) | Codex reset usage 读取使用测试上下文并在清理前等待最终读取 | [589750fb4](https://github.com/qq01-hub/magpie/commit/589750fb4936a2f02dcf048e024687bc08643571) |
+| [#9146](https://github.com/yetone/magpie/issues/9146#issuecomment-7450881688) | Command Code 请求体超时的精确 400 错误进入 Retry-After 和同成员有限重试 | [7d0a786a9](https://github.com/qq01-hub/magpie/commit/7d0a786a9b8d60fe68e9a170ca3833a8d10c1260) |
 
 ## 验证
 
@@ -67,6 +68,7 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 - #8969 gateway 定向、race count=20、Linux/Windows vet、Windows 编译和 focused 运行通过，Windows provider 另有两个未改动 cache guard 红项
 - #9119 原始缺名回归 9 项红修复绿，Linux 定向 count=3、Windows 九项目标测试和 Linux/Windows library vet 通过，权限测试在 UID1000 下通过，完整 library 与真实 agent 未完整复跑
 - #9049 原 helper 两项受控生命周期回归红，修复后 gateway focused 与 race count=20 通过，gateway vet 通过，完整 gateway 与仓库套件未运行
+- #9146 原实现恢复和重试回归在单次 400 后结束，修复后发布树精确回归与 race count=5 通过，Linux/Windows gateway vet 通过，完整仓库和真实 Command Code 大请求未验证
 
 ## 计数
 
