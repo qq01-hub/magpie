@@ -52,6 +52,7 @@ type claudeExtra struct {
 	context, output int
 	efforts         []string
 	images          bool
+	credits         bool // the catalog says "Requires usage credits", outside the plan
 }
 
 func parseClaudeCodeModels(b []byte) (claudeCodeModels, error) {
@@ -249,7 +250,10 @@ func claudeModels() []catalog.Model {
 
 // claudeLists says whether the Claude account user has model, as its
 // Claude Code was told: a model it isn't entitled to is left out, and one
-// it offers or models.dev lists for every account is in. A gated model
+// it offers or models.dev lists for every account is in. A catalog entry
+// marked "Requires usage credits" is outside the plan, tried after an
+// account whose plan has it (AccountsFor), as any unlisted model
+// A gated model
 // models.dev doesn't list for every account (Claude Mythos 5.2), which
 // another account's Claude Code offers, is the accounts' whose Claude Code
 // offers it: Claude Code names only the gated models an account has,
@@ -267,6 +271,9 @@ func claudeLists(user, model string) (has, ok bool) {
 	id := claudeAPIID(model)
 	if id == "" {
 		return true, true
+	}
+	if slices.ContainsFunc(cm.extra, func(x claudeExtra) bool { return x.id == id && x.credits }) {
+		return false, true
 	}
 	if e, said := cm.entitled[id]; said {
 		return e, true
