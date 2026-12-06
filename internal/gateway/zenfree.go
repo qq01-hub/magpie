@@ -33,14 +33,16 @@ import (
 //     Code's Read, Edit, Glob and Grep) is offered under the lowercase name,
 //     and the model's calls of it go back to the client under the client's
 //     own;
-//   - every other tool of the client's (Claude Code's Bash, Agent,
+//   - every other tool of the client's (Claude Code's Agent,
 //     ScheduleWakeup) is offered under a name made from a hash of its own
 //     (zenWireName), in the tool list, the calls so far and tool_choice,
 //     and the model's calls of it go back under the client's name; a call
 //     the model makes by the client's own name goes back as it came;
 //   - each description of the client's goes with its spaces no-break
 //     (zenSpaced); its parameters go as they came;
-//   - a missing core tool (Claude Code's Bash is not shell) is offered as
+//   - a compatible Bash tool stands in for shell, with its parameters and
+//     calls translated both ways by zenShellTool
+//   - a missing core tool is offered as
 //     a stub that says never to call it, with OpenCode's own parameters.
 //     On Chat each tool says strict false, as OpenCode's do. tool_choice
 //     is left as the client sent it. A call of a stub is never handed on:
@@ -63,6 +65,7 @@ import (
 type zenTools struct {
 	back  map[string]string // name offered under → the client's name
 	stubs map[string]bool   // names offered as stubs
+	shell *zenShellTool
 }
 
 // zenStubNote is the reply to a turn that called nothing but a stub.
@@ -89,6 +92,21 @@ func zenFreeTools(r *Request) *zenTools {
 				tools[i].Name = need
 			}
 			continue
+		}
+		if need == "shell" {
+			for j, t := range tools {
+				if stand := zenShellStand(t); stand != nil {
+					z.shell, z.back[need] = stand, t.Name
+					tools[j].Name = need
+					tools[j].Schema = json.RawMessage(provider.OpenCodeToolSchemas[need])
+					tools[j].Strict = false
+					i = j
+					break
+				}
+			}
+			if i >= 0 {
+				continue
+			}
 		}
 		tools = append(tools, Tool{Name: need, Description: provider.OpenCodeStub, Schema: json.RawMessage(provider.OpenCodeToolSchemas[need])})
 		z.stubs[need] = true
@@ -133,6 +151,9 @@ func zenFreeTools(r *Request) *zenTools {
 			}
 			if named {
 				parts[j].Name = hide(p.Name)
+				if p.Kind == ToolCall && z.shell != nil && p.Name == z.shell.name {
+					parts[j].Args = z.shell.upstream(p.Args)
+				}
 			}
 			if len(p.Loads) > 0 {
 				loads := make([]string, len(p.Loads))
@@ -228,21 +249,36 @@ type zenReply struct {
 	stubbed  bool // a stub was called
 	calls    int  // calls handed on
 	said     bool // text handed on
+	shell    bool // the open call needs Bash parameters
+	args     strings.Builder
 }
 
 func (f *zenReply) see(ev Event, emit func(Event)) {
+	switch ev.Kind {
+	case KToolStart, KText, KThink, KSearch, KStop, KError:
+		if f.shell {
+			emit(Event{Kind: KToolArgs, Text: f.z.shell.downstream(f.args.String())})
+			f.args.Reset()
+			f.shell = false
+		}
+	}
 	switch ev.Kind {
 	case KToolStart:
 		if f.dropping = f.z.stubs[ev.Name]; f.dropping {
 			f.stubbed = true
 			return
 		}
+		f.shell = ev.Name == "shell" && f.z.shell != nil
 		if own, ok := f.z.back[ev.Name]; ok {
 			ev.Name = own
 		}
 		f.calls++
 	case KToolArgs:
 		if f.dropping {
+			return
+		}
+		if f.shell {
+			f.args.WriteString(ev.Text)
 			return
 		}
 	case KText:
