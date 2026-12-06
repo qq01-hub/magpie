@@ -2789,6 +2789,15 @@ and the other tests in
 `routing-live-bytes.test.cjs`, `routing-live-numbers-only.test.cjs` and
 `routing-past-sixty.test.cjs`.
 
+The requests and accounts below the stage (`#rtMore` in `routing.css`)
+contain layout and style, so a flight's frame need not lay out that list
+again (#9157). They keep their natural size and visible overflow; there
+is no paint or size containment. The boundary establishes a containing
+block for absolutely and fixed-positioned descendants; page-wide row menus
+stay on `document.body`. `routing-list-containment.test.cjs` checks the
+boxes and scroll range in both layouts and engines, including #1249's
+WebKit scroll-to-foot regression.
+
 ### A session's output speed
 
 The Sessions page draws each session's output speed over its last two
