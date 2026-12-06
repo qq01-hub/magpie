@@ -527,6 +527,44 @@ func pluginTalks(m plugin.Model) bool {
 	return slices.ContainsFunc(m.Outputs, func(k string) bool { return k == "text" || k == "image" || k == "video" })
 }
 
+// PluginServing is the non-chat API model serves on p's plugin, matched by
+// its listed id, local alias or apiId; found distinguishes a declared model
+// that serves no such API from one the plugin doesn't list
+// Audio alone is speech regardless of id (#8663), while declared outputs
+// that aren't audio alone must not fall back to a tts id
+func PluginServing(p Provider, model string) (kind string, found bool) {
+	if !p.IsPlugin() {
+		return "", false
+	}
+	pp := *p.Account.plugin
+	if cur, ok := PluginOf(p.ID); ok {
+		pp = cur
+	}
+	m, ok := pluginModel(pp, model)
+	if !ok {
+		own := p.OwnModelID(model)
+		for _, listed := range pp.Models {
+			if listed.APIID != "" && listed.APIID == own {
+				m, ok = listed, true
+				break
+			}
+		}
+	}
+	if !ok {
+		return "", false
+	}
+	kind = catalog.ServesOf(m.ID)
+	if m.OutputsSaid {
+		if len(m.Outputs) == 1 && m.Outputs[0] == "audio" {
+			return catalog.ServesSpeech, true
+		}
+		if kind == catalog.ServesSpeech || slices.Contains(m.Outputs, "audio") {
+			return "", true
+		}
+	}
+	return kind, true
+}
+
 // pluginPrice is m's price as its plugin gives it (m.Cost), if it gives
 // one: OpenCode's price of a model it has none for is 0, so only an input
 // or output price above it is one. A cache price of 0 is none given.

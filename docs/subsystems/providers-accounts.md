@@ -279,7 +279,10 @@ same models read only, as Embedding models and Rerank models
 Text to speech, by their local ids and names (`transcribeIds`/`speechIds`,
 `audioNames`; `provider.AudioModels`: the user's own models, a plugin's
 list, the vendor's and the preset's, judged by the vendor's id a local one
-stands for; #8073), the add form's Fetch models too. A model whose id says
+stands for; #8073), the add form's Fetch models too. A plugin's declared
+output takes priority (`PluginServing`): audio alone is speech regardless
+of id, while mixed output does not become speech through a `tts` id
+(#8663); with no declaration its id is judged as before. A model whose id says
 neither is listed there once the user marks it a Speech model or a
 Transcription model (a chip's right-click *Makes…*, settings'
 `ModelKinds`, `Provider.ServesOf`), and one marked an image or video model
