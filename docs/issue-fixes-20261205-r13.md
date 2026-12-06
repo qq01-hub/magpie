@@ -1,6 +1,6 @@
 # Magpie R13
 
-目标 100 个不同 Issue，当前已核实修复、推送并回复 25 项
+目标 100 个不同 Issue，当前已核实修复、推送并回复 26 项
 
 基线 `28350f9d6`，发布分支 `fix/r13-publish-current`
 
@@ -33,6 +33,7 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 | [#9119](https://github.com/yetone/magpie/issues/9119#issuecomment-7442286130) | Gemini CLI、Kimi Code、Qwen Code、Goose 和 Alma 的缺名技能副本补入库目录名 | [ddd782d18](https://github.com/qq01-hub/magpie/commit/ddd782d1833cdfb7faf9c7cb3478621f082cc3fb) |
 | [#9049](https://github.com/yetone/magpie/issues/9049#issuecomment-7442286564) | Codex reset usage 读取使用测试上下文并在清理前等待最终读取 | [589750fb4](https://github.com/qq01-hub/magpie/commit/589750fb4936a2f02dcf048e024687bc08643571) |
 | [#9146](https://github.com/yetone/magpie/issues/9146#issuecomment-7450881688) | Command Code 请求体超时的精确 400 错误进入 Retry-After 和同成员有限重试 | [7d0a786a9](https://github.com/qq01-hub/magpie/commit/7d0a786a9b8d60fe68e9a170ca3833a8d10c1260) |
+| [#9136](https://github.com/yetone/magpie/issues/9136) | 手动挑选过的 agent 在新增 provider 后继续保留模型选择，新 provider 模型仍可从候选中显式加入 | [5b12a5bad](https://github.com/qq01-hub/magpie/commit/5b12a5bad) 及 [4f5e9bdc0](https://github.com/qq01-hub/magpie/commit/4f5e9bdc0) |
 
 ## 验证
 
@@ -69,6 +70,7 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 - #9119 原始缺名回归 9 项红修复绿，Linux 定向 count=3、Windows 九项目标测试和 Linux/Windows library vet 通过，权限测试在 UID1000 下通过，完整 library 与真实 agent 未完整复跑
 - #9049 原 helper 两项受控生命周期回归红，修复后 gateway focused 与 race count=20 通过，gateway vet 通过，完整 gateway 与仓库套件未运行
 - #9146 原实现恢复和重试回归在单次 400 后结束，修复后发布树精确回归与 race count=5 通过，Linux/Windows gateway vet 通过，完整仓库和真实 Command Code 大请求未验证
+- #9136 settingsapi 目标回归、键写入守卫和 GUI agent 模型选择/新增 provider 定向回归通过，发布树 provider 与 GUI 整包另有环境敏感基线失败，未运行完整仓库、原生桌面和真实 agent 会话
 
 ## 计数
 
