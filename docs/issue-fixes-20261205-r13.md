@@ -1,6 +1,6 @@
 # Magpie R13
 
-目标 100 个不同 Issue，当前已核实修复、推送并回复 30 项
+目标 100 个不同 Issue，当前已核实修复、推送并回复 31 项
 
 基线 `28350f9d6`，发布分支 `fix/r13-publish-current`
 
@@ -38,6 +38,7 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 | [#9182](https://github.com/yetone/magpie/issues/9182) | fx MCP 客户端加入 hub 自行搜索工具列表，避免被错误降级为 find_tools 和 call_tool | [23d15b0e7](https://github.com/qq01-hub/magpie/commit/23d15b0e7) |
 | [#9193](https://github.com/yetone/magpie/issues/9193) | relay 拒绝 null required schema 后按 provider/API 记忆并重试填充后的工具 schema | [d8c6dd5a3](https://github.com/qq01-hub/magpie/commit/d8c6dd5a3) |
 | [#9196](https://github.com/yetone/magpie/issues/9196) | 多密钥 provider 即使各协议只有一个 key pool 也进入路由组候选 | [1b687655b](https://github.com/qq01-hub/magpie/commit/1b687655b) |
+| [#9190](https://github.com/yetone/magpie/issues/9190) | Windows 下 PATHEXT 优先选择 `.ps1` 时通过 PowerShell 启动 Claude npm shim 并保留参数 | [338c65c04](https://github.com/qq01-hub/magpie/commit/338c65c04) |
 
 ## 验证
 
@@ -79,6 +80,7 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 - #9182 hub agent 识别、搜索关闭和 profile 路径定向回归通过，未运行完整仓库、原生客户端和真实 fx 会话
 - #9193 required-null 的 Chat 直通、Messages 翻译、拒绝文案和 provider/API 记忆定向回归通过，gofmt 通过，未运行完整 gateway、真实 agentrouter 和原生桌面
 - #9196 多密钥 provider 路由组候选定向回归通过，未运行完整 GUI、原生桌面和真实多密钥配置
+- #9190 Linux proc 定向测试、Linux vet、gofmt 和 GOOS=windows/amd64 proc 测试编译通过，Windows 原生运行回归未在当前主机执行
 
 ## 计数
 
