@@ -356,6 +356,7 @@ func Merge(body []byte, cur settings.Settings, web bool) (settings.Settings, err
 	// round — keyed by agent, not by "<provider>/<model>" — so they are
 	// not among them, and belong to the Agents page.
 	in.Visible, in.HiddenModels, in.OrderedModels = cur.Visible, cur.HiddenModels, cur.OrderedModels
+	in.ModelPicksKept = cur.ModelPicksKept   // the one-time model-pick migration (#9136)
 	in.PickedModels = cur.PickedModels       // "only models I pick" (#1337)
 	in.OwnModelsHidden = cur.OwnModelsHidden // an agent's own models left out (#1642)
 	in.OwnModelsShown = cur.OwnModelsShown   // and Codex's switched on under Usage only
