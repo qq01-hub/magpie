@@ -805,6 +805,7 @@ func (l *Library) syncSkills(t *Target, res *Result, all []*Target) {
 	// followed up to 9,000 folders a sync, seconds of it on Windows (zysicyj
 	// on X).
 	folder, shared, sharers, holders := skillsSharers(t, all)
+	linkedRoot := linked(t.Skills)
 	isShared := folder == shared
 	cp := l.copies(t, sharers)
 	// an agent that reads ~/.agents/skills as well as its own folder finds
@@ -984,6 +985,15 @@ func (l *Library) syncSkills(t *Target, res *Result, all []*Target) {
 		// this name too would be the skill twice for every reader of it
 		if isShared && !ours(p, s.Name) {
 			if e := sharedEntry(s.Name); e != "" && e != p {
+				continue
+			}
+		}
+		// A linked skills root may be the user's dotfiles repository: matching
+		// files there aren't permission to replace its own entries (#9167)
+		if linkedRoot {
+			if _, err := os.Lstat(p); err == nil && !ours(p, s.Name) && realDir(p) != realDir(skillDir(s.Name)) {
+				res.Problems = append(res.Problems, Problem{Agent: id, What: "skill:" + s.Name, Own: true,
+					Error: fmt.Sprintf("%s already has a skill of its own called %s, in linked skills directory %s", t.Agent.Name, s.Name, t.Skills)})
 				continue
 			}
 		}
