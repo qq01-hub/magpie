@@ -7,6 +7,12 @@ with no binding generator and no bundler. `magpie web` serves the same page
 to a browser for a machine with no desktop. Package `internal/gui` hosts all
 three.
 
+The routing-group gallery records which page a failed request asked for
+(`askGallery` in `assets/plugins/routing/client.js`): a first-page search
+failure replaces the previous results with its error, even after a terminal
+or empty result, while a later-page failure keeps the cards and its retry
+button (#9122, `gallery-search-error.test.cjs`, `gallery-more.test.cjs`).
+
 ## Responsibilities and sources of truth
 
 | Part | Responsibility | Source |
