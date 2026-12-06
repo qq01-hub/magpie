@@ -71,14 +71,14 @@ func TestEndpointPriceRates(t *testing.T) {
 		endpoint Protocol
 		want     float64
 	}{
-		{own, Gemini, 2 * 1.5},      // the key's own rate stands over the API's
-		{read, Gemini, 2 * 0.5},     // the API's over the key's read rate
-		{plain, Gemini, 2 * 0.5},    // and over the provider's
-		{"", Gemini, 2 * 0.5},       // a call no key is named for
-		{read, Chat, 2 * 2 * 0.1},   // an API with none: the read rate
-		{plain, Chat, 2 * 0.8},      // or the provider's
-		{plain, "", 2 * 0.8},        // a call on no API of the four
-		{plain, Anthropic, 2 * 0.8}, // an API it hasn't
+		{own, Gemini, 2 * 1.5},        // the key's own rate stands over the API's
+		{read, Gemini, 2 * 0.5},       // the API's over the key's read rate
+		{plain, Gemini, 2 * 0.5},      // and over the provider's
+		{"", Gemini, 2 * 0.5},         // a call no key is named for
+		{read, Chat, 2 * 2 * 0.1 / 7}, // an API with none: the yuan read rate converted to USD
+		{plain, Chat, 2 * 0.8},        // or the provider's
+		{plain, "", 2 * 0.8},          // a call on no API of the four
+		{plain, Anthropic, 2 * 0.8},   // an API it hasn't
 	} {
 		pr, ok, _ := BaseCallPriceIn(s, "openai", c.key, c.endpoint, "sol")
 		if !ok || !near(pr.Input, c.want) {

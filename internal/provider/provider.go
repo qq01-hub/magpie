@@ -694,9 +694,10 @@ type Provider struct {
 	// (see key_rate.go).
 	KeyPriceRates map[string]float64 `json:"keyPriceRates,omitempty"`
 	// TopUpRate is, for a relay built on sub2api, what one of its dollars
-	// cost the user (@YIXIE233 on X: ¥7 for $100 is 0.07): each key's
-	// group rate is read from the relay (key_rate_read.go) and the key
-	// bills at that times this, unless it has a rate in KeyPriceRates.
+	// cost the user in yuan (@YIXIE233 on X: ¥7 for $100 is 0.07): each
+	// key's group rate is read from the relay (key_rate_read.go) and the
+	// key bills at that times this, converted to USD at fx's rate, unless
+	// it has a rate in KeyPriceRates.
 	// 0 is none: no group rate is read.
 	TopUpRate float64 `json:"topUpRate,omitempty"`
 	// RateReadHours is, for a provider with a TopUpRate, how many hours a

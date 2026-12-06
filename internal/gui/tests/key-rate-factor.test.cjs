@@ -4,7 +4,7 @@
 // group rate, so a key's rate read from the relay takes a factor of its
 // own. The factors show, in a column of their own beside the keys' rates,
 // only while the provider has a top-up rate; a key left empty shows its
-// group rate x the top-up rate x its factor as its placeholder, following
+// group rate x the yuan top-up rate x its factor, converted to USD, as its placeholder, following
 // the boxes as they are typed. A provider of one key has the box under the
 // top-up rate. Save posts the factors, {} when all are emptied, and
 // refuses one out of range or past four decimals before anything is
@@ -34,7 +34,7 @@ const solo = { ...base, id: "solo", name: "Solo", keyList: [key("aaaaaaaaaa", "O
 
 function serve(lang, posts) {
   const providers = { providers: [relay, plain, solo], presets: [], excluded: [], gateway: { running: true, window: true } };
-  const state = { agents: [], profiles: [], settings: { lang, theme: "light" } };
+  const state = { agents: [], profiles: [], settings: { lang, theme: "light" }, fx: { rate: 7 } };
   return async (route) => {
     const url = new URL(route.request().url());
     const json = (data) => route.fulfill({ json: data });
@@ -105,14 +105,14 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert.equal(await factor(page, "bbbbbbbbbb").getAttribute("aria-label"), w["Cost factor of {user}"].replace("{user}", "Pro"));
         assert(await page.locator(".editor .key-rate-head", { hasText: w["Cost factor"] }).isVisible(), "the column is named");
         assert.deepEqual(await fits(page), [], "the lines fit the editor");
-        // group rate x top-up rate x factor
-        assert.equal(await rate(page, "aaaaaaaaaa").getAttribute("placeholder"), "0.07");
-        assert.equal(await rate(page, "bbbbbbbbbb").getAttribute("placeholder"), "0.2625");
+        // group rate x yuan top-up rate x factor, converted to USD
+        assert.equal(await rate(page, "aaaaaaaaaa").getAttribute("placeholder"), "0.01");
+        assert.equal(await rate(page, "bbbbbbbbbb").getAttribute("placeholder"), "0.0375");
         assert.equal(await rate(page, "cccccccccc").inputValue(), "0.3", "the key's own rate stands");
         await factor(page, "aaaaaaaaaa").fill("2");
-        assert.equal(await rate(page, "aaaaaaaaaa").getAttribute("placeholder"), "0.14");
+        assert.equal(await rate(page, "aaaaaaaaaa").getAttribute("placeholder"), "0.02");
         await top(page).fill("0.1");
-        assert.equal(await rate(page, "bbbbbbbbbb").getAttribute("placeholder"), "0.375");
+        assert.equal(await rate(page, "bbbbbbbbbb").getAttribute("placeholder"), "0.053571");
         // no top-up rate, no factors
         await top(page).fill("");
         assert(!(await factor(page, "aaaaaaaaaa").isVisible()), "no top-up rate hides them");

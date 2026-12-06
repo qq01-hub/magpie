@@ -14,13 +14,16 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/yetone/magpie/internal/fx"
 )
 
 // KeyPriceRate is the price rate the key keyID bills at: its own when the
 // user gave it one; else, on a provider with a top-up rate, its group's
 // rate read from the relay times that and the key's factor
-// (key_rate_read.go) once one is read; else the provider's (0: the price
-// as listed). own says the user gave the key its rate.
+// (key_rate_read.go), converted from yuan to USD once one is read; else
+// the provider's (0: the price as listed). own says the user gave the key
+// its rate.
 func (p Provider) KeyPriceRate(keyID string) (rate float64, own bool) {
 	if r, ok := p.KeyPriceRates[strings.ToLower(keyID)]; ok && r > 0 {
 		return r, true
@@ -32,8 +35,8 @@ func (p Provider) KeyPriceRate(keyID string) (rate float64, own bool) {
 }
 
 // readKeyPriceRate is the key's group rate read from its relay times the
-// provider's top-up rate and the key's factor, when it has a top-up rate
-// and a rate was read.
+// provider's yuan top-up rate and the key's factor, converted to the USD
+// list-price multiplier, when it has a top-up rate and a rate was read.
 func (p Provider) readKeyPriceRate(keyID string) (float64, bool) {
 	if p.TopUpRate <= 0 || p.Account != nil || keyID == "" {
 		return 0, false
@@ -42,7 +45,8 @@ func (p Provider) readKeyPriceRate(keyID string) (float64, bool) {
 	if !ok {
 		return 0, false
 	}
-	return math.Round(g*p.TopUpRate*p.KeyRateFactor(keyID)*1e6) / 1e6, true
+	yuan := math.Round(g*p.TopUpRate*p.KeyRateFactor(keyID)*1e6) / 1e6
+	return yuan / fx.Soon().CNYPerUSD, true
 }
 
 // KeyRateFactor is what the key keyID's read rate is multiplied by

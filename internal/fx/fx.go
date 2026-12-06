@@ -3,8 +3,8 @@
 // no-key endpoint for it, keeps what it got for TTL in a small cache file
 // beside magpie's other caches, and falls back to the last rate it ever
 // had — or a fixed default, when it has never reached the network — while
-// offline. Nothing here changes what usage.Record and its Totals store:
-// they stay in USD, and only what's shown is converted.
+// offline. Providers also use it to convert yuan top-up costs to USD
+// before pricing calls. usage.Record and its Totals stay in USD.
 package fx
 
 import (

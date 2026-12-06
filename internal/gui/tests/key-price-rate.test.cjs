@@ -84,6 +84,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
 
     test(`${engine} ${lang}: each key gets its own price rate, the rest the provider's`, async (t) => {
       const { page, errors, posts, w } = await open(t, "Relay");
+      await rate(page, "aaaaaaaaaa").waitFor();
       for (const s of strings) assert(w[s], `${s} has its ${lang}`);
       assert(await page.locator(".editor details.advanced").evaluate((d) => d.open), "a key's own rate opens Advanced");
       assert.equal(await page.locator(".editor label", { hasText: w["Price rate per key"] }).count(), 1);
@@ -124,6 +125,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     test(`${engine} ${lang}: a key a fold hides keeps its rate`, async (t) => {
       const { page, errors, posts } = await open(t, "Many");
       await unfold(page);
+      await page.locator(".editor .key-rate").first().waitFor();
       // the first five, and the one with a rate of its own
       assert.equal(await page.locator(".editor .key-rate").count(), 6);
       assert.equal(await rate(page, "8888888888").inputValue(), "0.6");

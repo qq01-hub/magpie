@@ -101,13 +101,14 @@ func keyRateHome(t *testing.T) {
 	t.Helper()
 	priceHome(t)
 	priceCatalog(t)
+	keyRateFX(t, 7)
 	probeLocal = true
 	t.Cleanup(func() { probeLocal = false })
 }
 
 // @YIXIE233 on X: a sub2api relay reports each key's group rate, and the
 // user says once what a relay dollar cost (¥7 for $100 is 0.07). Each key
-// then bills at group rate × top-up rate, in the cost of a call and in
+// then bills at group rate × yuan top-up rate, converted to USD, in a call and in
 // routing by price; a key the user gave a rate of their own keeps it.
 func TestKeyGroupRateTimesTopUpRate(t *testing.T) {
 	keyRateHome(t)
@@ -128,10 +129,10 @@ func TestKeyGroupRateTimesTopUpRate(t *testing.T) {
 		key  string
 		want float64
 	}{
-		{keyID("sk-cheap"), 2 * 0.07}, // $2 list × 1 × 0.07
-		{keyID("sk-pro"), 2 * 0.175},  // × 2.5 × 0.07
-		{own, 2 * 0.3},                // the user's own rate stands
-		{"", 2 * 0.9},                 // a call whose key isn't known: the provider's
+		{keyID("sk-cheap"), 2 * 0.07 / 7}, // $2 list × 1 × ¥0.07 per $1, converted to USD
+		{keyID("sk-pro"), 2 * 0.175 / 7},  // × 2.5 × ¥0.07 per $1, converted to USD
+		{own, 2 * 0.3},                    // the user's own rate stands
+		{"", 2 * 0.9},                     // a call whose key isn't known: the provider's
 		{"0000000000", 2 * 0.9},
 	} {
 		pr, ok, _ := BaseKeyPriceIn(s, "openai", c.key, "sol")
@@ -142,10 +143,10 @@ func TestKeyGroupRateTimesTopUpRate(t *testing.T) {
 	p, _ := Find("openai")
 	q := *p
 	q.Key = "sk-pro"
-	if pr, ok := q.PriceAt(s, "sol", time.Time{}); !ok || !near(pr.Input, 0.35) {
+	if pr, ok := q.PriceAt(s, "sol", time.Time{}); !ok || !near(pr.Input, 0.35/7) {
 		t.Fatalf("PriceAt with Pro: %+v %v", pr, ok)
 	}
-	if r, own := p.KeyPriceRate(keyID("sk-pro")); own || !near(r, 0.175) {
+	if r, own := p.KeyPriceRate(keyID("sk-pro")); own || !near(r, 0.175/7) {
 		t.Fatalf("KeyPriceRate: %v %v", r, own)
 	}
 	// not due again: nothing is asked a second time
@@ -192,8 +193,8 @@ func TestKeyGroupRateFailedReadIsUnknown(t *testing.T) {
 	if got := price("sk-gone"); !near(got, 1) {
 		t.Fatalf("a 401: $%v, want the provider's $1", got)
 	}
-	if got := price("sk-good"); !near(got, 0.4) {
-		t.Fatalf("read: $%v, want $0.4", got)
+	if got := price("sk-good"); !near(got, 0.4/7) {
+		t.Fatalf("read: $%v, want ¥0.4 converted to USD", got)
 	}
 	// the relay goes down; the rate read before stands, tried again soon
 	f.set("sk-good", func(w http.ResponseWriter) { w.WriteHeader(http.StatusNotFound) })
@@ -204,7 +205,7 @@ func TestKeyGroupRateFailedReadIsUnknown(t *testing.T) {
 	m[keyRateKey("openai", keyID("sk-good"))] = r
 	keyRates.Unlock()
 	readKeyRatesDue(t.Context())
-	if got := price("sk-good"); !near(got, 0.4) {
+	if got := price("sk-good"); !near(got, 0.4/7) {
 		t.Fatalf("a failed reread lost the rate: $%v", got)
 	}
 	keyRates.Lock()

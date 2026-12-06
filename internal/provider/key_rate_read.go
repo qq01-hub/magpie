@@ -32,6 +32,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/yetone/magpie/internal/fx"
 )
 
 // sub2APIKeyBilling is sub2api's query for the rate a key's group bills at
@@ -146,7 +148,7 @@ func readKeyRate(providerID, keyID string) (float64, bool) {
 
 // KeyRatesKey names the group rates read so far by what they are, for a
 // cache of costs to be built again when one changes: a read that found
-// the same rates leaves it as it was.
+// the same group and exchange rates leaves it as it was.
 func KeyRatesKey() string {
 	keyRates.Lock()
 	defer keyRates.Unlock()
@@ -163,6 +165,7 @@ func KeyRatesKey() string {
 	if len(ks) == 0 {
 		return ""
 	}
+	ks = append(ks, "cny="+strconv.FormatFloat(fx.Soon().CNYPerUSD, 'g', -1, 64))
 	slices.Sort(ks)
 	sum := sha256.Sum256([]byte(strings.Join(ks, ";")))
 	return "|rates:" + hex.EncodeToString(sum[:8])

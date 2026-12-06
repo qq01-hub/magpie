@@ -100,11 +100,16 @@ function topUpRateOf(box) {
   return undefined;
 }
 // keyRateHint is what a key left empty bills at: its group's rate g read
-// from the relay times the top-up rate top and its factor f, else the
-// provider's Price rate
+// from the relay times the yuan top-up rate top and its factor f,
+// converted to USD as provider.readKeyPriceRate does, else the provider's
+// Price rate
 const keyRateHint = (ed, g, top, f) => {
   top = decimalOf(String(top ?? "").trim());
-  return g != null && top > 0 ? String(+(g * top * factorOf(f)).toFixed(6)) : (ed?.querySelector("input.price-rate")?.value ?? String(draft.priceRate ?? "")).trim() || "1";
+  if (g != null && top > 0) {
+    const yuan = Math.round(g * top * factorOf(f) * 1e6) / 1e6;
+    return String(+(yuan / (fx.rate > 0 ? fx.rate : 7.2)).toFixed(6));
+  }
+  return (ed?.querySelector("input.price-rate")?.value ?? String(draft.priceRate ?? "")).trim() || "1";
 };
 function keyPriceRateLine(it) {
   const line = el("div", "key-rate");

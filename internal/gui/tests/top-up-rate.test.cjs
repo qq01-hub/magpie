@@ -3,7 +3,8 @@
 // key's group rate, and each sells its dollars at its own price). A
 // provider of API keys has the box under Advanced; a subscription has
 // none. The rates read from the relay are named under it, and a key left
-// empty shows its group rate times the top-up rate as its placeholder,
+// empty shows its group rate times the yuan top-up rate, converted to USD,
+// as its placeholder,
 // following the box as it is typed; a key's own rate stands. Save posts
 // the rate, null when emptied, and refuses one out of range or past four
 // decimals before anything is posted. How often the rates are read
@@ -28,13 +29,13 @@ const base = {
   key: { set: true, masked: "sk-…one" }, balanceToken: { takes: false, set: false }, proxy: "", maxConcurrency: null,
 };
 const relay = { ...base, id: "relay", name: "Relay", keyList: [key("aaaaaaaaaa", "Cheap"), key("bbbbbbbbbb", "Pro"), key("cccccccccc", "Own")],
-  keyPriceRates: { cccccccccc: 0.3 }, topUpRate: 0.07, rateReadHours: 3, keyGroupRates: { aaaaaaaaaa: 1, bbbbbbbbbb: 2.5 } };
+  keyPriceRates: { cccccccccc: 0.3 }, topUpRate: 0.07, rateReadHours: 3, keyGroupRates: { aaaaaaaaaa: 0.5, bbbbbbbbbb: 2.5 } };
 const plain = { ...base, id: "plain", name: "Plain", keyList: [key("aaaaaaaaaa", "Only")] };
 const sub = { ...base, id: "codex", name: "Codex Sub", icon: "openai", account: { kind: "codex" }, key: { set: false }, keyList: [] };
 
 function serve(lang, posts) {
   const providers = { providers: [relay, plain, sub], presets: [], excluded: [], gateway: { running: true, window: true } };
-  const state = { agents: [], profiles: [], settings: { lang, theme: "light" } };
+  const state = { agents: [], profiles: [], settings: { lang, theme: "light" }, fx: { rate: 7 } };
   return async (route) => {
     const url = new URL(route.request().url());
     const json = (data) => route.fulfill({ json: data });
@@ -94,14 +95,14 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await box(page).waitFor();
       assert.equal(await box(page).inputValue(), "0.07");
       const text = await page.locator(".editor details.advanced").textContent();
-      assert(text.includes(w["Read from the relay: {rates}"].replace("{rates}", "Cheap ×1, Pro ×2.5")), "the rates read are named");
-      // an empty key shows what it bills at: its group's rate × the top-up rate
+      assert(text.includes(w["Read from the relay: {rates}"].replace("{rates}", "Cheap ×0.5, Pro ×2.5")), "the rates read are named");
+      // The yuan cash cost is converted to the USD list-price multiplier.
       await rate(page, "bbbbbbbbbb").waitFor();
-      assert.equal(await rate(page, "aaaaaaaaaa").getAttribute("placeholder"), "0.07");
-      assert.equal(await rate(page, "bbbbbbbbbb").getAttribute("placeholder"), "0.175");
+      assert.equal(await rate(page, "aaaaaaaaaa").getAttribute("placeholder"), "0.005", "¥0.35 for $10 list at 7 CNY per USD");
+      assert.equal(await rate(page, "bbbbbbbbbb").getAttribute("placeholder"), "0.025");
       assert.equal(await rate(page, "cccccccccc").inputValue(), "0.3", "the key's own rate stands");
       await box(page).fill("0.08");
-      assert.equal(await rate(page, "bbbbbbbbbb").getAttribute("placeholder"), "0.2");
+      assert.equal(await rate(page, "bbbbbbbbbb").getAttribute("placeholder"), "0.028571");
 
       for (const v of ["0.07142", "1001", "-1", "abc"]) {
         await box(page).fill(v);
