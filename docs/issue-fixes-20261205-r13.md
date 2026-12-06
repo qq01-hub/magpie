@@ -1,6 +1,6 @@
 # Magpie R13
 
-目标 100 个不同 Issue，当前已核实修复、推送并回复 27 项
+目标 100 个不同 Issue，当前已核实修复、推送并回复 30 项
 
 基线 `28350f9d6`，发布分支 `fix/r13-publish-current`
 
@@ -35,6 +35,9 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 | [#9146](https://github.com/yetone/magpie/issues/9146#issuecomment-7450881688) | Command Code 请求体超时的精确 400 错误进入 Retry-After 和同成员有限重试 | [7d0a786a9](https://github.com/qq01-hub/magpie/commit/7d0a786a9b8d60fe68e9a170ca3833a8d10c1260) |
 | [#9136](https://github.com/yetone/magpie/issues/9136) | 手动挑选过的 agent 在新增 provider 后继续保留模型选择，新 provider 模型仍可从候选中显式加入 | [5b12a5bad](https://github.com/qq01-hub/magpie/commit/5b12a5bad) 及 [4f5e9bdc0](https://github.com/qq01-hub/magpie/commit/4f5e9bdc0) |
 | [#9189](https://github.com/yetone/magpie/issues/9189) | 动态 partner preset 纳入 relay 余额探测，避免 partner provider 永远没有余额卡片 | [fcd3f2601](https://github.com/qq01-hub/magpie/commit/fcd3f2601) |
+| [#9182](https://github.com/yetone/magpie/issues/9182) | fx MCP 客户端加入 hub 自行搜索工具列表，避免被错误降级为 find_tools 和 call_tool | [23d15b0e7](https://github.com/qq01-hub/magpie/commit/23d15b0e7) |
+| [#9193](https://github.com/yetone/magpie/issues/9193) | relay 拒绝 null required schema 后按 provider/API 记忆并重试填充后的工具 schema | [d8c6dd5a3](https://github.com/qq01-hub/magpie/commit/d8c6dd5a3) |
+| [#9196](https://github.com/yetone/magpie/issues/9196) | 多密钥 provider 即使各协议只有一个 key pool 也进入路由组候选 | [1b687655b](https://github.com/qq01-hub/magpie/commit/1b687655b) |
 
 ## 验证
 
@@ -73,6 +76,9 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 - #9146 原实现恢复和重试回归在单次 400 后结束，修复后发布树精确回归与 race count=5 通过，Linux/Windows gateway vet 通过，完整仓库和真实 Command Code 大请求未验证
 - #9136 settingsapi 目标回归、键写入守卫和 GUI agent 模型选择/新增 provider 定向回归通过，发布树 provider 与 GUI 整包另有环境敏感基线失败，未运行完整仓库、原生桌面和真实 agent 会话
 - #9189 动态 partner preset、内置 relay、余额探测和 partner feed 定向回归通过，未运行完整仓库、原生桌面和真实 partner 余额请求
+- #9182 hub agent 识别、搜索关闭和 profile 路径定向回归通过，未运行完整仓库、原生客户端和真实 fx 会话
+- #9193 required-null 的 Chat 直通、Messages 翻译、拒绝文案和 provider/API 记忆定向回归通过，gofmt 通过，未运行完整 gateway、真实 agentrouter 和原生桌面
+- #9196 多密钥 provider 路由组候选定向回归通过，未运行完整 GUI、原生桌面和真实多密钥配置
 
 ## 计数
 
