@@ -5431,12 +5431,10 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 			}
 			if err == nil {
 				// the reply's reading has the turns come back by now
-				// (turnSpends), and its lane counts it. A Codex reply
-				// tells it in its headers (toldReading); a reply that tells
-				// it in its stream, or no reply, is taken to have it now,
-				// as before #9137
+				// (turnSpends), and its lane counts it. Codex tells it in
+				// its headers, Claude in its rate_limit_event (#9148).
 				claim := s.lanes.began(c.who())
-				if c.p.Account != nil && c.p.Account.Agent == "codex" {
+				if c.p.Account != nil && (c.p.Account.Agent == "codex" || c.p.Account.Agent == "claude") {
 					ctx = withReadClaim(ctx, claim)
 				} else {
 					claim.told()

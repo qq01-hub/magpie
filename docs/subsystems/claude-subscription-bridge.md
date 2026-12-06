@@ -2676,6 +2676,17 @@ again as the reply begins (`relay`'s `begin`), once the turn's own
 `rate_limit_event` is in. A run on Claude Code's own home that has moved to
 another account says nothing (`ClaudeCodeMovedOff`), as its event isn't
 kept either.
+
+A Claude request's usage read claim waits for this event too (#9148).
+Taking its lane records which turns had completed then, and the run keeps
+that claim before receiving a new turn or tool results, including when
+an idle process resumes. Only an event that records a known allowance
+window confirms those turns as included in the reading (`readClaim.told`).
+An empty event, an unknown window, an overage-only change or a reply
+without a usage event confirms none, so the near-cap check keeps those
+turns outside the last reading. `TestClaudeReadingClaim` and
+`TestClaudeReadingClaimWaitsForUsage` cover the event and gateway paths.
+
 Each window also gets its `anthropic-ratelimit-unified-<window>-status`
 (`allowed`, `allowed_warning` or `rejected`) when Claude Code told one
 for it (gakiclin1 on X): the window's own in the event's
