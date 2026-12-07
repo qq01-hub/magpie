@@ -6413,13 +6413,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 			s.trace.update(tr, func(t *Route) { t.Tries[len(t.Tries)-1] = try })
 			break
 		}
-		if !last && hw.failed() && codexReset(hw.code(), hw.errBody()) {
-			// ChatGPT closed the connection before answering a large
-			// request (#1628): it may on any account, it often passes, and
-			// no account is at fault for it, so the next is asked and this
-			// one doesn't rest (ylorn on Discord: acct-1 had rested for it).
-			// The last one left is asked again after a moment, as for any
-			// 503, before the agent is told
+		if !last && hw.failed() && (codexReset(hw.code(), hw.errBody()) || bodyArrivalTimeout(hw.code(), hw.errBody())) {
+			// ChatGPT closed the connection on a large request (#1628),
+			// or Command Code timed out receiving its body (#8848).
+			// Ask the next member without resting this one. The last
+			// member can still be retried after a pause.
 			if other == nil {
 				other = &Try{Status: call.Status, Error: call.Error, errType: call.Usage.ErrType}
 			}
