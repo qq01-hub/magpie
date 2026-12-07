@@ -334,6 +334,12 @@ func pluginsState(ctx context.Context, w Windows) pluginsJSON {
 	answered := plugin.Answered()
 	// npm's newest, as it said last: asking it again is /api/plugins/npm's
 	known := plugin.InfoCached(npmNames(l.Plugins))
+	// the last look reaches the Installed list too, so its update controls do
+	// not wait for the slower /api/plugins/git ask or disappear after a restart
+	pending := map[string]plugin.Waiting{}
+	for _, w := range plugin.PendingUpdates().Waiting {
+		pending[w.Spec] = w
+	}
 	mws := middleware.States()
 	gws := plugin.GatewayStates(ctx)
 	var agentErrs map[string]string
@@ -365,7 +371,11 @@ func pluginsState(ctx context.Context, w Windows) pluginsJSON {
 		}
 		if plugin.IsGit(e.Spec) {
 			j.Package = plugin.Name(e.Spec)
-			j.Commit, j.Head = plugin.ShortCommit(plugin.GitCommit(e.Spec)), plugin.ShortCommit(plugin.GitHeadCached(e.Spec))
+			head := plugin.GitHeadCached(e.Spec)
+			if w, ok := pending[e.Spec]; head == "" && ok && w.Git {
+				head = w.Latest
+			}
+			j.Commit, j.Head = plugin.ShortCommit(plugin.GitCommit(e.Spec)), plugin.ShortCommit(head)
 		}
 		if u, ok := plugin.LastUpdated(plugin.Name(e.Spec), time.Now().Add(-autoUpdatedFor)); ok && !plugin.IsPath(e.Spec) {
 			j.AutoUpdated = &u

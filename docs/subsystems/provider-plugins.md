@@ -493,6 +493,8 @@ A plugin added from a git repository is reinstalled by `reinstall`'s `bun update
 
 A plugin the user turned off stays off through every install path: `add` keeps `Off` when it replaces an existing entry, so Add, Update, Update all and Upgrade all leave it as the user left it.
 
+The last update look also feeds Installed after a restart. Its git waiting record supplies the row's head until `/api/plugins/git` answers, so the update bar, row Update and Update all paint without waiting on GitHub. A live head replaces that fallback; when it equals the installed commit, `PendingUpdates` omits the waiting record and the row, bar and dot go together. A slow or failed live ask leaves the local waiting state in place. Tests: `TestPluginsStateKeepsPendingGitUpdateWhenHeadCacheIsCold`, `TestGitWaitingFollowsTheCachedHead`, `plugin-update-pending-head.test.cjs`.
+
 A chat reply cut partway through its stream keeps the bytes already relayed and reports which host's connection closed (#9069)
 The relay in [`host.js`](../../internal/plugin/host.js) carries the response's final `url` to `closedSaid` with `partway` set, so a fetch hook or redirect that sends elsewhere names that host
 The message keeps Bun's first sentence for the gateway's connection-failure matching and replaces its `verbose: true` advice with the host and proxy, VPN or firewall hint
