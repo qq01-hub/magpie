@@ -376,7 +376,14 @@ func latestUser(to provider.Protocol, items []gjson.Result) int {
 			}
 			return true
 		})
-		if own && strings.TrimSpace(said) != strings.TrimSpace(codexCompactPrompt) {
+		trimmed := strings.TrimSpace(said)
+		if strings.HasPrefix(trimmed, "[From the result of ") {
+			continue
+		}
+		if strings.HasPrefix(trimmed, codexSummaryPrefix) {
+			continue
+		}
+		if own && trimmed != strings.TrimSpace(codexCompactPrompt) {
 			return i
 		}
 	}

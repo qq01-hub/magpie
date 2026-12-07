@@ -1098,7 +1098,8 @@ func withoutSearchCalls(body []byte) []byte {
 func mergeTurns(msgs []Message) []Message {
 	var out []Message
 	for _, m := range msgs {
-		if n := len(out); n > 0 && out[n-1].Role == m.Role && (m.Role == "user" || m.Role == "assistant") {
+		if n := len(out); n > 0 && out[n-1].Role == m.Role && (m.Role == "user" || m.Role == "assistant") &&
+			!(m.Role == "user" && (messageHasImages(out[n-1]) || messageHasImages(m))) {
 			at := len(out[n-1].Parts)
 			out[n-1].Parts = append(out[n-1].Parts, m.Parts...)
 			if m.Role == "user" && len(m.Parts) > 0 && !slices.ContainsFunc(m.Parts, isResult) && slices.ContainsFunc(out[n-1].Parts[:at], isResult) {
@@ -1109,6 +1110,17 @@ func mergeTurns(msgs []Message) []Message {
 		out = append(out, m)
 	}
 	return out
+}
+
+// messageHasImages marks a user message whose image source must remain
+// distinct from adjacent Responses user messages. Compaction can expand a
+// history into consecutive user turns; merging those turns makes every image
+// look like it belongs to the latest human request when applying a provider's
+// image cap.
+func messageHasImages(m Message) bool {
+	return slices.ContainsFunc(m.Parts, func(p Part) bool {
+		return p.Kind == Image || p.Kind == ToolResult && len(p.Images) > 0
+	})
 }
 
 // responseInstructions applies the existing cache-preserving mapping only
