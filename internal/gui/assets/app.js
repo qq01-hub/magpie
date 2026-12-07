@@ -138,7 +138,7 @@ async function api(path, body, heads, signal) {
   path = path.replace(/#/g, "%23");
   const same = body === undefined && readsSame(path);
   const had = same ? sameReads.get(path) : undefined;
-  const res = await fetch("/api/" + path, {
+  const res = await fetch(new URL("api/" + path, document.baseURI).href, {
     method: body === undefined ? "GET" : "POST",
     headers: had ? { "Content-Type": "application/json", "X-Magpie-Had": had.tag } : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),

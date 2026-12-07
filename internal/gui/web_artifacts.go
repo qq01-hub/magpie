@@ -30,6 +30,20 @@ import (
 // <token>/<id>[@<version>]/<file>.
 const webArtifactPrefix = "/_magpie/a/"
 
+// webPublicPathPrefix is the path a reverse proxy keeps in the public URL
+// while stripping it before requests reach magpie
+func webPublicPathPrefix() string {
+	v := WebURL()
+	if v == "" {
+		return ""
+	}
+	u, err := url.Parse(v)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimRight(u.EscapedPath(), "/")
+}
+
 // webArtifactToken opens artifact id's files at webArtifactPrefix. A
 // plugin's spec never holds a NUL, so no plugin's token is an
 // artifact's.
@@ -63,7 +77,7 @@ func webArtifactPages(next http.Handler) http.Handler {
 				// a tab opened before magpie restarted: the address
 				// takes the sign-in again, and hands it this run's token
 				webNoStore(rw)
-				http.Redirect(rw, r, (&url.URL{Path: gateway.ArtifactPagePath + ref + "/" + name}).EscapedPath(), http.StatusFound)
+				http.Redirect(rw, r, (&url.URL{Path: webPublicPathPrefix() + gateway.ArtifactPagePath + ref + "/" + name}).EscapedPath(), http.StatusFound)
 				return
 			}
 			http.NotFound(rw, r)
@@ -100,7 +114,7 @@ func webArtifactLinks(next http.Handler) http.Handler {
 			return
 		}
 		webNoStore(rw)
-		http.Redirect(rw, r, (&url.URL{Path: webArtifactPrefix + webArtifactToken(id) + "/" + ref + "/" + name}).EscapedPath(), http.StatusFound)
+		http.Redirect(rw, r, (&url.URL{Path: webPublicPathPrefix() + webArtifactPrefix + webArtifactToken(id) + "/" + ref + "/" + name}).EscapedPath(), http.StatusFound)
 	})
 }
 
