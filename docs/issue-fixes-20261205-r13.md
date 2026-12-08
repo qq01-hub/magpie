@@ -1,14 +1,14 @@
 # Magpie R13
 
-目标为 100 个不同 Issue，GitHub 发布分支汇总了 83 项记录，包括原有 31 项和本次推送的 52 项
+目标为 100 个不同 Issue，GitHub 发布分支已登记 83 项
 
 基线 `28350f9d6`，发布分支 `fix/r13-publish-current`
 
 R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独立修复开始
 
-## 公开发布记录（31 项）
+## 公开发布记录（83 项）
 
-其中 25 项附有原帖回复链接，#9136、#9189、#9182、#9193、#9196、#9190 附有 Issue 链接
+每项均附有 Issue 或原帖回复链接，以及对应的发布提交
 
 | Issue 或原帖回复 | 改动 | 发布提交 |
 | --- | --- | --- |
@@ -43,6 +43,58 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 | [#9193](https://github.com/yetone/magpie/issues/9193) | relay 拒绝 null required schema 后按 provider/API 记忆并重试填充后的工具 schema | [d8c6dd5a3](https://github.com/qq01-hub/magpie/commit/d8c6dd5a3) |
 | [#9196](https://github.com/yetone/magpie/issues/9196) | 多密钥 provider 即使各协议只有一个 key pool 也进入路由组候选 | [1b687655b](https://github.com/qq01-hub/magpie/commit/1b687655b) |
 | [#9190](https://github.com/yetone/magpie/issues/9190) | Windows 下 PATHEXT 优先选择 `.ps1` 时通过 PowerShell 启动 Claude npm shim 并保留参数 | [338c65c04](https://github.com/qq01-hub/magpie/commit/338c65c04) |
+| [#8848](https://github.com/yetone/magpie/issues/8848) | gateway: keep a body-timeout member available after failover | [953ec0eed](https://github.com/qq01-hub/magpie/commit/953ec0eed3c1f470b62868b416440de16ff6895b) |
+| [#7980](https://github.com/yetone/magpie/issues/7980) | sessions: count shared Antigravity calls once | [463792d00](https://github.com/qq01-hub/magpie/commit/463792d00cb2ab84ea664ad3ff65c44ad6427ee7) |
+| [#8015](https://github.com/yetone/magpie/issues/8015) | GUI 的 API 和产物链接保留代理挂载路径（含登录、Passkey、插件 API 与产物跳转） | [26c59137c](https://github.com/qq01-hub/magpie/commit/26c59137c9cc5e57c69a84ad6b16228d30e19cff) 及 [70759261f](https://github.com/qq01-hub/magpie/commit/70759261fe6df8cdf5037ea74fe05d469afe8888) 及 [fb3a10fec](https://github.com/qq01-hub/magpie/commit/fb3a10fec4307cd3b7c94319007d68e84cd7d65f) |
+| [#8155](https://github.com/yetone/magpie/issues/8155) | fix gateway image caps after Responses compaction | [06a4b7a44](https://github.com/qq01-hub/magpie/commit/06a4b7a44d236d3ac84c00111ad88c4b5c539e9d) |
+| [#9177](https://github.com/yetone/magpie/issues/9177) | gateway: capture realtime key-check timing before upgrading | [a199f1a25](https://github.com/qq01-hub/magpie/commit/a199f1a2535964ae356b952217df1682f132a83f) |
+| [#8830](https://github.com/yetone/magpie/issues/8830) | 兼容 Bash 工具接收 Zen shell 调用（流式和聚合响应均保留夹在文本或推理之间的参数分片） | [dd92dad4b](https://github.com/qq01-hub/magpie/commit/dd92dad4b0e7e32b45f8e9478226c7d33352e358) 及 [579e87578](https://github.com/qq01-hub/magpie/commit/579e875788768d1d055ea304f14efa2419eed8e2) |
+| [#9188](https://github.com/yetone/magpie/issues/9188) | provider: price yuan top-ups in USD | [4bfaae9bb](https://github.com/qq01-hub/magpie/commit/4bfaae9bb941be118004b917e010bf4cc535d48b) |
+| [#8150](https://github.com/yetone/magpie/issues/8150) | provider: recognize stamped Claude Max profile tiers | [36da85cab](https://github.com/qq01-hub/magpie/commit/36da85cabdec9bf3d909ca4396f6a6015f6c7143) |
+| [#8651](https://github.com/yetone/magpie/issues/8651) | gateway: disable Claude artifact scratchpads in subscription runs | [37b644875](https://github.com/qq01-hub/magpie/commit/37b644875414264e01a6c20e4515f6e2bfe67ee1) |
+| [#8652](https://github.com/yetone/magpie/issues/8652) | sqlitedb: leave other apps' WAL stores untouched when reading | [a07795695](https://github.com/qq01-hub/magpie/commit/a077956951ba704e1f271c778d62f56e6828c3a2) |
+| [#8490](https://github.com/yetone/magpie/issues/8490) | library: git-sourced skills keep LF scripts on Windows（脚本换行修复，POSIX 可执行元数据待处理） | [fad1c1163](https://github.com/qq01-hub/magpie/commit/fad1c116378978646774a22d42686b28c2f45425) |
+| [#8482](https://github.com/yetone/magpie/issues/8482) | awake: an exited inhibitor is reaped while its hold is requested | [ced34b514](https://github.com/qq01-hub/magpie/commit/ced34b51402a1ee2abdba9211d05a82df8877c96) |
+| [#8641](https://github.com/yetone/magpie/issues/8641) | gui: keep long provider badges and counts inside agent cards | [c4b1934aa](https://github.com/qq01-hub/magpie/commit/c4b1934aa82588efd2e980e466c1e56e073a5e00) |
+| [#9092](https://github.com/yetone/magpie/issues/9092) | provider: brief balance rebounds keep the depletion forecast | [2d7f2f7c2](https://github.com/qq01-hub/magpie/commit/2d7f2f7c2d41a59037fe5df769739303dadc586f) |
+| [#8764](https://github.com/yetone/magpie/issues/8764) | gateway: time a sealed reasoning item's streamed start | [2779bfea8](https://github.com/qq01-hub/magpie/commit/2779bfea8d9910e15c519ce6caf92e5e07a31cb2) |
+| [#8695](https://github.com/yetone/magpie/issues/8695) | gateway: preserve Anthropic searches in Responses replies | [ad857e4e8](https://github.com/qq01-hub/magpie/commit/ad857e4e8aff7998ac54e31d95a3f5c5b5c305a8) |
+| [#8512](https://github.com/yetone/magpie/issues/8512) | fix(provider): prefer Claude plan access before usage credits（套餐账号优先选择） | [5f691eb67](https://github.com/qq01-hub/magpie/commit/5f691eb67b7411d0cf64a0b6ee24d3b6a0d9abec) |
+| [#8355](https://github.com/yetone/magpie/issues/8355) | sessions: count Antigravity ACP calls from its default folder | [af79b2e2b](https://github.com/qq01-hub/magpie/commit/af79b2e2b4e0edc449871f3172febd8a702fafe3) |
+| [#8835](https://github.com/yetone/magpie/issues/8835) | catalog: keep WorkBuddy2API image input declarations（WorkBuddy2API 图片输入） | [aa6727320](https://github.com/qq01-hub/magpie/commit/aa67273200e3a900d835a7eb38cec2a9702f7b9a) |
+| [#9112](https://github.com/yetone/magpie/issues/9112) | gateway: Command Code retries a refused thinking display first | [43071913b](https://github.com/qq01-hub/magpie/commit/43071913b7c90b0a01b1471f66bcde85859dfb65) |
+| [#9123](https://github.com/yetone/magpie/issues/9123) | davsync: Undo returns routing groups to their former default order | [d9668f3a2](https://github.com/qq01-hub/magpie/commit/d9668f3a248179c9f5443e619651982678ceb66c) |
+| [#9121](https://github.com/yetone/magpie/issues/9121) | agent: OpenCode discovery keeps model fields the user edited | [3ea830e9b](https://github.com/qq01-hub/magpie/commit/3ea830e9b887b5165f56794b25b5a34bb48d42fe) |
+| [#9114](https://github.com/yetone/magpie/issues/9114) | gateway: a sampling value refusal keeps later valid values | [0ec18b92f](https://github.com/qq01-hub/magpie/commit/0ec18b92fb307db7280c276d5152705f41f532c6) |
+| [#9115](https://github.com/yetone/magpie/issues/9115) | agent: Pi keeps its original subagent pick across a fallback rename | [03778dfa3](https://github.com/qq01-hub/magpie/commit/03778dfa33e9a93c94f11e3ccc08ead8e7df05fe) |
+| [#9007](https://github.com/yetone/magpie/issues/9007) | gui tests: time the loading bird from its first insertion（浏览器测试计时） | [f71b1c00e](https://github.com/qq01-hub/magpie/commit/f71b1c00eab66339d8f3cf9e90978a0086a82aaf) |
+| [#9047](https://github.com/yetone/magpie/issues/9047) | library: confirm saved CLI agent assignments（CLI 分配提示，GUI 分配入口待实现） | [fdf4b906f](https://github.com/qq01-hub/magpie/commit/fdf4b906fa1a91de770aa0f5fd7004488a08f704) |
+| [#8663](https://github.com/yetone/magpie/issues/8663) | provider, gateway: discover plugin speech models by audio-only output | [5bf01dcae](https://github.com/qq01-hub/magpie/commit/5bf01dcaee5668e4691f1a01a2c27a90d19bbc76) 及 [04f0d9787](https://github.com/qq01-hub/magpie/commit/04f0d97870cc6c7aa92bc3d60248bb39a6015123) |
+| [#9167](https://github.com/yetone/magpie/issues/9167) | library: sync leaves own skills in linked roots in place | [951d55286](https://github.com/qq01-hub/magpie/commit/951d5528609ff0e000ad962d66099f9042065258) |
+| [#8298](https://github.com/yetone/magpie/issues/8298) | gateway: supply the missing chat chunk object on Copilot streams（与 [#7115](https://github.com/yetone/magpie/issues/7115) 为同一缺陷） | [b8913c423](https://github.com/qq01-hub/magpie/commit/b8913c4235955bb41c4433727b25656a43c08b5e) |
+| [#9101](https://github.com/yetone/magpie/issues/9101) | provider: restore a group's default masking and empty key bindings | [d9b511b97](https://github.com/qq01-hub/magpie/commit/d9b511b97562633fbb77cbdc71afcc5a6193c6c0) |
+| [#9116](https://github.com/yetone/magpie/issues/9116) | usage: the unpriced note prices a namespaced model at its full id | [e8687147b](https://github.com/qq01-hub/magpie/commit/e8687147b499e30ad717d501718877bc75bdb0fb) |
+| [#9026](https://github.com/yetone/magpie/issues/9026) | gateway: Claude subscription offers one web search implementation | [ef5dcdf16](https://github.com/qq01-hub/magpie/commit/ef5dcdf1634616536c89580b51c56ce5934d9fbf) |
+| [#8610](https://github.com/yetone/magpie/issues/8610) | gateway: recognize hyphenated content-filter refusals | [2c6451e48](https://github.com/qq01-hub/magpie/commit/2c6451e48b7d32756a725ea72df5d10de0c74d1f) |
+| [#8626](https://github.com/yetone/magpie/issues/8626) | plugin: preserve check-in sign-in state | [f9131fe6f](https://github.com/qq01-hub/magpie/commit/f9131fe6fb33851738e7e91502fa0e26fba0cdb4) |
+| [#8664](https://github.com/yetone/magpie/issues/8664) | gateway: concurrent carried-seal refusals each retry | [037650f1c](https://github.com/qq01-hub/magpie/commit/037650f1c1b73faae576e32781a03613e31dc6b1) |
+| [#8673](https://github.com/yetone/magpie/issues/8673) | gui: older appearance replies cannot replace the latest look | [b78df36cb](https://github.com/qq01-hub/magpie/commit/b78df36cb2371d2a7b9d7eb0e15f00d661d9fc9b) |
+| [#9073](https://github.com/yetone/magpie/issues/9073) | gateway: preserve untyped Gemini tool arguments | [cb2cbd0ec](https://github.com/qq01-hub/magpie/commit/cb2cbd0ec2766784fc721a10eefc040dbc458fc6) |
+| [#9058](https://github.com/yetone/magpie/issues/9058) | gateway: a kept tool result waits for its account's lane | [12c05c65b](https://github.com/qq01-hub/magpie/commit/12c05c65bb5a0e270140ea24915cbd2af6580064) |
+| [#9129](https://github.com/yetone/magpie/issues/9129) | provider: an agy account's unavailable model fails over and rests alone | [ca3f4e3fc](https://github.com/qq01-hub/magpie/commit/ca3f4e3fcb4c275366c7fa9ec97aa6dc9b36f427) |
+| [#9122](https://github.com/yetone/magpie/issues/9122) | gui: a failed gallery search shows its error after terminal results | [2ef6012cd](https://github.com/qq01-hub/magpie/commit/2ef6012cd814436d0e75c01c9f3c894bee1aefa7) |
+| [#9102](https://github.com/yetone/magpie/issues/9102) | agent: dsh keeps hand-set output limits when routes regroup | [602d3b04d](https://github.com/qq01-hub/magpie/commit/602d3b04d0bf56d32138afa1cc470e4c275480b8) |
+| [#9103](https://github.com/yetone/magpie/issues/9103) | gui, provider: hidden usage keys survive renaming | [8db69a970](https://github.com/qq01-hub/magpie/commit/8db69a97022a39ccd7bc3f5078949e08493f8d97) |
+| [#9113](https://github.com/yetone/magpie/issues/9113) | site: keep release notes retryable after a bucket failure | [c2f8e67ea](https://github.com/qq01-hub/magpie/commit/c2f8e67ea0cd169ffc5ccab8942d14c0efbd728d) |
+| [#8282](https://github.com/yetone/magpie/issues/8282) | gui, plugin: keep pending git updates actionable（R6 的后续版本） | [06ffed2b2](https://github.com/qq01-hub/magpie/commit/06ffed2b24ad9ed512c3daaca42a1024d53c19ae) |
+| [#8661](https://github.com/yetone/magpie/issues/8661) | provider: match quota windows by own model IDs（当前基线的路由、用量预留和耗尽窗口，原补丁的用量估算部分依赖新版功能） | [47c2748bd](https://github.com/qq01-hub/magpie/commit/47c2748bdf670e07d0efdfecbd9071f23ee35038) |
+| [#9089](https://github.com/yetone/magpie/issues/9089) | agent: full Claude model names skip tiers whose provider is gone（Claude 完整家族模型名的 tier 回退） | [266347949](https://github.com/qq01-hub/magpie/commit/2663479490e015e44c56cb6f870c0054f0241b08) |
+| [#9005](https://github.com/yetone/magpie/issues/9005) | provider: move memory and job model references on id changes | [90acd4581](https://github.com/qq01-hub/magpie/commit/90acd4581886d52aac0e88c7688e87a5c6076666) |
+| [#8670](https://github.com/yetone/magpie/issues/8670) | 每个忙碌账号显示本账号承接的请求进度（回归使用发布基线的路由状态行） | [70b8782c1](https://github.com/qq01-hub/magpie/commit/70b8782c17c76c5243f852240ca0c8af5ff5810a) 及 [f90fc5e11](https://github.com/qq01-hub/magpie/commit/f90fc5e11a398acc87f30728df6164b1808da3c9) |
+| [#9137](https://github.com/yetone/magpie/issues/9137) | cap: a failed usage read and a reply not yet heard no longer count as a reading（保留上游作者的 #9148 依赖） | [b235bc8f0](https://github.com/qq01-hub/magpie/commit/b235bc8f0e02f7fe11de8751723770dd77293776) |
+| [#9148](https://github.com/yetone/magpie/issues/9148) | gateway: Claude usage claims wait for their rate-limit event | [02e58d9e1](https://github.com/qq01-hub/magpie/commit/02e58d9e15596e4de132b16b13673ec93b8fd578) |
+| [#9157](https://github.com/yetone/magpie/issues/9157) | routing: isolate the requests and accounts layout from flights | [0a686a935](https://github.com/qq01-hub/magpie/commit/0a686a935cc9e18da69653217971396400758228) |
+| [#9153](https://github.com/yetone/magpie/issues/9153) | gateway, provider: Meta API keys draw Muse Image on the images API | [c9ebad9cd](https://github.com/qq01-hub/magpie/commit/c9ebad9cdbf0e2447f3cd0858eec9b4acf4750c4) |
 
 ## 验证
 
@@ -85,65 +137,6 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 - #9193 required-null 的 Chat 直通、Messages 翻译、拒绝文案和 provider/API 记忆定向回归通过，gofmt 通过，未运行完整 gateway、真实 agentrouter 和原生桌面
 - #9196 多密钥 provider 路由组候选定向回归通过，未运行完整 GUI、原生桌面和真实多密钥配置
 - #9190 Linux proc 定向测试、Linux vet、gofmt 和 GOOS=windows/amd64 proc 测试编译通过，Windows 原生运行回归未在当前主机执行
-
-## 本次发布分支补录（52 项）
-
-以下提交已推送至 `fix/r13-publish-current`，表中记录分支上的代码状态与覆盖范围
-
-| Issue | 改动 | 分支提交 | 范围或依赖 |
-| --- | --- | --- | --- |
-| #8848 | gateway: keep a body-timeout member available after failover | `953ec0eed` |  |
-| #7980 | sessions: count shared Antigravity calls once | `463792d00` |  |
-| #8015 | GUI 的 API 和产物链接保留代理挂载路径 | `26c59137c`、`70759261f`、`fb3a10fec` | 含登录、Passkey、插件 API 与产物跳转 |
-| #8155 | fix gateway image caps after Responses compaction | `06a4b7a44` |  |
-| #9177 | gateway: capture realtime key-check timing before upgrading | `a199f1a25` |  |
-| #8830 | 兼容 Bash 工具接收 Zen shell 调用 | `dd92dad4b`、`579e87578` | 流式和聚合响应均保留夹在文本或推理之间的参数分片 |
-| #9188 | provider: price yuan top-ups in USD | `4bfaae9bb` |  |
-| #8150 | provider: recognize stamped Claude Max profile tiers | `36da85cab` |  |
-| #8651 | gateway: disable Claude artifact scratchpads in subscription runs | `37b644875` |  |
-| #8652 | sqlitedb: leave other apps' WAL stores untouched when reading | `a07795695` |  |
-| #8490 | library: git-sourced skills keep LF scripts on Windows | `fad1c1163` | 脚本换行修复，POSIX 可执行元数据待处理 |
-| #8482 | awake: an exited inhibitor is reaped while its hold is requested | `ced34b514` |  |
-| #8641 | gui: keep long provider badges and counts inside agent cards | `c4b1934aa` |  |
-| #9092 | provider: brief balance rebounds keep the depletion forecast | `2d7f2f7c2` |  |
-| #8764 | gateway: time a sealed reasoning item's streamed start | `2779bfea8` |  |
-| #8695 | gateway: preserve Anthropic searches in Responses replies | `ad857e4e8` |  |
-| #8512 | fix(provider): prefer Claude plan access before usage credits | `5f691eb67` | 套餐账号优先选择 |
-| #8355 | sessions: count Antigravity ACP calls from its default folder | `af79b2e2b` |  |
-| #8835 | catalog: keep WorkBuddy2API image input declarations | `aa6727320` | WorkBuddy2API 图片输入 |
-| #9112 | gateway: Command Code retries a refused thinking display first | `43071913b` |  |
-| #9123 | davsync: Undo returns routing groups to their former default order | `d9668f3a2` |  |
-| #9121 | agent: OpenCode discovery keeps model fields the user edited | `3ea830e9b` |  |
-| #9114 | gateway: a sampling value refusal keeps later valid values | `0ec18b92f` |  |
-| #9115 | agent: Pi keeps its original subagent pick across a fallback rename | `03778dfa3` |  |
-| #9007 | gui tests: time the loading bird from its first insertion | `f71b1c00e` | 浏览器测试计时 |
-| #9047 | library: confirm saved CLI agent assignments | `fdf4b906f` | CLI 分配提示，GUI 分配入口待实现 |
-| #8663 | provider, gateway: discover plugin speech models by audio-only output | `5bf01dcae`、`04f0d9787` |  |
-| #9167 | library: sync leaves own skills in linked roots in place | `951d55286` |  |
-| #8298 | gateway: supply the missing chat chunk object on Copilot streams | `b8913c423` | 与 #7115 为同一缺陷 |
-| #9101 | provider: restore a group's default masking and empty key bindings | `d9b511b97` |  |
-| #9116 | usage: the unpriced note prices a namespaced model at its full id | `e8687147b` |  |
-| #9026 | gateway: Claude subscription offers one web search implementation | `ef5dcdf16` |  |
-| #8610 | gateway: recognize hyphenated content-filter refusals | `2c6451e48` |  |
-| #8626 | plugin: preserve check-in sign-in state | `f9131fe6f` |  |
-| #8664 | gateway: concurrent carried-seal refusals each retry | `037650f1c` |  |
-| #8673 | gui: older appearance replies cannot replace the latest look | `b78df36cb` |  |
-| #9073 | gateway: preserve untyped Gemini tool arguments | `cb2cbd0ec` |  |
-| #9058 | gateway: a kept tool result waits for its account's lane | `12c05c65b` |  |
-| #9129 | provider: an agy account's unavailable model fails over and rests alone | `ca3f4e3fc` |  |
-| #9122 | gui: a failed gallery search shows its error after terminal results | `2ef6012cd` |  |
-| #9102 | agent: dsh keeps hand-set output limits when routes regroup | `602d3b04d` |  |
-| #9103 | gui, provider: hidden usage keys survive renaming | `8db69a970` |  |
-| #9113 | site: keep release notes retryable after a bucket failure | `c2f8e67ea` |  |
-| #8282 | gui, plugin: keep pending git updates actionable | `06ffed2b2` | R6 的后续版本 |
-| #8661 | provider: match quota windows by own model IDs | `47c2748bd` | 当前基线的路由、用量预留和耗尽窗口，原补丁的用量估算部分依赖新版功能 |
-| #9089 | agent: full Claude model names skip tiers whose provider is gone | `266347949` | Claude 完整家族模型名的 tier 回退 |
-| #9005 | provider: move memory and job model references on id changes | `90acd4581` |  |
-| #8670 | 每个忙碌账号显示本账号承接的请求进度 | `70b8782c1`、`f90fc5e11` | 回归使用发布基线的路由状态行 |
-| #9137 | cap: a failed usage read and a reply not yet heard no longer count as a reading | `b235bc8f0` | 保留上游作者的 #9148 依赖 |
-| #9148 | gateway: Claude usage claims wait for their rate-limit event | `02e58d9e1` |  |
-| #9157 | routing: isolate the requests and accounts layout from flights | `0a686a935` |  |
-| #9153 | gateway, provider: Meta API keys draw Muse Image on the images API | `c9ebad9cd` |  |
 
 ## 集成验证
 
