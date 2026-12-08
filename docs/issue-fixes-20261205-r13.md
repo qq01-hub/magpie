@@ -1,12 +1,16 @@
 # Magpie R13
 
-目标 100 个不同 Issue，当前已核实修复、推送并回复 31 项
+目标为 100 个不同 Issue，公开发布分支登记了 31 项，本地集成结果见下方清单
 
 基线 `28350f9d6`，发布分支 `fix/r13-publish-current`
 
 R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独立修复开始
 
-| 原帖回复 | 改动 | 发布提交 |
+## 公开发布记录（31 项）
+
+其中 25 项附有原帖回复链接，#9136、#9189、#9182、#9193、#9196、#9190 附有 Issue 链接
+
+| Issue 或原帖回复 | 改动 | 发布提交 |
 | --- | --- | --- |
 | [#9036](https://github.com/yetone/magpie/issues/9036#issuecomment-7438760925) | 菜单滚动测试通过共享导航错误函数处理 WebKit 切换页面中止的 drift 读取 | [6258ec568](https://github.com/qq01-hub/magpie/commit/6258ec56858377904e22e5109f36d0f115f5eef4) |
 | [#9078](https://github.com/yetone/magpie/issues/9078#issuecomment-7439719811) | 导入来源显示横向滚动条，鼠标可访问末尾来源并保留其他勾选 | [07b6e536d](https://github.com/qq01-hub/magpie/commit/07b6e536df33c62064744455c518f19150b2a158) |
@@ -82,6 +86,78 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 - #9196 多密钥 provider 路由组候选定向回归通过，未运行完整 GUI、原生桌面和真实多密钥配置
 - #9190 Linux proc 定向测试、Linux vet、gofmt 和 GOOS=windows/amd64 proc 测试编译通过，Windows 原生运行回归未在当前主机执行
 
-## 计数
+## 本地集成清单
 
-每项需有可访问的修复提交和原帖回复，实际 GitHub 贡献者数量取决于上游采纳和作者归属
+`fix/r13-publish-all` 从 `fix/r13-publish-current` 的 `a8dc3fcda` 开始集成，以下 52 项进入本地分支
+
+| Issue | 改动 | 本地提交 | 范围或依赖 |
+| --- | --- | --- | --- |
+| #8848 | gateway: keep a body-timeout member available after failover | `953ec0eed` |  |
+| #7980 | sessions: count shared Antigravity calls once | `463792d00` |  |
+| #8015 | GUI 的 API 和产物链接保留代理挂载路径 | `26c59137c`、`70759261f`、`fb3a10fec` | 含登录、Passkey、插件 API 与产物跳转 |
+| #8155 | fix gateway image caps after Responses compaction | `06a4b7a44` |  |
+| #9177 | gateway: capture realtime key-check timing before upgrading | `a199f1a25` |  |
+| #8830 | 兼容 Bash 工具接收 Zen shell 调用 | `dd92dad4b`、`579e87578` | 流式和聚合响应均保留夹在文本或推理之间的参数分片 |
+| #9188 | provider: price yuan top-ups in USD | `4bfaae9bb` |  |
+| #8150 | provider: recognize stamped Claude Max profile tiers | `36da85cab` |  |
+| #8651 | gateway: disable Claude artifact scratchpads in subscription runs | `37b644875` |  |
+| #8652 | sqlitedb: leave other apps' WAL stores untouched when reading | `a07795695` |  |
+| #8490 | library: git-sourced skills keep LF scripts on Windows | `fad1c1163` | 脚本换行修复，POSIX 可执行元数据待处理 |
+| #8482 | awake: an exited inhibitor is reaped while its hold is requested | `ced34b514` |  |
+| #8641 | gui: keep long provider badges and counts inside agent cards | `c4b1934aa` |  |
+| #9092 | provider: brief balance rebounds keep the depletion forecast | `2d7f2f7c2` |  |
+| #8764 | gateway: time a sealed reasoning item's streamed start | `2779bfea8` |  |
+| #8695 | gateway: preserve Anthropic searches in Responses replies | `ad857e4e8` |  |
+| #8512 | fix(provider): prefer Claude plan access before usage credits | `5f691eb67` | 套餐账号优先选择 |
+| #8355 | sessions: count Antigravity ACP calls from its default folder | `af79b2e2b` |  |
+| #8835 | catalog: keep WorkBuddy2API image input declarations | `aa6727320` | WorkBuddy2API 图片输入 |
+| #9112 | gateway: Command Code retries a refused thinking display first | `43071913b` |  |
+| #9123 | davsync: Undo returns routing groups to their former default order | `d9668f3a2` |  |
+| #9121 | agent: OpenCode discovery keeps model fields the user edited | `3ea830e9b` |  |
+| #9114 | gateway: a sampling value refusal keeps later valid values | `0ec18b92f` |  |
+| #9115 | agent: Pi keeps its original subagent pick across a fallback rename | `03778dfa3` |  |
+| #9007 | gui tests: time the loading bird from its first insertion | `f71b1c00e` | 浏览器测试计时 |
+| #9047 | library: confirm saved CLI agent assignments | `fdf4b906f` | CLI 分配提示，GUI 分配入口待实现 |
+| #8663 | provider, gateway: discover plugin speech models by audio-only output | `5bf01dcae`、`04f0d9787` |  |
+| #9167 | library: sync leaves own skills in linked roots in place | `951d55286` |  |
+| #8298 | gateway: supply the missing chat chunk object on Copilot streams | `b8913c423` | 与 #7115 为同一缺陷 |
+| #9101 | provider: restore a group's default masking and empty key bindings | `d9b511b97` |  |
+| #9116 | usage: the unpriced note prices a namespaced model at its full id | `e8687147b` |  |
+| #9026 | gateway: Claude subscription offers one web search implementation | `ef5dcdf16` |  |
+| #8610 | gateway: recognize hyphenated content-filter refusals | `2c6451e48` |  |
+| #8626 | plugin: preserve check-in sign-in state | `f9131fe6f` |  |
+| #8664 | gateway: concurrent carried-seal refusals each retry | `037650f1c` |  |
+| #8673 | gui: older appearance replies cannot replace the latest look | `b78df36cb` |  |
+| #9073 | gateway: preserve untyped Gemini tool arguments | `cb2cbd0ec` |  |
+| #9058 | gateway: a kept tool result waits for its account's lane | `12c05c65b` |  |
+| #9129 | provider: an agy account's unavailable model fails over and rests alone | `ca3f4e3fc` |  |
+| #9122 | gui: a failed gallery search shows its error after terminal results | `2ef6012cd` |  |
+| #9102 | agent: dsh keeps hand-set output limits when routes regroup | `602d3b04d` |  |
+| #9103 | gui, provider: hidden usage keys survive renaming | `8db69a970` |  |
+| #9113 | site: keep release notes retryable after a bucket failure | `c2f8e67ea` |  |
+| #8282 | gui, plugin: keep pending git updates actionable | `06ffed2b2` | R6 的后续版本 |
+| #8661 | provider: match quota windows by own model IDs | `47c2748bd` | 当前基线的路由、用量预留和耗尽窗口，原补丁的用量估算部分依赖新版功能 |
+| #9089 | agent: full Claude model names skip tiers whose provider is gone | `266347949` | Claude 完整家族模型名的 tier 回退 |
+| #9005 | provider: move memory and job model references on id changes | `90acd4581` |  |
+| #8670 | 每个忙碌账号显示本账号承接的请求进度 | `70b8782c1`、`f90fc5e11` | 回归使用发布基线的路由状态行 |
+| #9137 | cap: a failed usage read and a reply not yet heard no longer count as a reading | `b235bc8f0` | 保留上游作者的 #9148 依赖 |
+| #9148 | gateway: Claude usage claims wait for their rate-limit event | `02e58d9e1` |  |
+| #9157 | routing: isolate the requests and accounts layout from flights | `0a686a935` |  |
+| #9153 | gateway, provider: Meta API keys draw Muse Image on the images API | `c9ebad9cd` |  |
+
+## 本地集成验证
+
+- Windows Go 定向回归 81 个顶层测试通过，#8512 和 #9148 各有一个依赖 POSIX shell 的用例在 Windows 跳过
+- 受影响的 Go 包通过 `go vet -tags nogui`，主程序通过 Windows `-tags nogui` 构建，变更文件通过 `gofmt`、JavaScript 语法和 Git diff 检查
+- Node 的挂载路径和发布历史回归通过，调整挂载路径与路由进度的浏览器断言后，相关用例在 Chromium 和 WebKit 复跑通过
+- 双引擎较宽测试首轮 291 通过、13 失败，失败组定向复跑通过，未在同一轮完整复跑所有浏览器用例
+- Linux 容器在编译期间失联，Docker API 返回 500，容器测试没有最终结果
+- 验证范围为合并树定向回归，完整仓库套件和真实供应商请求尚未验证
+
+## 计数与待处理事项
+
+- 历史本地进度为 84 项，其中部分旧计数缺少逐项映射，本页按当前公开记录和实际集成提交列出可核对的成员
+- #7652、#7710、#7855/#7078、#7856、#7916、#7921 在发布基线已有对应实现，相关改动随基线进入集成分支
+- #8262、#8294、#8299、#8609、#8647、#9075、#9076、#9084 沿用此前轮次记录
+- #9043 的评论恢复竞态仍待修复，#8543 的 524 复现仍未解决，#9120 缺少修复版通过记录
+- #8870 的旧版回归未失败，#8908 的旧版验证依赖兼容替身，候选保留在原工作区供复核
