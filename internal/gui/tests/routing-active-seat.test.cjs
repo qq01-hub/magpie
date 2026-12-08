@@ -55,7 +55,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           await page.waitForFunction(() => document.querySelectorAll(".rt-accts li.now").length === 2);
           const rows = await page.locator(".rt-accts li.now").evaluateAll((items) => items.map((li) => ({
             name: li.querySelector("b")?.textContent,
-            progress: li.querySelector(".pick")?.textContent.trim(),
+            progress: li.querySelector(":scope > em")?.textContent.trim(),
             quiet: li.classList.contains("quiet"),
           })));
           const selected = rows.find((r) => r.name.includes("codex-2"));
