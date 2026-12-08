@@ -19,13 +19,12 @@ for (const mount of ['/', '/magpie/']) test(`API stays under ${mount}`, async (t
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const base = `http://127.0.0.1:${server.address().port}${mount}`;
-  const helper = source.match(/(?:const|function) appPath[^\n]*/)?.[0] || '';
   const context = vm.createContext({
-    document: { baseURI: base }, URL, web: true, sameReads: new Map(), readTags: new WeakMap(),
+    web: true, sameReads: new Map(), readTags: new WeakMap(),
     readsSame: () => false, skelHold: async () => {}, noteAccounts: () => {},
     fetch: (url, options) => fetch(new URL(url, base), options),
   });
-  vm.runInContext(helper + '\n' + api, context);
+  vm.runInContext(api, context);
   const result = await context.api('state');
   assert.equal(result.mount, mount + 'api/state');
 });
