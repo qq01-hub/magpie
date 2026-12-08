@@ -1,6 +1,6 @@
 # Magpie R13
 
-目标为 100 个不同 Issue，公开发布分支登记了 31 项，本地集成结果见下方清单
+目标为 100 个不同 Issue，GitHub 发布分支汇总了 83 项记录，包括原有 31 项和本次推送的 52 项
 
 基线 `28350f9d6`，发布分支 `fix/r13-publish-current`
 
@@ -86,11 +86,11 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 - #9196 多密钥 provider 路由组候选定向回归通过，未运行完整 GUI、原生桌面和真实多密钥配置
 - #9190 Linux proc 定向测试、Linux vet、gofmt 和 GOOS=windows/amd64 proc 测试编译通过，Windows 原生运行回归未在当前主机执行
 
-## 本地集成清单
+## 本次发布分支补录（52 项）
 
-`fix/r13-publish-all` 从 `fix/r13-publish-current` 的 `a8dc3fcda` 开始集成，以下 52 项进入本地分支
+以下提交已推送至 `fix/r13-publish-current`，表中记录分支上的代码状态与覆盖范围
 
-| Issue | 改动 | 本地提交 | 范围或依赖 |
+| Issue | 改动 | 分支提交 | 范围或依赖 |
 | --- | --- | --- | --- |
 | #8848 | gateway: keep a body-timeout member available after failover | `953ec0eed` |  |
 | #7980 | sessions: count shared Antigravity calls once | `463792d00` |  |
@@ -145,13 +145,13 @@ R12 审计后的补差 #9014、#9068、#9025 计入 R12，本表从其后的独�
 | #9157 | routing: isolate the requests and accounts layout from flights | `0a686a935` |  |
 | #9153 | gateway, provider: Meta API keys draw Muse Image on the images API | `c9ebad9cd` |  |
 
-## 本地集成验证
+## 集成验证
 
 - Windows Go 定向回归 81 个顶层测试通过，#8512 和 #9148 各有一个依赖 POSIX shell 的用例在 Windows 跳过
 - 受影响的 Go 包通过 `go vet -tags nogui`，主程序通过 Windows `-tags nogui` 构建，变更文件通过 `gofmt`、JavaScript 语法和 Git diff 检查
 - Node 的挂载路径和发布历史回归通过，调整挂载路径与路由进度的浏览器断言后，相关用例在 Chromium 和 WebKit 复跑通过
 - 双引擎较宽测试首轮 291 通过、13 失败，失败组定向复跑通过，未在同一轮完整复跑所有浏览器用例
-- Linux 容器在编译期间失联，Docker API 返回 500，容器测试没有最终结果
+- Linux 容器在编译期间失联，Docker API 返回 500，`docker run` 最终因 `unexpected EOF` 退出 125，容器测试没有产出结果
 - 验证范围为合并树定向回归，完整仓库套件和真实供应商请求尚未验证
 
 ## 计数与待处理事项
