@@ -245,22 +245,19 @@ func openCodeDir(dir string) string {
 // names, and no call of a stub. One is made for each reply.
 type zenReply struct {
 	z        *zenTools
-	dropping bool // the open tool call is a stub's
-	stubbed  bool // a stub was called
-	calls    int  // calls handed on
-	said     bool // text handed on
-	shell    bool // the open call needs Bash parameters
+	dropping bool   // the open tool call is a stub's
+	stubbed  bool   // a stub was called
+	calls    int    // calls handed on
+	said     bool   // text handed on
+	shell    *Event // the open call awaiting its complete Bash parameters
 	args     strings.Builder
 }
 
 func (f *zenReply) see(ev Event, emit func(Event)) {
+	// Text and reasoning can arrive between fragments of the open call.
 	switch ev.Kind {
-	case KToolStart, KText, KThink, KSearch, KStop, KError:
-		if f.shell {
-			emit(Event{Kind: KToolArgs, Text: f.z.shell.downstream(f.args.String())})
-			f.args.Reset()
-			f.shell = false
-		}
+	case KStart, KToolStart, KStop, KError:
+		f.releaseShell(emit)
 	}
 	switch ev.Kind {
 	case KToolStart:
@@ -268,16 +265,20 @@ func (f *zenReply) see(ev Event, emit func(Event)) {
 			f.stubbed = true
 			return
 		}
-		f.shell = ev.Name == "shell" && f.z.shell != nil
+		standIn := ev.Name == "shell" && f.z.shell != nil
 		if own, ok := f.z.back[ev.Name]; ok {
 			ev.Name = own
 		}
 		f.calls++
+		if standIn {
+			f.shell = &ev
+			return
+		}
 	case KToolArgs:
 		if f.dropping {
 			return
 		}
-		if f.shell {
+		if f.shell != nil {
 			f.args.WriteString(ev.Text)
 			return
 		}
@@ -298,9 +299,19 @@ func (f *zenReply) see(ev Event, emit func(Event)) {
 	emit(ev)
 }
 
+func (f *zenReply) releaseShell(emit func(Event)) {
+	if f.shell != nil {
+		emit(*f.shell)
+		emit(Event{Kind: KToolArgs, Text: f.z.shell.downstream(f.args.String())})
+		f.args.Reset()
+		f.shell = nil
+	}
+}
+
 // end is the reply ending: one that called nothing but a stub, and said
 // nothing, says so.
 func (f *zenReply) end(emit func(Event)) {
+	f.releaseShell(emit)
 	if f.stubbed && f.calls == 0 && !f.said {
 		emit(Event{Kind: KText, Text: zenStubNote})
 		f.said = true

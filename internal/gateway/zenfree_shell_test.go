@@ -13,7 +13,18 @@ const zenBashSchema = `{"type":"object","properties":{"command":{"type":"string"
 func TestZenFreeBashStandsForShell(t *testing.T) {
 	for _, stream := range []bool{false, true} {
 		t.Run(map[bool]string{false: "gathered", true: "streamed"}[stream], func(t *testing.T) {
-			s, got := zenServer(t, chatSSE("", "shell", `{"command":"printf ok","timeout":1500,"background":true}`))
+			input := `{"command":"printf ok","timeout":1500,"background":true}`
+			reply := chatSSE("", "shell", input)
+			argsDelta := func(fragment string) string {
+				return `data: {"id":"c","object":"chat.completion.chunk","model":"m","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":` + jsonStr(fragment) + `}}]},"finish_reason":null}]}` + "\n\n"
+			}
+			between := `data: {"id":"c","object":"chat.completion.chunk","model":"m","choices":[{"index":0,"delta":{"content":"Running the command","reasoning_content":"Checking the command"},"finish_reason":null}]}` + "\n\n"
+			cut := strings.Index(input, " ok")
+			fragmented := strings.Replace(reply, argsDelta(input), argsDelta(input[:cut])+between+argsDelta(input[cut:]), 1)
+			if fragmented == reply {
+				t.Fatal("could not split the shell arguments in the SSE fixture")
+			}
+			s, got := zenServer(t, fragmented)
 			body := `{"model":"zen/mimo-v2.6-flash-free","stream":` + map[bool]string{false: "false", true: "true"}[stream] + `,"messages":[{"role":"user","content":"run one command"}],"tools":[{"type":"function","function":{"name":"Bash","description":"Run a shell command","parameters":` + zenBashSchema + `}}]}`
 			rec := zenSend(t, s, "/v1/chat/completions", body)
 			var shell map[string]any
@@ -70,8 +81,8 @@ func TestZenFreeBashStandsForShell(t *testing.T) {
 				}
 				args = reply.Choices[0].Message.Calls[0].Function.Arguments
 			}
-			var input map[string]any
-			if err := json.Unmarshal([]byte(args), &input); err != nil || input["command"] != "printf ok" || input["description"] == nil || input["description"] == "" || input["timeout"] != float64(1500) || input["run_in_background"] != true || len(input) != 4 {
+			var decoded map[string]any
+			if err := json.Unmarshal([]byte(args), &decoded); err != nil || decoded["command"] != "printf ok" || decoded["description"] == nil || decoded["description"] == "" || decoded["timeout"] != float64(1500) || decoded["run_in_background"] != true || len(decoded) != 4 {
 				t.Fatalf("Bash received arguments it cannot accept: %s (%v)", args, err)
 			}
 		})
