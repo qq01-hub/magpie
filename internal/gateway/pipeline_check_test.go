@@ -189,9 +189,11 @@ func TestFirstServingKeepsPickedMixedOutputModelInChat(t *testing.T) {
 	if err := provider.Save(*p); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{pid + "/workbuddy-tts", pid + "/workbuddy-tts-other"}
-	if got := ServingAll("speech"); !slices.Equal(got, want) {
-		t.Errorf("speech models = %v, want only audio-only models %v", got, want)
+	if got, want := FirstServing("speech"), pid+"/workbuddy-tts"; got != want {
+		t.Errorf("FirstServing(speech) = %q, want %q", got, want)
+	}
+	if p.ServesOf("workbuddy-tts-alt") == "speech" || p.ServesOf("workbuddy-tts-other") != "speech" {
+		t.Error("speech selection must distinguish mixed output from audio-only output")
 	}
 	for _, m := range p.Available() {
 		if m.ID == "workbuddy-tts-alt" {

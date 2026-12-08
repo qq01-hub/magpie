@@ -129,12 +129,12 @@ func TestPluginSpeechCapabilityDiscovery(t *testing.T) {
 	if chat < 0 || !slices.Equal(available[chat].OutputModalities, []string{"text", "audio"}) {
 		t.Fatal("the mixed-output model lost its chat capabilities")
 	}
-	want := []string{pid + "/eleven_multilingual_v2", pid + "/listed-voice"}
-	if got := ServingAll("speech"); !slices.Equal(got, want) {
-		t.Errorf("ServingAll(speech) = %v, want only audio-only models %v", got, want)
+	want := pid + "/eleven_multilingual_v2"
+	if !servesKind("speech")(*p, "listed-voice") {
+		t.Error("the second audio-only model did not serve speech")
 	}
-	if got := FirstServing("speech"); got != want[0] {
-		t.Errorf("FirstServing(speech) = %q, want %q", got, want[0])
+	if got := FirstServing("speech"); got != want {
+		t.Errorf("FirstServing(speech) = %q, want %q", got, want)
 	}
 	for _, id := range []string{"chat-tts", "image-tts", "video-tts", "pdf-tts", "text-tts"} {
 		if servesKind("speech")(*p, id) {
@@ -145,7 +145,7 @@ func TestPluginSpeechCapabilityDiscovery(t *testing.T) {
 		t.Error("the plugin's apiId was not recognized as speech")
 	}
 	s := New()
-	for _, ref := range []string{want[0], "eleven_multilingual_v2", "group/auto-speech:eleven_multilingual_v2"} {
+	for _, ref := range []string{want, "eleven_multilingual_v2", "group/auto-speech:eleven_multilingual_v2"} {
 		t.Run(ref, func(t *testing.T) {
 			code, h, audio := postSpeech(t, s, "/v1/audio/speech", `{"model":"`+ref+`","input":"Hello","voice":"fixture"}`)
 			if code != http.StatusOK || h.Get("Content-Type") != "audio/mpeg" || string(audio) != "ID3-plugin-speech" {
@@ -163,7 +163,7 @@ func TestPluginSpeechCapabilityDiscovery(t *testing.T) {
 	if err := provider.Save(*p); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := provider.SetModelID(want[0], "read-aloud"); err != nil {
+	if _, _, err := provider.SetModelID(want, "read-aloud"); err != nil {
 		t.Fatal(err)
 	}
 	if got := FirstServing("speech"); got != pid+"/read-aloud" {
@@ -172,7 +172,7 @@ func TestPluginSpeechCapabilityDiscovery(t *testing.T) {
 	if err := provider.SetDisabledModels([]string{pid + "/read-aloud"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := FirstServing("speech"); got != want[1] {
+	if got := FirstServing("speech"); got != pid+"/listed-voice" {
 		t.Errorf("disabled speech model was not skipped: %q", got)
 	}
 }
