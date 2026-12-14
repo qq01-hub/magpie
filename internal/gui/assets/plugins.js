@@ -723,7 +723,9 @@
       b.title = t("magpie's own sign-in to this subscription is deprecated: this plugin takes its place, and accounts signed in there move to it");
       meta.append(b);
     }
-    c.append(top, sum, meta);
+    c.append(top);
+    showSource(c, l);
+    c.append(sum, meta);
     c.onclick = () => detail(l);
     c.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); detail(l); } };
     return c;
@@ -808,10 +810,27 @@
 
   // every plugin the market can show: the list's, and the repositories
   // tagged on GitHub it doesn't list already
-  function everything(match) {
+  function everything() {
     const listed = new Set((listings || []).map((l) => l.package));
     const gh = (tagged || []).filter((l) => !(l.github.package && listed.has(l.github.package)));
-    return [...(listings || []), ...gh].filter(match);
+    return [...(listings || []), ...gh];
+  }
+
+  // Count before filtering: a search may leave just one of two identically
+  // named plugins. The grid also draws cards later, as they scroll in (#10175).
+  const sameNames = new Set();
+  const listingName = (l) => l.name.trim().toLowerCase();
+  function noteSameNames(list) {
+    sameNames.clear();
+    const seen = new Set();
+    for (const l of list) {
+      const name = listingName(l);
+      if (seen.has(name)) sameNames.add(name);
+      seen.add(name);
+    }
+  }
+  function showSource(box, l) {
+    if (sameNames.has(listingName(l))) box.append(el("div", "pm-source", l.github?.repo || l.package));
   }
 
   // who it is from, under its name: magpie's community, its author, or
@@ -825,7 +844,8 @@
       by.append(v);
       return by;
     }
-    by.append(el("span", "", l.npm?.publisher || l.github?.owner || l.package));
+    const author = l.npm?.publisher || l.github?.owner;
+    if (author || !sameNames.has(listingName(l))) by.append(el("span", "", author || l.package));
     if (l.github) {
       const u = el("span", "pm-chip warn");
       u.append(el("span", "dot"), el("span", "", t("Unreviewed")));
@@ -866,7 +886,9 @@
     more.type = "button";
     more.onclick = (ev) => { ev.stopPropagation(); detail(l); };
     acts.append(actionFor(l.package, l.name, l), more);
-    box.append(el("div", "pm-eyebrow", t("Today's pick")), top, sumIn(el("p", "pm-hsum", summary(l)), l), stats, acts);
+    box.append(el("div", "pm-eyebrow", t("Today's pick")), top);
+    showSource(box, l);
+    box.append(sumIn(el("p", "pm-hsum", summary(l)), l), stats, acts);
     return box;
   }
   function rankList(title, note, list, line) {
@@ -879,6 +901,7 @@
       opens(row, l);
       const who = el("div", "pm-rwho");
       who.append(el("b", "", l.name), el("span", "", line(l)));
+      showSource(who, l);
       row.append(el("span", "pm-rnum", String(i + 1)), logo(l.icon || l.npm?.icon, false, kindOf(l)), who, actionFor(l.package, l.name, l));
       box.append(row);
     });
@@ -1196,9 +1219,11 @@
     }
     const f = query.trim().toLowerCase();
     const match = (l) => !f || [l.name, l.package, summary(l), (l.providers || []).join(" "), l.npm?.publisher || "", l.github?.owner || ""].join(" ").toLowerCase().includes(f);
-    const all = everything(match);
+    const catalog = everything();
+    noteSameNames(catalog);
+    const all = catalog.filter(match);
     const out = [];
-    const partners = window.pmPartners?.({ f, all: everything(() => true), kindPick, srcPick, onlyNew, entryOf, kindOf, opens, npm, logo, actionFor, glyph, OUTL });
+    const partners = window.pmPartners?.({ f, all: catalog, kindPick, srcPick, onlyNew, entryOf, kindOf, opens, npm, logo, actionFor, glyph, OUTL });
     if (partners) out.push(partners);
     if (!f) {
       const rec = recSection(all);
