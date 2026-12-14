@@ -132,3 +132,9 @@ Responses 请求识别到实际星辰供应商并达到 80 个用户轮次后，
 密钥权重测试在按钮进入视口后重新记录滚动位置，分别检查选择路由和编辑权重的点击，钥匙串测试单独响应更新通知，Windows 双引擎运行 key-weight、keychain-retry 和 sync-note-show 通过 16/16
 
 [#7130](https://github.com/yetone/magpie/issues/7130#issuecomment-7715963699) · [#9679](https://github.com/yetone/magpie/issues/9679#issuecomment-7715965004) · [b600eb25f](https://github.com/qq01-hub/magpie/commit/b600eb25f)
+
+## 编辑器底栏遮挡
+
+Windows WebKit 下配额组测试的周期和查询余额按钮会被底栏或窗口拖动区域遮挡，子代理文件路径也有两份相同报告，测试复用 inEditor 滚轮操作，保留真实点击及请求断言，配额组未保存场景与子代理页合计通过 16/16
+
+[#10235](https://github.com/yetone/magpie/issues/10235#issuecomment-7716404033) · [#9942](https://github.com/yetone/magpie/issues/9942#issuecomment-7716404960) · [#10121](https://github.com/yetone/magpie/issues/10121#issuecomment-7716405851) · [dc851a0bb](https://github.com/qq01-hub/magpie/commit/dc851a0bb)
