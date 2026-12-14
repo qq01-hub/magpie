@@ -138,3 +138,21 @@ Responses 请求识别到实际星辰供应商并达到 80 个用户轮次后，
 Windows WebKit 下配额组测试的周期和查询余额按钮会被底栏或窗口拖动区域遮挡，子代理文件路径也有两份相同报告，测试复用 inEditor 滚轮操作，保留真实点击及请求断言，配额组未保存场景与子代理页合计通过 16/16
 
 [#10235](https://github.com/yetone/magpie/issues/10235#issuecomment-7716404033) · [#9942](https://github.com/yetone/magpie/issues/9942#issuecomment-7716404960) · [#10121](https://github.com/yetone/magpie/issues/10121#issuecomment-7716405851) · [dc851a0bb](https://github.com/qq01-hub/magpie/commit/dc851a0bb)
+
+## 分组编辑器里的供应商名称和高级选项
+
+日语 420px WebKit 下点击第二个供应商名称后，确认框曾超时，测试在两次返回时都等供应商弹窗关闭，用滚轮让名称和高级选项露出并确认命中位置，Windows 双引擎合跑通过 28/28，原帖的 macOS 高负载环境未复现
+
+[#10106](https://github.com/yetone/magpie/issues/10106#issuecomment-7716650047) · [#10050](https://github.com/yetone/magpie/issues/10050#issuecomment-7716650962) · [65d6c2559](https://github.com/qq01-hub/magpie/commit/65d6c2559)
+
+## 切换密钥时编辑器跟着账号行滚动
+
+Windows WebKit 聚焦账号行后，弹窗重绘曾让编辑器滚动 22 像素，开关现在按账号 ID 恢复焦点，弹窗在账号行或开关获得焦点时跳过滚动补偿，测试先用滚轮定位，再检查开关前后的滚动位置，双引擎 20/20 通过
+
+[#5835](https://github.com/yetone/magpie/issues/5835#issuecomment-7716817058) · [ce18b1f9b](https://github.com/qq01-hub/magpie/commit/ce18b1f9b)
+
+## 项目标题、语言选择与来源添加
+
+两次进入资料库后都检查项目标题的点击位置，繁中语言选择器在布局断言后滚入可点击区域，来源列表在添加前确认按钮可达再记录滚动位置，三份测试与密钥开关合跑通过 51/51，未模拟 mote 的负载
+
+[#9408](https://github.com/yetone/magpie/issues/9408#issuecomment-7716819867) · [#9035](https://github.com/yetone/magpie/issues/9035#issuecomment-7716818010) · [#6659](https://github.com/yetone/magpie/issues/6659#issuecomment-7716818933) · [6ce4917bb](https://github.com/qq01-hub/magpie/commit/6ce4917bb)
