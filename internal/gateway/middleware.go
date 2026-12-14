@@ -52,6 +52,9 @@ func (s *Server) serveAgent(w http.ResponseWriter, r *http.Request, from provide
 	}
 	w, body, hooked := gatewayHooks(w, r, from, body)
 	defer hooked()
+	if from == provider.Responses {
+		body = s.compactXingchiHistory(r, body)
+	}
 	agents := gwmw.AgentsWanted(middlewareWanted)
 	if len(agents) == 0 {
 		if !bytes.Equal(body, entering) {
