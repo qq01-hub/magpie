@@ -77,6 +77,14 @@ Find skills 和 Discover 的安装弹窗现在按完整父目录分组，勾选�
 
 [cdf1ffd72](https://github.com/qq01-hub/magpie/commit/cdf1ffd7225c9b2fc72346351a6d99dcbeb1e87f) · [b1b519b9f](https://github.com/qq01-hub/magpie/commit/b1b519b9f78c435d99cab37af3aa48cb03abdafe)
 
+## 星辰会话到 80 轮时主动压缩
+
+Responses 请求识别到实际星辰供应商并达到 80 个用户轮次后，Magpie 先在本地生成摘要再把压缩后的历史交给上游，保留 system、developer、注入上下文、最近历史和工具结果，不额外发送 Magpie 自己的 compaction SSE
+
+79 轮继续原样上游，80 轮和更长历史走本地摘要，已有原生压缩或压缩重试中的请求保持原路径，定向测试覆盖轮次重置、Chat 和 Responses 的限轮兜底，Windows 隔离构建已通过，实际星辰会话在部署后的下一轮有待验证
+
+[1eb1bea](https://github.com/qq01-hub/magpie/commit/1eb1bea)
+
 ## MiniMax 中国的按量密钥怎么查钱包余额？
 
 连接 MiniMax 中国官方主机时，Magpie 用 `sk-api-` 密钥查询钱包，Usage 和额度接口都能显示人民币余额，包括零和负数
