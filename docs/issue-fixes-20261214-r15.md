@@ -1,0 +1,78 @@
+# Magpie R15
+
+五处改动分开提了，复现用例都放在各自的提交里 [看完整 diff](https://github.com/qq01-hub/magpie/compare/8e0b4906a75287a859d2dc7ec85e6b48aedb8483...34ec1c034a1c44abcbbc5a80f7fc0631e16b2953)
+
+## 挑模型时，列表只剩一行
+
+把窗口调到 `1100 × 600`，滚到 Codex 的「挑选」按钮正好在窗口中间，点开「挑选」，再打开「只显示我勾选的模型」，中文界面里就只剩 66 px 用来翻模型了
+
+原来弹窗只能往按钮上面或下面挤，两边都放不下时，我让它跨过按钮，顺手把指向按钮的小箭头收起来
+
+同一个位置再打开，列表有 354 px 高，窗口缩到 420 px 宽也还有 336 px，能滚到底勾选最后一个模型
+
+[#10185](https://github.com/yetone/magpie/issues/10185#issuecomment-7695501474) · [cb4dd4e0d](https://github.com/qq01-hub/magpie/commit/cb4dd4e0dcb88d6a3dc5a6f9be56260d63c0bf1b)
+
+## 用量里有两行一模一样的 `Model X · Remote`
+
+给 Remote Magpie 下的 `a/model-x` 和 `b/model-x` 各记一次调用，按「模型 · 供应商」拆开看，次数都对，光看名字却分不出哪次走了哪家
+
+打开上游穿透后，排行和图表里就能看到 `Model X · Remote › Relay A` 和 `Model X · Remote › Relay B`
+
+老记录也能带出上游名，取的是当前远端模型目录里的名字，目录里查不到，或是关掉了穿透，就照旧显示 `Model X · Remote`
+
+[#10184](https://github.com/yetone/magpie/issues/10184#issuecomment-7695535471) · [f0fa061b6](https://github.com/qq01-hub/magpie/commit/f0fa061b6277ce6ca200d52513d40847d40a1b7e)
+
+## 展开请求正文后，得往回翻一屏才能找到按钮
+
+我把「请求与响应」「查看用量」「重放」这排按钮挪到了请求列表上方，路由步骤、正文和上下文卡都在按钮前面，遮罩提示跟着详情标题走
+
+按原帖的量法，在 `440 × 900` 的中文界面里，从按钮下沿量到「请求」标题上沿，收起正文时原来隔了 701 px，展开后隔了 1111 px，改完两次都是 27 px
+
+再切到另一条没有上下文卡的记录，间距也一样，点「请求与响应」才会加载新选中那条的正文
+
+[#10183](https://github.com/yetone/magpie/issues/10183#issuecomment-7697492744) · [7532b7271](https://github.com/qq01-hub/magpie/commit/7532b727160596385ab00ee59b8f325e6fee47c7)
+
+## Agent 里找不到模型，该去哪里改？
+
+供应商关了，或是设成了「仅看用量」，现在在模型列表里搜它的名字就能看到原因，点旁边的按钮可以直接去改这家的设置
+
+`magpie visible` 的情况更容易让人误会，比如 Kimi 和 GLM 来自同一家，把这家排除后，两行看起来都像是自己关掉的
+
+现在这两行会标「范围外」，鼠标放上去能看到勾选会放宽可见范围，勾上 Kimi，两行的标记一起消失，GLM 依然关着
+
+「全部」顶部也会列出「设置 › 模型」里有几条停用规则，一条通配符就可能匹配好几个模型，所以这里按规则计数
+
+[#10181](https://github.com/yetone/magpie/issues/10181#issuecomment-7697507515) · [a382be16c](https://github.com/qq01-hub/magpie/commit/a382be16c148ee206640783a971bd04440fa5941)
+
+## 两个「豆包工作」，安装前怎么认？
+
+原帖里两张卡片的名字、图标和简介都一样，把仓库名摆出来就好认多了
+
+- `miaocell/magpie-doubao-work-auth`
+- `ai-doubao/magpie-feishu-doubao-work-reverse`
+
+市场里碰到重名，卡片上就多放一行完整的仓库名或 npm 包名，长名字在窄屏上会换行
+
+搜仓库名往往只会命中一张卡片，所以我把重名判断放在搜索之前，搜完还能对着仓库名确认一遍
+
+[#10175](https://github.com/yetone/magpie/issues/10175#issuecomment-7697514684) · [34ec1c034](https://github.com/qq01-hub/magpie/commit/34ec1c034a1c44abcbbc5a80f7fc0631e16b2953)
+
+---
+
+上面的尺寸都在 Windows 上用 Chromium 和 WebKit 量过，原帖提到的 macOS 原生窗口和 Android 真机还没试，远端用量和插件市场用的是测试数据
+
+## 一个仓库里有好几个技能目录，怎么只装其中一个？
+
+Find skills 和 Discover 的安装弹窗现在按完整父目录分组，勾选目录会选中当前筛选结果里还没安装的技能，也可以单独勾选几项，提交安装时保留仓库内的原始相对路径
+
+两个入口分别用 Chromium 和 WebKit 验证过目录勾选和提交路径
+
+[#10174](https://github.com/yetone/magpie/issues/10174#issuecomment-7700516941) · [6e1b9c3bf](https://github.com/qq01-hub/magpie/commit/6e1b9c3bfff496a95c15fc18c177a2922ae9a685)
+
+## 星辰会话到达轮数上限后，压缩怎么继续？
+
+星辰拒绝远程压缩时返回 HTTP 400 `session_turn_limit_exceeded`，Magpie 收到这个错误就用已有的本地摘要逻辑完成压缩，并跳过这个请求的上游兼容性重试
+
+用模拟上游验证了 Chat 和 Responses 两条路径，每条只发出一次上游请求，随后返回 HTTP 200 和保留关键上下文的本地摘要，Windows 构建也已通过，实际星辰会话在压缩后的下一轮有待部署后验证
+
+[cdf1ffd72](https://github.com/qq01-hub/magpie/commit/cdf1ffd7225c9b2fc72346351a6d99dcbeb1e87f) · [b1b519b9f](https://github.com/qq01-hub/magpie/commit/b1b519b9f78c435d99cab37af3aa48cb03abdafe)
