@@ -162,3 +162,9 @@ Windows WebKit 聚焦账号行后，弹窗重绘曾让编辑器滚动 22 像素�
 两份折叠测试等页面动画结束后再点击，ZCode 在记录滚动位置前确认模型菜单可达，插件源测试在修正无效地址后确认保存按钮可达，Windows 双引擎两组分别通过 54/54 和 22/22，未复现原帖高负载与 WSL 环境，#4542 附带的 provider-fetch-again 失败另待验证
 
 [#10102](https://github.com/yetone/magpie/issues/10102#issuecomment-7716949080) · [#8832](https://github.com/yetone/magpie/issues/8832#issuecomment-7716949977) · [#6566](https://github.com/yetone/magpie/issues/6566#issuecomment-7716950915) · [#4542](https://github.com/yetone/magpie/issues/4542#issuecomment-7716951869) · [be3eeef2b](https://github.com/qq01-hub/magpie/commit/be3eeef2b)
+
+## 展开大量密钥时保持滚动位置
+
+Windows 复现全部六处失败，Chromium 展开列表时编辑区偏移 16 像素，重绘前释放即将消失的展开按钮锚点，保留筛选框焦点，批量删除确认前的两次请求均为 `/api/update/using`，测试单独模拟该接口，继续检查其他写入，双引擎通过 16/16
+
+[#10096](https://github.com/yetone/magpie/issues/10096#issuecomment-7717182526) · [d46fdff45](https://github.com/qq01-hub/magpie/commit/d46fdff45)
