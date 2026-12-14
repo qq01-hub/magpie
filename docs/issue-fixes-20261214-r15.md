@@ -182,3 +182,9 @@ Windows 复现全部六处失败，Chromium 展开列表时编辑区偏移 16 �
 Kiro 测试分别核对当前托管账号和 CLI 自有账号的移除提示，继续验证确认前没有提交、确认后提交正确账号，Windows Chromium 和 WebKit 通过 8/8
 
 [#9798](https://github.com/yetone/magpie/issues/9798#issuecomment-7717529094) · [#9801](https://github.com/yetone/magpie/issues/9801#issuecomment-7717528190) · [98c120437](https://github.com/qq01-hub/magpie/commit/98c120437)
+
+### 同步、窄屏路由与分组倍率
+
+- 同步异常后等待 Desktop 列表出现新模型，延迟 300 毫秒时通过，阻断回调时仍在 20 秒等待上限后失败，两项同步用例连续三轮通过 [#10091](https://github.com/yetone/magpie/issues/10091#issuecomment-7717692066) · [c6b791158](https://github.com/qq01-hub/magpie/commit/c6b791158)
+- 手机网页允许长路由选项在按钮内换行，Windows WebKit 德语下的 6 像素横向溢出消失，双引擎五种语言通过 10/10 [#7132](https://github.com/yetone/magpie/issues/7132#issuecomment-7717886083) · [935eca6](https://github.com/qq01-hub/magpie/commit/935eca6)
+- 单 Key 在供应商名称旁显示中转站分组倍率，多 Key 逐行显示，未知倍率留空，复用已有读取结果，双引擎五种语言通过 10/10 [#10162](https://github.com/yetone/magpie/issues/10162#issuecomment-7717876884) · [f05772fc2](https://github.com/qq01-hub/magpie/commit/f05772fc2)
