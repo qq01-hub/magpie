@@ -114,3 +114,13 @@ Responses 请求识别到实际星辰供应商并达到 80 个用户轮次后，
 输入金额后焦点已在预算框内，测试直接通过页面键盘发送回车，覆盖非法金额拒绝和有效金额提交，WebKit 和 Chromium 各通过 10/10
 
 [#10124](https://github.com/yetone/magpie/issues/10124#issuecomment-7715079079) · [882c2903f](https://github.com/qq01-hub/magpie/commit/882c2903f)
+
+## 会话搜索与设置页交互
+
+会话列表筛选到空结果后检查搜索框仍有焦点，按 Escape 后检查输入清空、三条会话恢复，Windows 双引擎会话概览通过 56/56
+
+[#10059](https://github.com/yetone/magpie/issues/10059#issuecomment-7715510293) · [2b59bc8cd](https://github.com/qq01-hub/magpie/commit/2b59bc8cd)
+
+账号发现开关在隐私页重绘后先滚动到按钮中心可点击的位置，关于页给设置入口和日志请求留出 30 秒，已保存代理测试也将交互超时调整到 30 秒，Windows 双引擎并发 2 通过 74/74，原帖的 macOS 高负载场景待验证
+
+[#9692](https://github.com/yetone/magpie/issues/9692#issuecomment-7715641214) · [#10086](https://github.com/yetone/magpie/issues/10086#issuecomment-7715642630) · [#10095](https://github.com/yetone/magpie/issues/10095#issuecomment-7715643985) · [38c0d19d0](https://github.com/qq01-hub/magpie/commit/38c0d19d0)
