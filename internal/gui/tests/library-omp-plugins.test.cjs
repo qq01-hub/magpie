@@ -11,6 +11,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { test } = require("node:test");
+const { expectStatus } = require("./reader.cjs");
 const { chromium, webkit } = require("playwright");
 const { openLibTab } = require("./reader.cjs");
 
@@ -88,8 +89,7 @@ const words = {
 };
 
 const statusIs = async (page, want) => {
-  await page.waitForFunction((want) => document.querySelector("#status").textContent === want, want).catch(() => {});
-  assert.equal(await page.locator("#status").textContent(), want);
+  await expectStatus(page, want);
 };
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {

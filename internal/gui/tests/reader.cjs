@@ -438,4 +438,21 @@ function recordNavigationErrors(page, engine, errors, onError = (e) => errors.pu
   });
 }
 
-module.exports = { openPage, openRequest, closeRequest, provPrefsProviders, openProvPrefs, inEditor, settled, scrollStill, inView, reach, wheelTo, click, openPart, openLibTab, watchSettingsReads, settingsDrawn, agentRow, openAgentSettings, pickItem, recordNavigationErrors };
+// The status timer clears the text but leaves the title behind.
+async function expectStatus(page, want, { timeout, trim = false, posts } = {}) {
+  try {
+    await page.waitForFunction(({ want, trim }) => {
+      const text = document.querySelector("#status")?.textContent;
+      return (trim ? text?.trim() : text) === want;
+    }, { want, trim }, { timeout });
+  } catch (error) {
+    if (error.name !== "TimeoutError") throw error;
+    const status = await page.evaluate(() => {
+      const line = document.querySelector("#status");
+      return line && { text: line.textContent, title: line.title };
+    });
+    throw new Error(`Waiting for #status ${JSON.stringify({ want, status, posts })}`, { cause: error });
+  }
+}
+
+module.exports = { openPage, openRequest, closeRequest, provPrefsProviders, openProvPrefs, inEditor, settled, scrollStill, inView, reach, wheelTo, click, openPart, openLibTab, watchSettingsReads, settingsDrawn, agentRow, openAgentSettings, pickItem, recordNavigationErrors, expectStatus };

@@ -10,6 +10,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { test } = require("node:test");
+const { expectStatus } = require("./reader.cjs");
 const { chromium, webkit } = require("playwright");
 const { openLibTab } = require("./reader.cjs");
 
@@ -121,8 +122,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
 
         const todo = row(ubuntu, "extensions/todo");
         await todo.getByRole("switch").click();
-        await page.waitForFunction((want) => document.querySelector("#status").textContent === want, w.on).catch(() => {});
-        assert.equal(await page.locator("#status").textContent(), w.on);
+        await expectStatus(page, w.on);
         assert.equal(await row(ubuntu, "extensions/todo").getByRole("switch").getAttribute("aria-checked"), "true");
 
         // Copy to… offers the running Pis but this one: not the stopped Arch
@@ -131,8 +131,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await items.first().waitFor();
         assert.deepEqual(await items.allTextContents(), ["Pi"]);
         await page.locator(".proto-menu .pm-item").first().click();
-        await page.waitForFunction((want) => document.querySelector("#status").textContent === want, w.copied).catch(() => {});
-        assert.equal(await page.locator("#status").textContent(), w.copied);
+        await expectStatus(page, w.copied);
         assert.deepEqual(calls, [
           ["set", { pi: "pi@wsl:Ubuntu", ext: "extensions/todo", on: true }],
           ["copy", { from: "pi@wsl:Ubuntu", to: "pi", ext: "extensions/todo" }],
