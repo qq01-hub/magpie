@@ -432,7 +432,8 @@ async function openPage(page, view) {
 // so any /api read is let off, in WebKit only.
 function recordNavigationErrors(page, engine, errors, onError = (e) => errors.push(e.message)) {
   page.on("pageerror", (e) => {
-    if (engine === "webkit" && /due to access control checks/.test(`${e.message}\n${e.stack || ""}`)) return;
+    const cutOff = /(?:^|\s)(?:https?:\/|\/)?\/magpie\.test\/api\/\S+ due to access control checks/m;
+    if (engine === "webkit" && cutOff.test(`${e.message}\n${e.stack || ""}`)) return;
     onError(e);
   });
 }
