@@ -21,7 +21,10 @@ const { chromium, webkit } = require("playwright");
 const openAdvanced = async (page) => {
   const d = page.locator(".rt-gedit .rt-gadv");
   await d.waitFor({ state: "attached" });
-  if (!(await d.evaluate((e) => e.open))) await d.locator(":scope > summary").click();
+  if (await d.evaluate((e) => e.open)) return;
+  const summary = d.locator(":scope > summary");
+  await require("./reader.cjs").reach(page, summary);
+  await summary.click();
 };
 
 const assets = path.resolve(__dirname, "../assets");
