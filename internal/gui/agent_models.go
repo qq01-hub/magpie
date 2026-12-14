@@ -409,17 +409,14 @@ func agentModelList(a *agent.Agent) []agentModelJSON {
 	return out
 }
 
-// leftOutJSON is a provider none of whose models an agent's list has,
-// as they serve only through routing groups: set "Only through routing
-// groups" (Provider.Unlisted), or kept out by groups listing alone
-// (Group.Unlists). The list names it rather than leave it out without a
-// word (Sec_211 on X: a provider and its copy on the Providers page, with
-// 16 models each, were nowhere in Codex's list).
+// leftOutJSON names a provider missing from an agent's list and says why.
 type leftOutJSON struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Icon string `json:"icon,omitempty"`
-	// Models are its models' names
+	// Reason is "off" or "usage" for a provider serving no models. Only
+	// the providers left out for routing groups have a list to count.
+	Reason string   `json:"reason,omitempty"`
 	Models []string `json:"models"`
 	// Unlisted: its own "Only through routing groups"; else By are the
 	// groups listing alone that keep its models out
@@ -432,12 +429,25 @@ type leftOutJSON struct {
 	Via []string `json:"via"`
 }
 
-// agentLeftOut is every provider with models served only through routing
-// groups, none of them in agent's list (models), in the providers' order.
+// A provider switched off or set to Usage only has no catalog entries.
+// Don't fetch a model list for the sake of a count (#10181).
 func agentLeftOut(models []agentModelJSON) []leftOutJSON {
+	out := []leftOutJSON{}
+	for _, p := range provider.All() {
+		var reason string
+		switch {
+		case p.Off:
+			reason = "off"
+		case p.ServesNone():
+			reason = "usage"
+		default:
+			continue
+		}
+		out = append(out, leftOutJSON{ID: p.ID, Name: p.Name, Icon: p.Icon, Models: []string{}, Reason: reason})
+	}
 	es := provider.Unlisted()
 	if len(es) == 0 {
-		return []leftOutJSON{}
+		return out
 	}
 	// the providers some model of which the list has: a provider's id
 	// has no slash, so a model's "provider/model" starts with it
@@ -458,7 +468,6 @@ func agentLeftOut(models []agentModelJSON) []leftOutJSON {
 	in, by := provider.MemberGroups(), provider.GroupKept()
 	named := map[string]bool{}
 	set := settings.Shared() // Model IDs as names, read once for the list
-	out := []leftOutJSON{}
 	at := map[string]int{}
 	for _, e := range es {
 		pid := e.Provider.ID
@@ -540,12 +549,12 @@ func agentModelsAPI(mux *http.ServeMux) {
 		// own: its pickers offer models of the agent's own beside
 		// magpie's, which ownHidden leaves out (#1642); joins: shown only
 		// its picks, it takes in a provider's too (provider.PicksJoin)
-		// left: the providers its list leaves out, as they serve only
-		// through routing groups, which the list names (agentLeftOut)
+		// left: the providers its list leaves out and why (agentLeftOut)
 		models := agentModelList(a)
 		writeJSON(rw, map[string]any{"models": models, "left": agentLeftOut(models), "ordered": len(provider.ModelOrder(a.ListsFor())) > 0, "only": only,
-			"joins": provider.PicksJoin(a.ListsFor()),
-			"own":   a.OwnModels(a.Values()), "ownHidden": provider.OwnModelsLeftOut(a.ListsFor())})
+			"disabledRules": len(provider.DisabledModels()),
+			"joins":         provider.PicksJoin(a.ListsFor()),
+			"own":           a.OwnModels(a.Values()), "ownHidden": provider.OwnModelsLeftOut(a.ListsFor())})
 	})
 	// hidden is every entry to take out of the agent's lists; the others
 	// are shown, and one the agent is set to is kept in whatever is asked
