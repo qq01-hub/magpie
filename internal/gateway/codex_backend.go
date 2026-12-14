@@ -4400,7 +4400,7 @@ func (s *Server) codexCompact(w http.ResponseWriter, r *http.Request, body []byt
 	// for the same refusal, and one may say it in an error event after a
 	// 200 (roleRefused); a summary with no developer message to give back
 	// is not asked again the same
-	if !summaryTurnLimited(rec) && roleRefused(rec, err) && !late() && !bytes.Equal(developerItemsAsSystem(body), body) {
+	if !summaryTurnLimited(rec.status, rec.body.Bytes()) && roleRefused(rec, err) && !late() && !bytes.Equal(developerItemsAsSystem(body), body) {
 		who, msg := compactFailure(body, rec)
 		if err != nil {
 			msg = "broken off: " + err.Error()
@@ -4422,7 +4422,7 @@ func (s *Server) codexCompact(w http.ResponseWriter, r *http.Request, body []byt
 	if late() {
 		local = lateSummary()
 		rec, res, err = &recorder{header: http.Header{}, status: 200}, compactResult{}, nil
-	} else if summaryTurnLimited(rec) {
+	} else if summaryTurnLimited(rec.status, rec.body.Bytes()) {
 		// The upstream has capped this session's turns. Changing the input
 		// format cannot let its compaction request through.
 		compactLocally()
@@ -4679,8 +4679,8 @@ func summaryTooLarge(rec *recorder) bool {
 	return rec.status == http.StatusRequestEntityTooLarge || overflowed(rec.status, rec.body.Bytes())
 }
 
-func summaryTurnLimited(rec *recorder) bool {
-	return rec.status == http.StatusBadRequest && topGet(rec.body.Bytes(), "error").Get("code").String() == "session_turn_limit_exceeded"
+func summaryTurnLimited(status int, body []byte) bool {
+	return status == http.StatusBadRequest && topGet(body, "error").Get("code").String() == "session_turn_limit_exceeded"
 }
 
 // itemNotFound is a 400 refusing an item of the input by its id, as Azure
