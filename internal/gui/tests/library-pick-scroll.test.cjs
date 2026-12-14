@@ -72,7 +72,9 @@ async function open(engine, lang, t, st) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("**/*", serve(lang, st));
   await page.addInitScript(() => { try { localStorage.setItem("magpie.libTab", "skills"); } catch {} });
+  const loaded = page.waitForResponse("http://magpie.test/api/library");
   await page.goto("http://magpie.test/?view=library");
+  await (await loaded).finished();
   return { page, errors };
 }
 
@@ -111,7 +113,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       } else {
         const src = page.locator('#view-library input[data-lib="source"]');
         await src.fill("mattpocock/skills");
-        await src.press("Enter");
+        await page.keyboard.press("Enter");
         picker = page.locator("#view-library .lib-probe");
       }
       const tools = picker.getByRole("checkbox", { name: "skills/tools", exact: true });
@@ -196,7 +198,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       const { page, errors } = await open(engine, lang, t, st);
       const src = page.locator('#view-library input[data-lib="source"]');
       await src.fill("mattpocock/skills");
-      await src.press("Enter");
+      await page.keyboard.press("Enter");
       const probe = page.locator("#view-library .lib-probe");
       await page.waitForFunction(() => document.querySelectorAll("#view-library .lib-probe .lib-pick").length === 40);
       const list = () => probe.locator(".lib-picks");

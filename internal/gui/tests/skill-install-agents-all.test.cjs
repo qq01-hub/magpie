@@ -82,7 +82,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       page.on("pageerror", (e) => errors.push(e.message));
       await page.route("**/*", server(lang, posts));
       await page.goto("http://magpie.test/");
+      const loaded = page.waitForResponse("http://magpie.test/api/library");
       await page.locator('button[data-view="library"]').click();
+      await (await loaded).finished();
       return { ctx, page, posts };
     };
 
@@ -92,7 +94,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           const { ctx, page, posts } = await open(lang, width, "skills");
           const src = page.locator('#view-library input[data-lib="source"]');
           await src.fill(probe.source);
-          await src.press("Enter");
+          await page.keyboard.press("Enter");
           const foot = page.locator("#view-library .lib-probefoot");
           const all = foot.locator(".lib-ag.all");
           await all.waitFor();
@@ -123,7 +125,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       const { ctx, page, posts } = await open("en", 1100, "skills");
       const src = page.locator('#view-library input[data-lib="source"]');
       await src.fill(probe.source);
-      await src.press("Enter");
+      await page.keyboard.press("Enter");
       const foot = page.locator("#view-library .lib-probefoot");
       await foot.locator(".lib-ag.all").click();
       await foot.locator('.lib-ag[data-agent="zcode"]').click();
