@@ -76,3 +76,13 @@ Find skills 和 Discover 的安装弹窗现在按完整父目录分组，勾选�
 用模拟上游验证了 Chat 和 Responses 两条路径，每条只发出一次上游请求，随后返回 HTTP 200 和保留关键上下文的本地摘要，Windows 构建也已通过，实际星辰会话在压缩后的下一轮有待部署后验证
 
 [cdf1ffd72](https://github.com/qq01-hub/magpie/commit/cdf1ffd7225c9b2fc72346351a6d99dcbeb1e87f) · [b1b519b9f](https://github.com/qq01-hub/magpie/commit/b1b519b9f78c435d99cab37af3aa48cb03abdafe)
+
+## MiniMax 中国的按量密钥怎么查钱包余额？
+
+连接 MiniMax 中国官方主机时，Magpie 用 `sk-api-` 密钥查询钱包，Usage 和额度接口都能显示人民币余额，包括零和负数
+
+显式余额查询优先，Coding Plan 密钥继续读取计划窗口
+
+模拟上游验证覆盖同一供应商下主键是 Coding Plan、副键是按量密钥的场景，两张卡分别显示计划额度和钱包余额，测试也覆盖接口错误状态、显式覆盖、国际站和自定义主机的边界
+
+[#10163](https://github.com/yetone/magpie/issues/10163#issuecomment-7703119015) · [32fe1e952](https://github.com/qq01-hub/magpie/commit/32fe1e952008451d2191ff91aaf609f14f1a7ff3)
