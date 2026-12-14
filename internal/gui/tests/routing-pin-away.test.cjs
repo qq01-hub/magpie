@@ -15,6 +15,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { test } = require("node:test");
 const { chromium, webkit } = require("playwright");
+const { openPage } = require("./reader.cjs");
 
 const assets = path.resolve(__dirname, "../assets");
 const now = Date.now();
@@ -70,8 +71,8 @@ const ways = {
     back: (page) => page.evaluate(() => window.dispatchEvent(new Event("focus"))),
   },
   "another page": {
-    leave: (page) => page.locator('#nav button[data-view="agents"]').click(),
-    back: (page) => page.locator('#nav button[data-view="routing"]').click(),
+    leave: (page) => openPage(page, "agents"),
+    back: (page) => openPage(page, "routing"),
   },
   "the window hidden": {
     leave: (page) => page.evaluate(() => window.__hide(true)),
@@ -126,7 +127,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           await how.back(page);
           await page.waitForTimeout(500);
           assert((await head.textContent()).includes(w.picked), "back to nothing new, the pick was lost: " + await head.textContent());
-          assert.equal(await head.locator("button", { hasText: w.back }).count(), 1);
+          const back = page.locator(".rt-log-actions button", { hasText: w.back });
+          assert.equal(await back.count(), 1);
 
           // gone while more came, still among the 60 kept: back, it is live.
           // Out of sight, the poll has given up its wait and sleeps by the
@@ -138,7 +140,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           else await page.waitForTimeout(400);
           await how.back(page);
           await headSays(w.last, "back to newer requests, the stage stayed on the picked one");
-          assert.equal(await head.locator("button", { hasText: w.back }).count(), 0);
+          assert.equal(await back.count(), 0);
           await page.locator(".rt-req").nth(20).waitFor();
           await page.waitForFunction(() => document.querySelector(".rt-req")?.getAttribute("aria-pressed") === "true");
           await page.waitForFunction(() => [...document.querySelectorAll(".rt-accts code.mdl")].every((c) => c.textContent === "deepseek-v4.1-flash"));

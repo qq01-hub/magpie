@@ -98,7 +98,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           await page.waitForTimeout(300);
           await row.click();
           await page.waitForFunction((s) => document.querySelector(".rt-log-head")?.textContent.includes(s), w.picked);
-          assert.equal(await head.locator("button", { hasText: w.back }).count(), 1);
+          const back = page.locator(".rt-log-actions button", { hasText: w.back });
+          assert.equal(await back.count(), 1);
 
           // newer ones to another provider: still in the list, it stays picked
           feed.out.push(batches[1]);
@@ -111,7 +112,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           feed.out.push(batches[2]);
           await page.waitForFunction((s) => document.querySelector(".rt-log-head")?.textContent.includes(s), w.last, { timeout: 5000 })
             .catch(async () => assert.fail("the stage stayed on the picked request: " + await head.textContent()));
-          assert.equal(await head.locator("button", { hasText: w.back }).count(), 0);
+          assert.equal(await back.count(), 0);
           await page.waitForFunction(() => document.querySelector(".rt-req")?.getAttribute("aria-pressed") === "true");
           await page.waitForFunction(() => [...document.querySelectorAll(".rt-accts code.mdl")].every((c) => c.textContent === "deepseek-v4.1"));
           assert(!(await models()).includes("auto-qfmodel"));

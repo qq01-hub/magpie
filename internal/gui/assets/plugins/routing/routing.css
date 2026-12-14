@@ -320,8 +320,9 @@
 .rt-ctx-s .sub { min-width: 0; overflow: var(--line-clip, hidden); text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .rt-ctx-s .ctx-stack { display: flex; max-width: none; width: 100%; height: var(--px4); border-radius: 2px; }
 .rt-log-head { display: flex; flex-wrap: wrap; align-items: center; row-gap: 2px; font-size: 12px; font-weight: calc(600 + var(--ui-shift, 0)); color: var(--fg); }
-.rt-log-head .grow { flex: 1; }
-/* a request's request and response, opened from the story's head */
+.rt-log-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; row-gap: 2px; }
+.rt-log-actions:not(:empty) { padding-top: 8px; }
+/* a request's request and response, opened from its actions */
 .rt-bodies { margin-top: 8px; border: 1px solid var(--line-2); border-radius: 8px; overflow: hidden; background: var(--card); }
 .rt-bodies[hidden] { display: none; }
 .rt-bodies > .call-details { border-top: 0; }

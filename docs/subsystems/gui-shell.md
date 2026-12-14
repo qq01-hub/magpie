@@ -419,6 +419,14 @@ same way.
 [`reasoning-speed.test.cjs`](../../internal/gui/tests/reasoning-speed.test.cjs)
 cover the calculation, cache round trip, translated streams and both pages.
 
+### Actions for the selected request
+
+In [Routing](../../internal/gui/assets/plugins/routing/client.js), `renderLog`
+puts the actions for the current request below its steps, bodies and context,
+next to Requests. The masking badge stays with the heading. `holdStory`
+includes the action row while following live requests. `routing-bodies.test.cjs`
+checks the gap to Requests as the details open and close (#10183).
+
 ### Routing purpose filter
 
 The request heading's purpose menu in [`plugins/routing/client.js`](../../internal/gui/assets/plugins/routing/client.js)

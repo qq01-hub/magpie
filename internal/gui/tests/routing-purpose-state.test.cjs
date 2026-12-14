@@ -115,7 +115,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       // A picked matching request stays picked until the reader returns to live.
       await send([req(102, "thread_title_reconsideration")]);
       await story(98);
-      await click(page, page.locator(".rt-log-head button", { hasText: lang === "zh" ? "回到实时" : "Back to live" }));
+      await click(page, page.locator(".rt-log-actions button", { hasText: lang === "zh" ? "回到实时" : "Back to live" }));
       await story(102);
       await send([req(103, "guardian")]);
       await story(102);

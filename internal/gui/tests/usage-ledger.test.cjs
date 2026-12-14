@@ -53,7 +53,7 @@ function page(q) {
   };
 }
 
-function server(lang, theme, asked) {
+function server(lang, theme, asked, live) {
   return async (route) => {
     const req = route.request(), url = new URL(req.url());
     const json = (data) => route.fulfill({ json: data });
@@ -61,7 +61,8 @@ function server(lang, theme, asked) {
     if (url.pathname === "/wails/runtime.js") return route.fulfill({ contentType: "text/javascript", body: "export const Window = {};" });
     if (url.pathname === "/api/gateway/trace") {
       await new Promise((r) => setTimeout(r, 100));
-      return json({ mine: false, seq: 0, routes: [], totals: { requests: 0, rerouted: 0, errors: 0 }, now: new Date().toISOString() });
+      const routes = live && !Number(url.searchParams.get("after")) ? [live] : [];
+      return json({ mine: !!live, seq: live ? 1 : 0, routes, totals: { requests: live ? 1 : 0, rerouted: 0, errors: 0 }, now: new Date().toISOString() });
     }
     if (url.pathname === "/api/gateway/history") return json({ days: [], routes: [], cut: false });
     if (url.pathname === "/api/gateway/route") {
@@ -140,16 +141,19 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     const shots = process.env.ARTIFACT_DIR;
     if (shots) await fs.mkdir(shots, { recursive: true });
 
-    const open = async (lang, theme, asked, width = 1180, height = 640) => {
+    const open = async (lang, theme, asked, live) => {
       const errors = [];
-      const page = await (await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce" })).newPage();
+      const page = await browser.newPage({ viewport: { width: 1180, height: 640 }, reducedMotion: "reduce" });
       page.setDefaultTimeout(5000);
       page.setDefaultNavigationTimeout(60000);
       page.on("pageerror", (e) => errors.push(e.message));
-      await page.route("**/*", server(lang, theme, asked));
-      await page.goto("http://magpie.test/");
-      await page.locator('nav [data-view="usage"], [data-view="usage"]').first().click();
-      await page.locator(":is(#usageTab .opt, .nav-s):visible").nth(1).click();
+      await page.route("**/*", server(lang, theme, asked, live));
+      await page.goto(live ? "http://magpie.test/?view=routing" : "http://magpie.test/");
+      // Routing stops polling out of sight. See the request before leaving it.
+      if (live) await page.locator(".rt-req").first().waitFor();
+      await reader.openPage(page, "usage");
+      // The sidebar redraws as the overview arrives, like the Library's tabs.
+      await page.locator(":is(#usageTab .opt, .nav-s):visible").filter({ hasText: L[lang].tabs[1] }).first().press("Enter");
       await page.locator("#ledWrap .led tbody tr").first().waitFor();
       return { page, errors };
     };
@@ -341,6 +345,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert(!ex.has("offset") && !ex.has("limit"), "every page is exported");
         await page.waitForFunction((s) => document.querySelector("#status").textContent === s, w.saved);
         assert.deepEqual(errors, []);
+        await page.close();
       });
 
       await t.test(lang + ": request routing links", async () => {
@@ -366,7 +371,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const link = (await reader.openRequest(page, row)).getByText(routeTitle, { exact: true });
         await link.click();
         await page.locator("#view-routing").waitFor({ state: "visible" });
-        await page.locator(".rt-log-head").getByText(usageTitle, { exact: true }).waitFor();
+        await page.locator(".rt-log-actions").getByText(usageTitle, { exact: true }).waitFor();
+        await page.locator(".rt-log-actions").getByText(lang === "en" ? "Back to live" : "回到实时", { exact: true }).waitFor();
         assert.match(await page.locator(".rt-steps").textContent(), /gpt-6-sol/);
         assert.equal(lookups[0].searchParams.get("day"), ROWS[0].t.slice(0,10));
         // History stays usable even when another process serves the gateway.
@@ -374,7 +380,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert(await page.locator(".rt-off").isHidden());
         assert.equal(await page.locator("#status").textContent(), "", "navigation reports no error");
         if (shots) await page.screenshot({ path: path.join(shots, `${engine}-route-link-${lang}.png`) });
-        await page.locator(".rt-log-head").getByText(usageTitle, { exact: true }).click();
+        await page.locator(".rt-log-actions").getByText(usageTitle, { exact: true }).click();
         await lastAsked(page, asked, (q) => q.get("route") === "123" && q.get("period") === "all");
         await page.waitForFunction(() => document.querySelectorAll(".led tbody tr").length === 2);
         assert(await page.locator("#ledRoute").isVisible());
@@ -423,17 +429,17 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       });
       await t.test(lang + ": newest live route needs no return-to-live button", async () => {
         const asked = [];
-        const { page, errors } = await open(lang, "light", asked);
-        await page.route("**/api/gateway/trace?*", async route => {
-          await page.waitForTimeout(100);
-          await route.fulfill({json:{mine:true, seq:1, routes:[{id:123,time:ROWS[0].t,agent:"codex",model:"gpt-6-sol",provider:"relay",order:[],tries:[],done:true,status:200}],totals:{requests:1,rerouted:0,errors:0},now:new Date().toISOString()}}).catch(()=>{});
+        const { page, errors } = await open(lang, "light", asked, {
+          id: ROWS[0].route_id, time: ROWS[0].t, agent: "codex", model: "gpt-6-sol", provider: "relay",
+          order: [], tries: [], done: true, status: 200,
         });
-        await page.waitForTimeout(5500);
         await wheelTo(page, page.locator(".led tbody tr").first());
         const link = (await reader.openRequest(page, page.locator(".led tbody tr").first())).getByText(lang === "en" ? "View routing" : "查看路由", { exact: true });
         await link.click();
-        await page.locator("#view-routing").waitFor({state:"visible"});
-        assert.equal(await page.locator(".rt-log-head").getByText(lang === "en" ? "Back to live" : "回到实时", {exact:true}).count(), 0);
+        await page.locator(".rt-log-head").getByText(lang === "en" ? "How the last request was routed" : "最近一个请求是怎么路由的", { exact: true }).waitFor();
+        const actions = page.locator(".rt-log-actions");
+        await actions.getByText(lang === "en" ? "View usage" : "查看用量", { exact: true }).waitFor();
+        assert.equal(await actions.getByText(lang === "en" ? "Back to live" : "回到实时", { exact: true }).count(), 0);
         assert.deepEqual(errors, []);
         await page.close();
       });
@@ -465,6 +471,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           assert(!wider && !wide.length, `tab ${i}: the page does not scroll sideways: ${wide}`);
         }
         assert.deepEqual(errors, []);
+        await page.close();
       });
     }
   });

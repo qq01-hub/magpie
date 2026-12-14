@@ -148,11 +148,11 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.mouse.click(x, y);
       };
       await page.goto("http://magpie.test/?view=routing");
-      await page.locator(".rt-day").nth(1).waitFor({ state: "visible", timeout: 15000 });
-      await page.locator(".rt-day").nth(1).click();
+      await page.locator(".rt-days .rt-day").nth(1).waitFor({ state: "visible", timeout: 15000 });
+      await page.locator(".rt-days .rt-day").nth(1).click();
       await page.locator(".rt-req").nth(routes.length - 1).waitFor();
       await page.locator(".rt-req").nth(0).click();
-      await tap(page.locator(".rt-log-head .rt-bodies-b"));
+      await tap(page.locator(".rt-log-actions .rt-bodies-b"));
       const box = page.locator(".rt-bodies");
       await box.locator(".call-body").nth(1).waitFor();
       assert.equal(await box.locator(".call-body").count(), 2);
@@ -169,7 +169,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       // the archive's copy: what went upstream, under its bodies
       await tap(page.locator(".rt-req").nth(1));
       await page.locator(".rt-req").nth(1).and(page.locator('[aria-pressed="true"]')).waitFor();
-      await tap(page.locator(".rt-log-head .rt-bodies-b"));
+      await tap(page.locator(".rt-log-actions .rt-bodies-b"));
       const fetch = box.locator(".call-archive button.text").first();
       await fetch.waitFor();
       await tap(fetch);

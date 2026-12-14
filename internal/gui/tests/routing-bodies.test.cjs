@@ -1,7 +1,7 @@
 // Run with Node's test runner and Playwright on the module path; see README.md.
 // A request on the Routing page opens to its request and response (Fate
 // on Discord: a Codex prediction there couldn't be opened to what was sent
-// and what came back). Its story's head has "Request and response": the
+// and what came back). The actions by Requests have "Request and response": the
 // gateway's recent calls' copy by the route's id, read when asked; once
 // they have let it go, the request archive's copy when it was on, and
 // otherwise how to keep them. With the archive on, a request not in it
@@ -26,7 +26,10 @@ const done = (id, i, extra) => ({ id, seq: id, time: at(i), agent: "codex", kind
   done: true, status: 200, ms: 900, tokens: 300, served: "deepseek-chat", ...extra });
 // 101 still in the recent calls, 100 only in the archive, 99 in neither
 // and 101 had three values masked: its story's head says so
-const routes = [done(101, 0, { masked: { n: 3, distinct: 2, kinds: { API_KEY: 2, EMAIL: 1 }, by: { rule: 2 }, key: 5005 } }), done(100, 1, { archive: day + "/abc100" }), done(99, 2)];
+const routes = [done(101, 0, {
+  masked: { n: 3, distinct: 2, kinds: { API_KEY: 2, EMAIL: 1 }, by: { rule: 2 }, key: 5005 },
+  prompt: { tokens: 2500, window: 32000, parts: [{ kind: "user", tokens: 2500 }] },
+}), done(100, 1, { archive: day + "/abc100" }), done(99, 2)];
 let seenCalls = [];
 
 function serve(lang, archiveOn = false) {
@@ -76,11 +79,11 @@ const want = {
   de: { open: "Anfrage und Antwort", hide: "Anfrage und Antwort ausblenden", req: "Anfrage-Body", res: "Antwort-Body", gone: "der letzten 40 Anfragen", fetch: "Aus Archiv abrufen", goneOn: "Das Anfragearchiv ist an, aber diese Anfrage" },
 };
 
-// nothing in the bodies' box, nor the head's buttons, runs past the
+// nothing in the bodies' box, nor the request actions, runs past the
 // story, and none of it has a left-border accent
 const fits = (page) => page.locator(".rt-bodies").evaluate((b) => {
   const story = b.closest(".rt-log").getBoundingClientRect();
-  const head = b.closest(".rt-log").querySelector(".rt-log-head");
+  const head = b.closest(".rt-log").querySelector(".rt-bodies-b").parentElement;
   return {
     head: [...head.children].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < story.left - 0.5 || r.right > story.right + 0.5); }).map((e) => e.textContent),
     out: [...b.querySelectorAll("*")].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < story.left - 0.5 || r.right > story.right + 0.5); }).map((e) => e.className),
@@ -122,14 +125,23 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       };
       const pick = (i) => tap(page.locator(".rt-req").nth(i));
       await page.goto("http://magpie.test/?view=routing");
-      await page.locator(".rt-day").nth(1).waitFor({ state: "visible", timeout: 15000 });
-      await page.locator(".rt-day").nth(1).click();
+      await page.locator(".rt-days .rt-day").nth(1).waitFor({ state: "visible", timeout: 15000 });
+      await page.locator(".rt-days .rt-day").nth(1).click();
       await page.locator(".rt-req").nth(routes.length - 1).waitFor();
 
       // in the recent calls: both bodies, read only when asked
       await page.locator(".rt-req").nth(0).click();
-      const b = page.locator(".rt-log-head .rt-bodies-b");
+      const b = page.locator(".rt-log .rt-bodies-b");
       await b.waitFor();
+      // The buttons follow the details, even when the context card or
+      // bodies take most of the window (#10183). Measure the whole row:
+      // the last button can wrap onto another line.
+      const gap = () => b.evaluate((button) => {
+        const bottom = button.parentElement.getBoundingClientRect().bottom;
+        return document.querySelector(".rt-req-head").getBoundingClientRect().top - bottom;
+      });
+      await page.locator(".rt-ctx .ctx-card").waitFor();
+      const closed = await gap();
       assert.equal(await b.textContent(), w.open);
       assert.equal(await page.locator(".rt-log-head .mask-badge").textContent(), "3", "the masked count in the head");
       assert.match(await page.locator(".rt-log-head .mask-badge").getAttribute("aria-label"), /3/);
@@ -145,26 +157,36 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       const text = await page.locator(".rt-bodies").innerText();
       assert.match(text, /REQ-101/);
       assert.match(text, /RES-101/);
+      const opened = await gap();
+      t.diagnostic(`actions to Requests: ${closed}px closed, ${opened}px open`);
+      assert(Math.abs(opened - closed) <= 1 && opened >= 0 && opened < 48, `actions to Requests: ${closed}px closed, ${opened}px open`);
       assert.deepEqual(await fits(page), { head: [], out: [], accent: [] });
       if (process.env.ARTIFACT_DIR) await page.locator(".rt-log").screenshot({ path: path.join(process.env.ARTIFACT_DIR, `${engine}-${lang}-routing-bodies-story.png`) });
       // closed again by the same button
       await tap(b);
       await page.locator(".rt-bodies").waitFor({ state: "hidden" });
-      assert.equal(await page.locator(".rt-log-head .rt-bodies-b").textContent(), w.open);
+      assert.equal(await page.locator(".rt-log-actions .rt-bodies-b").textContent(), w.open);
 
       // another request picked: closed, and opened it reads its own
-      await tap(page.locator(".rt-log-head .rt-bodies-b"));
+      await tap(page.locator(".rt-log-actions .rt-bodies-b"));
       await page.locator(".rt-bodies .call-body").nth(1).waitFor();
       await pick(1);
       await page.locator(".rt-req").nth(1).and(page.locator('[aria-pressed="true"]')).waitFor();
       await page.locator(".rt-bodies").waitFor({ state: "hidden" });
-      assert.equal(await page.locator(".rt-log-head .rt-bodies-b").textContent(), w.open);
+      await page.locator(".rt-ctx .ctx-card").waitFor({ state: "detached" });
+      assert(Math.abs(await gap() - closed) <= 1, "the context card moved the actions away from Requests");
+      assert.equal(await page.locator(".rt-log-actions .rt-bodies-b").textContent(), w.open);
       assert.equal(await page.locator(".rt-log-head .mask-badge").count(), 0, "nothing masked, no badge");
 
+      // The wider layout has room for the actions on a single line.
+      await page.setViewportSize({ width: 1100, height: 900 });
+      const wide = await gap();
+      assert(wide >= 0 && wide < 48, `wide layout: ${wide}px to Requests`);
       // gone from the recent calls, kept by the archive: read back from it
-      await tap(page.locator(".rt-log-head .rt-bodies-b"));
+      await tap(page.locator(".rt-log-actions .rt-bodies-b"));
       const fetch = page.locator(".rt-bodies .call-archive button.text").first();
       await fetch.waitFor();
+      assert(Math.abs(await gap() - wide) <= 1, "the archive prompt moved the actions away from Requests");
       assert.equal(await fetch.textContent(), w.fetch);
       await tap(fetch);
       await page.locator(".rt-bodies .call-archive .call-body").nth(1).waitFor();
@@ -176,7 +198,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       // in neither: says how to keep them
       await pick(2);
       await page.locator(".rt-req").nth(2).and(page.locator('[aria-pressed="true"]')).waitFor();
-      await tap(page.locator(".rt-log-head .rt-bodies-b"));
+      await tap(page.locator(".rt-log-actions .rt-bodies-b"));
       const gone = page.locator(".rt-bodies .rt-bodies-gone");
       await gone.waitFor();
       assert((await gone.textContent()).includes(w.gone), await gone.textContent());
@@ -210,12 +232,12 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.mouse.click(x, y);
       };
       await page.goto("http://magpie.test/?view=routing");
-      await page.locator(".rt-day").nth(1).waitFor({ state: "visible", timeout: 15000 });
-      await page.locator(".rt-day").nth(1).click();
+      await page.locator(".rt-days .rt-day").nth(1).waitFor({ state: "visible", timeout: 15000 });
+      await page.locator(".rt-days .rt-day").nth(1).click();
       await page.locator(".rt-req").nth(routes.length - 1).waitFor();
       await tap(page.locator(".rt-req").nth(2));
       await page.locator(".rt-req").nth(2).and(page.locator('[aria-pressed="true"]')).waitFor();
-      await tap(page.locator(".rt-log-head .rt-bodies-b"));
+      await tap(page.locator(".rt-log-actions .rt-bodies-b"));
       const gone = page.locator(".rt-bodies .rt-bodies-gone");
       await gone.waitFor();
       const text = await gone.textContent();

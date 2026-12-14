@@ -136,11 +136,11 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
 
       // the Routing page's request: none of it, and nothing to turn on
       await page.goto("http://magpie.test/?view=routing");
-      await page.locator(".rt-day").nth(1).waitFor({ state: "visible", timeout: 15000 });
-      await page.locator(".rt-day").nth(1).click();
+      await page.locator(".rt-days .rt-day").nth(1).waitFor({ state: "visible", timeout: 15000 });
+      await page.locator(".rt-days .rt-day").nth(1).click();
       await page.locator(".rt-req").first().waitFor();
       await page.locator(".rt-req").first().click();
-      const b = page.locator(".rt-log-head .rt-bodies-b");
+      const b = page.locator(".rt-log-actions .rt-bodies-b");
       await b.waitFor();
       await tap(b);
       const note = page.locator(".rt-bodies .call-hidden");

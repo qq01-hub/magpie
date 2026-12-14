@@ -189,10 +189,12 @@ function routingPage(part) {
   // once: under it, so the strip coming or going never moves the card
   const ctxSess = el("div", "rt-ctx-sess");
   ctxSess.hidden = true;
-  // the request's own request and response, opened from its head
+  // Keep the selected request's actions by the list, below the parts
+  // that grow as the reader opens the bodies and context (#10183).
+  const logActions = el("div", "rt-log-actions");
   const bodies = el("div", "rt-bodies");
   bodies.hidden = true;
-  log.append(logHead, steps, bodies, ctxBox, ctxSess);
+  log.append(logHead, steps, bodies, ctxBox, ctxSess, logActions);
   const off = el("div", "none rt-off");
   // over the stage while a replay plays: the time it is replaying, which
   // requests are in flight then, and where it is among them
@@ -4591,7 +4593,7 @@ function routingPage(part) {
           : pinned ? t("How the request at {time} was routed", { time: clock(r.time) }) : t("How the last request was routed")));
       // what masking kept from the vendor, its record a click away
       if ((r.masked?.n || r.masked?.warned || r.masked?.unread) && !rp) logHead.append(maskedBadge(r.masked));
-      logHead.append(el("span", "grow"));
+      logActions.replaceChildren();
       if (!rp && r.done) {
         const usage = el("button", "text", t("View usage"));
         usage.dataset.feature = "usage"; // it opens on the Usage page
@@ -4600,21 +4602,20 @@ function routingPage(part) {
         const wire = el("button", "text rt-bodies-b", t(open ? "Hide request and response" : "Request and response"));
         wire.setAttribute("aria-expanded", String(open));
         wire.onclick = () => { bodiesFor = bodiesFor === logR.id ? 0 : logR.id; renderLog(); };
-        logHead.append(wire, usage);
         const again = el("button", "text", t("Replay"));
         again.onclick = () => replay([logR], pinned);
-        logHead.append(again);
+        logActions.append(wire, usage, again);
         // and on from it: the requests listed after it, as they came
         if (pinned && on().length > 1) {
           const from = el("button", "text", t("Replay from here"));
           from.onclick = () => replay(on(), pinned);
-          logHead.append(from);
+          logActions.append(from);
         }
       }
       if (pinned && !rp) {
         const live = el("button", "text", t("Back to live"));
         live.onclick = () => { if (day) lookAt(""); else { pinned = null; followListed(); } };
-        logHead.append(live);
+        logActions.append(live);
       }
     }
     renderSteps(r);
@@ -4739,14 +4740,15 @@ function routingPage(part) {
     if (key === storyHold.key && storyDrawn === headKey + stepsKey) return;
     if (key !== storyHold.key) storyHold = { key, told: new Map() };
     storyDrawn = headKey + stepsKey;
-    [logHead, steps].forEach((e) => { e.style.minHeight = ""; });
+    const parts = [logHead, steps, logActions];
+    parts.forEach((e) => { e.style.minHeight = ""; });
     if (!follow || !w || !logR) return;
-    const hs = [logHead, steps].map((e) => e.getBoundingClientRect().height);
+    const hs = parts.map((e) => e.getBoundingClientRect().height);
     // a request's own height as told now, kept by its id: the last few only
     storyHold.told.set(logR.id, hs);
     const ids = [...storyHold.told.keys()].sort((x, y) => y - x);
     for (const id of ids.slice(STORY_HELD)) storyHold.told.delete(id);
-    [logHead, steps].forEach((e, i) => {
+    parts.forEach((e, i) => {
       const held = Math.max(0, ...[...storyHold.told.values()].map((h) => h[i]));
       if (held > hs[i]) e.style.minHeight = held + "px";
     });
