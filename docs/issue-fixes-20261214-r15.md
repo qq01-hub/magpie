@@ -174,3 +174,11 @@ Windows 复现全部六处失败，Chromium 展开列表时编辑区偏移 16 �
 手机「更多」按 13 个资料库标签核对名称与顺序，网关模式补全空资料库模拟数据，GitLab 仓库标题按 `me/review` 检查，工具提示和跳转地址继续核对完整域名，Windows 双引擎分别通过 20/20、24/24、6/6
 
 [#9802](https://github.com/yetone/magpie/issues/9802#issuecomment-7717375077) · [#9803](https://github.com/yetone/magpie/issues/9803#issuecomment-7717375979) · [#9808](https://github.com/yetone/magpie/issues/9808#issuecomment-7717376861) · [2b3592165](https://github.com/qq01-hub/magpie/commit/2b3592165)
+
+## 资料库按钮与 Kiro 移除提示
+
+资料库在 700px 繁中界面复现按钮命中偏移，测试改为在同一次页面执行里滚动、测量并核对命中的是当前按钮或其子元素，两轮均通过 22/22
+
+Kiro 测试分别核对当前托管账号和 CLI 自有账号的移除提示，继续验证确认前没有提交、确认后提交正确账号，Windows Chromium 和 WebKit 通过 8/8
+
+[#9798](https://github.com/yetone/magpie/issues/9798#issuecomment-7717529094) · [#9801](https://github.com/yetone/magpie/issues/9801#issuecomment-7717528190) · [98c120437](https://github.com/qq01-hub/magpie/commit/98c120437)
