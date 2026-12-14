@@ -94,3 +94,23 @@ Responses 请求识别到实际星辰供应商并达到 80 个用户轮次后，
 模拟上游验证覆盖同一供应商下主键是 Coding Plan、副键是按量密钥的场景，两张卡分别显示计划额度和钱包余额，测试也覆盖接口错误状态、显式覆盖、国际站和自定义主机的边界
 
 [#10163](https://github.com/yetone/magpie/issues/10163#issuecomment-7703119015) · [32fe1e952](https://github.com/qq01-hub/magpie/commit/32fe1e952008451d2191ff91aaf609f14f1a7ff3)
+
+## WebKit 切页时，哪些错误应该让测试失败？
+
+用量、路由、连接和账号等测试共用页面错误收集器，WebKit 切页或刷新时中断的 `magpie.test/api/` 请求可能报访问控制错误，收集器按错误文本和测试主机识别这类通知，外部域名的访问控制错误和 Chromium 的报错仍会触发断言
+
+用量和路由相关 Chromium 回归通过 68/68，WebKit 并发运行时 `plan-credits` 点击标签超时，单跑通过 18/18
+
+[#10122](https://github.com/yetone/magpie/issues/10122#issuecomment-7714862726) · [#10098](https://github.com/yetone/magpie/issues/10098#issuecomment-7714875959) · [99c4a4ada](https://github.com/qq01-hub/magpie/commit/99c4a4ada)
+
+连接页刷新后可能直接恢复设置页，重复点击设置会折叠侧栏，测试现在等页面恢复后再决定是否打开设置，两个引擎的 6 个定向用例通过
+
+公开地址和收集器回归通过 22/22，`card-gap` 的英文 420px 用例通过，三个宽屏用例在并发运行时点击超时，WebKit 单跑通过 11/11
+
+[#5972](https://github.com/yetone/magpie/issues/5972#issuecomment-7715432710) · [#6090](https://github.com/yetone/magpie/issues/6090#issuecomment-7715433812) · [#9684](https://github.com/yetone/magpie/issues/9684#issuecomment-7715434887) · [#9685](https://github.com/yetone/magpie/issues/9685#issuecomment-7715436085) · [#9805](https://github.com/yetone/magpie/issues/9805#issuecomment-7715437167) · [#9876](https://github.com/yetone/magpie/issues/9876#issuecomment-7715438221) · [5567a9753](https://github.com/qq01-hub/magpie/commit/5567a9753)
+
+## 预算编辑器按回车时为什么超时？
+
+输入金额后焦点已在预算框内，测试直接通过页面键盘发送回车，覆盖非法金额拒绝和有效金额提交，WebKit 和 Chromium 各通过 10/10
+
+[#10124](https://github.com/yetone/magpie/issues/10124#issuecomment-7715079079) · [882c2903f](https://github.com/qq01-hub/magpie/commit/882c2903f)
