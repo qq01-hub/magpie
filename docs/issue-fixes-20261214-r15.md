@@ -156,3 +156,9 @@ Windows WebKit 聚焦账号行后，弹窗重绘曾让编辑器滚动 22 像素�
 两次进入资料库后都检查项目标题的点击位置，繁中语言选择器在布局断言后滚入可点击区域，来源列表在添加前确认按钮可达再记录滚动位置，三份测试与密钥开关合跑通过 51/51，未模拟 mote 的负载
 
 [#9408](https://github.com/yetone/magpie/issues/9408#issuecomment-7716819867) · [#9035](https://github.com/yetone/magpie/issues/9035#issuecomment-7716818010) · [#6659](https://github.com/yetone/magpie/issues/6659#issuecomment-7716818933) · [6ce4917bb](https://github.com/qq01-hub/magpie/commit/6ce4917bb)
+
+## 路由折叠、ZCode 模型菜单和插件源保存
+
+两份折叠测试等页面动画结束后再点击，ZCode 在记录滚动位置前确认模型菜单可达，插件源测试在修正无效地址后确认保存按钮可达，Windows 双引擎两组分别通过 54/54 和 22/22，未复现原帖高负载与 WSL 环境，#4542 附带的 provider-fetch-again 失败另待验证
+
+[#10102](https://github.com/yetone/magpie/issues/10102#issuecomment-7716949080) · [#8832](https://github.com/yetone/magpie/issues/8832#issuecomment-7716949977) · [#6566](https://github.com/yetone/magpie/issues/6566#issuecomment-7716950915) · [#4542](https://github.com/yetone/magpie/issues/4542#issuecomment-7716951869) · [be3eeef2b](https://github.com/qq01-hub/magpie/commit/be3eeef2b)
