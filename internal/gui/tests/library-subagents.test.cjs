@@ -338,7 +338,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert.equal((await file.locator(".lib-path").textContent()).trim(), "~/.magpie/library/subagents/reviewer.md");
         await ed.getByText(w("Edit it in any editor or agent: magpie takes the change in and gives it to the agents"), { exact: true }).waitFor();
         assert.equal((await ed.locator(".lib-subagentfile-err").textContent()).trim(), BAD);
-        await file.locator(".lib-path").click();
+        const pathButton = file.locator(".lib-path");
+        await require("./reader.cjs").inEditor(page, pathButton);
+        await pathButton.click();
         for (let i = 0; !reveals.length && i < 100; i++) await new Promise((r) => setTimeout(r, 50));
         assert.deepEqual(reveals, [FILE]);
         assert.equal(await file.locator("button.copy").count(), 1);
