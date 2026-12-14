@@ -168,3 +168,9 @@ Windows WebKit 聚焦账号行后，弹窗重绘曾让编辑器滚动 22 像素�
 Windows 复现全部六处失败，Chromium 展开列表时编辑区偏移 16 像素，重绘前释放即将消失的展开按钮锚点，保留筛选框焦点，批量删除确认前的两次请求均为 `/api/update/using`，测试单独模拟该接口，继续检查其他写入，双引擎通过 16/16
 
 [#10096](https://github.com/yetone/magpie/issues/10096#issuecomment-7717182526) · [d46fdff45](https://github.com/qq01-hub/magpie/commit/d46fdff45)
+
+## 手机导航与技能仓库标题
+
+手机「更多」按 13 个资料库标签核对名称与顺序，网关模式补全空资料库模拟数据，GitLab 仓库标题按 `me/review` 检查，工具提示和跳转地址继续核对完整域名，Windows 双引擎分别通过 20/20、24/24、6/6
+
+[#9802](https://github.com/yetone/magpie/issues/9802#issuecomment-7717375077) · [#9803](https://github.com/yetone/magpie/issues/9803#issuecomment-7717375979) · [#9808](https://github.com/yetone/magpie/issues/9808#issuecomment-7717376861) · [2b3592165](https://github.com/qq01-hub/magpie/commit/2b3592165)
