@@ -108,6 +108,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
             assert.ok(!s.bar, "an open fold has no bar of its own");
             assert.ok(!s.text.includes(words[lang][0]), `open: ${s.text}`);
             // folded: the figure first, and the bar at it
+            await require("./reader.cjs").settled(page);
             await same.click();
             await page.waitForFunction(([w]) => [...document.querySelectorAll(".rt-accts > li.rt-fold:not(.open) em")].some((e) => e.textContent.startsWith(w)), [words[lang][0]]);
             s = await look(same);

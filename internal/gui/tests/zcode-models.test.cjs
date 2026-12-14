@@ -102,6 +102,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert.equal(await menu.count(), 1, "no models button");
         assert.equal(await menu.locator(".v").textContent(), await page.evaluate(() => t("All {n} models", { n: 3 })));
 
+        const { settled, reach } = require("./reader.cjs");
+        await settled(page);
+        await reach(page, menu);
         const y = await page.evaluate(() => scrollY);
         await menu.click();
         const box = page.locator(".am-pop:not(.leaving)");

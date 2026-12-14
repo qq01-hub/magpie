@@ -98,7 +98,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           assert.equal(await input.inputValue(), "ftp://npm.example");
 
           await input.fill("https://registry.npmmirror.com/");
-          await row.locator("button", { hasText: w.save }).click();
+          const save = row.locator("button", { hasText: w.save });
+          await require("./reader.cjs").reach(page, save);
+          await save.click();
           await row.locator(".pm-reg-from", { hasText: w.here }).waitFor();
           assert.equal((await row.locator(".pm-reg-url").innerText()).trim(), "https://registry.npmmirror.com");
           const def = row.locator("button", { hasText: w.def });

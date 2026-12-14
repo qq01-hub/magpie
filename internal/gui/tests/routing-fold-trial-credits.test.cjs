@@ -81,6 +81,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
             const trialName = await page.evaluate(() => t("Trial credits"));
             const text = (li) => li.evaluate((e) => e.querySelector(":scope > em").textContent);
             const wins = (li) => li.evaluate((e) => [...e.querySelectorAll(":scope > .wins > span")].map((s) => s.textContent));
+            await require("./reader.cjs").settled(page);
             await spent.click();
             await left.click();
             await page.waitForFunction(() => document.querySelectorAll(".rt-accts > li.rt-fold:not(.open)").length === 2);
