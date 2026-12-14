@@ -124,3 +124,11 @@ Responses 请求识别到实际星辰供应商并达到 80 个用户轮次后，
 账号发现开关在隐私页重绘后先滚动到按钮中心可点击的位置，关于页给设置入口和日志请求留出 30 秒，已保存代理测试也将交互超时调整到 30 秒，Windows 双引擎并发 2 通过 74/74，原帖的 macOS 高负载场景待验证
 
 [#9692](https://github.com/yetone/magpie/issues/9692#issuecomment-7715641214) · [#10086](https://github.com/yetone/magpie/issues/10086#issuecomment-7715642630) · [#10095](https://github.com/yetone/magpie/issues/10095#issuecomment-7715643985) · [38c0d19d0](https://github.com/qq01-hub/magpie/commit/38c0d19d0)
+
+## 状态提示与密钥权重
+
+23 个测试文件的 31 处等待统一检查预期文案，超时记录当前正文、标题及调用方传入的请求记录，Chromium 短超时验证覆盖提示清空后仍保留标题的情况
+
+密钥权重测试在按钮进入视口后重新记录滚动位置，分别检查选择路由和编辑权重的点击，钥匙串测试单独响应更新通知，Windows 双引擎运行 key-weight、keychain-retry 和 sync-note-show 通过 16/16
+
+[#7130](https://github.com/yetone/magpie/issues/7130#issuecomment-7715963699) · [#9679](https://github.com/yetone/magpie/issues/9679#issuecomment-7715965004) · [b600eb25f](https://github.com/qq01-hub/magpie/commit/b600eb25f)
