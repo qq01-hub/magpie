@@ -628,7 +628,8 @@ func usageRoutes(mux *http.ServeMux, w Windows) {
 // requests in flight; all left out when this process serves no gateway.
 type trafficJSON struct {
 	*gateway.Traffic
-	Requests *int `json:"requests,omitempty"`
+	Requests  *int  `json:"requests,omitempty"`
+	SampledMS int64 `json:"sampled_ms,omitempty"`
 }
 
 // trafficNow is what /api/usage/traffic answers.
@@ -637,8 +638,10 @@ func trafficNow() trafficJSON {
 	if gw == nil {
 		return trafficJSON{}
 	}
-	t, n := gw.Traffic(), gw.Busy().Requests
-	return trafficJSON{Traffic: &t, Requests: &n}
+	t := gw.Traffic()
+	at := time.Now().UnixMilli()
+	n := gw.Busy().Requests
+	return trafficJSON{Traffic: &t, Requests: &n, SampledMS: at}
 }
 
 // runPluginAction is a plugin card's action pressed (a test's stand-in
