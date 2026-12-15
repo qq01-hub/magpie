@@ -188,3 +188,10 @@ Kiro 测试分别核对当前托管账号和 CLI 自有账号的移除提示，�
 - 同步异常后等待 Desktop 列表出现新模型，延迟 300 毫秒时通过，阻断回调时仍在 20 秒等待上限后失败，两项同步用例连续三轮通过 [#10091](https://github.com/yetone/magpie/issues/10091#issuecomment-7717692066) · [c6b791158](https://github.com/qq01-hub/magpie/commit/c6b791158)
 - 手机网页允许长路由选项在按钮内换行，Windows WebKit 德语下的 6 像素横向溢出消失，双引擎五种语言通过 10/10 [#7132](https://github.com/yetone/magpie/issues/7132#issuecomment-7717886083) · [935eca6](https://github.com/qq01-hub/magpie/commit/935eca6)
 - 单 Key 在供应商名称旁显示中转站分组倍率，多 Key 逐行显示，未知倍率留空，复用已有读取结果，双引擎五种语言通过 10/10 [#10162](https://github.com/yetone/magpie/issues/10162#issuecomment-7717876884) · [f05772fc2](https://github.com/qq01-hub/magpie/commit/f05772fc2)
+
+### Windows 双引擎回归补记
+
+- #6981 延长测试中的 429 状态文本，覆盖窄栏截断、悬停全文和模型名完整显示，90/90 通过，提交 `4f03403c2`
+- #9174 删除失败后分别检查页面和编辑器的滚动位置，并确认删除按钮仍在视口内，16/16 通过，提交 `b2f105225`
+- #7807 在 S3 和 WebDAV 两个方向都等按钮中心可以点击后再记录滚动位置，4/4 通过，提交 `d4f65b96f`
+- #7192 连续编辑代理时等待本次保存重绘完成，保留单次提交和重新加载后的字段检查，30/30 通过，提交 `3d6cb29`，原帖的 Linux 并发负载环境尚未复测
