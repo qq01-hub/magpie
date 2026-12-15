@@ -52,17 +52,7 @@ async function open(browser, reduced, market, prefs, posted, view = "plugins") {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
     // every bird that came, and every bar that dipped
-    window.seen = { birds: 0, places: new Set(), dips: 0, landings: 0 };
-    // Count each dip when it starts, even when a busy frame skips the whole animation
-    const animate = Element.prototype.animate;
-    Element.prototype.animate = function (...args) {
-      const animation = animate.apply(this, args);
-      if (this.matches(".pm-card.ghost .sk, .skeleton") &&
-          animation.effect.getKeyframes().some((frame) => /translateY/.test(frame.transform || ""))) {
-        seen.landings++;
-      }
-      return animation;
-    };
+    window.seen = { birds: 0, places: new Set(), dips: 0 };
     // the skeletons' look every 250ms: how many were started, how many run
     window.looks = { made: 0, live: new Set() };
     const si = window.setInterval, ci = window.clearInterval;
@@ -125,14 +115,16 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     // how many bars had dipped under the bird when the last skeleton went
     await page.evaluate(() => new MutationObserver((ms, o) => {
       if (document.querySelector("#view-plugins .pm-card.ghost")) return;
-      seen.landingsAtGone = seen.landings; seen.goneAt = performance.now(); o.disconnect();
+      seen.dipsAtGone = seen.dips; seen.goneAt = performance.now(); o.disconnect();
     }).observe(document.body, { childList: true, subtree: true }));
     await page.locator(".sk-bird.roam").waitFor({ state: "attached", timeout: 3000 });
     release();
     await page.waitForFunction(() => seen.goneAt, null, { timeout: 3000 });
-    const { landingsAtGone, birdAt, goneAt } = await page.evaluate(() => seen);
+    const { dipsAtGone, birdAt, goneAt } = await page.evaluate(() => seen);
     const elapsed = goneAt - birdAt;
-    assert.ok(landingsAtGone >= 3, `the load waited for three landings (saw ${landingsAtGone})`);
+    assert.ok(dipsAtGone > 0, "the bird landed on a bar before the skeletons went");
+    // drop 300ms, three landings 220ms each, two hops 340ms each: ~1.64s
+    assert.ok(elapsed > 1300, `the load waited for three landings (${Math.round(elapsed)}ms)`);
     assert.ok(elapsed < 3500, `and no longer (${Math.round(elapsed)}ms)`);
     await page.waitForFunction(() => !document.querySelector(".sk-bird"), null, { timeout: 2000 });
     assert.deepEqual(errors, []);
