@@ -151,7 +151,16 @@ func warmAll(ctx context.Context, ls []Login, usage map[string]SubscriptionQuota
 func windowsRunning(q SubscriptionQuota, now time.Time) bool {
 	n := 0
 	for _, w := range q.Windows {
-		if w.Span <= 0 || w.Aside || w.Text || w.Model != "" || w.Lane != "" {
+		if w.Span < 0 || w.Aside || w.Text || w.Model != "" || w.Lane != "" {
+			continue
+		}
+		if w.Span == 0 {
+			// a window whose length the vendor doesn't tell (Ollama's
+			// legacy session): running while its reset is still ahead
+			if w.ResetsAt == nil || !now.Before(*w.ResetsAt) {
+				return false
+			}
+			n++
 			continue
 		}
 		if idle(asOf(w, now), now) {

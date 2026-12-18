@@ -119,7 +119,11 @@ func claudeSaidUntil(s string, now time.Time) time.Time {
 func claudeSaidResetAt(s string, now time.Time) (time.Time, bool) {
 	if m := claudeSaidReset.FindStringSubmatch(s); m != nil {
 		span := 7 * 24 * time.Hour
-		if lower := strings.ToLower(s); strings.Contains(lower, "session") || strings.Contains(lower, "5-hour") {
+		lower := strings.ToLower(s)
+		switch {
+		case strings.Contains(lower, "weekly"), strings.Contains(lower, "week"):
+			span = 7 * 24 * time.Hour
+		case strings.Contains(lower, "session"), strings.Contains(lower, "5-hour"), strings.Contains(lower, "hour"), strings.Contains(lower, "usage"):
 			span = 5 * time.Hour
 		}
 		if t, ok := claudeResetTime(strings.TrimRight(strings.TrimSpace(m[1]), "."), now, span); ok && t.After(now) {

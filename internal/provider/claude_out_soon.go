@@ -586,13 +586,17 @@ func claudeRefusalUntil(q claudeRefusalQuota, said string, at time.Time) time.Ti
 	if t, ok := claudeSaidResetAt(said, at); ok {
 		return t
 	}
-	switch {
-	case q.Type == "five_hour":
+	switch q.Type {
+	case "five_hour":
 		return at.Add(5 * time.Hour)
-	case q.Type != "":
+	case "seven_day", "seven_day_oauth_apps", "seven_day_opus", "seven_day_sonnet":
+		return at.Add(7 * 24 * time.Hour)
+	case "":
+		return at.Add(claudeSaidUnknownFor)
+	case "seven_day_overage_included":
 		return at.Add(24 * time.Hour)
 	}
-	return at.Add(claudeSaidUnknownFor)
+	return at.Add(24 * time.Hour)
 }
 
 // claudeSwitchSettles is how long after the switch found Claude Code on an

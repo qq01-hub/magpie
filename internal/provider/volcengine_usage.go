@@ -41,14 +41,15 @@ const (
 	volcAKSKHint      = "check the AccessKey ID and Secret in the provider's editor, and that the access key may query Ark (IAM)"
 )
 
-// TakesVolcAccessKey says p is on Volcengine Ark (ark.<region>.volces.com),
-// whose editor then asks for the account's AccessKey ID and Secret.
+// TakesVolcAccessKey says p is on Volcengine Ark (ark.<region>.volces.com)
+// or BytePlus ModelArk (ark.<region>.bytepluses.com), whose editor then
+// asks for the account's AccessKey ID and Secret.
 func TakesVolcAccessKey(p Provider) bool {
 	if p.Account != nil {
 		return false
 	}
 	for _, base := range []string{p.Chat, p.Responses, p.Anthropic} {
-		if h := hostOf(base); strings.HasPrefix(h, "ark.") && strings.HasSuffix(h, ".volces.com") {
+		if arkHost(hostOf(base)) {
 			return true
 		}
 	}
@@ -64,7 +65,7 @@ func volcPlanOf(p Provider) (action, plan, region string, ok bool) {
 	}
 	for _, base := range []string{p.Chat, p.Anthropic, p.Responses} {
 		u, err := url.Parse(base)
-		if err != nil || !strings.HasSuffix(strings.ToLower(u.Host), ".volces.com") {
+		if err != nil || !arkHost(u.Host) {
 			continue
 		}
 		switch path := strings.TrimSuffix(u.Path, "/") + "/"; {

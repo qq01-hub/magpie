@@ -20,6 +20,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/yetone/magpie/internal/settings"
 )
 
 // QuotaGroup is one allowance a provider's quota groups name.
@@ -212,13 +214,17 @@ func quotaGroupWindow(g QuotaGroup, b []byte, now time.Time) (QuotaWindow, error
 	switch {
 	case percent:
 		w.Used = used * 100
+		w.Used = min(max(w.Used, 0), 100)
 		if g.Limit != "" {
 			// a share and its whole: the amount as well
 			limit, _, _, err := readQuotaLimit(b, g.Limit)
 			if err != nil {
 				return w, err
 			}
-			w.Limit, w.Amount = limit, used*limit
+			if limit <= 0 {
+				return w, fmt.Errorf("its limit is %s, not above 0", strconv.FormatFloat(limit, 'f', -1, 64))
+			}
+			w.Limit, w.Amount = limit, math.Round(min(max(used, 0), 1)*limit*100)/100
 		}
 	case g.Limit == "":
 		return w, errors.New(`no limit: give it one, or end its used with "%" for a share`)
@@ -281,15 +287,17 @@ func signUnit(sign string) string {
 }
 
 // periodEnd is when a period that runs by the calendar next starts after
-// now, on this computer's clock: tomorrow, next Monday, the month's first.
+// now, on the time zone Settings names (the system's by default, as
+// ResetClock): tomorrow, next Monday, the month's first.
 func periodEnd(period string, now time.Time) time.Time {
-	now = now.In(time.Local)
-	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
+	loc := settings.Location()
+	now = now.In(loc)
+	day := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
 	switch period {
 	case "week":
 		return day.AddDate(0, 0, 7-(int(day.Weekday())+6)%7)
 	case "month":
-		return time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, time.Local)
+		return time.Date(now.Year(), now.Month()+1, 1, 0, 0, 0, 0, loc)
 	}
 	return day.AddDate(0, 0, 1)
 }

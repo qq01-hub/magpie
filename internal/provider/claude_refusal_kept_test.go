@@ -106,7 +106,8 @@ func TestClaudeRefusalUntil(t *testing.T) {
 		{"words", claudeRefusalQuota{}, "You've hit your 5-hour limit · resets 12pm (UTC)", noon},
 		{"gone resetsAt, words", claudeRefusalQuota{ResetsAt: at.Add(-time.Minute).Unix(), Type: "five_hour"}, "You've hit your 5-hour limit · resets 12pm (UTC)", noon},
 		{"5-hour", claudeRefusalQuota{Type: "five_hour"}, "You've hit your 5-hour limit", at.Add(5 * time.Hour)},
-		{"week", claudeRefusalQuota{Type: "seven_day"}, "You've hit your weekly limit", at.Add(24 * time.Hour)},
+		{"week", claudeRefusalQuota{Type: "seven_day"}, "You've hit your weekly limit", at.Add(7 * 24 * time.Hour)},
+		{"week overage", claudeRefusalQuota{Type: "seven_day_overage_included"}, "You've hit your weekly limit", at.Add(24 * time.Hour)},
 		{"nothing", claudeRefusalQuota{}, "API Error: Rate limited", at.Add(claudeSaidUnknownFor)},
 	} {
 		t.Run(c.name, func(t *testing.T) {
