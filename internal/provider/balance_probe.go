@@ -37,6 +37,10 @@ const (
 type probeFound struct {
 	url   string    // "" when neither query told a balance
 	until time.Time // when it is looked for again
+	// sure is whether the miss was definitive: every relay query answered
+	// HTTP (not unreachable, refused or cut short), so "no balance query
+	// found" is a fact and not a guess from a failed reach (balanceUndetected)
+	sure bool
 }
 
 // probeLocal lets a test's relay on loopback be looked at.
@@ -54,6 +58,7 @@ var probed struct {
 type probeSaved struct {
 	URL   string    `json:"url,omitempty"`
 	Until time.Time `json:"until"`
+	Sure  bool      `json:"sure,omitempty"`
 }
 
 func probesPath() string { return filepath.Join(filepath.Dir(Path()), "balance-probes.json") }
@@ -70,7 +75,8 @@ func probedLocked() map[string]probeFound {
 	if b, err := os.ReadFile(probesPath()); err == nil && json.Unmarshal(b, &saved) == nil {
 		for k, v := range saved {
 			if v.Until.After(time.Now()) {
-				probed.m[k] = probeFound{v.URL, v.Until}
+				// a file kept before misses were marked sure holds only guesses
+				probed.m[k] = probeFound{v.URL, v.Until, v.Sure}
 			}
 		}
 	}
@@ -83,7 +89,7 @@ func saveProbedLocked() {
 	saved := map[string]probeSaved{}
 	for k, v := range probed.m {
 		if v.until.After(time.Now()) {
-			saved[k] = probeSaved{v.url, v.until}
+			saved[k] = probeSaved{v.url, v.until, v.sure}
 		}
 	}
 	b, err := json.Marshal(saved)
@@ -121,7 +127,7 @@ func balanceUndetected(p Provider) bool {
 	probed.Lock()
 	defer probed.Unlock()
 	f, ok := probedLocked()[balanceProbeKey(probeOrigins(p), p.Key)]
-	return ok && f.url == "" && time.Now().Before(f.until)
+	return ok && f.url == "" && f.sure && time.Now().Before(f.until)
 }
 
 // balanceProbeKey is what a probe is kept by: the origins and the key
@@ -332,14 +338,30 @@ func probeBalance(ctx context.Context, p Provider) (string, bool, error) {
 	if seen && time.Now().Before(f.until) {
 		return f.url, f.url != "", nil
 	}
-	found, reached, refused := "", false, false
+	found, reached, refused, sure := "", false, false, true
 	for _, o := range origins {
 		for _, path := range balanceProbes {
 			ok, code, err := askProbe(ctx, p, o+path)
 			if err != nil {
+				// couldn't ask (unreachable, 429, cut short): unknown, not
+				// a definitive miss; keep what was found before, ask again
+				// sooner when there was none
+				if ctx.Err() != nil {
+					return f.url, f.url != "", nil // cut short: nothing learnt
+				}
+				wait := balanceProbeDown
+				if f.url != "" {
+					wait = balanceProbeMiss
+				}
+				probed.Lock()
+				probedLocked()[k] = probeFound{f.url, time.Now().Add(wait), false}
+				probed.Unlock()
 				return f.url, f.url != "", err
 			}
 			reached = reached || code != 0
+			if code == 0 {
+				sure = false
+			}
 			if o+path == f.url && (code == http.StatusUnauthorized || code == http.StatusForbidden) {
 				refused = true
 			}
@@ -353,7 +375,7 @@ func probeBalance(ctx context.Context, p Provider) (string, bool, error) {
 		}
 	}
 	if ctx.Err() != nil {
-		return "", false, nil // cut short: nothing learnt
+		return f.url, f.url != "", nil // cut short: nothing learnt
 	}
 	wait := balanceProbeMiss
 	switch {
@@ -370,7 +392,7 @@ func probeBalance(ctx context.Context, p Provider) (string, bool, error) {
 		wait = balanceProbeDown
 	}
 	probed.Lock()
-	probedLocked()[k] = probeFound{found, time.Now().Add(wait)}
+	probedLocked()[k] = probeFound{found, time.Now().Add(wait), found != "" || sure}
 	if wait != balanceProbeDown {
 		saveProbedLocked() // a relay that was down is asked again at once
 	}
