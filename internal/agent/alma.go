@@ -330,6 +330,14 @@ func (s *almaSide) send(method, path string, body any, recent bool) ([]byte, err
 		prev = almaRead.body[key]
 	}
 	almaRead.Unlock()
+	if method != "GET" {
+		// what a health check said before may be an Alma since stopped or
+		// another instance on the same address: ask again, as the cached
+		// GETs above are asked again
+		almaHealthRead.Lock()
+		almaHealthRead.at, almaHealthRead.h, almaHealthRead.ok = nil, nil, nil
+		almaHealthRead.Unlock()
+	}
 	var rd io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -880,8 +888,17 @@ func almaDefaultOf(b []byte) (string, error) {
 	return v, nil
 }
 
-// almaSetDefault sets chat.defaultModel, putting the rest of the settings
-// back as they were: Alma takes only the whole object.
+// putSettings sends v to Alma's settings. Alma deep-merges a PUT
+// (electron/server.ts deepMerge), so keys left out keep their value, and
+// only the keys magpie changes are sent: a setting saved in Alma's window
+// meanwhile stays, not written over by an older snapshot of the whole
+// object (read-modify-write).
+func (s *almaSide) putSettings(v map[string]any) error {
+	return s.do("PUT", "/api/settings", v, nil)
+}
+
+// almaSetDefault sets chat.defaultModel, the rest of the settings kept as
+// Alma has them now.
 func (s *almaSide) setDefault(v string) error {
 	m, err := s.settingsOf(false)
 	if err != nil {
@@ -890,13 +907,7 @@ func (s *almaSide) setDefault(v string) error {
 	if almaDefault(m) == v {
 		return nil
 	}
-	chat, ok := m["chat"].(map[string]any)
-	if !ok {
-		chat = map[string]any{}
-		m["chat"] = chat
-	}
-	chat["defaultModel"] = v
-	return s.do("PUT", "/api/settings", m, nil)
+	return s.putSettings(map[string]any{"chat": map[string]any{"defaultModel": v}})
 }
 
 // almaImage is Alma's image generation model, "" for Auto.
@@ -938,7 +949,7 @@ func (s *almaSide) setImage(pid string, fill bool) error {
 			return nil
 		}
 	}
-	return s.putImage(m, want)
+	return s.putImage(want) // only imageGen.model goes: chat and the rest stay as Alma has them
 }
 
 // almaEmbed is Alma's memory embedding model, "" for Alma's own.
@@ -948,11 +959,12 @@ func almaEmbed(s map[string]any) string {
 	return v
 }
 
-// almaUnsetEmbed puts Alma's memory embedding model back to its own when
-// it is one of provider pid's, the rest of the settings as they were.
-// "" is how Alma's own picker says its default (saveEmbeddingModel); a
-// key left out of the PUT keeps its value there. With the provider gone
-// or off, Alma would send the model's id to another provider of its own.
+// unsetEmbed puts Alma's memory embedding model back to its own when
+// it is one of provider pid's, the rest of the settings kept as Alma has
+// them now. "" is how Alma's own picker says its default
+// (saveEmbeddingModel); a key left out of the PUT keeps its value there.
+// With the provider gone or off, Alma would send the model's id to
+// another provider of its own.
 func (s *almaSide) unsetEmbed(pid string) error {
 	m, err := s.settingsOf(false)
 	if err != nil {
@@ -961,20 +973,16 @@ func (s *almaSide) unsetEmbed(pid string) error {
 	if p, _, _ := strings.Cut(almaEmbed(m), ":"); p != pid {
 		return nil
 	}
-	m["memory"].(map[string]any)["embeddingModel"] = ""
-	return s.do("PUT", "/api/settings", m, nil)
+	if mem, ok := m["memory"].(map[string]any); !ok || mem == nil {
+		return nil // no memory object to write the embedding model back in
+	}
+	return s.putSettings(map[string]any{"memory": map[string]any{"embeddingModel": ""}})
 }
 
-// almaPutImage sets imageGen.model to v, the rest of the settings put
-// back as they were.
-func (s *almaSide) putImage(m map[string]any, v string) error {
-	ig, ok := m["imageGen"].(map[string]any)
-	if !ok {
-		ig = map[string]any{}
-		m["imageGen"] = ig
-	}
-	ig["model"] = v
-	return s.do("PUT", "/api/settings", m, nil)
+// putImage sets imageGen.model to v, the rest of the settings kept as Alma
+// has them now.
+func (s *almaSide) putImage(v string) error {
+	return s.putSettings(map[string]any{"imageGen": map[string]any{"model": v}})
 }
 
 // get is Alma's default model, one of magpie's as magpie/<model>. With
@@ -1039,10 +1047,7 @@ func (s *almaSide) set(v string) (err error) {
 		}
 		// an image generation model of magpie's goes back to Auto too
 		if pid, _, _ := strings.Cut(almaImage(m), ":"); pid == p.ID {
-			if m, err = s.settingsOf(false); err != nil {
-				return err
-			}
-			if err := s.putImage(m, ""); err != nil {
+			if err := s.putImage(""); err != nil {
 				return err
 			}
 		}
