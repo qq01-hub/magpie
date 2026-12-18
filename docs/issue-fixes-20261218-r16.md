@@ -1,6 +1,6 @@
 # Magpie R16
 
-深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交修复（当前已修复 175 项，其余分支持续合入）。
+深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交修复（当前已修复 178 项）。
 
 按类别：逻辑与协议正确性 276、数据丢失与持久化 37、资源与泄漏 33、安全 26、并发与竞态 26、性能 19、跨平台与兼容 18、接口与契约 5、界面与交互 1。按严重度：中 216、低 186、高 39。
 
@@ -770,6 +770,7 @@
 - 触发：logins.json 中某 Kiro 账号 Home 被设为 `kiroAccountsDir()` 下的其他子目录（如另一个账号的 home 或用户放在该目录的文件/子目录），之后同一账号重新登录触发 dup → removeKiroHome(l.Home)。
 - 影响：会递归删除 kiro 目录下不属于该账号的任意子目录，造成其他账号登录文件或用户数据丢失。
 - 修复方向：要求 rel 是单层目录名且符合 magpie 生成的前缀/模式：例如 `rel == filepath.Base(rel) && !strings.ContainsRune(rel, filepath.Separator) && validKiroHomeName(rel)`，并用 `filepath.EvalSymlinks` 再确认位于目录内。
+- 修复提交：`a3ae21cb1`
 
 ### 81. dedupeLogins 合并重复账号时只合并少量字段，ID/Home/Plan/Project/Lapsed/Refused/AccessOnly/Hidden 等保留在旧记录上并随整条丢弃
 
@@ -2139,6 +2140,7 @@
 - 触发：kiro-auth-token.json 的 expiresAt 缺失/非 RFC3339Nano（旧格式），或 AWS SSO (IdC) 账号的 clientId/clientSecret 字段缺失（导入/手工编辑/旧备份）。
 - 影响：ExpiresAt 为空时 token 被立即当作过期而频繁 refresh（可能 refresh token 轮换竞争）；IdC 账号缺 clientId 被按 social 刷新，vendor 端拒绝导致登录反复失败且错误信息误导。
 - 修复方向：解析失败时把 expires 设为零并让 fresh() 判定为需刷新（或直接返回 err 让调用方报错）；AuthMethod=IdC 而 clientID 为空时返回明确错误而不是降级为 social。
+- 修复提交：`a3ae21cb1`
 
 ### 226. login_import 用 e.refreshToken 做去重 key，但导入刷新后 token 已被旋转，同一文件再次导入识别不了且会报 refresh 被拒
 
@@ -4096,6 +4098,7 @@
 - 触发：旧 kiro-auth-token.json 与 `filepath.Dir(Path())/kiro` 位于不同卷（用户把 XDG_CONFIG_HOME/数据目录设在另一盘，或 Windows 上配置目录跨盘）。
 - 影响：旧 Kiro 账号永远无法被采纳进 kiroLogins，账号列表与用量里消失且无提示；每 5 分钟重复失败一次。
 - 修复方向：用读旧文件→写新 home→删旧文件（复制+删除）处理 EXDEV，或先试 Rename 失败时回退 copy；失败时保留旧文件不变。
+- 修复提交：`a3ae21cb1`
 
 ### 435. readMiniMaxPlan 对非 ASCII model_name 用 name[:1] 取首字节并 ToUpper，产生非法 UTF-8 窗口名
 
