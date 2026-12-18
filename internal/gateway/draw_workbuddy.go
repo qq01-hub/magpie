@@ -82,6 +82,7 @@ type wbImageList struct {
 	at     time.Time
 	err    error
 	asking bool
+	done   chan struct{} // closed when the ask in flight ends
 }
 
 var wbImages = struct {
@@ -124,21 +125,78 @@ func wbImageModelsOf(ctx context.Context, client *http.Client, p provider.Provid
 		e = &wbImageList{}
 		wbImages.m[key] = e
 	}
-	if !wait {
-		ms := e.models
-		if !e.asking {
-			e.asking = true
-			go func() {
-				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-				defer cancel()
-				wbAskImages(ctx, client, p, key)
-			}()
+	owner := false
+	if !e.asking {
+		e.asking, owner = true, true
+		if e.done == nil {
+			e.done = make(chan struct{})
 		}
+	}
+	if !wait && !owner {
+		ms := e.models
 		wbImages.Unlock()
 		return ms, nil
 	}
+	if !wait {
+		ms := e.models
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			wbAskImages(ctx, client, p, key)
+		}()
+		wbImages.Unlock()
+		return ms, nil
+	}
+	if owner {
+		// this caller owns the one ask in flight
+		wbImages.Unlock()
+		return wbAskImages(ctx, client, p, key)
+	}
+	// wait for the ask already in flight
+	done := e.done
 	wbImages.Unlock()
-	return wbAskImages(ctx, client, p, key)
+	if done != nil {
+		select {
+		case <-done:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	} else {
+		for {
+			wbImages.Lock()
+			e = wbImages.m[key]
+			if e == nil || !e.asking || e.at != (time.Time{}) {
+				var ms []wbImageModel
+				var err error
+				if e != nil {
+					ms, err = e.models, e.err
+				}
+				wbImages.Unlock()
+				if len(ms) > 0 {
+					err = nil
+				}
+				return ms, err
+			}
+			wbImages.Unlock()
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(5 * time.Millisecond):
+			}
+		}
+	}
+	wbImages.Lock()
+	e = wbImages.m[key]
+	var ms []wbImageModel
+	var err error
+	if e != nil {
+		ms, err = e.models, e.err
+	}
+	wbImages.Unlock()
+	if len(ms) > 0 {
+		err = nil
+	}
+	return ms, err
 }
 
 // wbAskImages asks p's config for its image models and keeps the answer:
@@ -153,6 +211,10 @@ func wbAskImages(ctx context.Context, client *http.Client, p provider.Provider, 
 		wbImages.m[key] = e
 	}
 	e.asking, e.at, e.err = false, time.Now(), err
+	if e.done != nil {
+		close(e.done)
+		e.done = nil
+	}
 	if err == nil {
 		e.models = ms
 	}
@@ -261,6 +323,9 @@ func (s *Server) drawWorkBuddy(ctx context.Context, p provider.Provider, model s
 		}
 	}
 	req := wbImageBody(target, d)
+	if sent := provider.UpstreamName(p, target); sent != target {
+		req["model"] = sent
+	}
 	gpt := strings.Contains(strings.ToLower(target), "gpt-image")
 	url := strings.TrimRight(p.Base(provider.Chat), "/") + "/images/generations"
 	if len(d.Images) > 0 {

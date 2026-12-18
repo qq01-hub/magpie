@@ -163,7 +163,8 @@ func (sp *speechRequest) nativeAt(p provider.Provider, model string) (*vendorAsk
 			"speechConfig":       map[string]any{"voiceConfig": map[string]any{"prebuiltVoiceConfig": map[string]string{"voiceName": geminiVoice(str("voice"))}}},
 		},
 	}
-	at := provider.GeminiPath(p.GeminiURLModel(model, model), false)
+	sent := provider.UpstreamName(p, model)
+	at := provider.GeminiPath(p.GeminiURLModel(model, sent), false)
 	if p.GeminiRelay() {
 		// a relay's Gemini API is given the model in the body too
 		// (provider/gemini_relay.go, #9764)
@@ -172,7 +173,7 @@ func (sp *speechRequest) nativeAt(p provider.Provider, model string) (*vendorAsk
 	body, _ := json.Marshal(ask)
 	url := base + at
 	if p.IsVertex() {
-		url = base + provider.VertexWholePath(model)
+		url = base + provider.VertexWholePath(sent)
 	}
 	return &vendorAsk{url: url, body: body, proto: provider.Gemini, answer: func(_ context.Context, b []byte) ([]byte, string, int, int, error) {
 		return geminiAudio(b, format == "pcm")

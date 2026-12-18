@@ -645,13 +645,31 @@ func writePrior(b *strings.Builder, prev before) {
 	}
 }
 
-var firstNumber = lazyre.New(`\d+`)
+var (
+	firstNumber = lazyre.New(`\d+`)
+	bareNumber  = lazyre.New(`^\s*(\d+)\s*\.?\s*$`)
+)
 
-// readIntent is the intent a classifier's answer names: its first number,
+// classifierNumber is the number a classifier's answer names: a bare number
+// when it is one, else the last standalone integer the answer mentions (a
+// reasoning model's prose before the verdict, "kind 2"), so a list number
+// or a restated question number doesn't win.
+func classifierNumber(answer string) string {
+	if m := bareNumber.FindStringSubmatch(answer); m != nil {
+		return m[1]
+	}
+	all := firstNumber.FindAllString(answer, -1)
+	if len(all) == 0 {
+		return ""
+	}
+	return all[len(all)-1]
+}
+
+// readIntent is the intent a classifier's answer names: its number,
 // 0 for none. The number is given back as it was said (said), so the
 // trace tells what a classifier that said none answered (#4598).
 func readIntent(answer string, intents []string) (string, string, error) {
-	n, err := strconv.Atoi(firstNumber.FindString(answer))
+	n, err := strconv.Atoi(classifierNumber(answer))
 	if err != nil || n < 0 || n > len(intents) {
 		a := []rune(strings.TrimSpace(answer))
 		if len(a) > 80 {
@@ -911,7 +929,7 @@ func effortBody(model, effort string, prev before, text string) []byte {
 // readEffort is the level a classifier's answer names by number, and its
 // score as Jev gives one (0 for low to 3 for xhigh).
 func readEffort(answer string) (string, float64, error) {
-	n, err := strconv.Atoi(firstNumber.FindString(answer))
+	n, err := strconv.Atoi(classifierNumber(answer))
 	if err != nil || n < 1 || n > len(jevLevels) {
 		a := []rune(strings.TrimSpace(answer))
 		if len(a) > 80 {

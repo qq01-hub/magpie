@@ -101,7 +101,7 @@ func (a *audioForm) xiaomiTranscription(p provider.Provider, model string) (*ven
 		return nil, fmt.Sprintf("Xiaomi MiMo ASR accepts wav or mp3 audio, not %q", kind)
 	}
 	payload := map[string]any{
-		"model": model,
+		"model": provider.UpstreamName(p, model),
 		"messages": []map[string]any{{
 			"role": "user",
 			"content": []map[string]any{{

@@ -313,7 +313,9 @@ func (s *Server) serveRetrieval(w http.ResponseWriter, r *http.Request, path, op
 		if nat != nil {
 			out, ctype = nat.body, cmp.Or(nat.ctype, "application/json")
 		} else {
-			out, ctype, err = req.forModel(c.model)
+			// the body names the model by its wire name, as chat and
+			// drawing bodies do
+			out, ctype, err = req.forModel(provider.UpstreamName(c.p, c.model))
 		}
 		if err != nil {
 			tried(400, err)
@@ -326,8 +328,8 @@ func (s *Server) serveRetrieval(w http.ResponseWriter, r *http.Request, path, op
 		ctx, cancel := context.WithTimeout(r.Context(), retrieveTimeout)
 		// the headers the user gave the model
 		ctx = provider.WithModel(ctx, c.p.ID, c.model)
-		// asked by its id: a retrieval body never carries an upstream name
-		ctx = provider.WithSentName(ctx, c.p.ID, c.model)
+		// asked by its wire name (or its id when none is given)
+		ctx = provider.WithSentName(ctx, c.p.ID, provider.UpstreamName(c.p, c.model))
 		// the headers of the vendor's reply passed on (#4145)
 		var heard heardHeaders
 		ctx = withReplySink(ctx, c.p.ID, heard.put)

@@ -910,16 +910,25 @@ var arkOwnFields = []string{"id", "object", "model", "status", "progress", "crea
 // videoObject is a video as OpenAI's API gives it.
 func videoObject(id, model string, started time.Time, st videoState, f filming) map[string]any {
 	status, progress := "queued", 0
-	switch st.Status {
+	raw := strings.ToLower(strings.TrimSpace(st.Status))
+	switch raw {
 	case "done", "succeeded":
 		status, progress = "completed", 100
 	case "running":
 		status, progress = "in_progress", st.Progress
-	case "failed", "expired", "cancelled":
+	case "failed", "expired", "cancelled", "canceled":
 		status, progress = "failed", st.Progress
+	case "preparing", "queued", "pending", "submitted", "waiting", "created", "in_progress", "processing":
+		if st.Progress > 0 {
+			status, progress = "in_progress", st.Progress
+		}
 	default:
 		if st.Progress > 0 {
 			status, progress = "in_progress", st.Progress
+		} else if st.Status != "" {
+			// an unknown state from the vendor ends the poll rather than
+			// showing queued forever
+			status = "failed"
 		}
 	}
 	obj := map[string]any{"id": id, "object": "video", "created_at": started.Unix(), "status": status, "progress": progress, "model": model}
@@ -948,20 +957,21 @@ func videoObject(id, model string, started time.Time, st videoState, f filming) 
 	}
 	if status == "failed" {
 		code, msg := st.Error.Code, st.Error.Message
-		switch {
-		case st.Status == "expired" && st.Ark != nil:
-			// Ark's expired is a task that ran out of time unfinished
-			// (execution_expires_after, 48 hours unless the request set it)
-			code, msg = "expired", "the task timed out: Volcengine Ark ended it unfinished once its execution_expires_after had passed"
-		case st.Status == "expired":
+		switch raw {
+		case "expired":
 			code, msg = "expired", "the vendor no longer keeps this video"
-		case st.Status == "cancelled":
-			code, msg = "cancelled", "the video was cancelled"
+			if st.Ark != nil {
+				// Ark's expired is a task that ran out of time unfinished
+				// (execution_expires_after, 48 hours unless the request set it)
+				msg = "the task timed out: Volcengine Ark ended it unfinished once its execution_expires_after had passed"
+			}
+		case "cancelled", "canceled":
+			code, msg = cmp.Or(code, "cancelled"), cmp.Or(msg, "the video was cancelled")
 		}
 		if msg == "" {
 			msg = "the video failed"
 		}
-		obj["error"] = map[string]string{"code": code, "message": msg}
+		obj["error"] = map[string]string{"code": cmp.Or(code, "failed"), "message": msg}
 	}
 	return obj
 }
@@ -1170,7 +1180,6 @@ func (s *Server) videosCreate(w http.ResponseWriter, r *http.Request) {
 		call.refused = true
 		fail(code, msg)
 	}
-	named := f.Model != "" // a gateway key's models hold one the caller names (#882)
 	if f.Model == "" {
 		m, ok := videomaker()
 		if !ok {
@@ -1204,7 +1213,7 @@ func (s *Server) videosCreate(w http.ResponseWriter, r *http.Request) {
 		r = heldByGroup(r, g) // held to the group's accounts, if it is
 	}
 	keyWho, keyHeld := keyHolds(r)
-	if named && (isGroup && !groupGiven(r, keyWho, keyHeld, g, ms) || keyHeld && !isGroup && !modelAllowed(keyWho, p, model)) {
+	if isGroup && !groupGiven(r, keyWho, keyHeld, g, ms) || keyHeld && !isGroup && !modelAllowed(keyWho, p, model) {
 		// a group's limit spent is its image (video) members', which a
 		// chat's FindGroup leaves out (provider.MakesOnly)
 		if isGroup && !groupBarred(keyWho, g) {
@@ -1481,6 +1490,8 @@ func (s *Server) startVideo(ctx context.Context, r *http.Request, p provider.Pro
 	// it can't make
 	at, field := grokVideosRoot(p)+"/videos/generations", "request_id"
 	var body []byte
+	// the body names the model by its wire name, as chat and drawing do
+	sent := provider.UpstreamName(p, model)
 	switch {
 	case v.remote, v.custom:
 		// a provider's OpenAI-shaped videos API is asked as another
@@ -1511,6 +1522,9 @@ func (s *Server) startVideo(ctx context.Context, r *http.Request, p provider.Pro
 		if body, err = grokVideoBody(model, f); err != nil {
 			return v, 400, err
 		}
+	}
+	if sent != model {
+		body = rewriteModel(body, sent)
 	}
 	v.field, v.asked = field, true
 	var extra http.Header
@@ -1763,8 +1777,12 @@ func (s *Server) videosContent(w http.ResponseWriter, r *http.Request) {
 	body := bufio.NewReaderSize(res.Body, 512)
 	head, _ := body.Peek(12)
 	w.Header().Set("Content-Type", videoType(head, res.Header.Get("Content-Type"), st.Ark))
-	if res.ContentLength > 0 {
-		w.Header().Set("Content-Length", strconv.FormatInt(res.ContentLength, 10))
+	declared := res.ContentLength
+	if declared > maxVideoBytes {
+		declared = maxVideoBytes
+	}
+	if declared > 0 {
+		w.Header().Set("Content-Length", strconv.FormatInt(declared, 10))
 	}
 	w.WriteHeader(200)
 	io.Copy(w, io.LimitReader(body, maxVideoBytes))
@@ -1831,8 +1849,12 @@ func (s *Server) remoteVideoContent(ctx context.Context, w http.ResponseWriter, 
 		return
 	}
 	w.Header().Set("Content-Type", cmp.Or(res.Header.Get("Content-Type"), "video/mp4"))
-	if res.ContentLength > 0 {
-		w.Header().Set("Content-Length", strconv.FormatInt(res.ContentLength, 10))
+	declared := res.ContentLength
+	if declared > maxVideoBytes {
+		declared = maxVideoBytes
+	}
+	if declared > 0 {
+		w.Header().Set("Content-Length", strconv.FormatInt(declared, 10))
 	}
 	w.WriteHeader(200)
 	io.Copy(w, io.LimitReader(res.Body, maxVideoBytes))

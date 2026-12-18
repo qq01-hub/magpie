@@ -64,6 +64,9 @@ func (h *videoHolds) held(id string, now time.Time) time.Duration {
 	defer h.mu.Unlock()
 	v := h.m[id]
 	if v == nil || !now.Before(v.until) {
+		if v != nil {
+			delete(h.m, id)
+		}
 		return 0
 	}
 	v.asked = now
@@ -95,11 +98,18 @@ func (h *videoHolds) busy(id string, said time.Duration, now time.Time) time.Dur
 	return wait
 }
 
-// answered forgets a video's hold once its vendor answers.
+// answered forgets a video's hold once its vendor answers, and prunes
+// holds nobody asked about for videoHoldKept.
 func (h *videoHolds) answered(id string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	delete(h.m, id)
+	now := time.Now()
+	for k, v := range h.m {
+		if now.Sub(v.asked) > videoHoldKept {
+			delete(h.m, k)
+		}
+	}
 }
 
 // waitSeconds is a wait in whole seconds, as Retry-After says it.
