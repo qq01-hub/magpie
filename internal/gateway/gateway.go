@@ -1006,6 +1006,11 @@ func failedCallLine(c Call, now time.Time) (string, bool) {
 			}
 		}
 	}
+	if len(failedLog.last) >= 256 {
+		// all fresh and still full: drop the whole table so the map
+		// stays bounded however many distinct failures arrive
+		clear(failedLog.last)
+	}
 	failedLog.last[key] = failedSeen{at: now, every: every}
 	agent := cmp.Or(c.Agent, "a client")
 	line := fmt.Sprintf("gateway: %s's call to %s on %s failed: %d after %s: %s",
@@ -1822,8 +1827,21 @@ func (s *Server) quotaCardsRefresh(w http.ResponseWriter, r *http.Request) {
 	}
 	key := id + "|" + strings.ToLower(user)
 	remoteRefreshes.Lock()
+	if remoteRefreshes.at == nil {
+		remoteRefreshes.at = map[string]time.Time{}
+	}
 	due := time.Since(remoteRefreshes.at[key]) >= remoteRefreshGap
 	if due {
+		if len(remoteRefreshes.at) >= 256 {
+			for k, at := range remoteRefreshes.at {
+				if time.Since(at) >= remoteRefreshGap {
+					delete(remoteRefreshes.at, k)
+				}
+			}
+			if len(remoteRefreshes.at) >= 256 {
+				clear(remoteRefreshes.at)
+			}
+		}
 		remoteRefreshes.at[key] = time.Now()
 	}
 	remoteRefreshes.Unlock()
@@ -3122,6 +3140,11 @@ func (s *Server) countOn(w http.ResponseWriter, r *http.Request, p provider.Prov
 		// asked in Messages as it came, with the agent's own Accept
 		// (accept_as_sent.go, #8954)
 		res, err := s.forward(withAgentAccept(r.Context()), c.p, provider.Anthropic, model, "/v1/messages/count_tokens", counted, r.Header)
+		if err != nil && res != nil && res.Body != nil {
+			// a response that came with an error (a refused redirect, for
+			// one) still holds a body to close
+			res.Body.Close()
+		}
 		if tooMany := (*errRPM)(nil); errors.As(err, &tooMany) {
 			break // its minute filled since: nobody rests, the estimate answers
 		}
@@ -3152,11 +3175,11 @@ func (s *Server) countOn(w http.ResponseWriter, r *http.Request, p provider.Prov
 			writeError(w, provider.Anthropic, res.StatusCode, explained(c.p, model, res, b))
 			return
 		}
-		defer res.Body.Close()
 		passReplyHeaders(w.Header(), c.p, res)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(res.StatusCode)
 		io.Copy(w, res.Body)
+		res.Body.Close()
 		return
 	}
 	req, err := parseAnthropic(body)
@@ -6341,6 +6364,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 				i--
 				continue
 			}
+			if lastCut && r.Context().Err() != nil {
+				// the client went away while the last one was slow to
+				// start: nobody else is asked, and it is booked canceled
+				call.Status, call.Error = canceled(r.Context())
+				break
+			}
 			if hw.budgeted || isGroup && time.Since(walkBegan) >= groupBudget {
 				// the group's time is spent: no further member is asked
 				// to start after the client has given up, and the error
@@ -7787,6 +7816,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 	}
 	call.Usage.ResponseID = clientResponseID
 	finishCapture()
+	if call.Error != "" && call.Status < 400 {
+		// a reply that began with 200 and then failed (cut short, refused
+		// after its start, or a stream error): the ledger and Routing page
+		// must not record it as a success
+		call.Status = http.StatusBadGateway
+	}
 	// a reply the vendor gave that is no use to its caller all the same —
 	// a title request answered with no title (#743) — is in the Routing
 	// and Usage views with why
@@ -12738,6 +12773,12 @@ func parseTranslated(p provider.Provider, from, to provider.Protocol, body []byt
 // one to it. The provider is always streamed; the client gets whichever
 // it asked for.
 func (s *Server) translate(w http.ResponseWriter, r *http.Request, p provider.Provider, from, to provider.Protocol, model string, body []byte, u *Usage) (int, string) {
+	return s.translateTry(w, r, p, from, to, model, body, u, 0)
+}
+
+// translateTry is translate with a reask budget: a stream that asks for
+// thinking again (thinkingNeededRefusal) is re-entered at most once.
+func (s *Server) translateTry(w http.ResponseWriter, r *http.Request, p provider.Provider, from, to provider.Protocol, model string, body []byte, u *Usage, tries int) (int, string) {
 	// These clients cannot return a Responses reasoning item with a text answer.
 	if from == provider.Chat || from == provider.Anthropic || from == provider.Gemini {
 		r = r.WithContext(context.WithValue(r.Context(), translatedSocketInputKey{}, true))
@@ -12957,9 +12998,13 @@ func (s *Server) translate(w http.ResponseWriter, r *http.Request, p provider.Pr
 	if col.err != "" && !saidAnything(col.res.Parts) && thinkingNeededRefusal.MatchString(col.err) && s.fits(p.ID, thinkingNeeded(model), actual) {
 		// the refusal of a request sent no thinking, carried in the
 		// stream rather than as a 400 (forwardTranslated asks again for
-		// that one): remembered, and asked once more, thinking
+		// that one): remembered, and asked once more, thinking. Bounded
+		// to one re-entry so a persistent refusal falls through instead
+		// of recursing without end.
 		s.markThinkingNeeded(p, actual, model, provider.UpstreamNameIn(wiresOf(r.Context()), p.ID, model))
-		return s.translate(w, r, p, from, to, model, body, u)
+		if tries < 1 {
+			return s.translateTry(w, r, p, from, to, model, body, u, tries+1)
+		}
 	}
 	if col.err != "" && (!saidSomething(col.res.Parts) || col.errSaid != nil) {
 		said := col.err
