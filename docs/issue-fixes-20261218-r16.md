@@ -1,6 +1,6 @@
 # Magpie R16
 
-深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交修复（当前已修复 25 项，其余分支持续合入）。
+深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交修复（当前已修复 37 项，其余分支持续合入）。
 
 按类别：逻辑与协议正确性 276、数据丢失与持久化 37、资源与泄漏 33、安全 26、并发与竞态 26、性能 19、跨平台与兼容 18、接口与契约 5、界面与交互 1。按严重度：中 216、低 186、高 39。
 
@@ -290,6 +290,7 @@
 - 触发：一个账号触发 AutoUseCodexReset（网关 autoReset 或 resetBeforeCredits）而网络慢/挂起至超时，同时后台 SpendExpiringCodexResets（每 5 分钟）到期对同一或其他账号调用 `autoReset.Lock()`；或两个网关请求同时触发 autoReset。
 - 影响：所有其他 Codex 自动重置操作与后台到期检查 goroutine 都被阻塞在网络调用上，可能延迟/drop 另一个即将过期 reset 的花费时机；ctx 超时后等待方不能及时中止。
 - 修复方向：把 look/spend 移到锁外：锁内只检查 spent/next 并标记 in-flight（per-account），释放锁执行网络操作，再重新加锁写结果；或按账号分锁。
+- 修复提交：`62e8be1d5`
 
 ### 32. expiringResets.check 持有全局互斥锁执行网络 look/spend，阻塞 wake 与后续账号
 
@@ -299,6 +300,7 @@
 - 触发：KeepResetsFromRunningOut 调用 SpendExpiringCodexResets → 某账号 check 的 look/spend 很慢（网络慢、vendor 无响应直到 withResetDetailsWait 30s），下一轮 timer 醒来调 `expiring.wake(time.Now())`。
 - 影响：wake 被网络调用阻塞，后台 reset 循环失去唤醒调度；多账号时前一账号的慢 look 延迟后续账号检查，可能错过 lead 起点导致本应花费的 reset 过期未花。
 - 修复方向：仅在读写 e.next/e.until/e.pass 时持锁，把 look/spend 放到锁外；可引入 per-account in-flight 标记防止重复进入同一 key 的 look/spend，或每账号独立锁。
+- 修复提交：`62e8be1d5`
 
 ### 33. SyncCatalogSoon 在与正在运行的 SyncCatalog 合并时立即递减计数，SyncCatalogSettled 提前返回、未等待补跑轮次
 
@@ -545,6 +547,7 @@
 - 触发：用户连上 Kiro Crew（stash 记 backend=codex），随后在 Kiro Crew 自己的设置里把 harness 改成 claude，再在 magpie 里点 Disconnect。
 - 影响：用户的 claude 选择被静默改回 codex（或若 stash 无值则被删），Kiro Crew 下次启动跑错 harness；与同文件测试 TestKiroCrewFollowsItsHarness（只测了改成 "" / kas 这类非 magpie 值）形成漏测。
 - 修复方向：把 ours 判据改为“当前值等于 magpie 上次写的值”：`ours := cur == w.Backend`（对 member 同理已有 m == w.Member，对 backend 应一致）。
+- 修复提交：`fb3efad89`
 
 ### 60. obsidian obsCopilotUnwire 默认模型恢复无条件写 defaultModelKey=unstash 值，stash 缺失时写入空串覆盖用户默认
 
@@ -839,6 +842,7 @@
 - 触发：任意 Agent（如 OpenClaw/Codex/agy）：用户手动取消过连接，之后点 Connect，但 connect() 中途失败（配置不可写、目标文件不可解析、NoModelsError 等）。此时 disconnected 标记已被删掉。
 - 影响：标记丢失后，用户“我明确断开过”的意愿不再被记录：下一次启动 Sync 或任意 Wired() 检查会把用户随后手写的 magpie provider 当作 magpie 自己配置的（handWired()=false），从而被 Sync/Disconnect/Reapply 改写或清除。属于 lost user consent 状态类数据丢失。
 - 修复方向：把 forget(a.ID + disconnectedKey) 移到 connect() 成功（Wired() 为真或 Apply 成功）之后；失败时保留原标记。或在 connect() 入口先把旧值记下，defer 在 err != nil 时 stash 回去。
+- 修复提交：`fb3efad89`
 
 ### 92. codexProfileIn 缺少 FailingOver/TakeLeftovers/SideModel/Desk* 等回调，EndCodexFailover/TakeCodexLeftovers 在 profile 范围下 nil 函数 panic
 
@@ -857,6 +861,7 @@
 - 触发：目录中存在一个 m.Reasoning/Efforts 使 piSupported 返回空的模型，用户在 Agents 页对 PI-Desktop 点击 Connect（调用 piDesktopRowFor）。
 - 影响：index out of range panic，Connect 请求返回 500，整行 Agents 状态被中断；该 panic 也会在 Sync 路径（piDesktop.cpp:170-174 → write(true) → piDesktopRowFor）中发生，每次 Sync 都会重演。
 - 修复方向：在取 [0] 前判空：`if len(pm.ThinkingLevels) > 0 { ... }`，否则不写 DefaultThinkingLevel（或令 piSupported 永不返回空切片）。
+- 修复提交：`fb3efad89`
 
 ### 94. zcodeRules 对规则数组元素直接做类型断言，非对象元素触发 panic
 
@@ -1818,6 +1823,7 @@
 - 触发：调用方传 stop=0（无阈值）或小阈值，读数 age 在 1~10 分钟之间。
 - 影响：本应最多每 10 分钟刷新一次的读数会在 1 分钟内就触发后台重读（随后每分钟一次），多个 key/窗口组合放大了厂商配额端点请求，也违背该函数仅“近停时提前读”的设计。
 - 修复方向：把近停条件限制为 stop>20：`probeNear := stop > 20 && used >= stop-20` 并在 defer 中用 `probeNear`。
+- 修复提交：`da46a5a20`
 
 ### 200. new-api 账户查询（带 access token）仍配 key 查询 URL 时只报配置错误，不会自动改走 /api/user/self，账户余额永远读不到
 
@@ -1887,6 +1893,7 @@
 - 触发：Claude Code 对 5 小时窗口给出无 'session' 字样的文案且 q.ResetsAt=0；或 weekly limit 拒绝未带 q.ResetsAt 且 q.Type='seven_day'。
 - 影响：claude-limits.json 把账号错误标记为 5 小时/24 小时/7 天不同时长，可能过早解除 out 后再次被拒，或把 5 小时窗口标为 7 天后导致 spare 长期不可用。
 - 修复方向：在 claudeSaidResetAt 中把 'weekly'/'week' 映射 7d、'5-hour'/'hour'/'session'/'usage' 映射 5h；claudeRefusalUntil 按 q.Type 映射实际 span（seven_day/weekly → 7d、five_hour → 5h，model 限按对应窗口），未知 type 取保守不小于 7d 或 read q.ResetsAt。
+- 修复提交：`08d107712`
 
 ### 207. accessOnlyToken 用 Lapsed 文案字符串相等作为“已失效”哨兵，重新导入同名更新令牌后仍被立即拒绝
 
@@ -1950,6 +1957,7 @@
 - 触发：账号的 q.Windows 中只有 Text:true 的展示窗口（Used>0）而真实用量窗口为 0/尚未返回时，`check` 或 `resetRunsOut` 走到 `windowsUsed(windows)` 返回 true。
 - 影响：账号其实没用量（或只有展示文本），但 expiring check 会认为 windowsUsed=true 从而提前耗尽 reset（花掉它并不 start 任何东西）；resetRunsOut 还会让路由的 Restarts 误以为窗口会在此时重置（routing.go:254→Restarts），影响 Use/Smart 选路。
 - 修复方向：循环条件加上 `!w.Text`：`if !w.Aside && !w.Text && w.Used > 0`。
+- 修复提交：`62e8be1d5`
 
 ### 214. sharedGlobals 在项目仅按文件夹映射到已有 project（as[id]=mine）时提前 return，跨身份的 threads/排序等关联不会被 graft
 
@@ -2103,6 +2111,7 @@
 - 触发：Ollama Cloud legacy plan 账号的 session 窗口刚启动（ResetsAt 在未来、已 idle 判断为运行），用户点击 Warm up all。
 - 影响：windowsRunning 忽略 Session limit（只剩 Weekly）；若 Weekly 已 idle 则返回 false，重复发 warm-up 抢跑已启动窗口；若只有 session 则 n=0 永远返回 false，每次 Warm up all 都发请求。
 - 修复方向：windowsRunning 不要仅凭 Span<=0 跳过：对 Span==0 的窗口按 ResetsAt 是否在未来（或 `!idle(asOf(w, now), now)`）判断是否运行中；或给 Ollama session 一个真实 span。
+- 修复提交：`08d107712`
 
 ### 231. pickmatch.ruleTakes 对 free: 规则与 provider 模式匹配了不匹配的大小写/ID 名，且 free 只检查 catalog.Model.Free 而 pick 中的模型可能无该标志
 
@@ -2139,6 +2148,7 @@
 - 触发：自定义 provider 设置配额组 `used: "data.used%"` 且 `limit: "data.total"`，返回 JSON 中 data.total 为 0 或负数。
 - 影响：卡片显示 Limit=0、Amount<0 或无法理解；路由按 Used/Limit 判断可能误判额度（0 限值永远满或空）；用户看不到有效限额。
 - 修复方向：在 percent 分支当 g.Limit != "" 时检查 limit <= 0 返回错误（与下面 default 分支一致），并对 used 和 limit 做 [0,1]/[0,limit] clamp。
+- 修复提交：`08d107712`
 
 ### 235. quota group 的 periodEnd 固定用 time.Local，与 Settings 时区的 Quotas/ResetClock 不一致
 
@@ -2148,6 +2158,7 @@
 - 触发：用户在 Settings 设置自定义时区（与系统时区不同）并为自定义 provider 定义 `period: month` 或 `week` 的 quota group。
 - 影响：额度组重置窗口的边界和显示日期按错误时区计算，周/月重置可能整体偏几小时，跨日附近导致用量统计窗口错误。
 - 修复方向：periodEnd 使用 `settings.Location()`（`now = now.In(settings.Location())` 并以该 loc 构造时间），与 Quotas/ResetClock 统一。
+- 修复提交：`08d107712`
 
 ### 236. RemoteHubs/noteRemoteHub 要求 p.Key 非空而不像 updateUpstreams 那样回退到 p.Keys，导致仅用 Keys 保存 key 的 Remote magpie 被忽略
 
@@ -3878,6 +3889,7 @@
 - 触发：用户添加 BytePlus ModelArk provider（如 Chat=https://ark.ap-southeast.bytepluses.com/api/coding 或 /api/plan）并填写 AccessKeyID/SecretAccessKey。
 - 影响：Volcengine Coding/Agent Plan 额度卡不出现、key 自带 access key 无法配置/不生效、routing 不按额度窗口限制该 provider；与 arkHost 支持 BytePlus 不一致。
 - 修复方向：让 TakesVolcAccessKey 和 volcPlanOf 复用 arkHost 的 host 判定（同时接受 `.volces.com` 与 `.bytepluses.com`）；volcRegion 仍按 labels[1] 取区域。
+- 修复提交：`08d107712`
 
 ### 427. codexDrawsWhereSet 的 native 分支与非 native 分支对带 provider 前缀的模型名处理不一致，且 native 绕过图片体量适配
 
