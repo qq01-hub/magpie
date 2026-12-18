@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/yetone/magpie/internal/lazyre"
+	"github.com/yetone/magpie/internal/redact"
 )
 
 // balanceSource is where one provider's balance is asked and how the
@@ -297,6 +298,21 @@ func keyQueryOf(p Provider) Provider {
 	return p
 }
 
+// balanceRedact is s without p's key (as written, or escaped for a URL's
+// query or path) and without any user:password in a URL, as a balance
+// error is shown on a card, cached and logged.
+func balanceRedact(s, key string) string {
+	if s = redact.Scrub(s); key == "" {
+		return s
+	}
+	for _, k := range []string{key, url.QueryEscape(key), url.PathEscape(key)} {
+		if k != "" && strings.Contains(s, k) {
+			s = strings.ReplaceAll(s, k, Mask(key))
+		}
+	}
+	return s
+}
+
 // BalanceQuery is the Balance URL and field the provider's balance is
 // asked at, which differ from the saved ones for an account query left
 // without its token (keyQueryOf).
@@ -307,7 +323,7 @@ func BalanceQuery(p Provider) (balanceURL, field string) {
 		p.BalanceURL = u
 		return u, balanceFieldRead(p, balancePathOf(p))
 	}
-	return p.BalanceURL, p.BalancePath
+	return p.BalanceURL, balanceFieldRead(p, balancePathOf(p))
 }
 
 // balanceURLPath is a balance URL's path, without a slash at its end.
@@ -317,6 +333,31 @@ func balanceURLPath(raw string) string {
 		return ""
 	}
 	return strings.TrimRight(u.Path, "/")
+}
+
+// accountQueryOf is the same panel's account query for raw when raw is one
+// of its key queries: the URL to ask, the field the account's reply holds
+// when no field is given, and the key query's own default field.
+func accountQueryOf(raw string) (account, field, keyField string, ok bool) {
+	path := balanceURLPath(raw)
+	for _, q := range tokenQueries {
+		if path != q.key {
+			continue
+		}
+		account = q.account
+		if u, err := url.Parse(strings.TrimSpace(raw)); err == nil && u.Host != "" {
+			account = u.Scheme + "://" + u.Host + q.account
+		}
+		keyField = ""
+		switch q.key {
+		case newAPIKeyUsage:
+			keyField = "$data.total_available"
+		case sub2APIKeyUsage:
+			keyField = "$remaining"
+		}
+		return account, q.field, keyField, true
+	}
+	return "", "", "", false
 }
 
 // errKeyUsageWithToken is a balance token beside new-api's query for a key,
@@ -1992,11 +2033,16 @@ func balanceReadMain(ctx context.Context, p Provider, seen *balanceSeen) (amount
 		return "", nil, nil, nil, false, false, nil
 	}
 	if src.token != "" && p.BalanceURL != "" {
-		switch balanceURLPath(p.BalanceURL) {
-		case newAPIKeyUsage:
-			return "", nil, nil, nil, false, true, errKeyUsageWithToken(p.BalanceURL)
-		case sub2APIKeyUsage:
-			return "", nil, nil, nil, false, true, errSub2APIKeyUsageWithToken(p.BalanceURL)
+		// the inverse of keyQueryOf: a saved key query given an account
+		// token asks the same panel's account query with the token
+		if account, field, keyField, matched := accountQueryOf(p.BalanceURL); matched {
+			p.BalanceURL = account
+			if bp := strings.TrimSpace(p.BalancePath); bp == "" || bp == keyField {
+				p.BalancePath = field
+			}
+			if src, ok = balanceSourceOf(p); !ok {
+				return "", nil, nil, nil, false, true, fmt.Errorf("the account query %s has no balance source", p.BalanceURL)
+			}
 		}
 	}
 	method := http.MethodGet
@@ -2044,7 +2090,13 @@ func balanceReadMain(ctx context.Context, p Provider, seen *balanceSeen) (amount
 				newAPIFieldsRead.Delete(newAPIFieldKey(p))
 				return "", nil, nil, nil, false, true, err
 			}
+			// the field the user wrote: its amounts each apart, as well
+			if parts, err = readBalanceParts(b, path); err != nil {
+				newAPIFieldsRead.Delete(newAPIFieldKey(p))
+				return "", nil, nil, nil, false, true, err
+			}
 			newAPIFieldsRead.Store(newAPIFieldKey(p), path)
+			return joinBalanceParts(parts), parts, nil, ws, ownWide || balanceAccountWide(p, src, b), true, nil
 		}
 		// the field the user wrote: its amounts each apart, as well
 		if parts, err = readBalanceParts(b, path); err != nil {
@@ -2122,11 +2174,13 @@ func balanceAsk(ctx context.Context, p Provider, src balanceSource, u, method st
 	}
 	res, err := Keyed(http.DefaultClient).Do(req)
 	if err != nil {
-		if k := url.QueryEscape(p.Key); k != "" && strings.Contains(err.Error(), k) {
-			// the URL in the error has the key in it: not shown on a card
-			return nil, errors.New(strings.ReplaceAll(err.Error(), k, Mask(p.Key)))
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			// the URL and anything a transport error quotes (a key in the
+			// header, the proxy's host) are not shown on a card
+			err = ue.Err
 		}
-		return nil, err
+		return nil, errors.New(balanceRedact(err.Error(), p.Key))
 	}
 	defer res.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
@@ -2270,11 +2324,9 @@ func withBalanceKey(s, key string, inURL bool) string {
 // a new-api access token goes, which a vendor that wants "Bearer <key>"
 // refuses (lx_78654 on Discord).
 func keyNotToken(p Provider) Provider {
-	t := strings.TrimSpace(p.BalanceToken)
-	if len(t) > 7 && strings.EqualFold(t[:7], "bearer ") {
-		t = strings.TrimSpace(t[7:])
-	}
-	if t != "" && t == strings.TrimSpace(p.Key) {
+	// only the key itself, as documented: a token written with a scheme
+	// ("Bearer <key>") is kept as the header value the user asked for
+	if t := strings.TrimSpace(p.BalanceToken); t != "" && t == strings.TrimSpace(p.Key) {
 		p.BalanceToken = ""
 	}
 	return p
