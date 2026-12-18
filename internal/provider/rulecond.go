@@ -173,7 +173,12 @@ func (c Cond) Holds(q RuleRequest) bool {
 			}
 			return !off && level == c.Value
 		}
-		want, have := slices.Index(Efforts, c.Value), slices.Index(Efforts, level)
+		// the levels are ranked through effortRank: persistent is
+		// stronger than max, and a level not stated has rank -1
+		want, have := effortRank(c.Value, false), effortRank(level, off)
+		if c.Value == "off" {
+			have = -1
+		}
 		switch c.Op {
 		case "is":
 			return is()

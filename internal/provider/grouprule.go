@@ -40,6 +40,29 @@ import (
 // Efforts are the reasoning levels a rule can ask for, lowest first.
 var Efforts = []string{"low", "medium", "high", "xhigh", "max"}
 
+// effortRanks orders every reasoning level a request can carry: the rule
+// levels (Efforts) and the ones agents and vendors name around them
+// (catalog.EffortRank), with Codex's persistent strongest.
+var effortRanks = []string{"none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent"}
+
+// effortRank is level's position in effortRanks: -1 for off, or for ""
+// (reasoning at no stated level), and the strongest for a level the list
+// doesn't name, so a vendor's own word isn't read as weaker than every
+// level a rule asks for.
+func effortRank(level string, off bool) int {
+	if off {
+		return -1
+	}
+	level = strings.ToLower(strings.TrimSpace(level))
+	if level == "" {
+		return -1
+	}
+	if i := slices.Index(effortRanks, level); i >= 0 {
+		return i
+	}
+	return len(effortRanks) - 1
+}
+
 // Rule sends the requests it matches to one of its group's members first,
 // and then to the others it names, in order. Every condition set must
 // hold; a rule sets at least one.
@@ -606,11 +629,13 @@ func (r Rule) MatchesBesidesIntent(q RuleRequest) bool {
 	switch r.Effort {
 	case "":
 	case "on":
-		if !q.Thinking && q.Effort == "" {
+		if q.Off || !q.Thinking && q.Effort == "" {
 			return false
 		}
 	default:
-		if slices.Index(Efforts, q.Effort) < slices.Index(Efforts, r.Effort) {
+		// reasoning off is below every level, and persistent (Codex's)
+		// is above them all, not an unknown level below low
+		if q.Off || effortRank(q.Effort, false) < effortRank(r.Effort, false) {
 			return false
 		}
 	}
