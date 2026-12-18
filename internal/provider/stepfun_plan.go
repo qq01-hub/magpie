@@ -138,14 +138,24 @@ func SaveStepFunPaste(ctx context.Context, id, site, text string) error {
 		if in.Site != site {
 			return fmt.Errorf("that is a sign-in on %s, not %s", strings.TrimPrefix(StepFunOrigin(in.Site), "https://"), strings.TrimPrefix(StepFunOrigin(site), "https://"))
 		}
-		return SaveStepFunSession(ctx, id, site, in.Access, in.Refresh, in.WebID)
+		return SaveStepFunSession(viaStepFun(ctx, id), id, site, in.Access, in.Refresh, in.WebID)
 	}
 	text, _, _ = strings.Cut(strings.TrimPrefix(text, "Oasis-Token="), ";")
 	access, refresh, ok := strings.Cut(text, "...")
 	if !ok || access == "" || refresh == "" {
 		return errors.New("paste what the bookmarklet copied")
 	}
-	return SaveStepFunSession(ctx, id, site, access, refresh, "")
+	return SaveStepFunSession(viaStepFun(ctx, id), id, site, access, refresh, "")
+}
+
+// viaStepFun is ctx for the StepFun platform requests made on behalf of
+// the provider id: through its proxy and TLS settings (Provider.Via) when
+// the provider is saved; ctx as it is otherwise.
+func viaStepFun(ctx context.Context, id string) context.Context {
+	if p, err := Find(id); err == nil {
+		return p.Via(ctx)
+	}
+	return ctx
 }
 
 // StepFunOrigin is the site's platform.
@@ -485,6 +495,7 @@ func stepfunNow(ctx context.Context, id, site string, force bool) (stepfunSessio
 // stepfunAsk calls the site's platform as the provider's session, renewing
 // it once when the platform says it has run out.
 func stepfunAsk(ctx context.Context, id, site, path string, dst any) error {
+	ctx = viaStepFun(ctx, id)
 	s, err := stepfunNow(ctx, id, site, false)
 	if err != nil {
 		return err
@@ -869,6 +880,7 @@ func readStepPlanWindow(raw json.RawMessage) (QuotaWindow, bool) {
 
 // stepPlanKeyQuota asks the plan's usage with the provider's key.
 func stepPlanKeyQuota(ctx context.Context, p Provider) (plan string, until *time.Time, ws []QuotaWindow, partial bool, err error) {
+	ctx = p.Via(ctx)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, stepfunAPIs[StepFunSite(p)]+"/step_plan/v1/usage", nil)
 	if err != nil {
 		return "", nil, nil, false, err

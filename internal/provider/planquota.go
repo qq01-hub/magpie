@@ -1037,7 +1037,7 @@ func planKeyWindows(ctx context.Context, p Provider, src planQuotaSource, key st
 	plan, ws, err = planWindows(ctx, src, key)
 	// a key refused is refused as a team's too
 	if zhipu := strings.HasSuffix(src.url, "/api/monitor/usage/quota/limit"); zhipu && (err != nil || len(ws) == 0) && !zhipuKeyRefusedErr(err) {
-		tplan, tws, terr := zhipuKeyTeamWindows(ctx, src.url, key, p.ZhipuTeam)
+		tplan, tws, terr := zhipuKeyTeamWindows(p.Via(ctx), src.url, key, p.ZhipuTeam)
 		if terr == nil && len(tws) > 0 {
 			return tplan, tws, true, nil
 		}
@@ -1154,10 +1154,11 @@ func PlanQuotas(ctx context.Context) []SubscriptionQuota {
 				noteKeyAllowance(k, ws, time.Now())
 				if strings.HasSuffix(j.src.url, "/api/monitor/usage/quota/limit") && !team { // Zhipu, Z.ai
 					// the plan's term and its resets (#1191), asked together
+					vctx := j.p.Via(ctx)
 					root := zcodeRoot(j.src.url)
 					resets := make(chan *ResetCredits, 1)
-					go func() { resets <- zhipuPersonalResets(ctx, root, j.key) }()
-					q.Until, q.Renew = zhipuTerm(ctx, root, j.key)
+					go func() { resets <- zhipuPersonalResets(vctx, root, j.key) }()
+					q.Until, q.Renew = zhipuTerm(vctx, root, j.key)
 					q.Resets = <-resets
 				}
 			}
