@@ -114,17 +114,27 @@ func KeyHere() bool {
 	if err != nil {
 		return LocalKeyMade() != ""
 	}
-	return s.LocalKey
+	if s.LocalKey {
+		// a key asked here needs a key to ask: if none can be read or
+		// made the gateway wouldn't accept the token either, so don't
+		// claim one is asked
+		return LocalKey() != ""
+	}
+	return false
 }
 
 // OwnKey is the key a command of magpie's on this computer sends the
 // gateway on loopback: the local key while one is asked (KeyHere), the
-// gateway's token otherwise.
+// gateway's token otherwise. When a key is asked here but can't be read or
+// made, Token is returned only if the gateway accepts it (KeyHere falls
+// back to false when no local key exists); otherwise "" so callers don't
+// send a token the gateway will refuse.
 func OwnKey() string {
 	if KeyHere() {
 		if k := LocalKey(); k != "" {
 			return k
 		}
+		return ""
 	}
 	return Token
 }

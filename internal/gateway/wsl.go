@@ -248,10 +248,30 @@ func wslToken(v, k string) string {
 	if rest == "" {
 		return Token
 	}
-	if id, ok := strings.CutPrefix(rest, "-"); ok && id != "" {
+	if id, ok := strings.CutPrefix(rest, "-"); ok && validAgentID(id) {
 		return Token + "-" + id
 	}
 	return ""
+}
+
+// validAgentID says id is an agent id a key magpie hands an agent may name
+// (wslToken): lower-case letters, digits, '-', '_', '.', and a single '#'
+// for a Claude config folder row (claude#<name>); bounded in length.
+func validAgentID(id string) bool {
+	if id == "" || len(id) > 64 {
+		return false
+	}
+	hash := false
+	for _, r := range id {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '-', r == '_', r == '.':
+		case r == '#' && !hash:
+			hash = true
+		default:
+			return false
+		}
+	}
+	return !strings.HasPrefix(id, "#") && !strings.HasSuffix(id, "#")
 }
 
 // fromWSL: r came to an address Windows has on a WSL network, from that

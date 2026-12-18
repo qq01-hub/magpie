@@ -78,6 +78,11 @@ func noteSpeed(c candidate, ttft int64, tokens int, w int64, now time.Time) {
 				delete(speeds.m, k)
 			}
 		}
+		if len(speeds.m) >= speedMost {
+			// all fresh and still full: drop the whole table so the map
+			// stays bounded however many restIDs arrive
+			clear(speeds.m)
+		}
 	}
 	speeds.m[id] = r
 }

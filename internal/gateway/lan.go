@@ -543,10 +543,16 @@ var hostIPs = func() []net.IP {
 // does; under lnMu, or before serving.
 func (s *Server) listen(addr string) (net.Listener, error) {
 	ln, err := Listen(addr)
-	if err != nil || s.tls == nil {
+	if err != nil {
 		return ln, err
 	}
-	return newTLSListener(ln, s.tls), nil
+	s.lnMu.Lock()
+	tls := s.tls
+	s.lnMu.Unlock()
+	if tls == nil {
+		return ln, nil
+	}
+	return newTLSListener(ln, tls), nil
 }
 
 // Relisten moves the gateway to where settings now say it listens — onto
@@ -717,6 +723,23 @@ func lanGuard(next http.Handler) http.Handler {
 			return
 		}
 		if ownCallback(r) {
+			// a callback is a caller magpie's own run makes from this
+			// computer's helper: it skips the gateway key, but not the
+			// allow list, the rebound check or a key asked here
+			if refuseNotAllowed(w, r) {
+				return
+			}
+			if rebound(r) {
+				log.Printf("refused %s %s: a web page reached loopback under the name %q", r.Method, r.URL.Path, r.Host)
+				writeError(w, provider.Chat, http.StatusForbidden, "magpie doesn't answer a browser that reached it as "+r.Host+" (a web site's name pointed at this computer, or a callback token sent by a web page)")
+				return
+			}
+			if KeyHere() && !local(r) && !wslKeyHere(r) && !fromWSL(r) {
+				// a key is asked here too: only a callback from this
+				// computer or a WSL distro (the helper's own address)
+				writeError(w, provider.Chat, http.StatusUnauthorized, keyHereRefusal)
+				return
+			}
 			next.ServeHTTP(w, r)
 			return
 		}
