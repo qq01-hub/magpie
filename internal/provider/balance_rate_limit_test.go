@@ -295,6 +295,27 @@ func TestBalanceLateSuccessDoesNotClearActive429Cooldown(t *testing.T) {
 	}
 }
 
+// A 429 whose body says the balance is spent is credit exhaustion, not a rate
+// limit: it clears an active 429 cooldown instead of leaving it to pause reads.
+func TestBalanceCredit429ClearsActiveCooldown(t *testing.T) {
+	now := time.Date(2026, 11, 26, 8, 0, 0, 0, time.UTC)
+	limits := newBalanceReadLimits()
+	limits.now = func() time.Time { return now }
+	const endpoint = "https://relay.example/api/usage/token"
+	if err := limits.rateLimited(endpoint, "30", []byte("TooMany Requests")); err == nil {
+		t.Fatal("429 did not establish a cooldown")
+	}
+	if err := limits.cooldownError(endpoint); err == nil {
+		t.Fatal("no cooldown after 429")
+	}
+	if err := limits.rateLimited(endpoint, "30", []byte(`{"message":"余额不足"}`)); err != nil {
+		t.Fatalf("credit exhaustion returned a rate-limit error: %v", err)
+	}
+	if err := limits.cooldownError(endpoint); err != nil {
+		t.Fatalf("credit exhaustion left the 429 cooldown standing: %v", err)
+	}
+}
+
 func TestBalanceCredit429DoesNotBecomeRateLimitBackoff(t *testing.T) {
 	balanceRateLimitSandbox(t)
 

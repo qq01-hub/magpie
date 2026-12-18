@@ -61,3 +61,35 @@ func TestSignInsExcept(t *testing.T) {
 		t.Fatal("With changed s")
 	}
 }
+
+// Moved sign-ins are split and put back like Plugins: Except hands out
+// moved tokens under the excluded subscriptions, and With puts them back.
+func TestSignInsExceptKeepsMoved(t *testing.T) {
+	s := &SignIns{
+		Plugins: map[string]json.RawMessage{"zed": json.RawMessage(`1`)},
+		Moved: map[string]json.RawMessage{
+			"claude-plugin#c@x.com": json.RawMessage(`2`),
+			"kiro":                  json.RawMessage(`3`),
+		},
+	}
+	kept, held := s.Except([]string{"claude"})
+	if len(held.Moved) != 1 || string(held.Moved["claude-plugin#c@x.com"]) != "2" {
+		t.Fatalf("held moved %+v", held.Moved)
+	}
+	if len(kept.Moved) != 1 || string(kept.Moved["kiro"]) != "3" {
+		t.Fatalf("kept moved %+v", kept.Moved)
+	}
+	back := kept.With(held)
+	if len(back.Moved) != 2 || string(back.Moved["claude-plugin#c@x.com"]) != "2" || string(back.Moved["kiro"]) != "3" {
+		t.Fatalf("put back moved %+v", back.Moved)
+	}
+	// s's own moved entry stays over held's
+	mine := &SignIns{Moved: map[string]json.RawMessage{"claude-plugin#c@x.com": json.RawMessage(`9`)}}
+	out := mine.With(held)
+	if string(out.Moved["claude-plugin#c@x.com"]) != "9" {
+		t.Fatalf("held wrote over s's own moved: %+v", out.Moved)
+	}
+	if string(mine.Moved["claude-plugin#c@x.com"]) != "9" || len(mine.Moved) != 1 {
+		t.Fatal("With changed s")
+	}
+}

@@ -372,7 +372,11 @@ func siwcCheckID(id map[string]any, clientID, nonce string) error {
 	if claimString(id, "nonce") != nonce {
 		return errors.New("the ID token isn't this sign-in's")
 	}
-	if exp, ok := id["exp"].(float64); ok && time.Unix(int64(exp), 0).Before(time.Now().Add(-time.Minute)) {
+	exp, ok := id["exp"].(float64)
+	if !ok {
+		return errors.New("the ID token has no expiry")
+	}
+	if time.Unix(int64(exp), 0).Before(time.Now().Add(-time.Minute)) {
 		return errors.New("the ID token has expired")
 	}
 	return nil
@@ -492,9 +496,25 @@ func siwcFresh(ctx context.Context, user string, force bool) (siwcCreds, error) 
 	}
 	siwcRefreshing.Lock()
 	defer siwcRefreshing.Unlock()
-	// refreshed by another request while this one waited
-	if n, ok := siwcLookup(user); ok && n.Refresh != c.Refresh && time.Until(n.Expires) > siwcMargin {
-		return n, nil
+	return siwcRefreshLocked(ctx, user, force, c)
+}
+
+// siwcRefreshLocked is siwcFresh with the refresh lock held and c the
+// credentials read before it: another request's refresh found in place is
+// taken as it is (when its access token isn't expired, or not past the
+// margin for a plain caller), so a rotated refresh token is never sent
+// again.
+func siwcRefreshLocked(ctx context.Context, user string, force bool, c siwcCreds) (siwcCreds, error) {
+	// refreshed by another request while this one waited: its new tokens
+	// stand while the access token isn't past (or past the margin for a
+	// non-forced caller)
+	if n, ok := siwcLookup(user); ok && (n.Refresh != c.Refresh || n.Access != c.Access) {
+		switch {
+		case force && time.Until(n.Expires) > 0:
+			return n, nil
+		case !force && time.Until(n.Expires) > siwcMargin:
+			return n, nil
+		}
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
@@ -797,6 +817,9 @@ func siwcBody(body []byte) []byte {
 			delete(m, "tool_choice")
 		} else {
 			m["tools"] = tools
+			if siwcChoiceGone(m["tool_choice"]) {
+				delete(m, "tool_choice")
+			}
 		}
 	}
 	out, err := json.Marshal(m)
@@ -804,6 +827,20 @@ func siwcBody(body []byte) []byte {
 		return body
 	}
 	return out
+}
+
+// siwcChoiceGone says tool_choice names a tool siwcOwnTools took away: a
+// hosted tool's own type, or one that is no longer among the request's.
+func siwcChoiceGone(choice any) bool {
+	c, ok := choice.(map[string]any)
+	if !ok {
+		return false
+	}
+	t, _ := c["type"].(string)
+	if t == "" {
+		return false
+	}
+	return slices.Contains(siwcHostedTools, t) || t == "mcp"
 }
 
 // siwcOwnTools is tools without those OpenAI would run itself.

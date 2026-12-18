@@ -157,7 +157,7 @@ func (l *balanceReadLimitsT) cooldownError(raw string) error {
 // different failure and must not be retried as a transient 429.
 func (l *balanceReadLimitsT) rateLimited(raw, retryAfter string, body []byte) error {
 	if balanceCreditsExhausted(body) {
-		l.clear(raw)
+		l.clearExhausted(raw)
 		return nil
 	}
 	id := balanceReadID(raw)
@@ -180,6 +180,20 @@ func (l *balanceReadLimitsT) rateLimited(raw, retryAfter string, body []byte) er
 	}
 	l.mu.Unlock()
 	return &balanceRateLimitError{until: until, now: l.now}
+}
+
+// clearExhausted drops any cooldown for raw, an active 429's too: a reply
+// saying the balance is spent is the relay's answer now, not a rate limit
+// to wait out, and queued reads wake to try it.
+func (l *balanceReadLimitsT) clearExhausted(raw string) {
+	id := balanceReadID(raw)
+	l.mu.Lock()
+	delete(l.retries, id)
+	if s := l.origins[balanceReadOrigin(raw)]; s != nil {
+		close(s.changed)
+		s.changed = make(chan struct{})
+	}
+	l.mu.Unlock()
 }
 
 func (l *balanceReadLimitsT) clear(raw string) {
