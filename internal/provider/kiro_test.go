@@ -138,6 +138,64 @@ func TestKiroReadsTheIDEsSignIn(t *testing.T) {
 	if c, _ := readKiroAt("", ""); c.method != "social" {
 		t.Fatalf("ide social = %+v", c)
 	}
+	// an IdC sign-in whose client wasn't found is refused, not taken for social (R16)
+	os.WriteFile(filepath.Join(dir, "kiro-auth-token.json"), []byte(`{"accessToken":"at","refreshToken":"rt","expiresAt":"2099-01-01T00:00:00Z","authMethod":"IdC","region":"us-east-1"}`), 0o600)
+	if c, ok := readKiroAt("", ""); ok {
+		t.Fatalf("IdC with no client taken as %+v", c)
+	}
+}
+
+// An expiresAt that can't be read is unknown, not "never runs out": the
+// sign-in is refreshed rather than used until refused (R16).
+func TestKiroUnreadableExpiryNotFresh(t *testing.T) {
+	kiroSandbox(t)
+	home := t.TempDir()
+	p := filepath.Join(home, kiroTokenFile)
+	os.MkdirAll(home, 0o755)
+	os.WriteFile(p, []byte(`{"accessToken":"at","refreshToken":"rt","expiresAt":"not-a-time","authMethod":"social","provider":"Google"}`), 0o600)
+	c, ok := readKiroFile(p)
+	if !ok {
+		t.Fatal("file not read")
+	}
+	if c.fresh() {
+		t.Fatalf("an unreadable expiry is fresh: %+v", c)
+	}
+	// no expiry at all stays unknown: as before
+	os.WriteFile(p, []byte(`{"accessToken":"at","refreshToken":"rt","authMethod":"social","provider":"Google"}`), 0o600)
+	if c, _ := readKiroFile(p); !c.fresh() {
+		t.Fatalf("no expiry not fresh: %+v", c)
+	}
+	// IdC named with no client is refused from magpie's file too
+	os.WriteFile(p, []byte(`{"accessToken":"at","refreshToken":"rt","authMethod":"IdC"}`), 0o600)
+	if c, ok := readKiroFile(p); ok {
+		t.Fatalf("IdC with no client taken as %+v", c)
+	}
+}
+
+// removeKiroHome deletes only a single folder of newKiroHome's name
+// inside the accounts folder (R16).
+func TestRemoveKiroHomeOnlyOwnHomes(t *testing.T) {
+	kiroSandbox(t)
+	dir := kiroAccountsDir()
+	os.MkdirAll(dir, 0o755)
+	ok := filepath.Join(dir, "abcdefghijkl")
+	other := filepath.Join(dir, "keepme")
+	nested := filepath.Join(dir, "abcdefghijkl", "inner")
+	for _, d := range []string{ok, other, nested} {
+		os.MkdirAll(d, 0o755)
+	}
+	removeKiroHome(other)
+	if _, err := os.Stat(other); err != nil {
+		t.Fatal("removeKiroHome deleted a folder it didn't make")
+	}
+	removeKiroHome(dir)
+	if _, err := os.Stat(dir); err != nil {
+		t.Fatal("removeKiroHome deleted the accounts folder")
+	}
+	removeKiroHome(ok)
+	if _, err := os.Stat(ok); !os.IsNotExist(err) {
+		t.Fatal("removeKiroHome left its own home")
+	}
 }
 
 // An expired Google sign-in is refreshed and the new token written back

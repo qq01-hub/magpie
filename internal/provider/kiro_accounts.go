@@ -23,6 +23,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -86,14 +87,33 @@ func kiroAdoptLegacy() {
 		return
 	}
 	file := filepath.Join(home, kiroTokenFile)
-	if err := os.Rename(old, file); err != nil {
+	if err := moveKiroToken(old, file); err != nil {
 		removeKiroHome(home)
 		return
 	}
 	if _, err := addKiroLogin(home); err != nil {
-		_ = os.Rename(file, old)
+		_ = moveKiroToken(file, old)
 		removeKiroHome(home)
 	}
+}
+
+// moveKiroToken moves a token file; across volumes os.Rename fails, so
+// the bytes are copied and the old file removed only once the copy is
+// written. A failure leaves the old file as it was.
+func moveKiroToken(from, to string) error {
+	if err := os.Rename(from, to); err == nil {
+		return nil
+	} else if !errors.Is(err, syscall.EXDEV) {
+		return err
+	}
+	b, err := os.ReadFile(from)
+	if err != nil {
+		return err
+	}
+	if err := writePrivate(to, b); err != nil {
+		return err
+	}
+	return os.Remove(from)
 }
 
 var kiroAdopt struct {
@@ -107,11 +127,40 @@ func newKiroHome() (string, error) {
 	return home, os.MkdirAll(home, 0o700)
 }
 
-// removeKiroHome deletes a home magpie made, and nothing else.
-func removeKiroHome(home string) {
-	if rel, err := filepath.Rel(kiroAccountsDir(), home); err == nil && rel != "." && !strings.HasPrefix(rel, "..") {
-		_ = os.RemoveAll(home)
+// validKiroHomeName is the name newKiroHome gives a home: lower-case
+// letters and digits, from randomToken(9) with "-" and "_" taken out.
+func validKiroHomeName(name string) bool {
+	if len(name) != 12 {
+		return false
 	}
+	for _, r := range name {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') {
+			return false
+		}
+	}
+	return true
+}
+
+// removeKiroHome deletes a home magpie made, and nothing else: only a
+// single directory of the name newKiroHome gives, directly in the
+// accounts folder and not a link out of it.
+func removeKiroHome(home string) {
+	if home == "" {
+		return
+	}
+	dir := kiroAccountsDir()
+	rel, err := filepath.Rel(dir, home)
+	if err != nil || rel == "." || rel != filepath.Base(rel) || strings.ContainsRune(rel, filepath.Separator) || !validKiroHomeName(rel) {
+		return
+	}
+	realDir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return
+	}
+	if realHome, err := filepath.EvalSymlinks(home); err == nil && filepath.Dir(realHome) != realDir {
+		return
+	}
+	_ = os.RemoveAll(home)
 }
 
 // addKiroLogin keeps the account just signed in in home, in use beside the
@@ -153,13 +202,23 @@ func readKiroFile(path string) (kiroCred, bool) {
 	}
 	c := kiroCred{access: t.AccessToken, refresh: t.RefreshToken, region: t.Region, profile: t.ProfileArn,
 		clientID: t.ClientID, clientSecret: t.ClientSecret, idePath: path, builderID: strings.EqualFold(t.Provider, "BuilderId")}
-	c.expires, _ = time.Parse(time.RFC3339Nano, t.ExpiresAt)
+	// a file that says when it runs out, in a form not read, is unknown:
+	// not fresh, so the token is refreshed rather than used until refused
+	if t.ExpiresAt != "" && strings.TrimSpace(t.ExpiresAt) != "" {
+		c.expires, _ = time.Parse(time.RFC3339Nano, t.ExpiresAt)
+		c.expiresRead = true
+	}
 	if c.region == "" {
 		c.region = "us-east-1"
 	}
-	if strings.EqualFold(t.AuthMethod, "IdC") && c.clientID != "" {
+	switch {
+	case strings.EqualFold(t.AuthMethod, "IdC") && c.clientID != "":
 		c.method = "idc"
-	} else {
+	case strings.EqualFold(t.AuthMethod, "IdC"):
+		// an IdC sign-in without its client can't be refreshed as one:
+		// not taken as a social sign-in, which would refresh it wrongly
+		return kiroCred{}, false
+	default:
 		c.method, c.social = "social", true
 	}
 	return c, true
