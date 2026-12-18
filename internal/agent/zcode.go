@@ -307,6 +307,10 @@ func zcodeAddress(was, wasKey string) (string, string) {
 // settings write provider_config.json, and a config.json left on this
 // machine's magpie took the provider back there), else the gateway's.
 func zcodeKept(dir string) (string, string) {
+	path := filepath.Join(dir, "config.json")
+	rules := filepath.Join(dir, "provider_config.json")
+	type at struct{ base, key, from string }
+	var found []at
 	var r struct {
 		Config struct {
 			ProviderConfigRules struct {
@@ -324,17 +328,33 @@ func zcodeKept(dir string) (string, string) {
 			} `json:"providerConfigRules"`
 		} `json:"config"`
 	}
-	b, _ := os.ReadFile(filepath.Join(dir, "provider_config.json"))
+	b, _ := os.ReadFile(rules)
 	json.Unmarshal(b, &r)
 	for _, p := range r.Config.ProviderConfigRules.ProviderRules {
 		if p.ProviderID == magpieID && onAnotherMachine(p.Config.API.BaseURL) {
-			return zcodeAddress(p.Config.API.BaseURL, p.Config.Access.APIKey)
+			found = append(found, at{p.Config.API.BaseURL, p.Config.Access.APIKey, "rules"})
+			break
 		}
 	}
-	path := filepath.Join(dir, "config.json")
 	was, _ := edit.GetJSON(path, "provider."+magpieID+".options.baseURL")
 	wasKey, _ := edit.GetJSON(path, "provider."+magpieID+".options.apiKey")
-	return zcodeAddress(was, wasKey)
+	if onAnotherMachine(was) {
+		found = append(found, at{was, wasKey, "config"})
+	}
+	if len(found) == 0 {
+		return zcodeAddress(was, wasKey)
+	}
+	// both files may hold an address on another machine, and the one
+	// written last is the user's newer word (as zcodeFormat reads them)
+	chosen := found[0]
+	if len(found) == 2 {
+		a, errA := os.Stat(rules)
+		c, errC := os.Stat(path)
+		if errA == nil && errC == nil && c.ModTime().After(a.ModTime()) {
+			chosen = found[1]
+		}
+	}
+	return zcodeAddress(chosen.base, chosen.key)
 }
 
 // zcodeKinds are ZCode's API formats in provider_config.json (api.type) and
@@ -597,26 +617,34 @@ func zcodeRules(path string, on, keep bool) error {
 		providers = append(providers, r)
 	}
 	var models, manual []any
-	byHand := map[any]bool{}
+	byHand := map[string]bool{}
 	for _, r := range zcodeList(mcr, "manualProviderModelRules") {
 		if mine(r) {
 			if !on {
 				continue
 			}
-			byHand[r.(map[string]any)["modelId"]] = true
+			if id, ok := r.(map[string]any)["modelId"].(string); ok && id != "" {
+				byHand[id] = true
+			}
 		}
 		manual = append(manual, r)
 	}
 	// magpie's model rules as they are now, which ZCode's own settings
 	// write a model's edits into while it keeps its recommended config
-	ours := map[any]map[string]any{}
+	ours := map[string]map[string]any{}
 	for _, r := range zcodeList(mcr, "providerModelRules") {
-		if !mine(r) {
+		m, ok := r.(map[string]any)
+		if !mine(r) || !ok {
 			models = append(models, r)
 			continue
 		}
-		m := r.(map[string]any)
-		ours[m["modelId"]] = m
+		// a rule with no modelId can't be matched to one of magpie's
+		// models, and a nil key would take another such rule's place
+		id, _ := m["modelId"].(string)
+		if id == "" {
+			continue
+		}
+		ours[id] = m
 	}
 
 	if on {
