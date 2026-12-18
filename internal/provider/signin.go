@@ -1056,6 +1056,15 @@ func addLoginAs(in *savedLogin, update bool) (using bool, err error) {
 		l.Paused = had.Paused
 		l.OffUntil = had.OffUntil
 	}
+	// an access-only sign-in imported anew (a newer access token, or a
+	// non-access-only one changed to access token only): the lapse that
+	// says it was turned away before is of the old token, not this one
+	if update && l.AccessOnly && l.Lapsed == "" {
+		if i := slices.IndexFunc(ls, func(x savedLogin) bool { return sameLogin(x, l) }); i >= 0 &&
+			ls[i].Lapsed == accessOnlyLapse(ls[i].User) && !sameAuth(ls[i].Auth, l.Auth) {
+			l.Lapsed, l.Refused = "", ""
+		}
+	}
 	// the credential is stored first: a keychain write that fails (the
 	// login keychain out of reach over ssh, #4563) leaves logins.json as
 	// it was, the account not kept, so signing in again or importing the

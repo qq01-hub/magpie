@@ -45,7 +45,7 @@ func stubCodexApp(t *testing.T) *codexAppStub {
 	oldOpen, oldReopen, oldQuiet, oldRestarts := CodexAppOpen, CodexAppReopen, codexSessionsQuiet, codexRestartsApp
 	reset := func() {
 		codexApp.Lock()
-		codexApp.seen, codexApp.route, codexApp.stale, codexApp.stuck, codexApp.switched, codexApp.auto = false, "", nil, false, false, false
+		codexApp.seen, codexApp.route, codexApp.stale, codexApp.stuck, codexApp.stuckAt, codexApp.switched, codexApp.auto = false, "", nil, false, nil, false, false
 		codexApp.ended, codexApp.backBy, codexApp.spent, codexApp.why = nil, time.Time{}, false, ""
 		codexApp.back, codexApp.backAt = nil, time.Time{}
 		codexApp.crashSince, codexApp.crashBy, codexApp.snag, codexApp.snagPids = time.Time{}, time.Time{}, false, nil
@@ -324,6 +324,12 @@ func TestCodexAppServerStuck(t *testing.T) {
 	codexAppStep(context.Background(), now, idle)
 	if !CodexAppStuck() {
 		t.Fatal("denied: not stuck")
+	}
+	// the user quit the app and opened it again (a new app-server, not
+	// one stuck was set at): the stuck flag clears on the next look
+	s.running = []int{61}
+	if codexAppStep(context.Background(), now, idle); CodexAppStuck() {
+		t.Fatal("stuck after a new app-server started")
 	}
 }
 

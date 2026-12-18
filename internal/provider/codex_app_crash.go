@@ -93,10 +93,10 @@ func codexAppCrashStep(ctx context.Context, now time.Time, busy func() (int, tim
 		lctx, cancel := context.WithTimeout(ctx, codexAppListWait)
 		pids, err := codexAppServersOn(lctx, home)
 		cancel()
-		// a listing that fails is unknown: the snag stays. With none
-		// running at it, one that starts is the app's new start
-		if err == nil && (len(snagPids) > 0 || len(pids) > 0) &&
-			!slices.ContainsFunc(pids, func(p int) bool { return slices.Contains(snagPids, p) }) {
+		// a listing that fails is unknown: the snag stays. A new app-server
+		// (one not in snagPids) means the app came back on its own; the
+		// old ones all gone with none new yet does not
+		if err == nil && slices.ContainsFunc(pids, func(p int) bool { return !slices.Contains(snagPids, p) }) {
 			codexAppUnsnag()
 		}
 		if by.IsZero() {
