@@ -1,6 +1,6 @@
 # Magpie R16
 
-深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交修复：已修复 176 项，复核判定不成立 34 项，暂缓 216 项。
+深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交修复：已修复 174 项，复核判定不成立 36 项，暂缓 216 项。
 
 按类别：逻辑与协议正确性 276、数据丢失与持久化 37、资源与泄漏 33、安全 26、并发与竞态 26、性能 19、跨平台与兼容 18、接口与契约 5、界面与交互 1。按严重度：中 216、低 186、高 39。
 
@@ -1020,7 +1020,7 @@
 - 触发：Codex 账号 A 处于 Active 且额度用尽；另一个保存的账号 B 被用户在 Accounts 页关闭（On=false，或处于 OffUntil 到期前的关闭状态）。agent/codex.go:2114 的 takeOverOwn 调用 CodexServesWhileOut("gpt-5.5")。
 - 影响：返回 true，于是把 Codex 切到 magpie 的 codex/gpt-5.5 接管，app-server 被重启（可能两次），但网关路由时 B 因 Off 不承担请求，回落仍是已用尽的 A，请求持续 429/无可用账号。
 - 修复方向：要求账号处于开启状态，并与 alsoOn 一致：`if !l.Active && l.On && l.Lapsed == "" && !l.first && !codexHeldKnown(l.User) { return true }`（另加 AccessOnly 过期判断）。
-- 修复提交：`2ba29216b`
+- 审查结论：经复核判定不成立 — 修复引入测试回归（TestCodexServesWhileOut / TestPluginsOffNamesThePluginsOwnIDs），已在 3561fa927 回退，判定不成立
 
 ### 102. 规则 Effort=on 把明确关闭推理的请求当作“在推理”
 
@@ -3586,7 +3586,7 @@
 - 触发：同一插件暴露 `foo` 与 `foo-plugin` 两个 provider，用户仅关闭 `foo-plugin`。
 - 影响：未关闭的 `foo` provider 从此不再刷新模型列表，停留在旧模型集合，用户无法获取新模型/变更。
 - 修复方向：只加入 `p.ID`，不要盲目加入去后缀别名；若需兼容内置 id 映射，用插件实际 provider 列表核对映射是否一一对应。
-- 修复提交：`2ba29216b`
+- 审查结论：经复核判定不成立 — 修复引入测试回归（TestCodexServesWhileOut / TestPluginsOffNamesThePluginsOwnIDs），已在 3561fa927 回退，判定不成立
 
 ### 360. pluginsignin_paste.go readQueryPorts / openPastedCallback 只识别 http 回调地址，https loopback 的 redirect_uri（及用户粘贴的 https 地址）无法完成粘贴回调
 
