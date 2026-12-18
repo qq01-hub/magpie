@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/yetone/magpie/internal/clientapp"
+	"github.com/yetone/magpie/internal/filememo"
 	"github.com/yetone/magpie/internal/proc"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/settings"
@@ -22,10 +23,12 @@ type connCaller struct {
 	client, server netip.AddrPort
 	once           sync.Once
 	name           string
-	// named: whether the user named a library (userNames), asked once a
-	// connection for the library its calls say
-	mu    sync.Mutex
-	named map[string]bool
+	// named: whether the user named a library (userNames), keyed by the
+	// library the calls say and the settings generation it was asked in,
+	// so a settings change reaches the same keep-alive connection at once
+	mu     sync.Mutex
+	named  map[string]bool
+	namedG uint64
 }
 
 type connCallerKey struct{}
@@ -100,6 +103,12 @@ func processAppOver(r *http.Request, as string) string {
 	c := r.Context().Value(connCallerKey{}).(*connCaller)
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	// filememo.Gen moves on every settings.Save (as on an account or
+	// provider write), so the cached answer is dropped when settings change
+	g := filememo.Gen()
+	if c.namedG != g {
+		c.named, c.namedG = nil, g
+	}
 	named, ok := c.named[as]
 	if !ok {
 		named = userNames(as)

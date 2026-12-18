@@ -86,7 +86,29 @@ type nameCache struct {
 type nameEntry struct {
 	name    string
 	at      time.Time
+	used    time.Time
 	looking bool
+}
+
+// evictOldestLocked drops the least recently used entry so a new one fits
+// under c.max; it is called with c.mu held and c.m non-empty. Clearing the
+// whole map instead lost every name and started a lookup storm.
+func (c *nameCache) evictOldestLocked() {
+	var oldest netip.Addr
+	var when time.Time
+	first := true
+	for a, e := range c.m {
+		t := e.used
+		if t.IsZero() {
+			t = e.at
+		}
+		if first || t.Before(when) {
+			oldest, when, first = a, t, false
+		}
+	}
+	if !first {
+		delete(c.m, oldest)
+	}
 }
 
 // of is a's name as last found, "" when none is known yet; a lookup
@@ -102,12 +124,13 @@ func (c *nameCache) of(a netip.Addr) string {
 	}
 	e := c.m[a]
 	if e == nil {
-		if len(c.m) >= c.max {
-			clear(c.m)
+		if c.max > 0 && len(c.m) >= c.max {
+			c.evictOldestLocked()
 		}
 		e = &nameEntry{}
 		c.m[a] = e
 	}
+	e.used = time.Now()
 	ttl := c.ttl
 	if e.name == "" {
 		ttl = c.missTTL
@@ -183,7 +206,11 @@ func mdnsName(ctx context.Context, a netip.Addr) string {
 		return ""
 	}
 	buf := make([]byte, 1500)
-	for {
+	// read at most a few packets: an unrelated packet (or a reply to
+	// another query) must not hold the lookup until the ctx deadline, and a
+	// reply to this query that carries no PTR answer means there is none
+	const mdnsReadsMost = 4
+	for range mdnsReadsMost {
 		n, err := conn.Read(buf)
 		if err != nil {
 			return ""
@@ -191,7 +218,19 @@ func mdnsName(ctx context.Context, a netip.Addr) string {
 		if name := ptrAnswer(buf[:n], id, q); name != "" {
 			return name
 		}
+		if ourReply(buf[:n], id) {
+			return ""
+		}
 	}
+	return ""
+}
+
+// ourReply reports whether msg is a DNS response to query id (whether or
+// not it carries an answer).
+func ourReply(msg []byte, id uint16) bool {
+	var p dnsmessage.Parser
+	h, err := p.Start(msg)
+	return err == nil && h.Response && h.ID == id
 }
 
 // ptrAnswer is the name a reply msg to query id gives q, "" when it

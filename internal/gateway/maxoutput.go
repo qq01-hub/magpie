@@ -15,16 +15,72 @@ import (
 	"github.com/yetone/magpie/internal/provider"
 )
 
+// servedIndex is one provider.Served() snapshot indexed by provider id and
+// model (or id), so outputLimit, userOutput, askedOutput and contextOf
+// don't each scan the whole catalog on every try. The snapshot is shared
+// and only re-read when its first entry's address or length changes.
+type servedIndex struct {
+	at *provider.Entry
+	n  int
+	by map[string]int // provider id + "\x00" + model or id → index in Served()
+}
+
+var servedIndexes struct {
+	sync.Mutex
+	cur servedIndex
+}
+
+// servedOf returns the first Served entry for p's model that pred says
+// yes to, as the original linear scan did: the index answers the common
+// case in O(1), and a miss or a predicate the indexed entry doesn't meet
+// falls back to the scan so the answer is exactly the scan's.
+func servedOf(p provider.Provider, model string, pred func(*provider.Entry) bool) *provider.Entry {
+	cat := provider.Served()
+	var at *provider.Entry
+	if len(cat) > 0 {
+		at = &cat[0]
+	}
+	idx := &servedIndexes
+	idx.Lock()
+	if idx.cur.at != at || idx.cur.n != len(cat) {
+		m := make(map[string]int, len(cat)*2)
+		for i := range cat {
+			e := &cat[i]
+			if e.Group != "" || e.Provider == nil {
+				continue
+			}
+			pid := e.Provider.ID
+			if _, ok := m[pid+"\x00"+e.Model]; !ok {
+				m[pid+"\x00"+e.Model] = i
+			}
+			if _, ok := m[pid+"\x00"+e.ID]; !ok {
+				m[pid+"\x00"+e.ID] = i
+			}
+		}
+		idx.cur = servedIndex{at: at, n: len(cat), by: m}
+	}
+	by := idx.cur.by
+	idx.Unlock()
+	if i, ok := by[p.ID+"\x00"+model]; ok {
+		if e := &cat[i]; (e.Model == model || e.ID == model) && pred(e) {
+			return e
+		}
+	}
+	for i := range cat {
+		e := &cat[i]
+		if e.Group == "" && e.Provider != nil && e.Provider.ID == p.ID && (e.Model == model || e.ID == model) && pred(e) {
+			return e
+		}
+	}
+	return nil
+}
+
 // outputLimit is the most a reply of a provider's model may hold, where
 // known: its catalog entry's (the user's setting, else the vendor's list
 // or models.dev).
 func outputLimit(p provider.Provider, model string) int {
-	cat := provider.Served()
-	for i := range cat {
-		e := &cat[i] // an Entry is ~1.3KB, the catalog hundreds
-		if e.Group == "" && e.Provider.ID == p.ID && (e.Model == model || e.ID == model) && e.Output > 0 {
-			return e.Output
-		}
+	if e := servedOf(p, model, func(e *provider.Entry) bool { return e.Output > 0 }); e != nil {
+		return e.Output
 	}
 	return 0
 }
@@ -37,12 +93,8 @@ func outputLimit(p provider.Provider, model string) int {
 // as max_tokens times the price turned every turn away, and the field the
 // editor says caps max_tokens did nothing (YaCo on Discord).
 func userOutput(p provider.Provider, model string) int {
-	cat := provider.Served()
-	for i := range cat {
-		e := &cat[i] // an Entry is ~1.3KB, the catalog hundreds
-		if e.Group == "" && e.Provider.ID == p.ID && (e.Model == model || e.ID == model) && e.OutputSet && e.Output > 0 {
-			return e.Output
-		}
+	if e := servedOf(p, model, func(e *provider.Entry) bool { return e.OutputSet && e.Output > 0 }); e != nil {
+		return e.Output
 	}
 	return 0
 }
@@ -55,12 +107,8 @@ func userOutput(p provider.Provider, model string) int {
 // turn ran out of, Codex showing "Incomplete response returned, reason:
 // max_output_tokens" (#1792, tensornull).
 func askedOutput(p provider.Provider, model string) int {
-	cat := provider.Served()
-	for i := range cat {
-		e := &cat[i] // an Entry is ~1.3KB, the catalog hundreds
-		if e.Group == "" && e.Provider.ID == p.ID && (e.Model == model || e.ID == model) {
-			return e.PublishedOutput()
-		}
+	if e := servedOf(p, model, func(*provider.Entry) bool { return true }); e != nil {
+		return e.PublishedOutput()
 	}
 	return 0
 }
@@ -220,12 +268,8 @@ func roomedOutput(n, window, promptTokens int) int {
 
 // contextOf is the context window of p's model, 0 when unknown.
 func contextOf(p provider.Provider, model string) int {
-	cat := provider.Served()
-	for i := range cat {
-		e := &cat[i]
-		if e.Group == "" && e.Provider.ID == p.ID && (e.Model == model || e.ID == model) {
-			return e.Context
-		}
+	if e := servedOf(p, model, func(*provider.Entry) bool { return true }); e != nil {
+		return e.Context
 	}
 	return 0
 }

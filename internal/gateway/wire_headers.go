@@ -88,7 +88,11 @@ func upstreamBegins(req *http.Request, plugin string) func(*http.Response, error
 	if l == nil {
 		return func(*http.Response, error) {}
 	}
-	t := headerTry{method: req.Method, url: req.URL, sent: req.Header.Clone(), plugin: plugin, start: time.Now()}
+	t := headerTry{method: req.Method, sent: req.Header.Clone(), plugin: plugin, start: time.Now()}
+	if req.URL != nil {
+		u := *req.URL
+		t.url = &u
+	}
 	if t.sent == nil {
 		t.sent = http.Header{}
 	}

@@ -73,7 +73,20 @@ func selfSecret() []byte {
 		_, werr := tmp.WriteString(hex.EncodeToString(b) + "\n")
 		cerr := tmp.Close()
 		if werr == nil && cerr == nil {
-			os.Link(tmp.Name(), p) // fails when another got there first
+			if err := os.Link(tmp.Name(), p); err != nil && !os.IsExist(err) {
+				// no hard links here (FAT, some network or sandboxed
+				// folders): create it exclusively, else rename the temp
+				// file into place so the secret still lands.
+				if f, ferr := os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600); ferr == nil {
+					_, fwerr := f.WriteString(hex.EncodeToString(b) + "\n")
+					fcerr := f.Close()
+					if fwerr != nil || fcerr != nil {
+						os.Remove(p)
+					}
+				} else if !os.IsExist(ferr) {
+					os.Rename(tmp.Name(), p)
+				}
+			}
 		}
 		os.Remove(tmp.Name())
 		if k = read(); k == nil {

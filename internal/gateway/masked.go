@@ -203,12 +203,16 @@ func snipsOf(sent string, hits []gwmw.Hit) map[string]string {
 	t := strings.TrimSpace(sent)
 	inJSON := t != "" && (t[0] == '{' || t[0] == '[')
 	out := map[string]string{}
+	// placeholders are "{{KIND_hash}}": scan sent once to find where each
+	// placeholder present in it first starts, instead of searching the
+	// whole (up to 4MiB) body again for every hit
+	at := placeholderIndex(sent, hits)
 	for _, x := range hits {
 		if _, ok := out[x.Placeholder]; ok || len(out) >= 200 || x.Placeholder == "" { // "": an unread image
 			continue
 		}
-		i := strings.Index(sent, x.Placeholder)
-		if i < 0 {
+		i, ok := at[x.Placeholder]
+		if !ok {
 			continue
 		}
 		// a value an earlier snip shows already has that one: the
@@ -248,6 +252,43 @@ func snipsOf(sent string, hits []gwmw.Hit) map[string]string {
 		out[x.Placeholder] = strings.Clone(s)
 	}
 	return out
+}
+
+// placeholderIndex is, for each hit's placeholder that sent holds, the
+// index of its first occurrence. It walks sent looking only for "{{",
+// where every placeholder starts, so the cost is the size of sent once and
+// not once per hit.
+func placeholderIndex(sent string, hits []gwmw.Hit) map[string]int {
+	want := make(map[string]bool, len(hits))
+	for _, x := range hits {
+		if x.Placeholder != "" {
+			want[x.Placeholder] = true
+		}
+	}
+	if len(want) == 0 {
+		return nil
+	}
+	found := make(map[string]int, len(want))
+	for from := 0; ; {
+		j := strings.Index(sent[from:], "{{")
+		if j < 0 {
+			break
+		}
+		p := from + j
+		from = p + 2
+		end := strings.Index(sent[from:], "}}")
+		if end < 0 {
+			break
+		}
+		key := sent[p : from+end+2]
+		if !want[key] {
+			continue
+		}
+		if _, seen := found[key]; !seen {
+			found[key] = p
+		}
+	}
+	return found
 }
 
 // snipWith is a snip in out that shows p, the first one in sorted order.

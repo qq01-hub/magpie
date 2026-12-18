@@ -675,7 +675,7 @@ func (p *titlePrompts) observe(r *http.Request, body []byte, m sessionMetadata, 
 func titleReplyDigest(body []byte, shape *titleShape) string {
 	if !gjson.ValidBytes(body) {
 		completed := false
-		readSSE(strings.NewReader(string(body)), func(_, data string) error {
+		readSSE(bytes.NewReader(body), func(_, data string) error {
 			switch gjson.Get(data, "type").String() {
 			case "response.completed":
 				completed = true

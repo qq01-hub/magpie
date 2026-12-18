@@ -32,15 +32,22 @@ func clinePin(p provider.Provider, to provider.Protocol, body []byte) []byte {
 // value val, written after everything in it, so the prefix a prompt cache
 // keys on doesn't change; body as it came when it is no object.
 func withLastField(body []byte, name string, val []byte) []byte {
-	end := bytes.LastIndexByte(body, '}')
-	start := bytes.IndexByte(body, '{')
-	if end < 0 || start < 0 || start > end {
+	if !jsonCheck(body) {
+		return body
+	}
+	raw := trimJSON(body)
+	if len(raw) < 2 || raw[0] != '{' {
+		return body
+	}
+	start := skipJSONSpace(body, 0)
+	end := start + len(raw) - 1 // raw's closing brace in body
+	if end >= len(body) || body[end] != '}' {
 		return body
 	}
 	key, _ := json.Marshal(name)
 	out := make([]byte, 0, len(body)+len(key)+len(val)+2)
 	out = append(out, body[:end]...)
-	if len(bytes.TrimSpace(body[start+1:end])) > 0 {
+	if len(bytes.TrimSpace(raw[1:len(raw)-1])) > 0 {
 		out = append(out, ',')
 	}
 	out = append(out, key...)
