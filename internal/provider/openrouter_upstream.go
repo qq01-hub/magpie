@@ -166,7 +166,7 @@ func (p Provider) OpenRouterEndpoints(ctx context.Context, model string) ([]Upst
 	for i, s := range segs {
 		segs[i] = url.PathEscape(s)
 	}
-	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	ctx, cancel := context.WithTimeout(p.Via(ctx), 15*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", "https://"+OpenRouterHost+"/api/v1/models/"+strings.Join(segs, "/")+"/endpoints", nil)
 	if err != nil {
