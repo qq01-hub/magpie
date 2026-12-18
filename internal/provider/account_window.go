@@ -116,7 +116,11 @@ func accountWindowUsed(account, name string, stop float64, now time.Time) (used 
 	var readAt time.Time
 	defer func() {
 		age := now.Sub(readAt)
-		if !known || age >= 10*time.Minute || (age >= time.Minute && used >= stop-20) {
+		// only a caller with a stop (a share it holds a key at) probes
+		// every minute near it: with stop 0 every reading 20% or more
+		// would read again, the opposite of what the stop stands for
+		probeNear := stop > 20 && used >= stop-20
+		if !known || age >= 10*time.Minute || (age >= time.Minute && probeNear) {
 			readAccountWindows(now)
 		}
 	}()

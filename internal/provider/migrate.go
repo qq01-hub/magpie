@@ -536,6 +536,7 @@ func lockMoves() (func(), error) {
 		f, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err == nil {
 			fmt.Fprint(f, os.Getpid(), " ", movesHost)
+			f.Sync() // a lock left empty by a crash reads as held by nobody
 			f.Close()
 			return func() { os.Remove(p) }, nil
 		}
@@ -550,6 +551,19 @@ func lockMoves() (func(), error) {
 				os.Remove(p)
 				continue
 			}
+			// a lock a crash left empty names nobody: taken after a
+			// minute, not the fifteen a named lock is given
+			if fi, serr := os.Stat(p); serr == nil {
+				stale := 15 * time.Minute
+				if len(f) == 0 {
+					stale = time.Minute
+				}
+				if time.Since(fi.ModTime()) > stale {
+					os.Remove(p)
+					continue
+				}
+			}
+			return nil, errors.New("another magpie is moving subscriptions to plugins")
 		}
 		if fi, serr := os.Stat(p); serr == nil && time.Since(fi.ModTime()) > 15*time.Minute {
 			os.Remove(p)
