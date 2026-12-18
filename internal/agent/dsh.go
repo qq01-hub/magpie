@@ -641,8 +641,10 @@ func dshMirrorHome(dir string, models []catalog.Model, gw string, start bool) er
 				dshEffortWrote(home, strings.TrimPrefix(was, dshNoEffort))
 			}
 		case dshOurs(items[i], names):
-			// magpie's start gone from the profiles: the user's back, or none
-			if old := unstash(dshStashKey(home, "agent-default-model")); old != "" {
+			// magpie's start gone from the profiles: the user's back, or none.
+			// The user's original stays stashed until dshWrite has gone
+			// through, so a failed write leaves it for the next try.
+			if old := unstashPeek(dshStashKey(home, "agent-default-model")); old != "" {
 				items[i] = dshItem{id: "agent-default-model", lines: strings.Split(old, "\n")}
 			} else {
 				items = append(items[:i], items[i+1:]...)
@@ -652,7 +654,14 @@ func dshMirrorHome(dir string, models []catalog.Model, gw string, start bool) er
 	if dshJoin(items) == before {
 		return nil
 	}
-	return dshWrite(home, head, items)
+	if err := dshWrite(home, head, items); err != nil {
+		return err
+	}
+	if i := dshFindStartConfig(items); i >= 0 && !dshOurs(items[i], names) {
+		// the user's original was put back: it is no longer stashed
+		unstash(dshStashKey(home, "agent-default-model"))
+	}
+	return nil
 }
 
 func dshJoin(items []dshItem) string {
@@ -1528,7 +1537,15 @@ func dshSetLocked(at place, dir, v, gw string) error {
 	// a model picked in dsh 0.1.x is saved in its settings and goes over
 	// the patch list; picking one here takes over from it
 	settings := filepath.Join(dir, "settings.yaml")
-	if v != "" && edit.GetYAMLMap(settings, "agent-default-model") != nil {
+	if v == "" {
+		// picking dsh's own default takes over from an old magpie start saved
+		// in settings.yaml too, which would otherwise shadow the patch list
+		if sel := edit.GetYAMLMap(settings, "agent-default-model"); sel != nil && dshNamesIn(dir).ours(sel["provider"]) {
+			return edit.DelYAML(settings, "agent-default-model")
+		}
+		return nil
+	}
+	if edit.GetYAMLMap(settings, "agent-default-model") != nil {
 		return edit.DelYAML(settings, "agent-default-model")
 	}
 	return nil
@@ -1560,7 +1577,8 @@ func dshUnstart(at place, dir, gw string) error {
 		if i < 0 || !dshOurs(items[i], names) {
 			continue
 		}
-		if old := unstash(dshStashKey(f, "agent-default-model")); old != "" {
+		key := dshStashKey(f, "agent-default-model")
+		if old := unstashPeek(key); old != "" {
 			items[i] = dshItem{id: "agent-default-model", lines: strings.Split(old, "\n")}
 		} else {
 			items = append(items[:i], items[i+1:]...)
@@ -1571,6 +1589,10 @@ func dshUnstart(at place, dir, gw string) error {
 		if err := dshWrite(f, head, items); err != nil {
 			return err
 		}
+		// the user's original went back into the profile: it is no longer
+		// stashed, so a retry after a later profile's failed write doesn't
+		// put it back twice
+		unstash(key)
 	}
 	if err := dshMirrorHome(dir, dshModelsAt(dir), gw, true); err != nil {
 		return err
@@ -1609,8 +1631,13 @@ func dshKeepPick(f string) error {
 	lines := append([]string{}, items[i].lines...)
 	lines[0] = strings.TrimRight(strings.Replace(lines[0], dshMark, "", 1), " ")
 	items[i] = dshItem{id: items[i].id, lines: lines}
+	if err := dshWrite(f, head, items); err != nil {
+		return err
+	}
+	// the user's pick replaced what magpie stashed: given up once the write
+	// has gone through
 	unstash(dshStashKey(f, "agent-default-model"))
-	return dshWrite(f, head, items)
+	return nil
 }
 
 // dshEnv puts the key for the gateway in $DSH_HOME/.env and dsh's own key
@@ -1629,8 +1656,10 @@ func dshEnv(at place, dir, gw string, on, take bool) error {
 		}
 	}
 	for _, k := range []string{dshKeyRef, dshOldKeyRef} {
-		// the old name only as magpie left it
-		if v, ok := edit.GetEnvFile(env, k); ok && !(k == dshKeyRef && on) && (k == dshKeyRef || ourKey(v)) {
+		// the old name only as magpie left it; MAGPIE_GATEWAY_KEY only while
+		// the value is one magpie wrote, never the user's own key under it
+		if v, ok := edit.GetEnvFile(env, k); ok && !(k == dshKeyRef && on) &&
+			(k == dshOldKeyRef && ourKey(v) || k == dshKeyRef && (ourKey(v) || v == dshKeyAt(dir, gw))) {
 			if err := edit.DelEnvFile(env, k); err != nil {
 				return err
 			}
@@ -1687,10 +1716,13 @@ func dshCreds(at place, dir, gw string, on, take bool) error {
 			}
 		}
 	}
-	if v := unstash(dshStashKey(creds, dshKeyRef)); v != "" {
+	if v := unstashPeek(dshStashKey(creds, dshKeyRef)); v != "" {
 		if _, ok := edit.GetYAML(creds, "refs."+dshKeyRef); !ok {
-			return edit.SetYAML(creds, edit.KV{Path: "refs." + dshKeyRef, Value: v})
+			if err := edit.SetYAML(creds, edit.KV{Path: "refs." + dshKeyRef, Value: v}); err != nil {
+				return err
+			}
 		}
+		unstash(dshStashKey(creds, dshKeyRef))
 	}
 	return nil
 }
@@ -1701,11 +1733,12 @@ func dshCredsPut(creds, dir, gw string, take bool, raw []byte) error {
 	if ok && v == dshKeyAt(dir, gw) {
 		return nil
 	}
+	wasUser := ""
 	if ok && !ourKey(v) {
 		if !take || gatewayTakes(v) || onAnotherMachine(gw) {
 			return nil
 		}
-		stash(map[string]string{dshStashKey(creds, dshKeyRef): v})
+		wasUser = v
 	}
 	if len(bytes.TrimSpace(raw)) == 0 {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -1715,7 +1748,13 @@ func dshCredsPut(creds, dir, gw string, take bool, raw []byte) error {
 			return err
 		}
 	}
-	return edit.SetYAML(creds, edit.KV{Path: "refs." + dshKeyRef, Value: dshKeyAt(dir, gw)})
+	if err := edit.SetYAML(creds, edit.KV{Path: "refs." + dshKeyRef, Value: dshKeyAt(dir, gw)}); err != nil {
+		return err
+	}
+	if wasUser != "" {
+		stash(map[string]string{dshStashKey(creds, dshKeyRef): wasUser})
+	}
+	return nil
 }
 
 // dshCredsOurs says whether magpie may write dsh's key store: there is none
