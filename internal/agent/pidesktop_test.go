@@ -605,3 +605,25 @@ func TestPIDesktopThrough(t *testing.T) {
 		t.Fatal("through takes PI-Desktop alone")
 	}
 }
+
+// piSupported returns no levels for a model reasoning is true for while
+// the map hides every level; the row keeps it without a default level
+// instead of indexing the empty slice.
+func TestPIDesktopNoThinkingLevels(t *testing.T) {
+	empty := piSupported(map[string]any{
+		"reasoning":        true,
+		"thinkingLevelMap": map[string]any{"off": nil, "minimal": nil, "low": nil, "medium": nil, "high": nil, "xhigh": nil, "max": nil},
+	})
+	if len(empty) != 0 {
+		t.Fatalf("levels %v, want none", empty)
+	}
+	if got := piDesktopDefaultLevel(empty); got != nil {
+		t.Fatalf("default level %q with no levels", *got)
+	}
+	if got := piDesktopDefaultLevel([]string{"off", "high", "medium"}); got == nil || *got != "medium" {
+		t.Fatalf("default level %v", got)
+	}
+	if got := piDesktopDefaultLevel([]string{"off", "high"}); got == nil || *got != "off" {
+		t.Fatalf("default level %v", got)
+	}
+}

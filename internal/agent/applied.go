@@ -800,7 +800,17 @@ func (a *Agent) noModelLeft() error {
 }
 
 func (a *Agent) connect() (Connection, error) {
-	forget(a.ID + disconnectedKey)
+	// the user's switch-off stands until the connect actually went through:
+	// a connect that fails partway leaves the mark for the next Sync to see
+	off := a.Disconnected()
+	conn, err := a.connectSteps()
+	if err == nil && off {
+		forget(a.ID + disconnectedKey)
+	}
+	return conn, err
+}
+
+func (a *Agent) connectSteps() (Connection, error) {
 	// what it is on now, for Disconnect to put back what it can't
 	// otherwise (Goose's own model)
 	now := a.Values()

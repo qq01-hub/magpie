@@ -344,6 +344,29 @@ func TestKiroCrewFollowsItsHarness(t *testing.T) {
 	}
 }
 
+// A harness the user moves Kiro Crew to after magpie set one is the user's,
+// even when the new one is another harness magpie could wire: Disconnect
+// leaves it as they set it.
+func TestKiroCrewLeavesHarnessUserChanged(t *testing.T) {
+	_, a := kiroCrewSandbox(t, []string{"codex", "claude"}, []string{"codex", "claude"})
+	os.WriteFile(a.Path, []byte(kiroCrewUser), 0o600)
+	if _, err := a.ConnectHow(); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := kiroCrewKey(t, a.Path, kiroCrewBackend); v != "codex" {
+		t.Fatalf("connect wrote %v", v)
+	}
+	if err := setJSONFile(a.Path, map[string]any{kiroCrewBackend: "claude"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Field("provider").Set(""); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := kiroCrewKey(t, a.Path, kiroCrewBackend); v != "claude" {
+		t.Errorf("backend %v, the user's claude written over", v)
+	}
+}
+
 // config.json not there yet (the app installed, never started): magpie
 // makes it with the one key, and takes it out again on Disconnect.
 func TestKiroCrewMakesItsFile(t *testing.T) {
