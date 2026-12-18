@@ -1,6 +1,6 @@
 # Magpie R16
 
-深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交修复（当前已修复 23 项，其余分支持续合入）。
+深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交修复（当前已修复 25 项，其余分支持续合入）。
 
 按类别：逻辑与协议正确性 276、数据丢失与持久化 37、资源与泄漏 33、安全 26、并发与竞态 26、性能 19、跨平台与兼容 18、接口与契约 5、界面与交互 1。按严重度：中 216、低 186、高 39。
 
@@ -885,6 +885,7 @@
 - 触发：Codex 向 POST /backend-api/codex/responses 发自带模型（如 gpt-6.1-sol）的请求，上游返回 400/403/429/5xx、连接失败、签名失败，或触发 codexSaidNothing 路径。
 - 影响：最常出现的 Codex 失败请求在 Usage Requests、Sessions 与 Recent calls 里完全消失；Routing 页能看到 try 却无法在账本中核对，限流/超额/费用排查失真。
 - 修复方向：把两个闭包拆为 updateTryEnd（只更新 trace）与 recordFailure（s.record + appendUsageWith）；或让 1324 定义的 end 保留记录动作并让 1401 的闭包转调它。确保每个早退分支恰好记录一次。
+- 修复提交：`4bf95bd45`
 
 ### 97. eachDrawing 的 goroutine 内 panic 未被 recover，整个进程崩溃
 
@@ -1618,6 +1619,7 @@
 - 触发：Gemini 模型（Chat 协议中转）流式返回，工具 schema 含自由对象，某 chunk 同时带 delta.tool_calls（function.arguments）与 finish_reason。
 - 影响：同一 tool_call index 出现两条 fragment，客户端按条目列表组装出两个调用（一个空参数），或反序列化失败导致该轮工具调用丢失。
 - 修复方向：持有参数时不要保留空 arguments 的占位 fragment（或遇到 finish_reason 时先删掉同 index 的占位再追加合并后的）；仅当 chunk 没有 finish_reason 时持有，或按 choice 分别 flush 并避免在 finish chunk 的 delta 上再 append。
+- 修复提交：`0398617a0`
 
 ### 178. group_plan 中手动/插件路由组的 PlanRow.Member 恒为空且按预算 skip 导致 Rows 与 Out 索引错位
 
