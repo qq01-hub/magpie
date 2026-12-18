@@ -2781,9 +2781,12 @@ func codexListKey(r *http.Request) string {
 	return provider.CodexBase + "\x00" + who + "\x00" + r.URL.RawQuery
 }
 
-// codexListsMost caps the backend-list cache; expired entries are pruned
-// whenever a new key is added.
-const codexListsMost = 32
+// codexListsMost caps the backend-list cache; entries older than
+// codexListsKeep are pruned whenever a new key is added.
+const (
+	codexListsMost = 32
+	codexListsKeep = 10 * time.Minute
+)
 
 // codexBackendList is the backend's model list for r's sign-in: the last
 // one asked when it is fresh, or at once while it is asked again; else
@@ -2795,7 +2798,7 @@ func (s *Server) codexBackendList(r *http.Request) (body []byte, etag string, de
 	codexLists.Lock()
 	now := time.Now()
 	for k, old := range codexLists.at {
-		if old.asked == nil && now.Sub(old.got) > 4*codexListFor {
+		if old.asked == nil && now.Sub(old.got) > codexListsKeep {
 			delete(codexLists.at, k)
 		}
 	}
