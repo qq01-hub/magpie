@@ -123,12 +123,13 @@ type chatTidy struct {
 	buf       []byte
 	ids       streamCallIDs
 	indexes   streamCallIndexes
-	called    map[int]bool    // the choices that made a call
-	named     map[int]bool    // the choices with a call whose name a client reads
-	seen      map[[2]int]bool // the streamed calls, to know a first fragment
-	bad       map[[2]int]bool // the calls naming no function, with their later fragments
-	object    bool            // a chunk with no object is given one: Copilot's stream
-	dropBlank bool            // drop the SSE blank separator line after a dropped magpie_search-only chunk
+	called    map[int]bool      // the choices that made a call
+	named     map[int]bool      // the choices with a call whose name a client reads
+	seen      map[[2]int]bool   // the streamed calls, to know a first fragment
+	bad       map[[2]int]bool   // the calls naming no function, with their later fragments
+	badID     map[[2]int]string // the id each dropped nameless call carried, if any
+	object    bool              // a chunk with no object is given one: Copilot's stream
+	dropBlank bool              // drop the SSE blank separator line after a dropped magpie_search-only chunk
 }
 
 var (
@@ -472,7 +473,7 @@ func (t *chatTidy) line(line []byte) []byte {
 			}
 		}
 		if inDelta {
-			c["delta"], _ = json.Marshal(delta)
+			c["delta"], _ = marshalPlain(delta)
 			changed = true
 		}
 		switch end := string(bytes.TrimSpace(c["finish_reason"])); end {
@@ -500,9 +501,9 @@ func (t *chatTidy) line(line []byte) []byte {
 		return line
 	}
 	if changed {
-		chunk["choices"], _ = json.Marshal(choices)
+		chunk["choices"], _ = marshalPlain(choices)
 	}
-	nb, err := json.Marshal(chunk)
+	nb, err := marshalPlain(chunk)
 	if err != nil {
 		return line
 	}
@@ -568,13 +569,13 @@ func withoutEmptyNames(raw json.RawMessage) (json.RawMessage, bool) {
 			continue
 		}
 		delete(fn, "name")
-		call["function"], _ = json.Marshal(fn)
+		call["function"], _ = marshalPlain(fn)
 		changed = true
 	}
 	if !changed {
 		return raw, false
 	}
-	out, err := json.Marshal(calls)
+	out, err := marshalPlain(calls)
 	if err != nil {
 		return raw, false
 	}
@@ -627,8 +628,15 @@ func (o *openCall) renumber(n int, id string, starts bool) int {
 		out = o.next
 		o.next++
 		o.up[n], o.used[out] = out, true
+		if known && starts && id != "" {
+			// a new id on an index another call has: the new call's id,
+			// kept so later fragments of it are not taken for another call
+			o.upID[n] = id
+		}
 	}
-	if id != "" {
+	// only the first id of an upstream index is its call's: a later
+	// fragment naming a different id goes on with the call it belongs to
+	if id != "" && o.upID[n] == "" {
 		o.upID[n] = id
 	}
 	return out
@@ -683,7 +691,7 @@ func (s streamCallIndexes) give(choice int, raw json.RawMessage) (json.RawMessag
 	if !changed {
 		return raw, false
 	}
-	out, err := json.Marshal(calls)
+	out, err := marshalPlain(calls)
 	if err != nil {
 		return raw, false
 	}
@@ -718,21 +726,30 @@ func (t *chatTidy) nameless(choice int, raw json.RawMessage) (json.RawMessage, b
 		idx := 0
 		decodeJSON(call["index"], &idx)
 		key := [2]int{choice, idx}
-		if t.bad[key] {
-			changed = true
-			continue
-		}
-		first := !t.seen[key]
-		if t.seen == nil {
-			t.seen = map[[2]int]bool{}
-		}
-		t.seen[key] = true
 		var fn map[string]json.RawMessage
 		var name json.RawMessage
 		var has bool
 		if decodeJSON(call["function"], &fn) == nil {
 			name, has = fn["name"]
 		}
+		id := callID(call["id"])
+		if t.bad[key] {
+			// an index a nameless call held, given to a new call the
+			// upstream started with a name of its own and another id: the
+			// bad mark is for the dropped call alone
+			if !(has && aName(name) && id != "" && id != t.badID[key]) {
+				changed = true
+				continue
+			}
+			delete(t.bad, key)
+			delete(t.badID, key)
+			delete(t.seen, key)
+		}
+		first := !t.seen[key]
+		if t.seen == nil {
+			t.seen = map[[2]int]bool{}
+		}
+		t.seen[key] = true
 		switch {
 		case has && aName(name):
 			if t.named == nil {
@@ -744,7 +761,7 @@ func (t *chatTidy) nameless(choice int, raw json.RawMessage) (json.RawMessage, b
 			// it would write itself over the name the first fragment
 			// carried, as an empty one would
 			delete(fn, "name")
-			call["function"], _ = json.Marshal(fn)
+			call["function"], _ = marshalPlain(fn)
 			kept = append(kept, call)
 			changed = true
 		default:
@@ -759,6 +776,10 @@ func (t *chatTidy) nameless(choice int, raw json.RawMessage) (json.RawMessage, b
 				t.bad = map[[2]int]bool{}
 			}
 			t.bad[key] = true
+			if t.badID == nil {
+				t.badID = map[[2]int]string{}
+			}
+			t.badID[key] = id
 			changed = true
 		}
 	}
@@ -768,7 +789,7 @@ func (t *chatTidy) nameless(choice int, raw json.RawMessage) (json.RawMessage, b
 	if kept == nil {
 		return nil, true
 	}
-	out, err := json.Marshal(kept)
+	out, err := marshalPlain(kept)
 	if err != nil {
 		return raw, false
 	}
@@ -825,14 +846,14 @@ func flattenContent(m map[string]json.RawMessage, whole bool) bool {
 		return false
 	}
 	if text != "" || whole {
-		m["content"], _ = json.Marshal(text)
+		m["content"], _ = marshalPlain(text)
 	} else {
 		delete(m, "content")
 	}
 	if think != "" {
 		var had string
 		decodeJSON(m["reasoning_content"], &had)
-		m["reasoning_content"], _ = json.Marshal(had + think)
+		m["reasoning_content"], _ = marshalPlain(had + think)
 	}
 	return true
 }

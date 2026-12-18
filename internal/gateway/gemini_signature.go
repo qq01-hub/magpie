@@ -437,8 +437,16 @@ func (t *sigTidy) write(b []byte) []byte {
 	if t.native {
 		// the reply goes on as it comes; what it signed is read off a
 		// copy, by its lines on a stream, whole at the end otherwise
-		if !t.sse && len(t.buf)+len(b) > nativeNoteBytes {
-			t.buf, t.by = nil, ""
+		if t.by != "" {
+			if t.sse && len(t.buf)+len(b) > nativeNoteBytes {
+				// a stream's buffered part past the cap: scan it and stop
+				// keeping more, its signatures go back as before
+				noteGeminiSigners(t.buf, t.by)
+				t.buf = t.buf[:0]
+				t.by = ""
+			} else if !t.sse && len(t.buf)+len(b) > nativeNoteBytes {
+				t.buf, t.by = nil, ""
+			}
 		}
 		if t.by != "" {
 			t.buf = append(t.buf, b...)

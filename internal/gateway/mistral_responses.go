@@ -97,19 +97,26 @@ func mistralResponsesFit(p provider.Provider, body []byte) []byte {
 	// its reasoning names an effort alone: the summary Codex asks for
 	// (and a translation asks for, buildResponses) has no place there
 	if bodyHas(body, `"reasoning"`) {
-		if raw, found, ok := topMember(body, "reasoning"); ok && found && bytes.HasPrefix(bytes.TrimSpace(raw), []byte("{")) {
-			effort := memberOrNil(raw, "effort")
-			others := false
-			eachMember(raw, func(k, _ []byte) bool {
-				others = !keyIs(k, "effort")
-				return !others
-			})
-			if others {
-				r := []byte("{}")
-				if effort != nil {
-					r = append(append([]byte(`{"effort":`), effort...), '}')
+		if raw, found, ok := topMember(body, "reasoning"); ok && found {
+			trimmed := bytes.TrimSpace(raw)
+			if len(trimmed) == 0 || trimmed[0] != '{' {
+				// null or another non-object shape: the schema has no room
+				// for it (a client sending reasoning: null when off)
+				body = withoutTopMember(body, "reasoning")
+			} else {
+				effort := memberOrNil(raw, "effort")
+				others := false
+				eachMember(raw, func(k, _ []byte) bool {
+					others = !keyIs(k, "effort")
+					return !others
+				})
+				if others {
+					r := []byte("{}")
+					if effort != nil {
+						r = append(append([]byte(`{"effort":`), effort...), '}')
+					}
+					body = withMembers(body, map[string][]byte{"reasoning": r})
 				}
-				body = withMembers(body, map[string][]byte{"reasoning": r})
 			}
 		}
 	}
