@@ -122,14 +122,15 @@ func noteRoute(ctx context.Context, rt *Route) {
 		f.route.CompareAndSwap(nil, rt)
 		f.mu.Lock()
 		f.begun = append(f.begun, rt)
+		u := f.unrouted
 		var shown *Route
-		if f.unrouted != nil {
-			shown = f.unrouted.routed()
+		if u != nil {
+			shown = u.routed()
 		}
 		f.mu.Unlock()
 		if shown != nil {
 			// the route that showed it while it waited gives way to its own
-			f.unrouted.s.trace.drop(shown)
+			u.s.trace.drop(shown)
 		}
 	}
 }

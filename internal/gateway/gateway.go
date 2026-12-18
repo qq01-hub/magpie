@@ -4773,6 +4773,10 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 	regionAsked := map[string]int{}         // a provider's model refused for where the request came from, times this request (#5182)
 	unreachedAsked := map[string]int{}      // a way to a subscription's host that gave no reply, times this request (unreached.go)
 	lastCutDone, freshNext := false, false  // the last one left let go at FirstToken, once a request, and asked again on a new connection
+	// the request body with its webp pictures written as JPEG, tried once
+	// for a member that refused them (zhipuImageRefusal)
+	webpBody := body
+	webpRetried := false
 	// the subscription/model pairs an account refused as a model it doesn't
 	// serve, for the accounts whose own list lacks it to be asked next
 	// (unlistedNext); none for a request pinned to an account, a
@@ -5481,7 +5485,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 		// when its body was written
 		var asking, asked, wrote atomic.Int64
 		var nt netTrace // where the try's time went (TryNet)
-		attemptBody := body
+		attemptBody := webpBody
 		if from == provider.Responses {
 			// what another sealed, which this one refused earlier in the
 			// conversation, isn't sent to be refused again; its own is
@@ -6835,7 +6839,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 				continue
 			}
 		}
-		if !hw.passing && badRequest(hw.code()) && hw.mayAskAgain() && zhipuImageRefusal.Match(wordsOf(hw.errBody())) {
+		if !hw.passing && badRequest(hw.code()) && hw.mayAskAgain() && !webpRetried && zhipuImageRefusal.Match(wordsOf(hw.errBody())) {
 			if b := webpAsJPEG(from, attemptBody); !bytes.Equal(b, attemptBody) {
 				// GLM can't read a webp picture (Claude Desktop's browser
 				// screenshot, #4732), and the session's history carries it,
@@ -6845,6 +6849,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 				// A picture gone as an URL is none's to write: the member
 				// falls through, and the next is asked (shapeRefused)
 				s.markUnfit(c.p.ID, webpRefused, from)
+				webpBody, webpRetried = b, true
 				try.Fail = failShape
 				s.trace.update(tr, func(t *Route) { t.Tries[len(t.Tries)-1] = try })
 				i--
@@ -11276,7 +11281,14 @@ func (s *Server) forwardTranslated(ctx context.Context, p provider.Provider, to 
 	filledOutput := false
 	// DeepSeek turned away our swapped web tools once; retry unswapped
 	deepseekRetried := false
-	for {
+	// the whole loop's reasks are bounded: a steady 400 that matches many
+	// branches doesn't send the same request to the upstream a dozen times
+	const maxTranslatedTries = 6
+	var res *http.Response
+	for tries := 0; ; tries++ {
+		if tries >= maxTranslatedTries {
+			return res, to, nil
+		}
 		if req.hourMarks && !s.fits(p.ID, hourMarksRefused, to) {
 			r := *req
 			r.hourMarks, req = false, &r
@@ -11622,7 +11634,7 @@ func (s *Server) forwardTranslated(ctx context.Context, p provider.Provider, to 
 		// the name it goes out as, for ${modelProvider} and ${modelName}
 		// in the user's headers (modelparts.go)
 		fctx = provider.WithSentName(fctx, p.ID, wire)
-		res, err := s.forward(fctx, p, to, model, path, p.Prepare(body), in)
+		res, err = s.forward(fctx, p, to, model, path, p.Prepare(body), in)
 		if err != nil || res.StatusCode < 400 {
 			if dropped && err == nil {
 				// it was the key: not sent there again
@@ -11952,9 +11964,10 @@ func (s *Server) forwardTranslated(ctx context.Context, p provider.Provider, to 
 			// by the upstream before any output: asked again once at the
 			// usual speed, at the same effort, which the request's record
 			// shows (sent without the tier it asked for). Not remembered:
-			// the next request asks for Fast again, as the user said
+			// the next request asks for Fast again, as the user said.
+			// OwnTier off so the loop below doesn't put priority back.
 			r := *req
-			r.Tier, req = "", &r
+			r.Tier, r.OwnTier, req = "", false, &r
 			continue
 		}
 		if req.OwnTier && req.Tier != "" && slices.Contains(refusedOptional(res.StatusCode, b, body), tierField) {
