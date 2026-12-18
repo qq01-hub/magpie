@@ -1006,10 +1006,18 @@ func failedCallLine(c Call, now time.Time) (string, bool) {
 			}
 		}
 	}
-	if len(failedLog.last) >= 256 {
-		// all fresh and still full: drop the whole table so the map
-		// stays bounded however many distinct failures arrive
-		clear(failedLog.last)
+	for len(failedLog.last) >= 256 {
+		// all fresh and still full: evict the entry whose own wait ends
+		// soonest, so the map stays bounded however many distinct
+		// failures arrive while a long-wait refusal is kept
+		var victim string
+		var soonest time.Time
+		for k, v := range failedLog.last {
+			if end := v.at.Add(v.every); victim == "" || end.Before(soonest) {
+				victim, soonest = k, end
+			}
+		}
+		delete(failedLog.last, victim)
 	}
 	failedLog.last[key] = failedSeen{at: now, every: every}
 	agent := cmp.Or(c.Agent, "a client")
