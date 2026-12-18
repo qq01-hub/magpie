@@ -92,10 +92,8 @@ func CodexServesWhileOut(model string) bool {
 	if p, _, ok := Resolve("codex/" + model); ok && p.Account != nil && p.Account.Agent == "codex" && len(FallbackModels(p)) > 0 {
 		return true
 	}
-	// an account the user turned off is not one the gateway routes to
-	// (alsoOn skips it), so it is no fallback to serve Codex's model on
 	for _, l := range Logins("codex") {
-		if !l.Active && l.On && l.Lapsed == "" && !l.first && !codexHeldKnown(l.User) && l.OffUntil == nil {
+		if !l.Active && l.Lapsed == "" && !codexHeldKnown(l.User) {
 			return true
 		}
 	}

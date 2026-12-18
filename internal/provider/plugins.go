@@ -1370,13 +1370,14 @@ func (p Provider) do(client *http.Client, req *http.Request) (*http.Response, er
 func pluginsOff() []string {
 	var out []string
 	for _, p := range storedFile().Providers {
-		if !p.Off || p.ID == "" || slices.Contains(out, p.ID) {
+		if !p.Off {
 			continue
 		}
-		// a plugin's provider is matched exactly by the id the host knows
-		// it by (quietOf): the stored id alone, never a "-plugin" alias
-		// that could name another provider of the same plugin
-		out = append(out, p.ID)
+		for _, id := range []string{p.ID, strings.TrimSuffix(p.ID, "-plugin")} {
+			if id != "" && PluginID(id) == p.ID && !slices.Contains(out, id) {
+				out = append(out, id)
+			}
+		}
 	}
 	return out
 }
