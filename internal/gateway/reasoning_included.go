@@ -33,6 +33,7 @@ package gateway
 // as it is now.
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"maps"
@@ -40,6 +41,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -112,6 +114,9 @@ func reasonedSave() {
 	reasoned.write.Lock()
 	defer reasoned.write.Unlock()
 	reasoned.Lock()
+	if reasoned.from == "" {
+		reasonedLoad()
+	}
 	if reasoned.unread {
 		reasoned.Unlock()
 		return
@@ -119,14 +124,14 @@ func reasonedSave() {
 	path := reasoned.from
 	b, err := json.Marshal(reasoned.f)
 	reasoned.Unlock()
-	if err != nil || os.MkdirAll(filepath.Dir(path), 0o700) != nil {
+	if err != nil || path == "" || os.MkdirAll(filepath.Dir(path), 0o700) != nil {
 		return
 	}
 	target, err := edit.Target(path) // a symlink stays, its target written
 	if err != nil {
 		return
 	}
-	tmp := target + ".magpie-tmp"
+	tmp := target + ".magpie-tmp-" + strconv.FormatInt(time.Now().UnixNano(), 36) + "-" + strconv.Itoa(os.Getpid())
 	if os.WriteFile(tmp, b, 0o600) != nil {
 		return
 	}
@@ -141,7 +146,7 @@ func trimOldest[V any](m map[string]V, at func(V) int64) {
 		return
 	}
 	keys := slices.Collect(maps.Keys(m))
-	slices.SortFunc(keys, func(a, b string) int { return int(at(m[a]) - at(m[b])) })
+	slices.SortFunc(keys, func(a, b string) int { return cmp.Compare(at(m[a]), at(m[b])) })
 	for _, k := range keys[:len(m)-reasonedCap] {
 		delete(m, k)
 	}

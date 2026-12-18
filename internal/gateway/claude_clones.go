@@ -48,12 +48,14 @@ type cloneCtx struct{}
 
 // cloneSessions are the sessions a clone was known in by its prompt, so its
 // side calls in them (a title, a commit message), whose prompts say
-// nothing of it, are its too. Bounded: an old session is dropped for a new
-// one past cloneSessionsMax.
+// nothing of it, are its too. Bounded: the oldest session is dropped for a
+// new one past cloneSessionsMax.
 var cloneSessions = struct {
 	sync.Mutex
-	m map[string]string
-}{m: map[string]string{}}
+	m   map[string]string
+	at  map[string]uint64
+	seq uint64
+}{m: map[string]string{}, at: map[string]uint64{}}
 
 const cloneSessionsMax = 4096
 
@@ -127,12 +129,23 @@ func withClone(r *http.Request, from provider.Protocol, body []byte) *http.Reque
 	if id := sessionOf(r.Header); id != "" {
 		cloneSessions.Lock()
 		if _, ok := cloneSessions.m[id]; !ok && len(cloneSessions.m) >= cloneSessionsMax {
+			// the longest-known session goes, never one just written
+			var oldKey string
+			var oldAt uint64
 			for k := range cloneSessions.m {
-				delete(cloneSessions.m, k)
-				break
+				if at := cloneSessions.at[k]; oldKey == "" || at < oldAt {
+					oldKey, oldAt = k, at
+				}
 			}
+			delete(cloneSessions.m, oldKey)
+			delete(cloneSessions.at, oldKey)
+		}
+		cloneSessions.seq++
+		if cloneSessions.at == nil {
+			cloneSessions.at = map[string]uint64{}
 		}
 		cloneSessions.m[id] = agent
+		cloneSessions.at[id] = cloneSessions.seq
 		cloneSessions.Unlock()
 	}
 	c.agent = agent

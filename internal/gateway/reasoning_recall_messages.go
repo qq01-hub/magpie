@@ -87,9 +87,17 @@ func recallThinkingInto(rr *reasoningRecall, scope, from string, body []byte) []
 			case "redacted_thinking":
 				own = true
 			case "tool_use":
-				e, ok := rr.recall(scope, t.ID, t.Name)
-				if ok && e.input(t.ID) == callInput(t.Input) && !containsEntry(got, e) {
-					got = append(got, e)
+				if t.ID != "" && t.Name != "" {
+					if e, ok := rr.recall(scope, t.ID, t.Name); ok && !containsEntry(got, e) {
+						// both sides need an input key: "" is also what a
+						// Chat reply remembers with none, and a missing or
+						// bad input here must not match another vendor's
+						// thinking for the same call id
+						in := callInput(t.Input)
+						if in != "" && e.input(t.ID) == in {
+							got = append(got, e)
+						}
+					}
 				}
 			}
 		}
