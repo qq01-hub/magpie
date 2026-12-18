@@ -164,7 +164,10 @@ func TestRemoteMagpiePricesTold(t *testing.T) {
 	}
 	t.Setenv("MAGPIE_ADDR", "")
 	_, secrets := newCaller(t, "Laptop")
-	if code, got := priced("192.168.1.9:5000", secrets[0], true); code != 200 || !got {
-		t.Errorf("another machine with a gateway key: %d, priced %v", code, got)
+	if code, got := priced("192.168.1.9:5000", secrets[0], true); code != 200 || got {
+		t.Errorf("another machine with a gateway key claiming magpie: %d, priced %v", code, got)
+	}
+	if code, got := priced("127.0.0.1:5000", secrets[0], true); code != 200 || got {
+		t.Errorf("this computer with a gateway key claiming magpie: %d, priced %v", code, got)
 	}
 }

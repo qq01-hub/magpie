@@ -683,12 +683,10 @@ func (s *Server) planPaused(p provider.Provider, model string, from provider.Pro
 	seen := map[string]bool{p.ID + "/" + model: true}
 	// its own fallbacks, then those every provider goes on to; a
 	// fallback's own fallbacks are never followed, so neither list can
-	// lead back to one tried already
-	everyAt := -1
-	for n, id := range provider.Fallbacks(p) {
-		if n == len(p.Fallback) {
-			everyAt = len(out)
-		}
+	// lead back to one tried already. The every-provider boundary is
+	// recorded after the provider's own list is planned, whatever the
+	// global list dedupes.
+	planOne := func(id string) {
 		if g, ms, ok := provider.FallbackGroup(id); ok {
 			// a routing group: its members as a request to it has them,
 			// in its order, routing and sink, less any model tried
@@ -702,6 +700,9 @@ func (s *Server) planPaused(p provider.Provider, model string, from provider.Pro
 			}
 			ms = slices.DeleteFunc(ms, func(m provider.Member) bool {
 				k := m.Provider.ID + "/" + m.Model
+				if e := m.Effort + "|" + strings.Join(m.Levels, "+") + "|" + m.Account; e != "||" {
+					k += ":" + e
+				}
 				if seen[k] {
 					return true
 				}
@@ -709,15 +710,25 @@ func (s *Server) planPaused(p provider.Provider, model string, from provider.Pro
 				return false
 			})
 			out = append(out, planFallbackGroup(g, ms, from, &pl)...)
-			continue
+			return
 		}
 		fp, fm, ok := provider.ResolveRoute(id)
 		if !ok || seen[fp.ID+"/"+fm] {
-			continue
+			return
 		}
 		seen[fp.ID+"/"+fm] = true
 		fp.CapsPassed = p.CapsPassed
 		out = append(out, add(fp, fm, true)...)
+	}
+	for _, id := range p.Fallback {
+		planOne(id)
+	}
+	everyAt := len(out)
+	for _, id := range provider.Fallbacks(p) {
+		if slices.Contains(p.Fallback, id) {
+			continue
+		}
+		planOne(id)
 	}
 	if everyAt >= 0 {
 		for i := range out[everyAt:] {
@@ -742,17 +753,23 @@ func standInsOut(cs []candidate, order, left []Weighed, other bool) ([]candidate
 	keep := cs[:0:0]
 	kept := order[:0:0]
 	for i, c := range cs {
+		var w Weighed
+		if i < len(order) {
+			w = order[i]
+		}
 		if !c.p.NoStandIn {
 			other = true
 		} else if other {
-			w := order[i]
 			w.StandIn, w.Unlisted = true, true
 			left = append(left, w)
 			continue
 		}
-		keep, kept = append(keep, c), append(kept, order[i])
+		keep, kept = append(keep, c), append(kept, w)
 	}
-	return keep, append(kept, order[len(cs):]...), left, other
+	if len(order) > len(cs) {
+		kept = append(kept, order[len(cs):]...)
+	}
+	return keep, kept, left, other
 }
 
 // groupsAfter is p with the routing groups the user built that have p's
@@ -1653,6 +1670,9 @@ func asideOf(cs []candidate, q provider.Provider, fallback bool, from provider.P
 // settings.BusyLoad (busyOf) goes behind the ready ones: it answers, only
 // after a wait in its vendor's queue (axelburks on Discord).
 func restLast(out []candidate, pl planned) ([]candidate, planned) {
+	for len(pl.order) < len(out) {
+		pl.order = append(pl.order, Weighed{})
+	}
 	if len(out) == 1 {
 		if r, ok := restingOf(out[0]); ok {
 			pl.order[0].Rest = &r // tried all the same: there is no other
@@ -1745,6 +1765,7 @@ func probeLeft(cs []candidate) (asked, left []candidate) {
 	}
 	soonest := -1
 	var until time.Time
+	now := time.Now()
 	rests := 0
 	rest := make([]bool, len(cs))
 	for i, c := range cs {
@@ -1756,8 +1777,9 @@ func probeLeft(cs []candidate) (asked, left []candidate) {
 			continue
 		}
 		rests, rest[i] = rests+1, true
-		if soonest < 0 || r.Until.Before(until) {
-			soonest, until = i, r.Until
+		at := r.asksAt(now)
+		if soonest < 0 || at.Before(until) {
+			soonest, until = i, at
 		}
 	}
 	if rests < 2 {
@@ -1852,7 +1874,7 @@ func quotaHeld(cs []candidate) (Rest, time.Time, bool) {
 	now := time.Now()
 	for i, c := range cs {
 		r, ok := restingOf(c)
-		if !ok || c.p.Account != nil && !copilotHeld(c, r) || r.there || r.Why != failQuota && r.Why != failCredit || !quotaStatus(r.Status) || r.said == "" {
+		if !ok || c.p.Account != nil && !copilotHeld(c, r) || r.there || r.Why != failQuota && r.Why != failCredit || !quotaStatus(r.Status) || r.said == "" && r.Status != http.StatusPaymentRequired {
 			return Rest{}, time.Time{}, false
 		}
 		at := r.asksAt(now)
@@ -2113,7 +2135,7 @@ func noteAskedResting(c candidate) {
 			delete(restingUntil.askedResting, k)
 		}
 	}
-	restingUntil.askedResting[c.restKey()] = now
+	restingUntil.askedResting[c.restID()] = now
 }
 
 // askedLately tells whether c was asked while it rested in the last
@@ -2121,7 +2143,10 @@ func noteAskedResting(c candidate) {
 func askedLately(c candidate) bool {
 	restingUntil.Lock()
 	defer restingUntil.Unlock()
-	at, ok := restingUntil.askedResting[c.restKey()]
+	at, ok := restingUntil.askedResting[c.restID()]
+	if !ok {
+		at, ok = restingUntil.askedResting[c.restKey()]
+	}
 	return ok && time.Since(at) < handOnEvery
 }
 
@@ -4424,22 +4449,32 @@ func (h *holdWriter) keepAlive() {
 				return
 			}
 			a.cacheReportUntil = time.Time{}
+			h.mu.Lock()
 			h.header.Del("X-Magpie-Cache-Marks-Dropped")
 			h.notes.Del("X-Magpie-Cache-Marks-Dropped")
+			h.mu.Unlock()
 			log.Printf("claude: cache-mark report timed out before run selection; streaming without the dropped-mark header")
 		}
 		// the try's header is whole once it has its status (WriteHeader,
 		// under mu); before, the vendor's are still being copied into it
-		// from the try's goroutine, and only magpie's notes are read
+		// from the try's goroutine, and only magpie's notes are read.
+		// Read under the lock: the try goroutine writes h.header there
+		// (Header() returns the map itself).
+		h.mu.Lock()
 		src := h.header
 		if h.status == 0 {
 			src = h.notes
 		}
-		dst := h.w.Header()
+		cloned := make(http.Header, len(src))
 		for k, v := range src {
 			if k != resetsHeader && k != refusedHeader && k != zdrHeader && k != shapeToldHeader && k != answeredThereHeader && k != keyLimitThereHeader && k != namedStatusHeader && k != "Content-Length" {
-				dst[k] = slices.Clone(v)
+				cloned[k] = slices.Clone(v)
 			}
+		}
+		h.mu.Unlock()
+		dst := h.w.Header()
+		for k, v := range cloned {
+			dst[k] = v
 		}
 		dst.Set("Content-Type", "text/event-stream; charset=utf-8")
 		h.w.WriteHeader(http.StatusOK)

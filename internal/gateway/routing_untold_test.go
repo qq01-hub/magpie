@@ -72,14 +72,15 @@ func TestSharedCallerToldNoRouting(t *testing.T) {
 		}
 	}
 
-	// another magpie, with the same key, is told
+	// a key holder claiming a magpie User-Agent is still told no routing:
+	// the User-Agent alone is not proof of another magpie (R16 gw-routing-1#1)
 	res, b := callers["lan"]("/v1/chat/completions", sharedRequests[0].body, "User-Agent", "magpie/0.1.9999")
-	if res.StatusCode != http.StatusOK || res.Header.Get(providerHeader) != "fake" || res.Header.Get(modelHeader) != "fake/m1" {
-		t.Errorf("another magpie: %d %v %s", res.StatusCode, res.Header, b)
+	if res.StatusCode != http.StatusOK || told(res) || len(owner(res)) > 0 {
+		t.Errorf("claimed magpie: %d %v %s", res.StatusCode, res.Header, b)
 	}
 	native := sharedRequests[len(sharedRequests)-1]
 	if res, b := callers["lan"](native.path, native.body, "User-Agent", "magpie/0.1.9999"); res.StatusCode != http.StatusOK || len(owner(res)) > 0 {
-		t.Errorf("another magpie, native: %d told the owner in %v %s", res.StatusCode, owner(res), b)
+		t.Errorf("claimed magpie, native: %d told the owner in %v %s", res.StatusCode, owner(res), b)
 	}
 	// an agent on this computer with no key is told
 	for _, c := range sharedRequests {

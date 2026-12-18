@@ -18,9 +18,10 @@ import (
 // the headers off). Another magpie is still told: its Remote magpie
 // provider reads them to rest the model that refused (answeredThere), as
 // it reads the tier it was sent at (stampTier). Its User-Agent says so,
-// which a key's holder can claim too, so the headers keep a request's
-// key from no one who sets out to read them; the default is that nobody
-// is shown them by accident.
+// which a key's holder can claim too, so the routing headers are kept only
+// for a magpie proven by a client certificate magpie's CA admitted (mTLS),
+// never on a claimed User-Agent alone: a shared caller is not shown them by
+// accident, nor by claiming to be a magpie.
 //
 // Nor is it told who the owner is at a vendor, and here another magpie
 // isn't either: nothing reads these there. The native route hands a
@@ -39,12 +40,14 @@ var (
 // routingUntold takes routingNotes and ownerNotes off the replies to a
 // caller that isn't this computer's own, and only ownerNotes off another
 // magpie's. It sits under callerGuard, so the request's key is known, and
-// above every route, so no handler's reply keeps them.
+// above every route, so no handler's reply keeps them. Another magpie is
+// told the routing only when proven (magpieVerified): a key holder's
+// claimed User-Agent no longer keeps them.
 func routingUntold(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case ownCaller(r):
-		case magpieAsks(r):
+		case magpieAsks(r) && magpieVerified(r):
 			w = &untoldWriter{ResponseWriter: w, notes: ownerNotes}
 		default:
 			w = &untoldWriter{ResponseWriter: w, notes: untoldNotes}

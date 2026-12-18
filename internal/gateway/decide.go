@@ -12,6 +12,7 @@ package gateway
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -284,7 +285,7 @@ func readJev(b []byte, intents []string, levels bool, prev before, effort bool) 
 		Answers map[string]struct {
 			Type          string         `json:"type"`
 			Choice        string         `json:"choice"`
-			Score         float64        `json:"score"`
+			Score         *float64       `json:"score"`
 			Confidence    float64        `json:"confidence"`
 			Probabilities map[string]any `json:"probabilities"`
 		} `json:"answers"`
@@ -307,8 +308,8 @@ func readJev(b []byte, intents []string, levels bool, prev before, effort bool) 
 			declined[k] = "declined to say"
 			delete(out.Answers, k)
 		case k != "effort" && (a.Type != "" && a.Type != "choice" || a.Choice == ""),
-			k == "effort" && a.Type != "" && a.Type != "score":
-			declined[k] = fmt.Sprintf("answered a %q, not saying", a.Type)
+			k == "effort" && (a.Type != "" && a.Type != "score" || a.Score == nil):
+			declined[k] = fmt.Sprintf("answered a %q, not saying", cmp.Or(a.Type, "answer"))
 			delete(out.Answers, k)
 		}
 	}
@@ -359,10 +360,10 @@ func readJev(b []byte, intents []string, levels bool, prev before, effort bool) 
 			v.Intent = was
 		}
 	}
-	if a, ok := out.Answers["effort"]; ok {
-		i := int(math.Round(a.Score))
+	if a, ok := out.Answers["effort"]; ok && a.Score != nil {
+		i := int(math.Round(*a.Score))
 		i = max(0, min(i, len(jevLevels)-1))
-		v.Effort, v.Score = jevLevels[i].effort, a.Score
+		v.Effort, v.Score = jevLevels[i].effort, *a.Score
 	}
 	switch {
 	case len(intents) > 0 && !said:
@@ -436,7 +437,7 @@ type levelling struct {
 // in the same call how much work a request at each is, once for each set
 // of them.
 func (s *Server) jevLevelled(ctx context.Context, p provider.Provider, model string, intents []string) (levelling, error) {
-	key := model + "\x00" + strings.ToLower(strings.Join(intents, "\x00"))
+	key := p.ID + "\x00" + model + "\x00" + strings.ToLower(strings.Join(intents, "\x00"))
 	levelled.Lock()
 	l, ok := levelled.m[key]
 	levelled.Unlock()
@@ -486,6 +487,11 @@ func (s *Server) jevLevelled(ctx context.Context, p provider.Provider, model str
 		l.work = levelsOf(intents, scores)
 	}
 	levelled.Lock()
+	if len(levelled.m) >= 4096 {
+		for k := range levelled.m {
+			delete(levelled.m, k)
+		}
+	}
 	levelled.m[key] = l
 	levelled.Unlock()
 	return l, nil

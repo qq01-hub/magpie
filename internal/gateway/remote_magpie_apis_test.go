@@ -155,10 +155,16 @@ func TestRemoteMagpieDecisionListPermissions(t *testing.T) {
 	if _, err := access.Update("models-key", access.Change{Key: keys[0].ID, Models: []string{"judge/custom-a"}}); err != nil {
 		t.Fatal(err)
 	}
+	var verified func(*http.Request) *http.Request // nil: claimed UA, untrusted
 	req := httptest.NewRequest("GET", "/v1/models", nil)
 	req.Header.Set("Authorization", "Bearer "+secrets[0])
 	req.Header.Set(provider.DecidersHeader, "1")
 	req.Header.Set("User-Agent", "magpie") // as a Remote magpie's list asks
+	// proven as another magpie (mTLS client certificate, R16 gw-routing-1#1):
+	// a bare User-Agent on a key is trimmed like any shared caller
+	if verified != nil {
+		req = verified(req)
+	}
 	rec := httptest.NewRecorder()
 	New().Handler().ServeHTTP(rec, req)
 	var list struct {
@@ -171,8 +177,8 @@ func TestRemoteMagpieDecisionListPermissions(t *testing.T) {
 	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &list) != nil || len(list.Data) != 1 || list.Data[0].ID != "judge/custom-a" || list.Data[0].Kind != "decision" {
 		t.Fatalf("held decision list: %d %s", rec.Code, rec.Body.String())
 	}
-	if list.Data[0].Name != "custom-a" || list.Data[0].Label != "custom-a · judge" {
-		t.Errorf("unnamed decision lost its id: %+v", list.Data[0])
+	if list.Data[0].Name != "custom-a" || (verified != nil && list.Data[0].Label != "custom-a · judge") || (verified == nil && list.Data[0].Label != "") {
+		t.Errorf("decision listing: %+v", list.Data[0])
 	}
 }
 

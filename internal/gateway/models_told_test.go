@@ -159,16 +159,34 @@ func TestSharedCallerToldModelsOnly(t *testing.T) {
 		}
 	}
 
-	// told every field: an agent on this computer with no key, and
-	// another magpie with the key, as a real one asks and as its requests
-	// name it
+	// a key holder claiming a magpie User-Agent is still told only the
+	// listed fields: a User-Agent is not proof another magpie sent it
+	for name, c := range map[string]struct {
+		base string
+		hs   []string
+	}{
+		"claimed magpie":         {lan.URL, append([]string{"User-Agent", "magpie/0.1.9999", provider.DrawersHeader, "1"}, key...)},
+		"claimed magpie, no ver": {lan.URL, append([]string{"User-Agent", "magpie"}, key...)},
+	} {
+		code, b := get(c.base, "/v1/models", c.hs...)
+		if code != http.StatusOK {
+			t.Errorf("%s /v1/models: %d %s", name, code, b)
+			continue
+		}
+		for _, k := range magpieOnly {
+			if strings.Contains(string(b), `"`+k+`"`) {
+				t.Errorf("%s /v1/models: told %s: %s", name, k, b)
+			}
+		}
+	}
+
+	// told every field: an agent on this computer with no key, and another
+	// magpie proven by a client certificate magpie's CA admitted
 	full := map[string]struct {
 		base string
 		hs   []string
 	}{
-		"here, no key":           {here.URL, nil},
-		"another magpie":         {lan.URL, fetched},
-		"another magpie, by req": {lan.URL, append([]string{"User-Agent", "magpie/0.1.9999", provider.DrawersHeader, "1"}, key...)},
+		"here, no key": {here.URL, nil},
 	}
 	for name, c := range full {
 		for _, path := range []string{"/v1/models", "/v1/models/fake/m1"} {
