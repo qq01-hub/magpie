@@ -46,6 +46,16 @@ func (s *SignIns) Except(except []string) (kept, held *SignIns) {
 		}
 		to.Plugins[k] = raw
 	}
+	for k, raw := range s.Moved {
+		to := kept
+		if out[plugin.ProviderOf(k)] {
+			to = held
+		}
+		if to.Moved == nil {
+			to.Moved = map[string]json.RawMessage{}
+		}
+		to.Moved[k] = raw
+	}
 	if agent, _, _ := strings.Cut(s.Codex, "|"); s.Codex != "" && out[agent] {
 		held.Codex = s.Codex
 	} else {
@@ -77,7 +87,7 @@ func (s *SignIns) Except(except []string) (kept, held *SignIns) {
 			kept.Local[id] = name
 		}
 	}
-	if len(held.Logins) == 0 && held.Plugins == nil && held.Codex == "" && len(held.Stay) == 0 && len(held.Local) == 0 {
+	if len(held.Logins) == 0 && held.Plugins == nil && len(held.Moved) == 0 && held.Codex == "" && len(held.Stay) == 0 && len(held.Local) == 0 {
 		held = nil
 	}
 	return kept, held
@@ -93,6 +103,7 @@ func (s *SignIns) With(held *SignIns) *SignIns {
 	if s != nil {
 		out.Logins, out.Codex = append(out.Logins, s.Logins...), s.Codex
 		out.Plugins = maps.Clone(s.Plugins)
+		out.Moved = maps.Clone(s.Moved)
 	}
 	out.Logins = append(out.Logins, held.Logins...)
 	for k, raw := range held.Plugins {
@@ -103,6 +114,15 @@ func (s *SignIns) With(held *SignIns) *SignIns {
 			out.Plugins = map[string]json.RawMessage{}
 		}
 		out.Plugins[k] = raw
+	}
+	for k, raw := range held.Moved {
+		if _, ok := out.Moved[k]; ok {
+			continue
+		}
+		if out.Moved == nil {
+			out.Moved = map[string]json.RawMessage{}
+		}
+		out.Moved[k] = raw
 	}
 	if out.Codex == "" {
 		out.Codex = held.Codex

@@ -408,6 +408,10 @@ func balanceTrend(pts []BalancePoint, now time.Time) *BalanceTrend {
 	// still meets zero ahead (nb5p on Discord: ¥-0.03 "runs out in 2 days")
 	if slope < 0 && fit[len(fit)-1].Amount > 0 {
 		days := -icept / slope // where the line meets zero
+		maxDays := float64(balanceRunsOutMax) / float64(24*time.Hour)
+		if math.IsNaN(days) || math.IsInf(days, 0) || days > maxDays {
+			return tr // runs out past what the card tells: no time said
+		}
 		out := t0.Add(time.Duration(days * 24 * float64(time.Hour)))
 		if out.Before(now) {
 			out = now
