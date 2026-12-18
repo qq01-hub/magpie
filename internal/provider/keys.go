@@ -875,11 +875,19 @@ func ReplaceKey(id, keyRef, key string) (was, now string, err error) {
 			p.AgentAccounts[agent] = now // the agent set to the key keeps it
 		}
 	}
-	if err := Save(*p); err != nil {
+	// the qianfan sign-in state follows the key id; move it before the
+	// provider is saved so a failed write leaves the old key intact
+	qianfanMoved, err := moveQianfanKeyTx(id, keyRef, now)
+	if err != nil {
 		return "", "", err
 	}
-	// its own account's sign-in, kept apart, follows it (qianfan_plan.go)
-	return keyRef, now, moveQianfanKey(id, keyRef, now)
+	if err := Save(*p); err != nil {
+		if qianfanMoved != nil {
+			_ = qianfanMoved() // put the qianfan entry back under the old id
+		}
+		return "", "", err
+	}
+	return keyRef, now, nil
 }
 
 // moveKeyed moves m's entry for the key was, if it has one, to now.

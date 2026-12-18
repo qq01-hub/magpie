@@ -70,7 +70,23 @@ func TookOpenedURL(args []string) bool {
 	if f == "" || len(args) != 1 || !strings.HasPrefix(args[0], "https://") {
 		return false
 	}
-	_ = os.WriteFile(f, []byte(args[0]), 0o600)
+	// only the sign-in's own file: inside claudeDirsRoot (or the temp dir
+	// a test hands it) and never over an existing file, so a leftover env
+	// var or a hostile one can't overwrite a user file
+	abs, err := filepath.Abs(f)
+	if err != nil {
+		return false
+	}
+	root := filepath.Clean(claudeDirsRoot())
+	rel, err := filepath.Rel(root, filepath.Clean(abs))
+	if err != nil || rel == "." || strings.HasPrefix(rel, "..") || filepath.IsAbs(rel) {
+		return false
+	}
+	if _, err := os.Lstat(abs); err == nil {
+		return false // already there: never overwrite
+	}
+	_ = os.WriteFile(abs, []byte(args[0]), 0o600)
+	_ = os.Unsetenv(openedURLEnv)
 	return true
 }
 

@@ -32,7 +32,7 @@ func StartPluginSignInWith(id string, method int, inputs map[string]string, o Si
 	if settings.AccountDiscoveryOff() {
 		return SignInState{}, errAccountDiscoveryOff
 	}
-	s := &signInFlow{done: make(chan struct{})}
+	s := &signInFlow{done: make(chan struct{}), cancelToken: randomToken(24)}
 	if err := s.pickProxy(PluginID(id), o); err != nil {
 		return SignInState{}, err
 	}
@@ -48,14 +48,18 @@ func StartPluginSignInWith(id string, method int, inputs map[string]string, o Si
 		return SignInState{}, err
 	}
 	signIns.Lock()
+	var older []*signInFlow
 	for sid, o := range signIns.m {
-		if o.st.Agent == s.st.Agent {
-			o.finish(SignInState{State: "canceled"})
+		if o.agentOf() == s.st.Agent {
+			older = append(older, o)
 			delete(signIns.m, sid)
 		}
 	}
 	signIns.m[s.st.ID] = s
 	signIns.Unlock()
+	for _, o := range older {
+		o.finish(SignInState{State: "canceled"})
+	}
 	if install {
 		go func() {
 			err := installCLI(installing, cli)

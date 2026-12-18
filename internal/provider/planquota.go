@@ -25,6 +25,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 // planQuotaSource is where a provider's key tells its plan's windows.
@@ -627,8 +628,10 @@ func readMiniMaxPlan(b []byte) (string, []QuotaWindow, error) {
 					w.Unit = "videos"
 				}
 			}
-			if !general {
-				w.Name = strings.ToUpper(name[:1]) + name[1:] + " · " + w.Name
+			if !general && name != "" {
+				r := []rune(name)
+				r[0] = unicode.ToUpper(r[0])
+				w.Name = string(r) + " · " + w.Name
 				w.Aside = true
 			}
 			out = append(out, w)

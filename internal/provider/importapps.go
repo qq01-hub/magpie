@@ -180,7 +180,7 @@ func ImportFromApps(picks []AppPick) (added []string, err error) {
 			if h.Account != nil || !sameProvider(Provider{Key: p.Key, Chat: h.Chat, Responses: h.Responses, Anthropic: h.Anthropic, Gemini: h.Gemini, Headers: h.Headers}, p) {
 				return added, errorf("%s: %s isn't at %s; add it as a provider of its own", p.Name, h.Name, hostOf(firstURL(p)))
 			}
-			if err := AddKey(it.KeyOf, p.Name, p.Key, ""); err != nil {
+			if err := AddKey(it.KeyOf, p.Name, p.Key, importedProtocol(p)); err != nil {
 				return added, errorf("%s: %v", p.Name, err)
 			}
 			added = append(added, p.Name+" ("+h.Name+")")
@@ -209,6 +209,9 @@ func ImportFromApps(picks []AppPick) (added []string, err error) {
 			// workbuddy) takes an id of its own too, whether or not that
 			// subscription is signed in (#1487)
 			p.ID = freeID(p.ID)
+			if p.ID = freeID(p.ID); it.Off != "" {
+				p.Off = true // turned off in the app it came from stays off here
+			}
 			p.Name = freeName(p.Name) // found by name too, so never two alike
 		}
 		if err := Save(p); err != nil {
@@ -218,6 +221,20 @@ func ImportFromApps(picks []AppPick) (added []string, err error) {
 		added = append(added, p.Name)
 	}
 	return added, nil
+}
+
+// importedProtocol is the endpoint kind an imported entry declared, for a
+// key joined to an existing provider: Chat is the default (empty = any).
+func importedProtocol(p Provider) Protocol {
+	switch {
+	case p.Anthropic != "" && p.Chat == "" && p.Responses == "" && p.Gemini == "":
+		return Anthropic
+	case p.Responses != "" && p.Chat == "" && p.Anthropic == "" && p.Gemini == "":
+		return Responses
+	case p.Gemini != "" && p.Chat == "" && p.Responses == "" && p.Anthropic == "":
+		return Gemini
+	}
+	return ""
 }
 
 // reservedID is an id no imported provider can have: the gateway's own, a
@@ -630,11 +647,14 @@ func readCCSwitch(path string) ([]AppImport, error) {
 		for rows.Next() {
 			var e ccEntry
 			var raw string
-			if rows.Scan(&e.id, &e.app, &e.name, &raw, &e.website, &e.category) != nil {
-				continue
+			if err := rows.Scan(&e.id, &e.app, &e.name, &raw, &e.website, &e.category); err != nil {
+				return nil, errors.New("CC Switch's database: " + err.Error())
 			}
 			json.Unmarshal([]byte(raw), &e.settings)
 			entries = append(entries, e)
+		}
+		if err := rows.Err(); err != nil {
+			return nil, errors.New("CC Switch's database: " + err.Error())
 		}
 	} else {
 		// CC Switch before its database: one config.json, a section per app
@@ -694,7 +714,7 @@ func merge(have []AppImport, it AppImport) []AppImport {
 	}
 	for i := range have {
 		h := &have[i].Provider
-		if have[i].Skip != "" || h.Key != it.Provider.Key || h.Key == "" || !sameProvider(*h, it.Provider) && hostOf(firstURL(*h)) != hostOf(firstURL(it.Provider)) {
+		if have[i].Skip != "" || h.Key != it.Provider.Key || h.Key == "" || !mergeableProvider(*h, it.Provider) {
 			continue
 		}
 		for _, f := range []struct{ dst, src *string }{{&h.Chat, &it.Provider.Chat}, {&h.Responses, &it.Provider.Responses}, {&h.Anthropic, &it.Provider.Anthropic}, {&h.Gemini, &it.Provider.Gemini}} {
@@ -707,6 +727,19 @@ func merge(have []AppImport, it AppImport) []AppImport {
 		return nil
 	}
 	return []AppImport{it}
+}
+
+// mergeableProvider says two entries of the same key may be one provider:
+// they match (sameProvider) or share a first host, and no non-empty
+// protocol URL disagrees between them (a differing slot would be dropped).
+func mergeableProvider(a, b Provider) bool {
+	if !sameProvider(a, b) && hostOf(firstURL(a)) != hostOf(firstURL(b)) {
+		return false
+	}
+	return a.Chat == "" || b.Chat == "" || a.Chat == b.Chat &&
+		(a.Responses == "" || b.Responses == "" || a.Responses == b.Responses) &&
+		(a.Anthropic == "" || b.Anthropic == "" || a.Anthropic == b.Anthropic) &&
+		(a.Gemini == "" || b.Gemini == "" || a.Gemini == b.Gemini)
 }
 
 func firstURL(p Provider) string {
@@ -929,7 +962,7 @@ func readAlma(path string) ([]AppImport, error) {
 		var id, name, typ, key, modelsJSON, base, format, headers string
 		var enabled, responses bool
 		if err := rows.Scan(&id, &name, &typ, &key, &modelsJSON, &base, &enabled, &format, &responses, &headers); err != nil {
-			continue
+			return nil, errors.New("Alma's database: " + err.Error())
 		}
 		it := AppImport{Ref: id}
 		var models []string
@@ -981,6 +1014,9 @@ func readAlma(path string) ([]AppImport, error) {
 			}
 		}
 		out = append(out, it)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, errors.New("Alma's database: " + err.Error())
 	}
 	return out, nil
 }

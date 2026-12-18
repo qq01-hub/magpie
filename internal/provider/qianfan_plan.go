@@ -407,19 +407,44 @@ func forgetQianfanKeys(id string, refs ...string) error {
 	return dropQianfan(es...)
 }
 
-// moveQianfanKey moves a key's own sign-in to the key's new id, when its
-// value is replaced (ReplaceKey).
-func moveQianfanKey(id, was, now string) error {
+// moveQianfanKeyTx moves a key's own sign-in to the key's new id, when its
+// value is replaced (ReplaceKey), and answers an undo function for the
+// caller to run if the provider save fails afterwards.
+func moveQianfanKeyTx(id, was, now string) (undo func() error, err error) {
 	qianfanMu.Lock()
 	defer qianfanMu.Unlock()
 	all := loadQianfan()
 	s, ok := all[qianfanKeyEntry(id, was)]
 	if !ok || was == now {
-		return nil
+		return nil, nil
 	}
 	delete(all, qianfanKeyEntry(id, was))
 	all[qianfanKeyEntry(id, now)] = s
-	return saveQianfan(all)
+	if err := saveQianfan(all); err != nil {
+		return nil, err
+	}
+	return func() error {
+		qianfanMu.Lock()
+		defer qianfanMu.Unlock()
+		restored := loadQianfan()
+		if _, ok := restored[qianfanKeyEntry(id, was)]; ok {
+			return nil
+		}
+		s, ok := restored[qianfanKeyEntry(id, now)]
+		if !ok {
+			return nil
+		}
+		delete(restored, qianfanKeyEntry(id, now))
+		restored[qianfanKeyEntry(id, was)] = s
+		return saveQianfan(restored)
+	}, nil
+}
+
+// moveQianfanKey moves a key's own sign-in to the key's new id, when its
+// value is replaced (ReplaceKey).
+func moveQianfanKey(id, was, now string) error {
+	_, err := moveQianfanKeyTx(id, was, now)
+	return err
 }
 
 // renameQianfan moves the provider's sign-in, and its keys', with it to

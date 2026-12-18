@@ -418,24 +418,35 @@ func saveCodexPrompts(b []byte) {
 		return
 	}
 	path := codexPromptsPath()
-	all := map[string]string{}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return
+	}
+	// the read-merge-write takes a file lock so two writers don't lose one
+	// another's models, and the write goes through a temp file + rename so
+	// a reader never sees half a JSON file
+	codexPromptsMu.Lock()
+	defer codexPromptsMu.Unlock()
+	var all map[string]string
 	if old, err := os.ReadFile(path); err == nil {
-		json.Unmarshal(old, &all)
+		_ = json.Unmarshal(old, &all)
+	}
+	if all == nil {
+		all = map[string]string{}
 	}
 	for k, v := range fresh {
 		all[k] = v
 	}
 	out, _ := json.Marshal(all)
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return
-	}
-	if err := os.WriteFile(path, out, 0o644); err != nil {
+	if err := writeFileAtomic(path, out); err != nil {
 		return
 	}
 	// Two writes in one tick share an mtime, and promptFile.get would
 	// keep the first account's list. Drop it under the cache's lock.
 	savedPrompts.drop()
 }
+
+// codexPromptsMu guards the read-merge-write of codex-prompts.json.
+var codexPromptsMu sync.Mutex
 
 // promptFile is a file of instructions by model, read again when it changes.
 type promptFile struct {
