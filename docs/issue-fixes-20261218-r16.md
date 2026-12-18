@@ -1,6 +1,6 @@
 # Magpie R16
 
-深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交修复（当前已修复 90 项，其余分支持续合入）。
+深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交修复（当前已修复 124 项，其余分支持续合入）。
 
 按类别：逻辑与协议正确性 276、数据丢失与持久化 37、资源与泄漏 33、安全 26、并发与竞态 26、性能 19、跨平台与兼容 18、接口与契约 5、界面与交互 1。按严重度：中 216、低 186、高 39。
 
@@ -25,6 +25,7 @@
 - 触发：受限 gateway key（AllowedModels 只含 `p1/text-1`）发送 `POST /v1/images/generations {"prompt":"a cat"}`，Settings.ImageGen 为空（自动），AutoDrawer 选中 `p2/gpt-image-2`，请求被放行。
 - 影响：gateway key 的模型白名单被“省略 model”完整绕过，任意调用自动挑选的图像/视频模型，产生未经授权的花费。
 - 修复方向：解析默认模型（drawer()/videomaker()）之后对 `keyHeld` 统一执行 `modelAllowed(keyWho, p, model)` / `groupGiven`，不要以“调用方是否显式传了 model”作为 `named` 守卫；对不带 model 的请求同样用 `d.Model` 的最终值做检查。
+- 修复提交：`0f51f45cf`
 
 ### 3. 带网关 key 的调用方伪造 magpie UA 即可绕过模型列表裁剪并拿到路由/所有者元数据
 
@@ -34,6 +35,7 @@
 - 触发：一个被授予网关 key 的远程/共享调用方带 `User-Agent: magpie/9` 请求 `GET /v1/models` 或任意推理请求。
 - 影响：持有 key 的调用方可读取本机全部私有路由元数据（每个模型背后的 provider、分组、价格、订阅层级、窗口上限）以及每次回复的 `X-Magpie-Provider`/`X-Magpie-Resets-At`，绕过了按 key 剥离路由秘密的设计目标。
 - 修复方向：对带 gateway key 的调用（`access.Caller(r.Context()).KeyID != ""`）不信任 UA：仅当 `ownCaller(r)` 或 `!sharedWith(r) && 无 key` 且另有双向认证（如 server-to-server token）时才视为另一只 magpie；否则 `magpieLists` 返回 false。
+- 修复提交：`d5e668b75`
 
 ### 4. OpenClaw 的 patch() 新建文件时先 WriteFile(nil) 再 WriteAtomic：两步之间文件是空的，且 chmod 在 WriteAtomic 之后才做，Windows/WSL 下有暴露窗口
 
@@ -88,6 +90,7 @@
 - 触发：请求 /backend-api/codex/... 时头部带 `X-Magpie-Session: <id>`（例如多 agent 共享环境、远程 magpie 或按文档设置了该头的客户端）被上游 ChatGPT 收到。
 - 影响：magpie 内部会话标识泄漏给 OpenAI 或第三方 relay，违背「never goes upstream」契约并可能暴露会话关联信息。
 - 修复方向：copyHeaders（或 codexUpstreamOn 复制后）删除 SessionHeader 及 X-Magpie-* 内部头（至少 X-Magpie-Session、X-Magpie-Browser-Session、X-Magpie-Claude-Session），并补单测断言上游头不含它们。
+- 修复提交：`7862fb974`
 
 ### 10. keyLimited 对 realtime GET 升级强制 size=0 且 model 仅取 query，按 Cost/Token 的 key 限额在整段会话期间不生效
 
@@ -125,6 +128,7 @@
 - 触发：用被限于仅 `providerA/model1` 的 gateway key 发送 `POST /v1/videos {"prompt":"..."}`（不带 model），Settings.VideoGen 指向 `providerB/model2` 或 AutoVideomaker 选中别的 provider。
 - 影响：受限 gateway key 可以通过省略 model 使用其无权使用的模型/账户生成视频；计费与配额记在用户其他 provider 上，安全/合规范围被绕过。
 - 修复方向：把 Settings/自动解析出的 model 视为 named（`named = true` 或解析后再做 `modelAllowed`/`groupGiven` 检查），或者对 `keyHeld` 时对最终解析的 `p/model` 一律调用 `modelAllowed`；images 路径同样修复。
+- 修复提交：`0f51f45cf`
 
 ### 14. wslToken 接受 key 后任意非空后缀作为 agent id，且 fromWSL/localKeyed 据此放行请求
 
@@ -350,6 +354,7 @@
 - 触发：Two config-dependent requests for the same WorkBuddy provider arrive while its config cache is stale: one (e.g. wbDrawers/AutoDrawer via background !wait) starts a background ask, another (an edit/video with wait=true) starts a second concurrent fetch, both write e.models/e.err/e.at under the lock in completion order.
 - 影响：Duplicate concurrent config fetches per request (each up to 30s), and last-finisher-wins writes can replace fresh models/error timestamp with a stale or failed result; e.asking can remain true for a while if the foreground path errors before wbAskImages runs.
 - 修复方向：Have the wait=true path wait on e.asking / share one in-flight ask (e.g. a sync.Once-like done channel under the lock) rather than issuing a second fetch; only the single owner should flip e.asking to false.
+- 修复提交：`0f51f45cf`
 
 ### 38. holdWriter.Header() 无锁返回内部 h.header；try goroutine 的 `w.Header().Set` 与并发 `note()`/`keepAlive`/`heardUpstream` 对同一 map 的加锁读写形成数据竞态
 
@@ -529,6 +534,7 @@
 - 触发：用户使用 home cordis.patch.yml（$DSH_HOME/cordis.patch.yml）并保有自己 start；magpie 写入其 start 后用户再次修改/Disconnect（start=true 调用 dshMirrorHome），此时 home patch 文件被 dsh desktop/Models page 占用或不可写 -> dshWrite 返回错误 -> 645 已 unstash。
 - 影响：用户原来的 agent-default-model 从 stash 和文件同时消失（若 old 为空则 648 行删除了条目且无法恢复），Disconnect 后 dsh 落到默认模型/无 start，用户丢失自己的配置且无法再恢复。
 - 修复方向：同样改为 unstashPeek 读取 old，dshWrite 成功后才 unstash / forget；写失败保留 stash。
+- 修复提交：`1964df1fe`
 
 ### 57. dshUnstart 先 unstash 每个 profile 的用户 start 再 dshWrite，中途失败造成多 profile 不可逆丢失
 
@@ -538,6 +544,7 @@
 - 触发：用户有多个 dsh profile（web/desktop）且各自都有用户自己的 start，magpie 写入后某模型不再服务（Reseat -> dshUnstart / Unpick）；第 2 个 profile 文件被 dsh 占用或只读，dshWrite 失败；1563 已经 unstash 掉该 profile 用户 start，之前 profile 也可能已改，失败返回后留下半完成状态。
 - 影响：用户原始 start 从 stash 永久消失，文件未被正确恢复；且下一次 dshUnstart 重试时对已处理/未处理 profile 的幂等性破坏，可能把用户 start 直接删掉。
 - 修复方向：使用 unstashPeek 读取 old，只有 dshWrite 成功后才 unstash(f)；对多 profile 先全部计算再逐一写，失败时回滚已写的文件或用 edit.Atomically 包裹。
+- 修复提交：`1964df1fe`
 
 ### 58. fx 从 magpie 切回自有模型时直接删除 providers.magpie/models.magpie，用户原有用作同名 provider 的配置被永久丢弃
 
@@ -667,6 +674,7 @@
 - 触发：用户用 dsh 0.2 在 magpie 的 agent-default-model 条目上选了非 magpie 路由的模型（dsh 保存保留 magpie mark），之后点 Disconnect（Unwire -> dshKeepPick），cordis.patch.yml 恰被 dsh desktop 进程占用（Windows）或只读导致 dshWrite 失败。
 - 影响：用户原配置丢失，Disconnect 后文件仍为 magpie 的 agent-default-model（带 magpie mark），下一次 Sync/round 又会把它当 magpie start 处理；用户只能在 dsh 里手动重新设置。
 - 修复方向：用 unstashPeek 读取 old，仅在 dshWrite 成功后才 unstash；失败保留 stash 供下次重试。
+- 修复提交：`1964df1fe`
 
 ### 72. dshEnv 无条件删除用户自己的 MAGPIE_GATEWAY_KEY .env 行（k == dshKeyRef 恒真），dshCredsPut 写失败也提前 stash 用户 key
 
@@ -676,6 +684,7 @@
 - 触发：用户在 ~/.dsh/.env 写了自己的 MAGPIE_GATEWAY_KEY=other-key，magpie 对 dsh 执行 Disconnect/Unwire -> dshEnv(on=false) -> 1633 行 k==dshKeyRef 条件恒真 -> DelEnvFile 删除该行（且不 stash）。或 dshCredsPut 写入失败的场景（见 evidence）。
 - 影响：用户 .env 里自定义的 MAGPIE_GATEWAY_KEY 被永久删除而不能恢复；dshCredsPut 失败后 stash 与 store 状态错乱，Disconnect 恢复的可能是中间值而非原值。
 - 修复方向：dshEnv 删除条件对 dshKeyRef 也应要求 ourKey(v) \|\| v == dshKeyAt(dir,gw)（dshOldKeyRef 保留 ourKey(v)）；dshCredsPut 在 SetYAML 成功后才 stash 用户原值并先 unstashPeek 保留最早原始记录。
+- 修复提交：`1964df1fe`
 
 ### 73. dshOutputsKept/dshDefaultOutputsKept 用全局 key "dsh:routes"，dsh 与 DS Bot 两个 home 互相覆盖用户 maxTokens 记录
 
@@ -910,6 +919,7 @@
 - 触发：任一 eachDrawing 的 vendor 回答触发 ask 内 panic（例如异常超大 JSON、nil deref、越界索引），或未来代码回归引入 panic；并发 n 张请求时概率放大。
 - 影响：单个恶意/异常图片请求可使整个 magpie gateway 进程崩溃（所有正在进行的会话被中断），属于 DoS。
 - 修复方向：在每个 goroutine 内加 `defer func(){ if p:=recover(); p!=nil { results[i] = result{code:502, err:fmt.Errorf("drawing panicked: %v", p)}; wg.Done() } }()`（或把 recover 放进包装函数里），保证子 goroutine panic 转换为该分支错误而不是终止进程。
+- 修复提交：`0f51f45cf`
 
 ### 98. zhipuImageRefusal 处理分支 i-- 重试同一候选但 body 未改且 webpRefused 只在局部 attemptBody 上生效，可无限循环
 
@@ -1086,6 +1096,7 @@
 - 触发：用户在 dsh 0.1.x 时期选了一个 magpie 模型（写入 ~/.dsh/settings.yaml 的 agent-default-model）；升级/使用后 magpie 写入 0.1.5+ profiles 的 patch list，用户把 magpie 的模型设为默认（field.Set(""）-> dshSetLocked v==""）或 Disconnect。profiles 的 start 被移除，但 settings.yaml 的旧 agent-default-model 仍在；dshStartSel 优先读它，dshStart 返回旧的 magpie/<model>，会话仍启动在旧模型（或已不存在的模型上失败）。
 - 影响：用户选择 dsh 默认模型或 Disconnect 后，dsh 0.1.x 仍启动在旧 magpie 模型（可能已不在 route 列表中，报 no such configured model）；Agents 页显示已断开/默认，但实际行为不一致。
 - 修复方向：在 v=="" 时也检查 settings.yaml 的 agent-default-model：若其 provider 属于 magpie 的 route（names.ours(sel["provider"]) 或 sel["model"] 是 magpie 的），则 DelYAML 删除；用户自己的 dsh pick 保留。即把 1530 行条件改为：settings.yaml 的 agent-default-model 是 magpie 的（或 v 非空要接管旧 pick）时删除。
+- 修复提交：`1964df1fe`
 
 ### 117. dshSyncFresh 在 modern dsh 无 profile 时 fresh() 返回路径却因 len(files)==0 直接 return nil，新 profile 从不创建
 
@@ -1297,6 +1308,7 @@
 - 触发：A chat classifier model answers "There are 3 kinds. The message is kind 2." or starts with a numbered list "1. ..." — readIntent returns 3 (or 1) instead of 2, picking the wrong intent for the routing rule; readEffort similarly returns the wrong effort level.
 - 影响：Routing rules with intents/effort auto send turns to the wrong group member or effort tier whenever the classifier model's answer is not a bare number (common with reasoning models or when a relay ignores 'number only').
 - 修复方向：Prefer an answer matching `^\s*\d+\s*\.?\s*$`, else take the last standalone integer (or the number after the last sentence), else answerError; apply the same to readEffort.
+- 修复提交：`0f51f45cf`
 
 ### 140. startRun 的 -p→交互模式守卫只看 from == req.branch，unshelve 得到的 -p 会话会被交互模式 --resume
 
@@ -1483,6 +1495,7 @@
 - 触发：Chat 模型（非 OpenRouter 的 painter 等）返回 200 且 `choices: []`，或 200 带 `error` 对象但无 choices。
 - 影响：错误信息被替换成泛化的 `drew nothing`，用户看不到厂商原因；若上游 200 空 choices 但已扣费，usage 仍记录成功调用并计价；返回码其实是 502 但初值 200 已被计入 side/usage 之前。
 - 修复方向：`len(res.Choices)==0` 时解析 `res.Error` 并返回 `502, fmt.Errorf("%s answered with no image%s", ...)`，不要执行后续 usage/mediaCost 成功路径；`eachDrawing` 在部分失败时不要把失败分支的 tokens 加到总 usage。
+- 修复提交：`0f51f45cf`
 
 ### 160. drawDashScope 的 size 转换对 "4K"/"2K" 等 tier 直接变成 "4*k" 传给 DashScope
 
@@ -1519,6 +1532,7 @@
 - 触发：POST /v1/images/generations，model 为非 gptImageAny 的 images 模型（例 `relay/painter`），`resolution:"4K"` 或 `size:"4K"`。
 - 影响：生成的 `WIDTHxHEIGHT` 超出很多 OpenAI 兼容后端的像素/边长上限，vendor 返回 400，draw() 重试降级为不发送 size，4K 请求实际上从未按 4K 出图，而且多花一次请求。
 - 修复方向：把所有 images API 模型都按 GPT Image 2 的 3840 长边/655,360–8,294,400 面积做裁剪（仅对已知能出 4096 的模型关闭裁剪），或至少把 gpt 的范围限制从 `gpt` 改为“images API 通用”。
+- 修复提交：`0f51f45cf`
 
 ### 164. Volcengine 图片生成 URL 基址顺序与 arkRoot 相反，图片请求落到 Chat 基址
 
@@ -1661,6 +1675,7 @@
 - 触发：在 Routing 页打开一个成员带多协议 key（或嵌套组）的组编辑器触发 `GET /api/group/plan`（`PlanGroup`）。
 - 影响：预览里 PlanRow 的 `member` 缺失或张冠李戴；`Share` 计算（`shareOut` 按 `r.Member` 去重，空串会把所有无 member 行当作同一个成员，total/weight 错）；用户看到错误的成员归属与份额。
 - 修复方向：`PlanRow.Member` 改用 `c.member`（`planGroupAs` 内对 `asides`/`unlisted` 也统一填 `member`），并在 `planGroupAs` 返回前按最终的 `pl.order` 重建并保证 `len(out)==len(pl.order)`；`shareOut` 跳过空 Member。
+- 修复提交：`d5e668b75`
 
 ### 179. KeyHere 为真但 LocalKey 生成/读取失败时 OwnKey 退回 Token，导致本机自带调用被 401 拒绝
 
@@ -1708,6 +1723,7 @@
 - 触发：同一 gateway key/agent 作用域内先有一个带 tool_use 的 Chat 回复被 remember（例如经 Chat 协议的中转模型），随后一个 Messages 请求的 assistant tool_use 块缺少 input 字段（或 input 非法 JSON）且 id/name 与前者相同。
 - 影响：把 Chat 协议模型的 thinking 作为 thinking block 注入 Messages 请求（且签名判定按 provider ID 决定），可能是别的供应商的推理文本；同时把该消息标为已有 thinking。
 - 修复方向：比较前显式拒绝空值：仅当 callInput(t.Input) != "" 且 e.input(t.ID) != "" 才匹配（并在 recallEntry 里对非 Messages 来源记录不可用标记）。
+- 修复提交：`d499705dc`
 
 ### 184. responses.go readResponsesFor：instructions 与 input 中 system/developer 文本重复进入 systemParts，且 replies=false 的 developer 文本被追加到 r.System 时未同步 systemParts，导致 routing 规则看不到部分 system 文本
 
@@ -1753,6 +1769,7 @@
 - 触发：POST /v1/audio/transcriptions with model dashscope/qwen-audio-…-asr and an audio the vendor answers with {"output":{"task_status":"FAILED","code":"DataInspectionFailed","message":"..."}} or an empty output.
 - 影响：Vendor failures are silently reported as a successful empty transcript; the caller gets 200 {"text":""} instead of the error message and never retries.
 - 修复方向：When text is empty, always call dashScopeSaid(b) (and check output.code/message), and return the error when said != "" regardless of whether an `output` key exists; only treat empty text as success if output contains a positive completion signal.
+- 修复提交：`0f51f45cf`
 
 ### 189. speech_xiaomi 的 answer 将厂商 200 带 error 对象的失败当作 0 状态错误，serveRetrieval 覆盖为 502 且丢掉 err 之外的错误码
 
@@ -1789,6 +1806,7 @@
 - 触发：A vendor serves a video >512MB (e.g. 4K long clip) at its URL: GET /v1/videos/{id}/content sets Content-Length to the full size, streams only 512MB and closes.
 - 影响：Truncated video downloads that break the client's length expectations; in HTTP/1.1 the connection is unusable and the user sees a corrupt mp4.
 - 修复方向：Either cap Content-Length to min(res.ContentLength, maxVideoBytes) or stream the full body (no arbitrary cutoff) / omit Content-Length when truncating.
+- 修复提交：`0f51f45cf`
 
 ### 193. MiniMax 视频任务返回未知状态原样透传，videoObject 把非终态未知值当作 queued 永久轮询
 
@@ -1798,6 +1816,7 @@
 - 触发：MiniMax status query returns a task status other than the exact lower-case tokens the code knows (e.g. "Cancelled" or "FAILED"): GET /v1/videos/{id} reports "queued" forever instead of failed, or reports failed with a canned message rather than the vendor's.
 - 影响：Clients polling the video never see the terminal state (or lose the vendor error message), and image_mcp's video polling waits until its 20 s window every time.
 - 修复方向：Normalize status with strings.ToLower and map unknown terminal-looking states to failed with the raw vendor status; preserve st.Error.Message when set instead of overwriting.
+- 修复提交：`0f51f45cf`
 
 ### 194. weightedKept 对 group seats 的交叉循环会多次 MoveRound 同一 round，且 `members` 重复时 Round 权重累加失真
 
@@ -2439,6 +2458,7 @@
 - 触发：一个长驻网关看到超过 4096 个不同 claude-cli session（含 omp 克隆）后，新会话到来触发淘汰。
 - 影响：可能删掉刚刚还在活动会话的 clone 标记，使其后续无 system prompt 的旁路请求（title/commit message）不再被识别为 omp，Routing/使用记录把调用算成 Claude Code。
 - 修复方向：记录写入时间（或维护 FIFO/有序队列），淘汰最旧的一项；至少不要淘汰最近写入者。
+- 修复提交：`d499705dc`
 
 ### 263. withoutClaudeSeals 对无法解码的 Claude 密封 reasoning item 直接 continue，静默丢弃该条输入
 
@@ -2448,6 +2468,7 @@
 - 触发：发往非 Claude Responses API 的请求里带有一个 reasoning item：encrypted_content 满足 claudeseal.Is，但整条 JSON 因 gjson 能解析而 decodeJSON 失败（例如重复 key/非对象/深层 shape 触发 decodeJSON 路径失败）。
 - 影响：该 reasoning item 被静默从 input 中删除，模型丢失历史推理上下文（且无日志）。
 - 修复方向：decodeJSON 失败的分支应 `out = append(out, it)`（原样保留该 item）而不是丢弃。
+- 修复提交：`d499705dc`
 
 ### 264. retire 在 aside 请求下只保护带 tools 的上架会话，仍会删除无工具(one-off)会话的 savedSession
 
@@ -2737,6 +2758,7 @@
 - 触发：History() runs while the day's .jsonl is transiently unopenable or seek fails (Windows sharing/antivirus hold, permission race); once cached the zero entry sticks.
 - 影响：That day's HistoryDay reports 0 requests or is omitted, distorting HistoryDay totals and the cut flag until the file changes size.
 - 修复方向：On Open/Seek error return the previous c unchanged (keep its old size) so the next call retries, instead of caching a zero count.
+- 修复提交：`d19efffc4`
 
 ### 296. tally 把尚未写完的末尾半行计入 c.n (tail++)，而 History 路由解析会丢弃半行，单日 Requests 数比返回路由多 1
 
@@ -2746,6 +2768,7 @@
 - 触发：A history day file is being appended or was cut mid-write so its last line lacks a newline when History(day) runs (any write window), or disk full left a truncated last line.
 - 影响：HistoryDay.Requests and the cut flag report one more route than routes actually returned (off-by-one) until the next newline arrives.
 - 修复方向：Do not count the tail in c.n: keep c.n=len(c.starts) and let the next tally pass include the completed line when its newline arrives.
+- 修复提交：`d19efffc4`
 
 ### 297. readDayFrom 的 16 MiB bufio.Scanner 忽略 sc.Err()，超长路由行会静默截断当日剩余路由
 
@@ -2755,6 +2778,7 @@
 - 触发：A stored Route JSON line exceeds 16 MiB (e.g. a very large Error/Fallback text or unusual Prompt/Tries data), or an older/malformed history file has one long line.
 - 影响：Routing/Context day view and replay omit every route after the long line; HistoryRoute cannot find routes recorded after it, with no error logged.
 - 修复方向：Use eachLine() (already implemented in this file for arbitrarily long lines) or bufio.Reader.ReadBytes as gzRoutes does, and report sc.Err().
+- 修复提交：`d19efffc4`
 
 ### 298. hubWaitTimer 在 asking>0 时丢弃 progress pulse，且 again 重置为完整 wait 而不受 limit 约束，长调用可超出 hubProgressCap
 
@@ -2827,6 +2851,7 @@
 - 触发：A transcription vendor response containing `"usage":{"seconds":0}` beside a real `"duration":30`: the MediaUse sets audio input 0 seconds instead of 30.
 - 影响：Own cost and usage media accounting records 0 seconds for such calls (underpricing / logging 0 duration).
 - 修复方向：Prefer the non-zero positive value: check `*res.Usage.Seconds > 0` before choosing it over Duration.
+- 修复提交：`0f51f45cf`
 
 ### 306. native_compaction.checkpointFor 在同一秒内重写 compactions.json（modtime 不变）时不会重新读文件，可能漏记新写入的 checkpoint
 
@@ -2899,6 +2924,7 @@
 - 触发：运行中 HOME/XDG 配置目录变化（例如测试换 HOME 或进程环境变化）恰与一次 reasonedSave 并行。
 - 影响：reasoning-included.json 可能写到旧/错误路径，或 reasoned.from 为空时在相对当前工作目录生成 .magpie-tmp 并 rename 失败/写错位置。
 - 修复方向：在 reasoned.Lock 内把 path 连同快照一起取出；若 reasoned.from=="" 先调用 reasonedLoad()（并保留 unread 判断）；tmp 名带随机后缀避免冲突。
+- 修复提交：`d499705dc`
 
 ### 314. refLoopsBroken 的 10000 次循环上限到期后静默返回已部分修改的 schema（changed=true），剩余 $ref 环仍被 Vertex 拒绝
 
@@ -3079,6 +3105,7 @@
 - 触发：A video from a custom/remote provider fails with an error message but no code: GET /v1/videos/{id} returns error.code "" instead of null/omitted, which SDK validators that expect a string code reject or display oddly.
 - 影响：Minor contract inconsistency: empty error.code returned to OpenAI SDK clients.
 - 修复方向：Omit the code field or default to "failed" when no code is known; only contribute st.Error.Code if non-empty.
+- 修复提交：`0f51f45cf`
 
 ### 334. videosGet 对 filmsOpenAI 的 videoHolds.answered 在报错/403 路径不调用，且对非 OpenAI 路径永不清理 hold，导致 403 后仍被 429 封锁
 
@@ -3097,6 +3124,7 @@
 - 触发：multipart 表单提交 `extra={"prompt_expansion_mode":"..."}` 给 MiniMax-H3-Max 视频。
 - 影响：表单方式提交的 MiniMax 扩展字段被丢掉，H3 Max 的 prompt_expansion_mode 不生效。
 - 修复方向：在 video_minimax.go:149 前对 `f.Form` 用 `formValue("extra", v, nil)` 把 JSON 字符串转为 map 再断言；同样检查其他厂商对 form Extra 的转换是否齐全。
+- 修复提交：`0f51f45cf`
 
 ### 336. weekStore.add 假设样本按时间单调递增、用 `< since` 从头裁剪，时钟回拨或乱序写入时旧样本不被裁掉且 week() 返回乱序
 
@@ -3412,6 +3440,7 @@
 - 触发：网关长期运行，Codex 的 ChatGPT OAuth token 多次刷新，或存在不同 client_version/raw query 的请求。
 - 影响：内存随登录/版本组合线性增长（每项最高 16 MiB + 明文 Bearer token 作 map key），长期进程内存泄漏并让凭证留在常驻内存。
 - 修复方向：key 改为账号 ID 或 token 哈希与 query 的组合；给 codexLists.at 增加 TTL（按 codexListFor 的倍数）与最大条目数，过期时删除 body；不要把 Authorization 原文存进 map key。
+- 修复提交：`7862fb974`
 
 ### 370. fitAll 的 fitBudget 只按像素估算，triangleResize 额外分配 float32 中间图与 RGBA 目标，实际峰值约为预算 2-3 倍
 
@@ -3449,6 +3478,7 @@
 - 触发：A busy magpie writing hundreds of MB / millions of route lines per day; after 30 days (historyDays), or after each day is gzipped/renamed, deleted paths and their starts slices stay in memory for the process lifetime.
 - 影响：Unbounded heap growth over weeks (8 bytes per line per day ever written, e.g. 1-2M lines/day -> tens of MB/day accumulated), GC pressure, eventual OOM on a long-running gateway.
 - 修复方向：Delete history.counts[path] when pruneHistory removes a file and when gzipFile renames path to .gz; also drop keys not present in historyFiles() during History().
+- 修复提交：`d19efffc4`
 
 ### 374. hub_ask 的 hubMet 容量满时用 map 随机迭代删除任意会话，活跃会话的能力声明可被新 initialize 洪水逐出
 
@@ -3634,6 +3664,7 @@
 - 触发：Many videos each receive one 429 from WorkBuddy's status endpoint and are then abandoned; `h.m` grows without bound (though slowly), and a reused id after a transient 429 keeps an inflated backoff.
 - 影响：Small unbounded memory growth keyed by caller-chosen video ids (each video id is attacker-controllable via /v1/videos creation) and unexpectedly long Retry-After after a single transient 429.
 - 修复方向：Prune h.m in held()/answered() too (or bound map size), and reset times when a non-busy answer is seen.
+- 修复提交：`0f51f45cf`
 
 ### 394. copilot gitHubForm 用无超时的 http.DefaultClient，连接被中间代理挂起时设备轮询 goroutine 永久阻塞
 
@@ -3791,6 +3822,7 @@
 - 触发：User opens "Try on recent requests" for a group or replay without a group id on a machine with 7 days of history and >300 routes on the newest day.
 - 影响：Each replay needlessly parses up to 6 extra days (~12k route JSON objects) while holding history.mu, slowing the replay endpoint and blocking history writes/reads.
 - 修复方向：Include len(all) in the break condition (e.g. break when len(all) >= replayMax when group=="" or len(own) >= replayMax), not only around the append.
+- 修复提交：`d19efffc4`
 
 ### 411. reviewedTurns 每次 noteReviewed 都持全局锁全表扫描
 
@@ -3968,6 +4000,7 @@
 - 触发：32 位构建或条目 At 跨度超过 2^31 秒/存在异常时间戳时，reasonedHeard 写入第 513 个模型/会话触发 trimOldest。
 - 影响：reasoning-included.json 保留/淘汰错条目（把最近的 model/thread 状态丢掉），重启后首个 Codex 回合的 X-Reasoning-Included 判断错误、上下文被重复计数。
 - 修复方向：改用 `cmp.Compare(at(m[a]), at(m[b]))`（或按“旧在前”比较），不做减法/不转 int。
+- 修复提交：`d499705dc`
 
 ### 430. selfSecret 只靠 os.Link 原子落盘，不支持硬链接的文件系统上永远拿不到 secret
 
@@ -4034,6 +4067,7 @@
 - 触发：Set an upstream wire name for a video/speech/transcription/embedding model (SetUpstreamName / ModelWires, e.g. a relay needing `relay/wan-3.0` for magpie id `wan-3.0`, or a WorkBuddy image model renamed), then POST /v1/videos, /v1/audio/speech, /v1/audio/transcriptions, /v1/embeddings or a WorkBuddy image draw. The body still carries the magpie model id so the provider rejects it, while the same model through /v1/images/generations or chat works because those paths apply UpstreamName.
 - 影响：Users' configured upstream model names are silently ignored for videos, speech, transcription, retrieval and WorkBuddy image drawing, causing model-not-found failures on providers whose real model ids differ from magpie's listed id; behaviour is inconsistent across media routes.
 - 修复方向：Apply provider.UpstreamName(p, model) where these native bodies set the model field (pass `sent` into minimaxVideoBody/dashScopeVideoBody/wbVideoBody/grokVideoBody/wbImageBody/etc.), and rewrite the model in speech/transcription/retrieval forModel outputs as rewriteModel does for draw/chat.
+- 修复提交：`0f51f45cf`
 
 ### 437. mcpReconnectAsked 在 Reconnect 失败时仍返回 HTTP 200 且 reconnected:true，调用方需额外解析 error 字段才知失败
 
