@@ -149,7 +149,7 @@ func stampTier(h http.Header, p provider.Provider, sent string) {
 	if !p.IsRemoteMagpie() {
 		h.Del(tierUnsaidHeader)
 	}
-	if servedTierAt(p.VendorHost(), "default") == "" {
+	if !p.IsRemoteMagpie() && servedTierAt(p.VendorHost(), "default") == "" {
 		h.Set(tierUnsaidHeader, "1")
 	}
 }

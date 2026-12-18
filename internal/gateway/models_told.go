@@ -15,9 +15,10 @@ import "net/http"
 // knows it (a gateway key, or another computer: the LAN, Tailscale, a
 // tunnel), is told a model in the fields clients read and nothing else
 // (an X user sharing magpie, after the routing headers came off, asked
-// that /v1/models give a key only what it needs). Another magpie is still
-// told all of it, as it is told the routing: its Remote magpie provider
-// reads every one of them (magpieLists).
+// that /v1/models give a key only what it needs). Another magpie proven
+// to be one (magpieVerified: an agent here with no key, or a client
+// certificate magpie's CA admitted) is still told all of it: its Remote
+// magpie provider reads every one of them (magpieLists).
 //
 // listedFields are those fields, by the clients that read them:
 //   - OpenAI's list (the SDKs' Model): id, object, created, owned_by.
@@ -49,17 +50,32 @@ var listedFields = map[string]bool{
 
 // listTrimmed: r's caller is told a model in listedFields alone, as it
 // isn't told the routing (routingUntold): it isn't an agent on this
-// computer with no key (ownCaller), nor another magpie (magpieLists).
+// computer with no key (ownCaller), nor a magpie proven to be another
+// magpie (magpieLists).
 func listTrimmed(r *http.Request) bool {
 	return !ownCaller(r) && !magpieLists(r)
 }
 
 // magpieLists is whether r is another magpie asking for its Remote magpie
-// provider's list, by its User-Agent: the list is fetched as every list
-// is (catalog's fetchPage), as "magpie" with no version, and its requests
-// as "magpie/<version>" (magpieAsks).
+// provider's list. A User-Agent alone ("magpie" without a version, as a
+// list is fetched, or "magpie/<version>" for its requests) is not proof:
+// any key holder can claim it. A key or another computer is trusted as a
+// magpie only when it carries a client certificate magpie's own CA
+// admitted (mTLS, clientCertAdmitted); a real Remote magpie's list is
+// fetched as "magpie" with no version, its requests as "magpie/<version>".
 func magpieLists(r *http.Request) bool {
-	return r.Header.Get("User-Agent") == "magpie" || magpieAsks(r)
+	if !(r.Header.Get("User-Agent") == "magpie" || magpieAsks(r)) {
+		return false
+	}
+	return magpieVerified(r)
+}
+
+// magpieVerified is whether r is proven to be another magpie rather than a
+// gateway key holder claiming it: an agent here with no key (ownCaller),
+// or a peer magpie's CA admitted a client certificate for it. A key, a
+// LAN caller or a proxy's request without such a certificate is not.
+func magpieVerified(r *http.Request) bool {
+	return ownCaller(r) || clientCertAdmitted(r)
 }
 
 // toldModels takes every field but listedFields off rows, the models a

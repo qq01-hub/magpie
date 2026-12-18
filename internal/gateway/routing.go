@@ -250,6 +250,11 @@ func clearRest(key string) {
 	delete(restingUntil.m, key)
 	delete(restingUntil.note, key)
 	delete(restingUntil.askedResting, key) // back, it is handed requests again
+	for k := range restingUntil.askedResting {
+		if strings.HasPrefix(k, key+"/") {
+			delete(restingUntil.askedResting, k)
+		}
+	}
 	restingUntil.Unlock()
 	forgetLacks(key, false) // it answered the model (lacking)
 	if kept {

@@ -8,6 +8,7 @@ package gateway
 // than the write.
 
 import (
+	"cmp"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -85,11 +86,17 @@ func (w *weekStore[S]) add(group string, s S, now time.Time) {
 	w.mine = true
 	since := now.Add(-storeWeek).Unix()
 	list := w.by[group]
-	i := 0
-	for i < len(list) && w.at(list[i]) < since {
-		i++
+	// keep entries within the week and in oldest-first order: a clock that
+	// stepped back must not leave stale entries or break the sort
+	kept := list[:0]
+	for _, e := range list {
+		if w.at(e) >= since {
+			kept = append(kept, e)
+		}
 	}
-	list = append(list[i:], s)
+	kept = append(kept, s)
+	slices.SortStableFunc(kept, func(a, b S) int { return cmp.Compare(w.at(a), w.at(b)) })
+	list = kept
 	if n := len(list); n > storeKeep {
 		list = list[n-storeKeep:]
 	}
