@@ -236,6 +236,15 @@ func sampleRequest(c *sampleCall, model string) (map[string]any, *sampleError) {
 		} else if err := sampleBlocksOK(t.Role, blocks); err != nil {
 			return nil, err
 		}
+		if t.Role == "assistant" {
+			// a round's answer the page sends back may lack a thinking
+			// block's signature (a model that sends none): sent as it is,
+			// the vendor refuses the history
+			blocks = sampleSignedThinking(blocks)
+			if len(blocks) == 0 {
+				continue
+			}
+		}
 		if n := len(msgs); n > 0 && msgs[n-1]["role"] == t.Role {
 			// read as one turn
 			prev := msgs[n-1]["content"].([]map[string]any)
@@ -295,6 +304,26 @@ func sampleRequest(c *sampleCall, model string) (map[string]any, *sampleError) {
 	}
 	req["system"] = system
 	return req, nil
+}
+
+// sampleSignedThinking drops a thinking block the page sends back without
+// a signature: the vendor refuses it (an empty signature never comes from
+// a model that signs its thinking), and turns its text into one, so the
+// history stays readable and valid.
+func sampleSignedThinking(blocks []map[string]any) []map[string]any {
+	out := blocks[:0]
+	for _, b := range blocks {
+		if b["type"] == "thinking" {
+			if s, _ := b["signature"].(string); strings.TrimSpace(s) == "" {
+				if t, _ := b["thinking"].(string); strings.TrimSpace(t) != "" {
+					out = append(out, map[string]any{"type": "text", "text": t})
+				}
+				continue
+			}
+		}
+		out = append(out, b)
+	}
+	return out
 }
 
 // sampleBlocksOK: a round's answer the page sends back (text, thinking,
@@ -388,7 +417,7 @@ func (q *sampleQueue) enter(ctx context.Context, id string) (release func(), ok 
 	case s.run <- struct{}{}:
 		return func() { <-s.run }, true, nil
 	case <-ctx.Done():
-		return nil, true, ctx.Err()
+		return nil, false, ctx.Err()
 	}
 }
 
@@ -513,13 +542,23 @@ type sampleLineErr struct {
 // consent is asked: what bounds it is the queue, the minute's rounds,
 // and Usage, where every round shows under SampleAgent.
 func (s *Server) artifactSample(w http.ResponseWriter, r *http.Request) {
+	// a page over its minute's asks is turned away before its body (up to
+	// 48 MiB) is read: the token is in the body, so who asks by address is
+	// checked first, and artifactAPIOpen checks the token once it's read
+	a, _, ok := artifactAPIArtifact(w, r, "sample")
+	if !ok {
+		return
+	}
+	if !artifactSamples.allow(a.ID) {
+		artifactAPIError(w, http.StatusTooManyRequests, "rate_limited", fmt.Sprintf("a page asks at most %d times a minute", artifactSampleMost))
+		return
+	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, artifactSampleBody+1))
 	var c sampleCall
 	if err == nil && len(body) <= artifactSampleBody {
 		err = json.Unmarshal(body, &c)
 	}
 	if err != nil || len(body) > artifactSampleBody {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
 		if len(body) > artifactSampleBody {
 			artifactAPIError(w, http.StatusRequestEntityTooLarge, "prompt_too_large", fmt.Sprintf("a call is at most %d MiB, its images too", artifactSampleBody>>20))
 			return
@@ -578,10 +617,6 @@ func (s *Server) artifactSample(w http.ResponseWriter, r *http.Request) {
 	req, e := sampleRequest(&c, model)
 	if e != nil {
 		artifactAPIError(w, e.status, e.code, e.msg)
-		return
-	}
-	if !artifactSamples.allow(a.ID) {
-		artifactAPIError(w, http.StatusTooManyRequests, "rate_limited", fmt.Sprintf("a page asks at most %d times a minute", artifactSampleMost))
 		return
 	}
 	release, ok, err := artifactSampleQueue.enter(r.Context(), a.ID)
@@ -876,7 +911,13 @@ func (s *Server) sampleRound(w http.ResponseWriter, r *http.Request, body []byte
 				res.content = append(res.content, map[string]any{"type": "text", "text": b.text.String()})
 			}
 		case "thinking":
-			res.content = append(res.content, map[string]any{"type": "thinking", "thinking": b.text.String(), "signature": b.sig})
+			// a signature is sent only when the stream gave one: an empty
+			// "signature":"" is refused by the vendor when sent back
+			th := map[string]any{"type": "thinking", "thinking": b.text.String()}
+			if b.sig != "" {
+				th["signature"] = b.sig
+			}
+			res.content = append(res.content, th)
 		case "redacted_thinking":
 			res.content = append(res.content, b.start)
 		case "tool_use":

@@ -65,11 +65,12 @@ func artifactAPIError(w http.ResponseWriter, status int, code, msg string) {
 	json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{"code": code, "message": msg}})
 }
 
-// artifactAPIOpen is the page's artifact and the version its address
-// names (0: the newest), when r may reach them: from this computer, at
-// its own name, with the page's token, from a version that declares one
-// of caps.
-func artifactAPIOpen(w http.ResponseWriter, r *http.Request, token string, caps ...string) (*artifact.Artifact, int, bool) {
+// artifactAPIArtifact is the artifact and version its address names (0:
+// the newest), when r may reach them: from this computer, at its own
+// name, from a version that declares one of caps. The page's token isn't
+// checked here (artifactAPIOpen does): artifactSample needs the artifact
+// before it has read the body the token is in.
+func artifactAPIArtifact(w http.ResponseWriter, r *http.Request, caps ...string) (*artifact.Artifact, int, bool) {
 	h := w.Header()
 	h.Set("Access-Control-Allow-Origin", "*")
 	h.Set("Cache-Control", "no-store")
@@ -81,10 +82,6 @@ func artifactAPIOpen(w http.ResponseWriter, r *http.Request, token string, caps 
 	id, n, ok := ArtifactRef(r.PathValue("ref"))
 	if !ok || strings.Contains(r.PathValue("ref"), "/") {
 		artifactAPIError(w, http.StatusNotFound, "not_granted", "no such artifact here")
-		return nil, 0, false
-	}
-	if !artifact.PageTokenOK(id, token) {
-		artifactAPIError(w, http.StatusForbidden, "not_granted", "this isn't the artifact's own page")
 		return nil, 0, false
 	}
 	a, err := artifact.Get(id)
@@ -99,6 +96,25 @@ func artifactAPIOpen(w http.ResponseWriter, r *http.Request, token string, caps 
 	}
 	if !slices.ContainsFunc(caps, v.Capabilities.Has) {
 		artifactAPIError(w, http.StatusForbidden, "not_granted", "this version of the page doesn't declare "+strings.Join(caps, " or "))
+		return nil, 0, false
+	}
+	return a, n, true
+}
+
+// artifactAPIOpen is the page's artifact and the version its address
+// names (0: the newest), when r may reach them: from this computer, at
+// its own name, with the page's token, from a version that declares one
+// of caps.
+func artifactAPIOpen(w http.ResponseWriter, r *http.Request, token string, caps ...string) (*artifact.Artifact, int, bool) {
+	a, n, ok := artifactAPIArtifact(w, r, caps...)
+	if !ok {
+		return nil, 0, false
+	}
+	if !artifact.PageTokenOK(a.ID, token) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		artifactAPIError(w, http.StatusForbidden, "not_granted", "this isn't the artifact's own page")
 		return nil, 0, false
 	}
 	return a, n, true
@@ -206,12 +222,17 @@ func (s *Server) artifactEvents(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// versions go to a page that publishes itself, from the one it is (v)
+	// versions go to a page that publishes itself, from the one it is (v):
+	// a pinned view (its address names a version) never reloads to another
+	// one, and one whose version declares artifact with publish: false
+	// publishes nothing, so neither is told a new version
+	pinned := n > 0
 	id, newest := a.ID, a.Latest().N
-	if v, err := strconv.Atoi(r.URL.Query().Get("v")); err == nil && v > 0 && v < newest && n == 0 && a.Version(v) != nil {
+	if v, err := strconv.Atoi(r.URL.Query().Get("v")); err == nil && v > 0 && v < newest && !pinned && a.Version(v) != nil {
 		newest, n = v, v
 	}
-	_, versions := a.Version(n).Capabilities.PagePublishes()
+	publishes, _ := a.Version(n).Capabilities.PagePublishes()
+	versions := publishes && !pinned
 	changes, stop := artifact.Watch(id)
 	defer stop()
 	rc := http.NewResponseController(w)
