@@ -250,6 +250,9 @@ func switchSideLogin(agent, user string, ls []sideLogin) error {
 					saved[j].On = true // the one it replaces is next in line
 				}
 				saved[j].First = j == i
+				if j == i {
+					saved[j].On = true // the chosen account is turned on, as UseKey does
+				}
 			}
 		}
 		return saved, nil

@@ -198,6 +198,13 @@ func signInStates() []signInState {
 	// gateway's hooks each look)
 	defer Hold()()
 	ends := map[string]time.Time{}
+	for _, l := range sharedLogins() {
+		if l.Agent == "claude" {
+			if at, ok := claudeSignInEnds(l.Auth); ok {
+				ends[strings.ToLower(l.User)] = at
+			}
+		}
+	}
 	var out []signInState
 	for _, p := range Accounts() {
 		a := p.Account
@@ -209,15 +216,6 @@ func signInStates() []signInState {
 			agent, isPlugin = p.ID, true // its accounts go by the provider's id
 		}
 		ls := Logins(agent)
-		if agent == "claude" && len(ls) > 0 {
-			for _, l := range sharedLogins() {
-				if l.Agent == "claude" {
-					if at, ok := claudeSignInEnds(l.Auth); ok {
-						ends[strings.ToLower(l.User)] = at
-					}
-				}
-			}
-		}
 		for _, l := range ls {
 			if !l.On && !l.Active {
 				continue // not in use: nothing is lost while it is signed out
@@ -282,8 +280,9 @@ func dueSignIns(ss []signInState, marks map[string]alertMark, now time.Time) []S
 			marks[gone] = alertMark{At: now}
 			out = append(out, SignInAlert{Provider: s.Provider, Name: s.Name, User: s.User, Kind: "lapsed"})
 		case s.Gone && m.Usable != nil:
-			m.Usable = nil // gone again before it settled: the same sign-out
-			marks[gone] = m
+			// gone again before it settled: the same sign-out; a later
+			// usable reading keeps counting from the first, so a flapping
+			// account still settles
 		case !s.Gone && told && m.Usable == nil:
 			m.Usable = &now
 			marks[gone] = m

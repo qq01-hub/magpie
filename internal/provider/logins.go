@@ -564,13 +564,33 @@ func dedupeLogins(ls []savedLogin) []savedLogin {
 		if l.Seen.After(previous.Seen) {
 			keep = l
 		}
+		// the older record's identity and settings fill any the newer lacks
+		keep.ID = cmp.Or(keep.ID, previous.ID)
+		keep.Home = cmp.Or(keep.Home, previous.Home)
+		keep.Project = cmp.Or(keep.Project, previous.Project)
+		keep.Plan = cmp.Or(keep.Plan, previous.Plan)
+		keep.AuthPlan = cmp.Or(keep.AuthPlan, previous.AuthPlan)
+		keep.AccessSKU = cmp.Or(keep.AccessSKU, previous.AccessSKU)
+		keep.Refused = cmp.Or(keep.Refused, previous.Refused)
+		keep.AccessOnly = keep.AccessOnly || previous.AccessOnly
+		keep.Pi = keep.Pi || previous.Pi
+		keep.Hidden = cmp.Or(keep.Hidden, previous.Hidden)
+		keep.Held = keep.Held || previous.Held
+		keep.HeldAs = cmp.Or(keep.HeldAs, previous.HeldAs)
+		keep.Lapsed = cmp.Or(keep.Lapsed, previous.Lapsed)
+		if keep.Renewed.IsZero() {
+			keep.Renewed = previous.Renewed
+		}
+		keep.was = cmp.Or(keep.was, previous.was)
 		keep.On = previous.On || l.On
 		keep.Paused = previous.Paused || l.Paused
 		keep.OffUntil = cmp.Or(keep.OffUntil, previous.OffUntil, l.OffUntil)
 		keep.First = previous.First || l.First
-		keep.Order = previous.Order
-		if keep.Order == 0 {
+		// the newer record's order is the user's latest arrangement
+		if l.Order != 0 || l.Seen.After(previous.Seen) {
 			keep.Order = l.Order
+		} else {
+			keep.Order = previous.Order
 		}
 		out[found] = keep
 	}
@@ -1365,7 +1385,9 @@ func loginsNow(agent string) []Login {
 			{"antigravity", func() []Login { return googleLoginList("antigravity") }},
 		} {
 			if !PluginServes(b.id) {
-				side = append(side, b.list()...)
+				if b.list != nil {
+					side = append(side, b.list()...)
+				}
 				continue
 			}
 			// a moved built-in's, from its plugin, where the built-in's stood
@@ -1459,23 +1481,22 @@ func loginsNow(agent string) []Login {
 				lg.SignInEnds = claudeEndShown(l.Auth, time.Now())
 			}
 		} else {
-			// the one in use too, its sign-in revoked (#1793)
-			lg.Lapsed = revokedLapse(l)
+			lg.Lapsed = revokedLapse(l) // the one in use too, its sign-in revoked (#1793)
 		}
-		if !using {
-			if l.Agent != "claude" {
-				lg.Lapsed = l.Lapsed
-			}
-			if l.Agent == "codex" && l.Pi {
-				lg.Pi = true
-			}
-			if l.Agent == "codex" && l.AccessOnly {
+		// the saved lapsed mark, and an access-only token that ran out
+		if l.Agent == "codex" {
+			lg.Lapsed = cmp.Or(lg.Lapsed, l.Lapsed)
+			if l.AccessOnly {
 				lg.AccessOnly = true
-				// run out with no request to say so yet: passed over now
 				if lg.Lapsed == "" && accessOnlyExpired(l.Auth, time.Now()) {
 					lg.Lapsed = accessOnlyLapse(l.User)
 				}
 			}
+			if l.Pi {
+				lg.Pi = true
+			}
+		}
+		if !using {
 			lg.Returns = l.On && strings.EqualFold(back[l.Agent], l.User)
 		}
 		out = append(out, lg)
@@ -1801,10 +1822,11 @@ func switchSavedLogin(agent, user string) (from string, _ error) {
 				ls[i].On, ls[i].Paused, ls[i].OffUntil = want.On, false, want.OffUntil
 			}
 		}
-		if err := writeLogins(ls); err != nil {
-			return "", err
-		}
 	}
+	// the replaced account's settings go to disk only once the credentials
+	// being switched to are in place (a credential write that fails must not
+	// leave logins.json changed)
+	lsChanged := from != ""
 	var err error
 	switch agent {
 	case "codex":
@@ -1831,6 +1853,11 @@ func switchSavedLogin(agent, user string) (from string, _ error) {
 	}
 	if err != nil {
 		return "", err
+	}
+	if lsChanged {
+		if err := writeLogins(ls); err != nil {
+			return "", err
+		}
 	}
 	loginsSeenAt.Store(0)
 	forgetAccountCaches()

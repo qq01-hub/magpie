@@ -135,6 +135,9 @@ type signInFlow struct {
 	// finished is an outcome being recorded: the first finish's, which for a
 	// sign-in done reads as done once the account is shown again
 	finished bool
+	// cancelToken is this run's private token for the /cancel callback:
+	// only magpie's own page (which reads it from the flow) may cancel
+	cancelToken string
 	// kept is the account stored (keep): a cancel after it is too late
 	kept bool
 	done chan struct{}
@@ -266,7 +269,7 @@ func StartSignInWith(agent string, o SignInOptions) (SignInState, error) {
 	if PluginServes(agent) {
 		return SignInState{}, fmt.Errorf("%s runs on its plugin: sign in through the plugin (magpie plugin login %s)", agent, agent)
 	}
-	s := &signInFlow{verifier: randomToken(48), state: randomToken(24), done: make(chan struct{}), site: site, away: o.Away}
+	s := &signInFlow{verifier: randomToken(48), state: randomToken(24), done: make(chan struct{}), site: site, away: o.Away, cancelToken: randomToken(24)}
 	if err := s.pickProxy(agent, o); err != nil {
 		return SignInState{}, err
 	}
@@ -284,24 +287,31 @@ func StartSignInWith(agent string, o SignInOptions) (SignInState, error) {
 	if install {
 		timeout += installTimeout
 	}
+	timer := time.NewTimer(timeout)
 	go func() {
 		select {
 		case <-s.done:
-		case <-time.After(timeout):
+			timer.Stop()
+		case <-timer.C:
 			s.finish(SignInState{State: "failed", Error: "the sign-in timed out; start it again"})
 		}
 	}()
 
 	signIns.Lock()
 	// only one sign-in per agent at a time: a newer one replaces the older
+	var older []*signInFlow
 	for id, o := range signIns.m {
-		if o.st.Agent == agent {
-			o.finish(SignInState{State: "canceled"})
+		if o.agentOf() == agent {
+			older = append(older, o)
 			delete(signIns.m, id)
 		}
 	}
 	signIns.m[s.st.ID] = s
 	signIns.Unlock()
+	// outside the global lock: canceling an older sign-in may write files
+	for _, o := range older {
+		o.finish(SignInState{State: "canceled"})
+	}
 	if install {
 		go s.installThenBegin(installing, cli)
 	}
@@ -671,6 +681,13 @@ func (s *signInFlow) status() SignInState {
 	return s.st
 }
 
+// agentOf is the sign-in's agent, read under its lock.
+func (s *signInFlow) agentOf() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.st.Agent
+}
+
 // finish records the outcome once and lets the callback server go. A
 // sign-in done reads as done only once its account is shown again, so the
 // window, seeing it done, finds the account listed.
@@ -723,6 +740,12 @@ func (s *signInFlow) callback(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/callback", "/auth/callback", "/oauth2callback", "/oauth-callback":
 	case "/cancel":
+		// a cancel is a POST from magpie's own page, or carries the flow's
+		// per-run token: a cross-origin GET or <img> can't cancel a sign-in
+		if r.Method != http.MethodPost && r.URL.Query().Get("cancel") != s.cancelToken {
+			http.Error(w, "cancel must be a POST from magpie", http.StatusMethodNotAllowed)
+			return
+		}
 		s.finish(SignInState{State: "canceled"})
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -735,6 +758,12 @@ func (s *signInFlow) callback(w http.ResponseWriter, r *http.Request) {
 		signInPage(w, false, "This sign-in is over", "Start it again from magpie.")
 		return
 	}
+	// the state is required on an error callback too: a cross-origin page or
+	// local process must not be able to fail someone else's sign-in
+	if q.Get("state") != s.state {
+		signInPage(w, false, "This link isn't from magpie's sign-in", "Start it again from magpie.")
+		return
+	}
 	if e := q.Get("error"); e != "" {
 		msg := q.Get("error_description")
 		if msg == "" {
@@ -744,7 +773,7 @@ func (s *signInFlow) callback(w http.ResponseWriter, r *http.Request) {
 		signInPage(w, false, "Sign-in didn't finish", msg)
 		return
 	}
-	if q.Get("state") != s.state || q.Get("code") == "" {
+	if q.Get("code") == "" {
 		// not ours: someone else's page, or a stale tab
 		signInPage(w, false, "This link isn't from magpie's sign-in", "Start it again from magpie.")
 		return
