@@ -32,9 +32,23 @@ var syncing struct {
 	running, again bool
 	// stuck is the steps of a round (an agent's sync, by its id) that
 	// hadn't ended syncStall after they started; later rounds go on
-	// without them until they end
+	// without them until they end. Each step has its own generation, kept
+	// in gen, so a step started again after its stuck one ended can't be
+	// cleared by the old one's late end; runs keeps the step's done
+	// channel until its goroutine has really returned, so a new round
+	// never starts the same step while the old goroutine is still there.
 	stuck map[string]bool
+	gen   map[string]int
+	runs  map[string]chan struct{}
 }
+
+// nextSyncGen hands out a step's generation under syncing's lock.
+func nextSyncGen() int {
+	syncSeq++
+	return syncSeq
+}
+
+var syncSeq int
 
 // syncStall is how long a round waits on one step, an agent's sync, before
 // it goes on to the next without it. A sync that never ended (a file
@@ -119,14 +133,33 @@ func syncRound() {
 // it, and one still running after syncStall is left to end on its own,
 // skipped by the rounds until it does.
 func syncStep(name string, step func()) bool {
+	// prev is whether the step's last goroutine (if any) has ended: a new
+	// round never runs the same step while the old one is still going
 	syncing.Lock()
 	if syncing.stuck[name] {
 		syncing.Unlock()
 		return false
 	}
+	if prev := syncing.runs[name]; prev != nil {
+		select {
+		case <-prev: // the old goroutine has ended; start anew
+		default:
+			syncing.Unlock()
+			return false
+		}
+	}
+	if syncing.gen == nil {
+		syncing.gen = map[string]int{}
+	}
+	if syncing.runs == nil {
+		syncing.runs = map[string]chan struct{}{}
+	}
+	syncing.gen[name] = nextSyncGen()
+	gen := syncing.gen[name]
+	done := make(chan struct{})
+	syncing.runs[name] = done
 	syncing.Unlock()
 	var ended bool // under syncing's lock
-	done := make(chan struct{})
 	go func() {
 		defer func() {
 			if r := recover(); r != nil {
@@ -134,9 +167,15 @@ func syncStep(name string, step func()) bool {
 			}
 			syncing.Lock()
 			ended = true
-			if syncing.stuck[name] {
+			// only this step's own generation clears its stuck mark: a
+			// step started again after this one was left behind has a
+			// newer one, and its mark is its own
+			if syncing.stuck[name] && syncing.gen[name] == gen {
 				delete(syncing.stuck, name)
 				log.Printf("agents' model lists: %s ended", name)
+			}
+			if syncing.runs[name] == done {
+				delete(syncing.runs, name)
 			}
 			syncing.Unlock()
 			close(done)
@@ -199,17 +238,32 @@ func SyncCatalogSoon() {
 	}()
 }
 
-// SyncCatalogSettled waits for every SyncCatalogSoon round started so far:
-// a command that saved something ends with the agents' files written.
+// SyncCatalogSettled waits for every SyncCatalogSoon round started so far
+// to be written: a command that saved something ends with the agents'
+// files written. A Soon merged into a SyncCatalog already running asks
+// for another round on it (syncing.again); waiting only on soon.n would
+// return before that round ran, so the run itself has to be over too.
 func SyncCatalogSettled() {
-	soon.Lock()
-	for soon.n > 0 {
-		soon.idle.Wait()
+	for {
+		soon.Lock()
+		for soon.n > 0 {
+			soon.idle.Wait()
+		}
+		soon.Unlock()
+		if !syncCatalogRunning() {
+			return
+		}
+		time.Sleep(time.Millisecond)
 	}
-	soon.Unlock()
 }
 
-// syncJSON rewrites the value at key of a JSON file, if the file has one
+// syncCatalogRunning says a SyncCatalog round is going on.
+func syncCatalogRunning() bool {
+	syncing.Lock()
+	defer syncing.Unlock()
+	return syncing.running
+}
+
 // there and it differs: an agent that watches its files isn't told of a
 // change that isn't one.
 func syncJSON(path, key string, value func() any) error {
