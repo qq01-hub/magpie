@@ -295,13 +295,7 @@ func piDesktopRowFor(gw string) piDesktopRow {
 		if m.Name != "" && m.Name != m.ID {
 			pm.Alias = piDesktopAlias(m.Name)
 		}
-		def := pm.ThinkingLevels[0]
-		for _, l := range pm.ThinkingLevels {
-			if l == "medium" {
-				def = l
-			}
-		}
-		pm.DefaultThinkingLevel = &def
+		pm.DefaultThinkingLevel = piDesktopDefaultLevel(pm.ThinkingLevels)
 		if m.Images {
 			t := true
 			pm.SupportsImages = &t
@@ -309,6 +303,21 @@ func piDesktopRowFor(gw string) piDesktopRow {
 		r.Models = append(r.Models, pm)
 	}
 	return r
+}
+
+// piDesktopDefaultLevel is the level PI-Desktop starts a model on: medium
+// when it has it, else its first; nil when the model has no levels.
+func piDesktopDefaultLevel(levels []string) *string {
+	if len(levels) == 0 {
+		return nil
+	}
+	def := levels[0]
+	for _, l := range levels {
+		if l == "medium" {
+			def = l
+		}
+	}
+	return &def
 }
 
 // piDesktopU32 is n as PI-Desktop's u32 limits take it: 0 (its default)

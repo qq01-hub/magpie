@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/yetone/magpie/internal/gateway"
+	"github.com/yetone/magpie/internal/provider"
 )
 
 // sameGroup compares two values of a field, one of them read back from the
@@ -420,5 +421,43 @@ func TestInstalledWiringReadsNoCopy(t *testing.T) {
 	runtime.ReadMemStats(&m1)
 	if n := m1.TotalAlloc - m0.TotalAlloc; n > 1<<20 {
 		t.Fatalf("10 looks at an unchanged config allocated %d bytes", n)
+	}
+}
+
+// A connect that fails partway keeps the user's switch-off mark: only a
+// connect that went through takes it out.
+func TestFailedConnectKeepsDisconnectedMark(t *testing.T) {
+	home := syncHome(t)
+	path := filepath.Join(home, ".gemini", "settings.json")
+	os.MkdirAll(filepath.Dir(path), 0o755)
+	os.WriteFile(path, []byte(`{"security":{"auth":{"selectedType":"oauth-personal"}}}`), 0o600)
+	g := gemini(home)
+	if err := g.Connect(); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Disconnect(); err != nil {
+		t.Fatal(err)
+	}
+	if !g.Disconnected() {
+		t.Fatal("Disconnect didn't keep the switch-off mark")
+	}
+	// no model to connect to: connect fails and must leave the mark
+	if err := provider.SetOff("relay", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Connect(); err == nil {
+		t.Fatal("connect with every provider off went through")
+	}
+	if !g.Disconnected() {
+		t.Error("failed connect took the switch-off mark out")
+	}
+	if err := provider.SetOff("relay", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := mustFind(t, g.ID).Connect(); err != nil {
+		t.Fatal(err)
+	}
+	if a := mustFind(t, g.ID); a.Disconnected() || !a.Wired() {
+		t.Errorf("connected again: wired %v, disconnected %v", a.Wired(), a.Disconnected())
 	}
 }

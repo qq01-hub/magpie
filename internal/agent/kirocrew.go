@@ -432,8 +432,7 @@ func kiroCrew(home string) *Agent {
 			}
 		}
 		cur, _ := edit.GetJSON(path, kiroCrewBackend)
-		_, ours := kiroCrewHarnessOf(cur)
-		put(kiroCrewBackend, s.Backend, ours)
+		put(kiroCrewBackend, s.Backend, cur == w.Backend)
 		if w.Member != "" {
 			m, _ := edit.GetJSON(path, kiroCrewMember)
 			put(kiroCrewMember, s.Member, m == w.Member)
