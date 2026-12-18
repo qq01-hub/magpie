@@ -329,3 +329,83 @@ func TestAutoResetNothingKnownSpendsNone(t *testing.T) {
 		t.Fatalf("held off until %v", s.Until)
 	}
 }
+
+// use runs look and spend without holding autoReset's lock on the maps
+// (R16): a slow look for one account doesn't hold up the other's check
+// or the expiring spend's hold, and a second look for the same account
+// waits for the first rather than overlapping it.
+func TestAutoResetUseLookOutsideLock(t *testing.T) {
+	a := &autoResets{file: "codex-autoreset.json"}
+	a.path = a.where() // an unreadable file isn't wanted here: read once
+	a.spent, a.next = map[string]autoResetSpent{}, map[string]time.Time{}
+	inLook := make(chan struct{})
+	release := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = a.use(t.Context(), "slow@example.com", func(time.Time) (*time.Time, bool, error) {
+			close(inLook)
+			<-release
+			return nil, false, nil
+		}, func() (ResetOutcome, error) { return ResetOutcome{}, nil })
+	}()
+	<-inLook
+	// the maps' lock is free while look runs
+	locked := make(chan struct{})
+	go func() { a.Lock(); a.Unlock(); close(locked) }()
+	select {
+	case <-locked:
+	case <-time.After(5 * time.Second):
+		t.Fatal("autoReset locked across the look")
+	}
+	// another account's use proceeds at once
+	other := make(chan struct{})
+	go func() {
+		_, _ = a.use(t.Context(), "other@example.com", func(time.Time) (*time.Time, bool, error) { return nil, false, nil },
+			func() (ResetOutcome, error) { return ResetOutcome{}, nil })
+		close(other)
+	}()
+	select {
+	case <-other:
+	case <-time.After(5 * time.Second):
+		t.Fatal("another account blocked behind a slow look")
+	}
+	// the same account waits for its turn: a second look doesn't start
+	second := make(chan struct{})
+	go func() {
+		defer close(second)
+		_, _ = a.use(t.Context(), "slow@example.com", func(time.Time) (*time.Time, bool, error) { return nil, false, nil },
+			func() (ResetOutcome, error) { return ResetOutcome{}, nil })
+	}()
+	select {
+	case <-second:
+		t.Fatal("a second look for the same account ran alongside the first")
+	case <-time.After(100 * time.Millisecond):
+	}
+	// the expiring spend's hold on the same account waits for it too
+	held := make(chan struct{})
+	go func() {
+		releaseHold, err := a.hold(t.Context(), "slow@example.com")
+		if err == nil {
+			releaseHold()
+		}
+		close(held)
+	}()
+	select {
+	case <-held:
+		t.Fatal("the expiring hold ran alongside the turn")
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(release)
+	<-done
+	select {
+	case <-second:
+	case <-time.After(5 * time.Second):
+		t.Fatal("second look didn't run once the first ended")
+	}
+	select {
+	case <-held:
+	case <-time.After(5 * time.Second):
+		t.Fatal("hold didn't run once the turn ended")
+	}
+}

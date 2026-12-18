@@ -248,6 +248,49 @@ type autoResets struct {
 	spent map[string]autoResetSpent
 	// next: by account, when to look again after a look that spent none
 	next map[string]time.Time
+	// flying: by account, the turn of a look and spend out now (claimTurn):
+	// the network runs without a.Lock held, so no other account's look nor
+	// a file read waits on it
+	flying map[string]chan struct{}
+}
+
+// claimTurn marks key's turn in flying, guarded by mu: one look and spend
+// runs at a time for an account key, but the caller's lock isn't held
+// while it runs. A turn already out for key is waited for, until ctx
+// ends. The returned release ends the turn and wakes those waiting on it.
+func claimTurn(ctx context.Context, mu *sync.Mutex, flying *map[string]chan struct{}, key string) (func(), error) {
+	for {
+		mu.Lock()
+		if ch, ok := (*flying)[key]; ok {
+			mu.Unlock()
+			select {
+			case <-ch:
+				continue
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		if *flying == nil {
+			*flying = map[string]chan struct{}{}
+		}
+		ch := make(chan struct{})
+		(*flying)[key] = ch
+		mu.Unlock()
+		return func() {
+			mu.Lock()
+			delete(*flying, key)
+			close(ch)
+			mu.Unlock()
+		}, nil
+	}
+}
+
+// hold takes key's turn of a look and spend on autoResets for a caller
+// outside use — the expiring spend, which reads again and spends under
+// it — without a.Lock held while its network runs. The caller must call
+// the returned release.
+func (a *autoResets) hold(ctx context.Context, key string) (func(), error) {
+	return claimTurn(ctx, &a.Mutex, &a.flying, key)
 }
 
 type autoResetSpent struct {
@@ -280,7 +323,7 @@ func AutoUseCodexReset(ctx context.Context, user string) (ResetOutcome, error) {
 	}
 	var who string
 	var week *time.Time
-	return autoReset.use(user, func(now time.Time) (*time.Time, bool, error) {
+	return autoReset.use(ctx, user, func(now time.Time) (*time.Time, bool, error) {
 		var windows []QuotaWindow
 		var resets *ResetCredits
 		var err error
@@ -308,46 +351,62 @@ func (r *ResetCredits) anyInDays(now time.Time) bool {
 
 // use spends one of user's resets by itself if look finds its week used
 // up (and when that week ends) and a reset held, and none was spent by
-// itself in that week yet; spend spends it.
-func (a *autoResets) use(user string, look func(now time.Time) (week *time.Time, held bool, err error), spend func() (ResetOutcome, error)) (ResetOutcome, error) {
+// itself in that week yet; spend spends it. The account's turn (claimTurn)
+// is held across the look and spend so no other look and spend runs for
+// it meanwhile, while a.Lock itself is only taken to read and write the
+// maps, never across the network.
+func (a *autoResets) use(ctx context.Context, user string, look func(now time.Time) (week *time.Time, held bool, err error), spend func() (ResetOutcome, error)) (ResetOutcome, error) {
 	key := strings.ToLower(user)
 	asked := time.Now()
-	a.Lock() // one look at a time: those waiting take what it did
-	defer a.Unlock()
+	release, err := a.hold(ctx, key)
+	if err != nil {
+		return ResetOutcome{}, err
+	}
+	defer release()
+	a.Lock()
 	a.load()
 	now := time.Now()
 	if s, ok := a.spent[autoResetAny]; ok && now.Before(s.Until) {
+		a.Unlock()
 		return ResetOutcome{}, nil
 	}
 	if s, ok := a.spent[key]; ok {
 		if asked.Before(s.At) {
 			// asked while it was being spent, for the same week used up
+			a.Unlock()
 			return s.Out, nil
 		}
 		if now.Before(s.Until) {
+			a.Unlock()
 			return ResetOutcome{}, nil
 		}
 	}
 	if now.Before(a.next[key]) {
+		a.Unlock()
 		return ResetOutcome{}, nil
 	}
+	a.Unlock()
 	week, held, err := look(now)
+	if err == nil && week != nil && held {
+		out, serr := spend()
+		a.Lock()
+		defer a.Unlock()
+		if serr != nil || out.Code != "reset" {
+			a.next[key] = now.Add(autoResetWait[true])
+			return out, serr
+		}
+		a.spent[key] = autoResetSpent{Until: *week, At: time.Now(), Out: out}
+		a.save()
+		return out, nil
+	}
+	a.Lock()
+	defer a.Unlock()
 	if err != nil {
 		a.next[key] = now.Add(autoResetWait[true])
 		return ResetOutcome{}, err
 	}
-	if week == nil || !held {
-		a.next[key] = now.Add(autoResetWait[week != nil])
-		return ResetOutcome{}, nil
-	}
-	out, err := spend()
-	if err != nil || out.Code != "reset" {
-		a.next[key] = now.Add(autoResetWait[true])
-		return out, err
-	}
-	a.spent[key] = autoResetSpent{Until: *week, At: time.Now(), Out: out}
-	a.save()
-	return out, nil
+	a.next[key] = now.Add(autoResetWait[week != nil])
+	return ResetOutcome{}, nil
 }
 
 // weekUsedUp is when the used-up weekly window of windows ends, nil when
