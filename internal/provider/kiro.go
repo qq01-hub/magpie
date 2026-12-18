@@ -99,6 +99,7 @@ func kiroKey() string {
 type kiroCred struct {
 	access, refresh string
 	expires         time.Time // zero when it doesn't say
+	expiresRead     bool      // says when it runs out (zero: a form not read)
 	region          string    // where it signed in, for refreshing
 	profile         string    // the profile ARN, when the sign-in names it
 	method          string    // social | idc | external-idp | apikey
@@ -113,8 +114,11 @@ type kiroCred struct {
 }
 
 func (c kiroCred) fresh() bool {
-	return c.method == "apikey" || c.expires.IsZero() || time.Until(c.expires) > 2*time.Minute
+	return c.method == "apikey" || c.expires.IsZero() && !c.expiresRead || c.expiresExpand() > 2*time.Minute
 }
+
+// expiresExpand is time.Until(c.expires), kept apart for fresh's reading.
+func (c kiroCred) expiresExpand() time.Duration { return time.Until(c.expires) }
 
 // readKiroCLI reads kiro-cli's sign-in: with Google or GitHub, with AWS
 // (Builder ID, IAM Identity Center), or with a company's own identity
@@ -152,7 +156,10 @@ func readKiroCLI() (kiroCred, bool) {
 		}
 		c := kiroCred{access: str(m, "access_token"), refresh: str(m, "refresh_token"), region: str(m, "region"),
 			profile: str(m, "profile_arn"), dbKey: key}
-		c.expires, _ = time.Parse(time.RFC3339Nano, str(m, "expires_at"))
+		if raw := str(m, "expires_at"); raw != "" {
+			c.expires, _ = time.Parse(time.RFC3339Nano, raw)
+			c.expiresRead = true
+		}
 		switch kind {
 		case "social":
 			c.method = "social"
@@ -216,7 +223,12 @@ func readKiroIDE() (kiroCred, bool) {
 			c.clientID, c.clientSecret = reg.ClientID, reg.ClientSecret
 		}
 	}
-	if strings.EqualFold(t.AuthMethod, "social") || c.clientID == "" {
+	switch {
+	case strings.EqualFold(t.AuthMethod, "IdC") && c.clientID == "":
+		// an IdC sign-in whose client wasn't found can't be refreshed
+		// as IdC; a social sign-in may lack a client and still refresh
+		return kiroCred{}, false
+	case strings.EqualFold(t.AuthMethod, "social") || (t.AuthMethod == "" && c.clientID == ""):
 		c.method, c.social = "social", true
 	}
 	return c, true
