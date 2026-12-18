@@ -74,6 +74,10 @@ func (a *audioForm) mediaUse(b []byte, _, _ int) catalog.MediaUse {
 		return u
 	}
 	switch {
+	case res.Usage.Seconds != nil && *res.Usage.Seconds > 0:
+		u.Set(catalog.MediaPart("audio", "input", catalog.UnitSecond), *res.Usage.Seconds)
+	case res.Duration != nil && *res.Duration > 0:
+		u.Set(catalog.MediaPart("audio", "input", catalog.UnitSecond), *res.Duration)
 	case res.Usage.Seconds != nil && *res.Usage.Seconds >= 0:
 		u.Set(catalog.MediaPart("audio", "input", catalog.UnitSecond), *res.Usage.Seconds)
 	case res.Duration != nil && *res.Duration >= 0:

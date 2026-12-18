@@ -148,6 +148,12 @@ func minimaxVideoBody(model string, f filming) ([]byte, error) {
 	// (H3 Max), never where the vendor would call back to
 	if extra, ok := f.Extra["extra"].(map[string]any); ok && model == "MiniMax-H3-Max" {
 		req["extra"] = extra
+	} else if raw, isText := f.Extra["extra"].(string); isText && f.Form && model == "MiniMax-H3-Max" {
+		// a multipart form carries the JSON object as text
+		var extra map[string]any
+		if json.Unmarshal([]byte(raw), &extra) == nil && extra != nil {
+			req["extra"] = extra
+		}
 	}
 	return json.Marshal(req)
 }
@@ -298,7 +304,7 @@ func (s *Server) minimaxVideoStatus(ctx context.Context, p provider.Provider, ta
 	}
 	st.Status, st.Model, st.Duration = t.Task.Status, t.Task.Model, t.Task.Duration
 	st.Video.URL = t.Task.Content.URL
-	if t.Task.Status == "failed" {
+	if strings.EqualFold(t.Task.Status, "failed") {
 		st.Error.Code = strings.Trim(string(t.Task.Error.Code), `"`)
 		st.Error.Message = t.Task.Error.Message
 		if why := minimaxWhy(st.Error.Code, 0); why != "" {

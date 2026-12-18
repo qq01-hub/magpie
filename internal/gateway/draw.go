@@ -792,7 +792,6 @@ func (s *Server) images(edit bool) http.HandlerFunc {
 			call.refused = true
 			s.record(call)
 		}
-		named := d.Model != "" // a gateway key's models hold one the caller names (#882)
 		if d.Model == "" {
 			m, ok := drawer()
 			if !ok {
@@ -823,7 +822,7 @@ func (s *Server) images(edit bool) http.HandlerFunc {
 			r = heldByGroup(r, g) // held to the group's accounts, if it is
 		}
 		keyWho, keyHeld := keyHolds(r)
-		if named && (isGroup && !groupGiven(r, keyWho, keyHeld, g, ms) || keyHeld && !isGroup && !modelAllowed(keyWho, p, model)) {
+		if isGroup && !groupGiven(r, keyWho, keyHeld, g, ms) || keyHeld && !isGroup && !modelAllowed(keyWho, p, model) {
 			// a group's limit spent is its image (video) members', which a
 			// chat's FindGroup leaves out (provider.MakesOnly)
 			if isGroup && !groupBarred(keyWho, g) {
@@ -2341,13 +2340,20 @@ func (s *Server) drawChat(ctx context.Context, p provider.Provider, model string
 				Prompt     int `json:"prompt_tokens"`
 				Completion int `json:"completion_tokens"`
 			} `json:"usage"`
+			Error *struct {
+				Message string `json:"message"`
+			} `json:"error"`
 		}
 		if err := json.Unmarshal(b, &res); err != nil {
 			return drawn{}, 502, fmt.Errorf("%s's answer isn't chat completions': %v", p.Name, err)
 		}
 		out := drawn{Input: res.Usage.Prompt, Output: res.Usage.Completion}
 		if len(res.Choices) == 0 {
-			return out, code, nil
+			why := ""
+			if res.Error != nil && strings.TrimSpace(res.Error.Message) != "" {
+				why = ": " + res.Error.Message
+			}
+			return out, 502, fmt.Errorf("%s answered with no choices%s", p.Name, why)
 		}
 		msg := res.Choices[0].Message
 		var srcs []string
@@ -2551,6 +2557,11 @@ func (s *Server) eachDrawing(ctx context.Context, n int, ask func(context.Contex
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			defer func() {
+				if p := recover(); p != nil {
+					results[i] = result{code: 502, err: fmt.Errorf("drawing panicked: %v", p)}
+				}
+			}()
 			branch := ctx
 			var heard heardHeaders
 			if hasSink {
@@ -2571,8 +2582,11 @@ func (s *Server) eachDrawing(ctx context.Context, n int, ask func(context.Contex
 		if headers == nil || len(out.Images) == 0 && len(r.out.Images) > 0 {
 			headers = r.headers
 		}
-		out.Input += r.out.Input
-		out.Output += r.out.Output
+		if r.err == nil {
+			// a failed branch's tokens aren't the answer's
+			out.Input += r.out.Input
+			out.Output += r.out.Output
+		}
 		out.Images = append(out.Images, r.out.Images...)
 		if r.out.Text != "" && out.Text == "" {
 			out.Text = r.out.Text
@@ -2581,6 +2595,9 @@ func (s *Server) eachDrawing(ctx context.Context, n int, ask func(context.Contex
 			firstErr, code = r.err, r.code
 			errorHeaders = r.headers
 		}
+	}
+	if firstErr != nil && len(out.Images) == 0 {
+		out.Input, out.Output = 0, 0
 	}
 	// some images drawn is an answer; none, the first failure
 	if len(out.Images) == 0 && firstErr != nil {

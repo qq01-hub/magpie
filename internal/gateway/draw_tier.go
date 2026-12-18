@@ -172,15 +172,13 @@ func ratioParts(r string) (float64, float64) {
 func tierPixels(t, r string, gpt bool) string {
 	a, b := ratioParts(r)
 	edge := float64(tierEdge(t))
-	if gpt {
-		edge = min(edge, 3840)
-	}
+	edge = min(edge, 3840)
 	w, h := edge, edge*b/a
 	if b > a {
 		w, h = edge*a/b, edge
 	}
 	round := math.Round
-	if gpt {
+	{
 		const most, least = 8294400, 655360
 		if area := w * h; area > most {
 			f := math.Sqrt(most / area)

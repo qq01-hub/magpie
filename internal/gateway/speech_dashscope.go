@@ -19,7 +19,6 @@ package gateway
 //	→ {"output": {"text": …}, "usage": {"duration": seconds}}
 
 import (
-	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -111,7 +110,7 @@ func (sp *speechRequest) dashScopeSpeech(p provider.Provider, model string) (*ve
 	if json.Unmarshal(sp.req["speed"], &speed) == nil && speed > 0 {
 		input["rate"] = min(max(speed, 0.5), 2)
 	}
-	body, _ := json.Marshal(map[string]any{"model": model, "input": input})
+	body, _ := json.Marshal(map[string]any{"model": provider.UpstreamName(p, model), "input": input})
 	return &vendorAsk{url: dashScopeRoot(p) + "/api/v1/services/audio/tts/SpeechSynthesizer", body: body, proto: provider.Chat,
 		answer: func(ctx context.Context, b []byte) ([]byte, string, int, int, error) {
 			var res struct {
@@ -246,7 +245,7 @@ func (a *audioForm) dashScopeTranscription(p provider.Provider, model string) (*
 		params["language_hints"] = []string{l}
 	}
 	body, _ := json.Marshal(map[string]any{
-		"model": model,
+		"model": provider.UpstreamName(p, model),
 		"input": map[string]any{"messages": []map[string]any{{"role": "user", "content": []map[string]any{{
 			"type": "input_audio", "input_audio": map[string]string{"data": "data:" + mt + ";base64," + base64.StdEncoding.EncodeToString(audio)},
 		}}}}},
@@ -280,9 +279,26 @@ func (a *audioForm) dashScopeTranscription(p provider.Provider, model string) (*
 			if text == "" && len(res.Output.Choices) > 0 {
 				text = chatContentText(res.Output.Choices[0].Message.Content)
 			}
-			if text == "" && !bytes.Contains(b, []byte(`"output"`)) {
+			if text == "" {
+				// an answer with no text may still be a failure wrapped in
+				// an output object (output.code/message) or an empty output
 				if said := dashScopeSaid(b); said != "" {
 					return nil, "", 0, 0, errors.New(said)
+				}
+				var outErr struct {
+					Output struct {
+						Code    string `json:"code"`
+						Message string `json:"message"`
+					} `json:"output"`
+				}
+				if json.Unmarshal(b, &outErr) == nil && (outErr.Output.Code != "" || outErr.Output.Message != "") {
+					msg := outErr.Output.Message
+					if msg == "" {
+						msg = "the answer says " + outErr.Output.Code
+					} else {
+						msg += codeUnlessSaid(msg, outErr.Output.Code)
+					}
+					return nil, "", 0, 0, errors.New(msg)
 				}
 				return nil, "", 0, 0, fmt.Errorf("the answer has no transcript: %.200s", b)
 			}
