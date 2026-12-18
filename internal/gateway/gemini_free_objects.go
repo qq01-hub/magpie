@@ -411,13 +411,15 @@ func (t *freeTidy) write(b []byte) []byte {
 		}
 		line := t.buf[:i+1]
 		t.block = append(t.block, line...)
-		t.buf = t.buf[i+1:]
-		if len(bytes.TrimRight(line, "\r\n")) == 0 {
+		blank := len(bytes.TrimRight(line, "\r\n")) == 0
+		// shift the tail down in place: a long event read in small pieces
+		// copies only what it keeps, no fresh slice per read
+		t.buf = append(t.buf[:0], t.buf[i+1:]...)
+		if blank {
 			out = append(out, t.event(t.block)...)
 			t.block = t.block[:0]
 		}
 	}
-	t.buf = append([]byte(nil), t.buf...)
 	return out
 }
 
@@ -614,6 +616,17 @@ func (t *freeTidy) chat(ev map[string]any) bool {
 			}
 		}
 		if fr, _ := cm["finish_reason"].(string); fr != "" && len(t.order) > 0 {
+			// the held calls' own fragments in this chunk (their arguments
+			// emptied above) are folded into the whole-arguments entries
+			// below: one entry per index, not an empty placeholder beside
+			// the full one
+			heldIdx := map[string]bool{}
+			for _, key := range t.order {
+				c, idx, _ := strings.Cut(key, "/")
+				if ci == "" || c == ci {
+					heldIdx[idx] = true
+				}
+			}
 			held := t.chatHeld(ci, nil)
 			if len(held) > 0 {
 				if d == nil {
@@ -621,7 +634,20 @@ func (t *freeTidy) chat(ev map[string]any) bool {
 					cm["delta"] = d
 				}
 				calls, _ := d["tool_calls"].([]any)
-				d["tool_calls"] = append(calls, held...)
+				kept := calls[:0]
+				for j, tc := range calls {
+					tm, _ := tc.(map[string]any)
+					idx := jsonText(tm["index"])
+					if tm["index"] == nil {
+						idx = strconv.Itoa(j)
+					}
+					if heldIdx[idx] {
+						changed = true
+						continue
+					}
+					kept = append(kept, tc)
+				}
+				d["tool_calls"] = append(kept, held...)
 				changed = true
 			}
 		}

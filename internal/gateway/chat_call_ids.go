@@ -36,11 +36,14 @@ func giveCallIDs(body []byte) []byte {
 		decodeJSON(m["role"], &role)
 		switch role {
 		case "assistant":
+			// a new assistant turn ends whatever call turn was open: an
+			// assistant with no tool_calls (or one that can't be read)
+			// leaves no call for a later tool message to answer
+			open = nil
 			var calls []map[string]json.RawMessage
 			if decodeJSON(m["tool_calls"], &calls) != nil || len(calls) == 0 {
 				return false
 			}
-			open = nil
 			for i, c := range calls {
 				if callID(c["id"]) != "" {
 					continue
