@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -256,10 +257,21 @@ func (t *copilotOpaqueTap) Read(p []byte) (int, error) {
 		t.buf = append(t.buf, p[:n]...)
 		t.look()
 	}
-	if err == io.EOF && !t.done && t.whole {
-		t.done = true
-		t.readWhole(t.buf)
-		t.buf = nil
+	if err == io.EOF && !t.done {
+		if t.whole {
+			t.done = true
+			t.readWhole(t.buf)
+			t.buf = nil
+		} else if len(t.buf) > 0 {
+			// the last data: line may come with no newline before EOF
+			t.done = true
+			line := bytes.TrimSpace(t.buf)
+			t.buf = nil
+			data, ok := bytes.CutPrefix(line, []byte("data:"))
+			if ok && (bodyHas(data, `"reasoning_opaque"`) || bodyHas(data, `"tool_calls"`)) {
+				t.readChunk(bytes.TrimSpace(data))
+			}
+		}
 	}
 	return n, err
 }
@@ -276,6 +288,7 @@ func (t *copilotOpaqueTap) look() {
 	}
 	if t.whole {
 		if len(t.buf) > opaqueWholeMost {
+			log.Printf("copilot reasoning_opaque: whole reply over %d bytes, its reasoning won't be kept", opaqueWholeMost)
 			t.done, t.buf = true, nil
 		}
 		return

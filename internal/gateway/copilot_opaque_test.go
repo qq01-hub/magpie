@@ -337,3 +337,17 @@ func TestCopilotOpaqueStoreWritesWhole(t *testing.T) {
 		t.Error("an opaque over the bound was kept")
 	}
 }
+
+// A stream whose last data: line has no trailing newline before EOF still
+// has its reasoning_opaque and tool_call ids kept.
+func TestCopilotOpaqueStreamLastLineWithoutNewline(t *testing.T) {
+	fresh(t)
+	id := "call_last_line_no_newline"
+	chunk := `data: {"choices":[{"index":0,"delta":{"reasoning_opaque":"` + opaqueSeal + `","tool_calls":[{"id":"` + id + `","index":0,"type":"function","function":{"name":"get_weather","arguments":"{}"}}]}}]}`
+	// no trailing newline after the last data line
+	tap := &copilotOpaqueTap{ReadCloser: io.NopCloser(strings.NewReader(chunk)), user: "echo", model: "gen-x"}
+	_, _ = io.ReadAll(tap)
+	if got := keptOpaque("echo", "gen-x", id); got != opaqueSeal {
+		t.Fatalf("opaque for last line without newline = %q, want %q", got, opaqueSeal)
+	}
+}
