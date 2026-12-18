@@ -37,6 +37,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
@@ -257,9 +258,40 @@ func (a KiroAuth) Header(h http.Header) {
 }
 
 // kiroAuthCache is each account's sign-in as last used, by key and home.
+// Each account has its own lock, so one account's refresh (a kiro-cli
+// subprocess or a network call, up to 20s) never blocks another's.
 var kiroAuthCache struct {
 	sync.Mutex
-	m map[string]kiroCred
+	m map[string]*kiroAuthEntry
+}
+
+// kiroAuthEntry is one account's cached sign-in and the lock that guards
+// reading and refreshing it.
+type kiroAuthEntry struct {
+	sync.Mutex
+	c kiroCred
+}
+
+// kiroAuthOf returns the entry for id, making one when none is there.
+func kiroAuthEntryFor(id string) *kiroAuthEntry {
+	kiroAuthCache.Lock()
+	defer kiroAuthCache.Unlock()
+	if kiroAuthCache.m == nil {
+		kiroAuthCache.m = map[string]*kiroAuthEntry{}
+	}
+	e := kiroAuthCache.m[id]
+	if e == nil {
+		e = &kiroAuthEntry{}
+		kiroAuthCache.m[id] = e
+	}
+	return e
+}
+
+// kiroAuthForget drops an account's cached sign-in (the sign-in is gone).
+func kiroAuthForget(id string) {
+	kiroAuthCache.Lock()
+	delete(kiroAuthCache.m, id)
+	kiroAuthCache.Unlock()
 }
 
 // KiroAuthOf is a Kiro account's credentials: those of the key saved on
@@ -267,24 +299,24 @@ var kiroAuthCache struct {
 // sign-in when both are "". A token about to expire is refreshed first;
 // stale, after Kiro turned one down, refreshes it now.
 func KiroAuthOf(ctx context.Context, key, home string, stale bool) (KiroAuth, error) {
-	kiroAuthCache.Lock()
-	defer kiroAuthCache.Unlock()
 	id := key + "\x00" + home
+	// one account's refresh never blocks another's: the entry's own lock
+	// guards only this account's cache
+	e := kiroAuthEntryFor(id)
+	e.Lock()
+	defer e.Unlock()
 	// what its owner holds now: it may have refreshed it, signed out, or
 	// signed in to another account since
 	read, ok := readKiroAt(key, home)
 	if !ok {
-		delete(kiroAuthCache.m, id)
+		kiroAuthForget(id)
 		if home != "" {
 			return KiroAuth{}, errors.New("this Kiro account's sign-in is gone; add it again in magpie")
 		}
 		return KiroAuth{}, errors.New("Kiro isn't signed in; add the Kiro subscription in magpie, sign in with `kiro-cli login` or the Kiro IDE, or save a Kiro API key on the provider")
 	}
-	if kiroAuthCache.m == nil {
-		kiroAuthCache.m = map[string]kiroCred{}
-	}
-	c, cached := kiroAuthCache.m[id]
-	if !cached || read.access != c.access || !c.fresh() || stale {
+	c := e.c
+	if c.access == "" || read.access != c.access || !c.fresh() || stale {
 		if read.profile == "" && read.access == c.access {
 			read.profile = c.profile
 		}
@@ -301,7 +333,7 @@ func KiroAuthOf(ctx context.Context, key, home string, stale bool) (KiroAuth, er
 				return KiroAuth{}, err
 			}
 		}
-		kiroAuthCache.m[id] = c
+		e.c = c
 	}
 	if c.profile == "" {
 		p, err := kiroProfile(ctx, c)
@@ -309,7 +341,7 @@ func KiroAuthOf(ctx context.Context, key, home string, stale bool) (KiroAuth, er
 			return KiroAuth{}, err
 		}
 		c.profile = p
-		kiroAuthCache.m[id] = c
+		e.c = c
 	}
 	a := KiroAuth{Token: c.access, Profile: c.profile, Region: kiroRegion(c.profile, c.region)}
 	switch {
@@ -661,7 +693,10 @@ func (l kiroLimits) plan() string {
 		if w == "kiro" {
 			words[i] = "Kiro"
 		} else if w != "" {
-			words[i] = strings.ToUpper(w[:1]) + w[1:]
+			// a rune, not the first byte: a localized title may start
+			// with a multi-byte letter
+			r, size := utf8.DecodeRuneInString(w)
+			words[i] = strings.ToUpper(string(r)) + w[size:]
 		}
 	}
 	return strings.Join(words, " ")

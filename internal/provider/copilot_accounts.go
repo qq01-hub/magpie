@@ -112,6 +112,7 @@ func renameDue() bool {
 // another account still bears leaves those settings to it.
 func renameSettled(ls []savedLogin) []savedLogin {
 	moves := map[string]string{}
+	ids := map[string]string{} // old name -> its stable id, pinned before the rename
 	for _, l := range ls {
 		if l.was == "" || slices.ContainsFunc(ls, func(o savedLogin) bool {
 			return o.Agent == l.Agent && o.was == "" && accountKey(o.User) == accountKey(l.was)
@@ -119,8 +120,11 @@ func renameSettled(ls []savedLogin) []savedLogin {
 			continue
 		}
 		moves[l.was] = l.User
+		if l.ID != "" {
+			ids[l.was] = l.ID
+		}
 	}
-	err := moveAccountSettings("copilot", moves)
+	err := moveAccountSettingsIDs("copilot", moves, ids)
 	if err != nil {
 		log.Printf("copilot accounts renamed with their host (#1220): their settings couldn't be moved (%v); kept under their old names for now", err)
 		renameMu.Lock()
@@ -147,6 +151,13 @@ func renameSettled(ls []savedLogin) []savedLogin {
 // the edit, so one that can't be read stops it, and written only when a
 // setting moved.
 func moveAccountSettings(id string, moves map[string]string) error {
+	return moveAccountSettingsIDs(id, moves, nil)
+}
+
+// moveAccountSettingsIDs is moveAccountSettings with the stable ids the
+// renamed accounts had before (old name -> id), for settings that name
+// an account by its id, as AgentAccounts does.
+func moveAccountSettingsIDs(id string, moves map[string]string, ids map[string]string) error {
 	if len(moves) == 0 {
 		return nil
 	}
@@ -174,12 +185,34 @@ func moveAccountSettings(id string, moves map[string]string) error {
 			moved = moveKey(p.AccountConcurrency, from, to) || moved
 			moved = moveKey(p.AccountWeights, from, to) || moved
 			moved = moveKey(p.AccountNames, from, to) || moved
+			// AgentAccounts' values are an account's stable id (LoginID,
+			// made of the old name until the rename pinned it): move those
+			// naming the old name's account to the new one's
+			wasID := ids[was]
+			if wasID == "" {
+				wasID = LoginID(id, was)
+			}
+			nowID := LoginID(id, now)
+			if p.AgentAccounts != nil && wasID != nowID {
+				moved = moveValue(p.AgentAccounts, wasID, nowID) || moved
+			}
 		}
 	}
 	if !moved {
 		return nil
 	}
 	return store(f)
+}
+
+// moveValue renames values in m equal to from to to, once for each.
+func moveValue[V ~string](m map[string]V, from V, to V) bool {
+	moved := false
+	for k, v := range m {
+		if v == from {
+			m[k], moved = to, true
+		}
+	}
+	return moved
 }
 
 func moveKey[V any](m map[string]V, from, to string) bool {

@@ -87,7 +87,7 @@ func (p Provider) ownServes(ref, model string) bool {
 // none, or it names the model.
 func (p Provider) listServes(ref, model string) bool {
 	ms, ok := p.AccountModels[accountKey(ref)]
-	if !ok || len(ms) == 0 || slices.Contains(ms, model) || p.servesUnlisted(model) {
+	if !ok || slices.Contains(ms, model) || p.servesUnlisted(model) {
 		return true
 	}
 	own := p.OwnModelID(model)
@@ -408,11 +408,15 @@ func SetAccountModels(id, ref string, models []string, offered ...string) error 
 	// kept, when the provider's list can't be read now
 	var seen []string
 	if len(ms) > 0 {
-		for _, m := range p.Exposed() {
-			seen = append(seen, m.ID)
-		}
-		if seen = normalModels(append(seen, offered...)); len(seen) > 0 {
-			seen = normalModels(append(seen, ms...))
+		// what the picker offered, so a model the vendor adds later is
+		// told apart from one the user left out (AccountServes); unknown,
+		// and the old value left as it was, when the provider's list
+		// can't be read now (not loaded yet, or its listing failed)
+		if exposed := p.Exposed(); len(exposed) > 0 {
+			for _, m := range exposed {
+				seen = append(seen, m.ID)
+			}
+			seen = normalModels(append(append(seen, offered...), ms...))
 		}
 	}
 	// a key set to every model by the user is remembered as theirs, so a
