@@ -81,6 +81,13 @@ func (s *Server) artifactDictation(w http.ResponseWriter, r *http.Request) {
 		artifactAPIError(w, http.StatusBadRequest, "invalid_argument", "language is a two-letter language, optionally with a region (es, es-MX)")
 		return
 	}
+	// turned away before its body is read, as artifactUpload is: a piece
+	// may be 8 MiB
+	if !artifactDictationPieces.allow(a.ID) {
+		h.Set("Retry-After", "10")
+		artifactAPIError(w, http.StatusTooManyRequests, "rate_limited", fmt.Sprintf("a page takes at most %d pieces of dictation a minute", artifactDictationMost))
+		return
+	}
 	audio, err := io.ReadAll(io.LimitReader(r.Body, artifactDictationAudio+1))
 	if err != nil || len(audio) == 0 || len(audio) > artifactDictationAudio {
 		artifactAPIError(w, http.StatusBadRequest, "invalid_argument", fmt.Sprintf("a piece of dictation is 1 byte to %d MiB", artifactDictationAudio>>20))
@@ -89,11 +96,6 @@ func (s *Server) artifactDictation(w http.ResponseWriter, r *http.Request) {
 	model := AudioModel(catalog.ServesTranscription)
 	if model == "" {
 		artifactAPIError(w, http.StatusServiceUnavailable, "unavailable", audioUnset(catalog.ServesTranscription, "dictation needs a speech-to-text model (whisper, gpt-4o-transcribe…): add a provider that serves one in magpie"))
-		return
-	}
-	if !artifactDictationPieces.allow(a.ID) {
-		h.Set("Retry-After", "10")
-		artifactAPIError(w, http.StatusTooManyRequests, "rate_limited", fmt.Sprintf("a page takes at most %d pieces of dictation a minute", artifactDictationMost))
 		return
 	}
 	var form bytes.Buffer

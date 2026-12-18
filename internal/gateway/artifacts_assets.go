@@ -71,6 +71,13 @@ func (s *Server) artifactUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t := q.Get("type")
+	// a page over its minute's uploads is turned away before its body is
+	// read: reading it first cost up to artifact.MaxAsset (20 MiB) of
+	// memory and bandwidth per refused upload
+	if !artifactUploads.allow(a.ID) {
+		artifactAPIError(w, http.StatusTooManyRequests, "rate_limited", fmt.Sprintf("a page uploads at most %d assets a minute", artifactUploadMost))
+		return
+	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, artifact.MaxAsset+1))
 	if err != nil {
 		artifactAPIError(w, http.StatusBadRequest, "invalid_request", err.Error())
@@ -78,10 +85,6 @@ func (s *Server) artifactUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(body) > artifact.MaxAsset {
 		artifactAPIError(w, http.StatusRequestEntityTooLarge, "too_large", fmt.Sprintf("an asset is at most %d MiB", artifact.MaxAsset>>20))
-		return
-	}
-	if !artifactUploads.allow(a.ID) {
-		artifactAPIError(w, http.StatusTooManyRequests, "rate_limited", fmt.Sprintf("a page uploads at most %d assets a minute", artifactUploadMost))
 		return
 	}
 	got, err := artifact.UploadAsset(a.ID, body, t)
