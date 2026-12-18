@@ -2716,10 +2716,13 @@ func threadSource(meta string) string {
 func copyHeaders(dst, src http.Header) {
 	for k, vs := range src {
 		// what a proxy in front of magpie says of the caller isn't the
-		// ChatGPT backend's (proxyIdentity)
-		if !hopHeader(k) && !proxyIdentity(k) && http.CanonicalHeaderKey(k) != "Host" && http.CanonicalHeaderKey(k) != AccountHeader {
-			dst[k] = vs
+		// ChatGPT backend's (proxyIdentity); magpie's own internal headers
+		// (session, archive, routing) never go upstream either.
+		ck := http.CanonicalHeaderKey(k)
+		if hopHeader(k) || proxyIdentity(k) || ck == "Host" || ck == AccountHeader || strings.HasPrefix(ck, "X-Magpie-") {
+			continue
 		}
+		dst[k] = vs
 	}
 }
 
@@ -2765,14 +2768,22 @@ type codexListed struct {
 }
 
 // codexListKey is whose list it is: the backend's, the account's (a
-// token renewed is the same account), the version Codex says.
+// token renewed is the same account; a token without an account id is
+// hashed so no bearer stays in the cache key), the version Codex says.
 func codexListKey(r *http.Request) string {
 	who := r.Header.Get("chatgpt-account-id")
 	if who == "" {
-		who = r.Header.Get("Authorization")
+		if auth := r.Header.Get("Authorization"); auth != "" {
+			sum := sha256.Sum256([]byte(auth))
+			who = "token:" + hex.EncodeToString(sum[:])
+		}
 	}
 	return provider.CodexBase + "\x00" + who + "\x00" + r.URL.RawQuery
 }
+
+// codexListsMost caps the backend-list cache; expired entries are pruned
+// whenever a new key is added.
+const codexListsMost = 32
 
 // codexBackendList is the backend's model list for r's sign-in: the last
 // one asked when it is fresh, or at once while it is asked again; else
@@ -2782,6 +2793,18 @@ func codexListKey(r *http.Request) string {
 func (s *Server) codexBackendList(r *http.Request) (body []byte, etag string, deny *http.Response, denyBody []byte) {
 	key := codexListKey(r)
 	codexLists.Lock()
+	now := time.Now()
+	for k, old := range codexLists.at {
+		if old.asked == nil && now.Sub(old.got) > 4*codexListFor {
+			delete(codexLists.at, k)
+		}
+	}
+	if len(codexLists.at) >= codexListsMost {
+		for k := range codexLists.at {
+			delete(codexLists.at, k)
+			break
+		}
+	}
 	e := codexLists.at[key]
 	if e == nil {
 		e = &codexListed{}
