@@ -280,9 +280,8 @@ func dueSignIns(ss []signInState, marks map[string]alertMark, now time.Time) []S
 			marks[gone] = alertMark{At: now}
 			out = append(out, SignInAlert{Provider: s.Provider, Name: s.Name, User: s.User, Kind: "lapsed"})
 		case s.Gone && m.Usable != nil:
-			// gone again before it settled: the same sign-out; a later
-			// usable reading keeps counting from the first, so a flapping
-			// account still settles
+			m.Usable = nil // gone again before it settled: the same sign-out
+			marks[gone] = m
 		case !s.Gone && told && m.Usable == nil:
 			m.Usable = &now
 			marks[gone] = m
