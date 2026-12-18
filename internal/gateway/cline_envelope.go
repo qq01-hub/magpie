@@ -28,7 +28,8 @@ func clineUnwrapped(p provider.Provider, res *http.Response) *http.Response {
 	if !strings.Contains(ct, "json") || strings.Contains(ct, "event-stream") {
 		return res
 	}
-	b, err := io.ReadAll(io.LimitReader(res.Body, 64<<20))
+	const clineMost = 64 << 20
+	b, err := io.ReadAll(io.LimitReader(res.Body, clineMost+1))
 	res.Body.Close()
 	set := func(nb []byte) *http.Response {
 		res.Body = io.NopCloser(bytes.NewReader(nb))
@@ -36,8 +37,16 @@ func clineUnwrapped(p provider.Provider, res *http.Response) *http.Response {
 		res.Header.Set("Content-Length", strconv.Itoa(len(nb)))
 		return res
 	}
-	if err != nil {
-		return set(b)
+	if err != nil || len(b) > clineMost {
+		msg := "Cline reply is too large to read"
+		if err != nil {
+			msg = "Cline reply could not be read: " + err.Error()
+		}
+		nb, _ := json.Marshal(map[string]any{"error": map[string]any{"message": msg}})
+		if res.StatusCode < 400 {
+			res.StatusCode, res.Status = http.StatusBadGateway, "502 Bad Gateway"
+		}
+		return set(nb)
 	}
 	ok := topGet(b, "success")
 	if ok.Type != gjson.True && ok.Type != gjson.False {

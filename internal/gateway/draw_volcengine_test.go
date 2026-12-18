@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"io"
@@ -177,5 +178,35 @@ func TestIsArk(t *testing.T) {
 		if got := isArk(provider.Provider{ID: "x", Chat: base}); got != want {
 			t.Errorf("%s: %v", base, got)
 		}
+	}
+}
+
+// drawArk roots at arkRoot, as the video and native routes do: with Chat
+// and Responses bases differing, the image goes to the Responses prefix
+// (MediaBase, then Responses, then Chat), never the Chat one.
+func TestArkDrawUsesArkRoot(t *testing.T) {
+	fresh(t)
+	var got []string
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.URL.Path)
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path != "/api/v3/images/generations" {
+			w.WriteHeader(404)
+			io.WriteString(w, `{"error":{"code":"NotFound","message":"no such path"}}`)
+			return
+		}
+		io.WriteString(w, `{"model":"doubao-seedream-4-5-251128","created":1,"data":[{"b64_json":"`+base64.StdEncoding.EncodeToString(pngBytes)+`","size":"2048x2048"}]}`)
+	}))
+	t.Cleanup(up.Close)
+	p := provider.Provider{ID: "ark", Name: "Volcengine Ark", Chat: up.URL + "/api/v3/chat", Responses: up.URL + "/api/v3", Key: "key", Models: []string{"doubao-seedream-4-5-251128"}}
+	if err := provider.Save(p); err != nil {
+		t.Fatal(err)
+	}
+	out, code, err := New().drawArk(context.Background(), p, "doubao-seedream-4-5-251128", drawing{Prompt: "a cat", N: 1})
+	if err != nil || code != 200 || len(out.Images) != 1 {
+		t.Fatalf("draw = %d images, %d, %v; paths %v", len(out.Images), code, err, got)
+	}
+	if len(got) != 1 || got[0] != "/api/v3/images/generations" {
+		t.Fatalf("sent to %v, want /api/v3/images/generations", got)
 	}
 }

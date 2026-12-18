@@ -170,7 +170,7 @@ func (s *Server) drawArk(ctx context.Context, p provider.Provider, model string,
 		return drawn{}, http.StatusBadRequest, err
 	}
 	body = rewriteModel(body, provider.UpstreamName(p, model))
-	url := cmp.Or(p.MediaBase(), strings.TrimRight(p.Base(provider.Chat), "/"), strings.TrimRight(p.Base(provider.Responses), "/")) + "/images/generations"
+	url := arkRoot(p) + "/images/generations"
 	return s.eachDrawing(ctx, max(d.N, 1), func(ctx context.Context) (drawn, int, error) {
 		b, code, err := s.send(ctx, p, url, "application/json", body, true)
 		if err != nil {

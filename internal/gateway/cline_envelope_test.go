@@ -85,3 +85,64 @@ func TestClineEnvelopeUnwrapped(t *testing.T) {
 		t.Fatalf("stream: %d %s", code, body)
 	}
 }
+
+// A reply over the 64MiB read limit, and a body that fails mid-read, are
+// both a 502 error, never the half-read body passed on as a 200 reply.
+func TestClineEnvelopeReadFailureIs502(t *testing.T) {
+	fresh(t)
+	cline, err := provider.FromPreset("clinepass")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cline.ID, cline.Key, cline.Models = "cline", "clp_key", []string{"deepseek/deepseek-v4.1-flash"}
+	if err := provider.Save(cline); err != nil {
+		t.Fatal(err)
+	}
+	big := `{"success":true,"data":{"id":"x","choices":[]}}`
+	res := &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}}, Body: io.NopCloser(strings.NewReader(big))}
+	// a body past the limit: a reader that never ends before 64MiB+1
+	over := &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}},
+		Body: io.NopCloser(io.LimitReader(clineZeroReader{}, (64<<20)+10))}
+	got := clineUnwrapped(cline, over)
+	b, _ := io.ReadAll(got.Body)
+	if got.StatusCode != 502 || !strings.Contains(string(b), `"error"`) || !strings.Contains(string(b), "too large") {
+		t.Fatalf("over limit: %d %s", got.StatusCode, b)
+	}
+	// a body that fails mid-read
+	fail := &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": {"application/json"}},
+		Body: io.NopCloser(&clineFailReader{data: []byte(`{"success":true,"data":{"id":"x"`), err: io.ErrUnexpectedEOF})}
+	got = clineUnwrapped(cline, fail)
+	b, _ = io.ReadAll(got.Body)
+	if got.StatusCode != 502 || !strings.Contains(string(b), `"error"`) || !strings.Contains(string(b), "could not be read") {
+		t.Fatalf("read error: %d %s", got.StatusCode, b)
+	}
+	// the normal path still works
+	got = clineUnwrapped(cline, res)
+	b, _ = io.ReadAll(got.Body)
+	if got.StatusCode != 200 || strings.Contains(string(b), `"success"`) || !strings.Contains(string(b), `"choices"`) {
+		t.Fatalf("normal: %d %s", got.StatusCode, b)
+	}
+}
+
+type clineZeroReader struct{}
+
+func (clineZeroReader) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = 'a'
+	}
+	return len(p), nil
+}
+
+type clineFailReader struct {
+	data []byte
+	err  error
+}
+
+func (r *clineFailReader) Read(p []byte) (int, error) {
+	if len(r.data) > 0 {
+		n := copy(p, r.data)
+		r.data = r.data[n:]
+		return n, nil
+	}
+	return 0, r.err
+}
