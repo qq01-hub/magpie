@@ -1,6 +1,6 @@
 # Magpie R16
 
-深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交对应修复（当前已修复 16 项，其余修复分支持续合入）。
+深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交修复（当前已修复 23 项，其余分支持续合入）。
 
 按类别：逻辑与协议正确性 276、数据丢失与持久化 37、资源与泄漏 33、安全 26、并发与竞态 26、性能 19、跨平台与兼容 18、接口与契约 5、界面与交互 1。按严重度：中 216、低 186、高 39。
 
@@ -142,6 +142,7 @@
 - 触发：A custom Balance URL embedding {key} in a header, or a provider whose key is sent via AuthHeaders, and the balance host is unreachable / resets TLS / the proxy answers 407; or a key containing '+', '/' or '=' substituted into a {key} URL.
 - 影响：The provider API key (and any proxy credentials in the proxy URL) lands in SubscriptionQuota.Error, displayed on the Usage page card, `magpie quota`, cached quota JSON and app logs.
 - 修复方向：Redact p.Key in every encoding (raw, url.QueryEscape, url.PathEscape) and never return raw transport errors verbatim; wrap *url.Error to drop the URL and proxy host.
+- 修复提交：`17fa6c63c`
 
 ### 16. writePrivate/fileHolds 在 Windows 跳过文件权限校验，logins.json 中全部 refresh token 可能保留宽 ACL
 
@@ -1824,6 +1825,7 @@
 - 触发：A new-api relay user sets Balance URL to */api/usage/token (the editor's key query) and later pastes an access token in the Advanced BalanceToken field. Every balance poll returns 'the Balance URL ... takes the API key, not the access token ...' instead of asking */api/user/self with the token.
 - 影响：The balance card stays permanently in error and never shows the account quota; users must hand-edit the Balance URL to a URL magpie already can derive.
 - 修复方向：In balanceReadMain, when src.token != "" and the path is newAPIKeyUsage/sub2APIKeyUsage, rewrite the URL to the same origin's account query (newAPIUserSelf/sub2APIProfile) and read the account quota with the token (the inverse of keyQueryOf).
+- 修复提交：`17fa6c63c`
 
 ### 201. keyNotToken 先剥掉 Bearer 前缀再与 p.Key 比较，显式写成 "Bearer <key>" 的 BalanceToken 被误删，余额请求发成裸 key
 
@@ -1833,6 +1835,7 @@
 - 触发：A custom provider with BalanceToken 'Bearer <api-key>' and Key '<api-key>' (the UI test explicitly allows a token pasted with its scheme: balance_test.go:507). keyNotToken clears it; the request goes out as bare `Authorization: <key>`.
 - 影响：The relay expecting `Bearer <token>` refuses the balance read (401) even though the user pasted the exact header value it asked for.
 - 修复方向：Only clear BalanceToken when it equals p.Key exactly as documented, or preserve the scheme separately so a 'Bearer <key>' token stays valid.
+- 修复提交：`17fa6c63c`
 
 ### 202. 余额趋势耗尽时间用 Duration(days*24h) 计算，days 极大时溢出为过去时间并被误判为“现在耗尽”
 
@@ -1852,6 +1855,7 @@
 - 触发：A hand-added relay returned 404 for both /v1/usage and /api/usage/token once (stored miss for balanceProbeMiss=6h); the relay then enables the new-api usage endpoint, or the next read hits a 429/5xx; BalanceProbeState still returns undetected=true and the balance is not read until the cache expires or Check balance is pressed.
 - 影响：Providers editor shows 'no balance query found at this address: give its Balance URL in the provider's settings' and the balance card stays absent for hours after recovery.
 - 修复方向：Record in probeFound whether the miss was definitive (every path answered HTTP); treat err != nil / ctx.Err() as unknown and don't cache or report it as undetected; retry misses sooner.
+- 修复提交：`17fa6c63c`
 
 ### 204. siwcFresh 对已刷新凭证的复用条件要求新 Expires 仍大于 margin，force 重试时会重放旧 refresh token 触发 refresh_token_reused
 
@@ -3096,6 +3100,7 @@
 - 触发：A relay answers /api/usage/token with unlimited_quota=true and user_quota.total_available as a string like 'N/A'; newAPIKeyField picks newAPIUserQuotaPath, Store writes it, readBalanceParts errors 'not an amount'; the editor/CLI still show `$data.user_quota.total_available / 500000` as the found field.
 - 影响：The editor's 'Use' copies a field that errors on save; the CLI prints a balance field that fails.
 - 修复方向：Move `newAPIFieldsRead.Store` after `readBalanceParts` succeeds and Delete it on read failure.
+- 修复提交：`17fa6c63c`
 
 ### 342. balanceReadLimits.clear 在旧 429 冷却未到期时直接返回，额度耗尽响应不会清除冷却并继续误报 429
 
@@ -3797,6 +3802,7 @@
 - 触发：用户为 OpenRouter provider 配置了代理、自定义 CA、InsecureTLS 或 HTTP1，随后在模型编辑器打开 Upstream 菜单触发 OpenRouterEndpoints。
 - 影响：请求走系统直连（或全局默认）而不是该 provider 的代理/证书设置，Upstream 列表加载失败/超时，用户无法为 OpenRouter 模型选择上游。
 - 修复方向：在构造请求前 `ctx = p.Via(ctx)`。
+- 修复提交：`3b4a066ca`
 
 ### 419. StepFun 与智谱团队配额请求绕过 Provider.Via，代理/自定义证书配置不生效
 
@@ -3806,6 +3812,7 @@
 - 触发：用户为 Provider（StepFun 或智谱）配置了 Proxy、InsecureTLS、ClientCert/ServerCA 或 HTTP1，然后打开/刷新 Step Plan 额度卡、Key 测试读 Step Plan，或智谱团队 GLM Coding Plan 额度读。
 - 影响：额度请求不经企业代理、TLS 校验失败或连接被拒，额度卡一直报网络/证书错误或超时，而同一 provider 的普通聊天请求经代理正常；内网/代理环境额度永远读不到。
 - 修复方向：在这些入口最初令 `ctx = p.Via(ctx)`（stepfunCall 需要由带 p 的调用方传入；zhipuKeyTeamsAt/zhipuKeyTeamAt 由带 p 的调用链传入），之后用该 ctx 发请求。
+- 修复提交：`3b4a066ca`
 
 ### 420. codex takeTables/putThreadTables 未按 at.spell 保护，Sync 在 WSL 的 Codex home 上通过 \\wsl.localhost 打开 sqlite state 库
 
