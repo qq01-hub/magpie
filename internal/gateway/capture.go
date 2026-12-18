@@ -237,12 +237,11 @@ func (s *spool) add(p []byte) {
 // cut is whether less than the whole body was kept.
 func (s *spool) cut() bool { return s.kept < s.size }
 
-// read is what was kept, the file gone after.
-func (s *spool) read() ([]byte, error) {
+// peek is what was kept so far, the file left open for more.
+func (s *spool) peek() ([]byte, error) {
 	if s.f == nil {
 		return nil, nil
 	}
-	defer s.discard()
 	if _, err := s.f.Seek(0, io.SeekStart); err != nil {
 		return nil, err
 	}
@@ -253,7 +252,19 @@ func (s *spool) read() ([]byte, error) {
 	if err == io.ErrUnexpectedEOF || err == io.EOF {
 		err = nil
 	}
+	if _, serr := s.f.Seek(0, io.SeekEnd); err == nil {
+		err = serr
+	}
 	return b[:n], err
+}
+
+// read is what was kept, the file gone after.
+func (s *spool) read() ([]byte, error) {
+	if s.f == nil {
+		return nil, nil
+	}
+	defer s.discard()
+	return s.peek()
 }
 
 // discard removes the file: nothing is kept.

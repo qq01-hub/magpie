@@ -126,6 +126,12 @@ func TestObserverPoint(t *testing.T) {
 				if strings.Contains(a.BodyIn, usage.BodyCut) || strings.Contains(a.BodyOut, usage.BodyCut) || len(a.BodyIn) < len(big) || len(a.BodyOut) < len(big) {
 					t.Fatalf("whole bodies: in=%d out=%d", len(a.BodyIn), len(a.BodyOut))
 				}
+				// the settled row must keep the whole reply too: the attempt
+				// peeked the spool without consuming it, finishCapture reads
+				// and discards it once
+				if r := o.rows[0]; strings.Contains(r.BodyIn, usage.BodyCut) || strings.Contains(r.BodyOut, usage.BodyCut) || len(r.BodyIn) < len(big) || len(r.BodyOut) < len(big) {
+					t.Fatalf("settled whole bodies: in=%d out=%d, want at least %d uncut", len(r.BodyIn), len(r.BodyOut), len(big))
+				}
 			}
 		})
 	}

@@ -138,7 +138,9 @@ func (o *observed) attempt(call Call, attempt Try, providerID, effort string, he
 				bodies.wholeOutCut = false
 			} else if capture.whole != nil {
 				bodies.wholeOutCut = capture.whole.cut()
-				if data, err := capture.whole.read(); err == nil {
+				// peek, not read: finishCapture reads and discards the spool
+				// for the settled record's whole body
+				if data, err := capture.whole.peek(); err == nil {
 					bodies.wholeOut = data
 				}
 			}
