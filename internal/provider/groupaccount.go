@@ -40,7 +40,10 @@ func MemberAccount(id string) (member, account string) {
 		return id, ""
 	}
 	acct := strings.TrimSpace(id[i+1:])
-	if acct == "" || strings.Contains(acct, "/") {
+	// a member's account is its stable id, which for a Remote magpie's
+	// account is "<remote>/<provider>/<id>" (ResolveRemoteAccount), and
+	// anything after the last '#' of a member is that account
+	if acct == "" {
 		return id, ""
 	}
 	return id[:i], acct

@@ -55,8 +55,15 @@ func NoteReordered(id string) {
 	reordersMu.Lock()
 	defer reordersMu.Unlock()
 	path := reordersPath()
-	unlock, _ := filelock.Lock(path+".lock", filelock.Wait)
+	unlock, held := filelock.Lock(path+".lock", filelock.Wait)
 	defer unlock()
+	if !held {
+		// another magpie (or a file system without locks) holds the file:
+		// this process still knows of the reorder, and the file is left
+		// to its holder rather than read half-written and renamed
+		log.Printf("account-reorders.json: lock not held; recorded in this process only")
+		return
+	}
 	m := map[string]int64{}
 	if b, err := os.ReadFile(path); err == nil {
 		if m, err = parseReorders(b); err != nil {
@@ -159,9 +166,14 @@ func setAccountOrder(id string, order []string) error {
 	var available []string
 	keys := map[string]KeyAccount{}
 	if p.Key != "" {
-		keys[keyID(p.Key)] = p.first()
+		f := p.first()
+		f.Key = p.Key
+		keys[keyID(p.Key)] = f
 	}
 	for _, k := range p.Keys {
+		if k.Key == "" {
+			continue
+		}
 		keys[keyID(k.Key)] = k
 	}
 	for _, k := range p.KeyList() {
@@ -170,13 +182,21 @@ func setAccountOrder(id string, order []string) error {
 	if err := validateAccountOrder(available, order); err != nil {
 		return err
 	}
-	if keys[order[0]].Off {
+	first, ok := keys[order[0]]
+	if !ok {
+		return fmt.Errorf("unknown or repeated account; reopen the provider and try again")
+	}
+	if first.Off {
 		return fmt.Errorf("turn this account on before moving it first")
 	}
-	p.setFirst(keys[order[0]])
+	p.setFirst(first)
 	p.Keys = nil
 	for _, ref := range order[1:] {
-		p.Keys = append(p.Keys, keys[ref])
+		k, ok := keys[ref]
+		if !ok {
+			return fmt.Errorf("unknown or repeated account; reopen the provider and try again")
+		}
+		p.Keys = append(p.Keys, k)
 	}
 	return Save(*p)
 }

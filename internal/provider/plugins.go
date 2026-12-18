@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -312,7 +313,7 @@ func pluginProtocol(provider string, m plugin.Model) Protocol {
 		return Anthropic
 	case "@ai-sdk/openai", "@ai-sdk/azure":
 		return Responses
-	case "@ai-sdk/google":
+	case "@ai-sdk/google", "@ai-sdk/google-vertex":
 		return CodeAssist
 	case "@ai-sdk/github-copilot":
 		return copilotAPI(modelAPIID(m))
@@ -923,7 +924,7 @@ func withStreamedArgs(body []byte) []byte {
 		return body
 	}
 	field := `"streamFunctionCallArguments":true`
-	if len(fc.Map()) > 0 {
+	if raw := strings.TrimSpace(fc.Raw); raw != "{}" {
 		field += ","
 	}
 	out := make([]byte, 0, len(body)+len(field))
@@ -1082,9 +1083,20 @@ func pluginRequestBase(pp plugin.Provider, m plugin.Model, loader string) string
 	if base == "" || loader == "" || pluginProtocol(pp.ID, m) != Anthropic {
 		return base
 	}
-	if strings.HasSuffix(strings.TrimRight(m.URL, "/"), "/v1") && !strings.HasSuffix(base, "/v1") {
-		base += "/v1"
+	modelURL := strings.TrimRight(m.URL, "/")
+	if !strings.HasSuffix(modelURL, "/v1") || strings.HasSuffix(base, "/v1") {
+		return base
 	}
+	// a model URL under the loader's own host carries a path prefix the
+	// loader's bare base doesn't (host/api/anthropic/v1): keep it
+	if mu, err := url.Parse(modelURL); err == nil {
+		if lu, err := url.Parse(base); err == nil && strings.EqualFold(mu.Host, lu.Host) {
+			if path := strings.TrimRight(mu.Path, "/"); strings.HasSuffix(path, "/v1") && len(path) > len("/v1") {
+				return strings.TrimRight(base, "/") + path
+			}
+		}
+	}
+	base += "/v1"
 	return base
 }
 
@@ -1358,14 +1370,13 @@ func (p Provider) do(client *http.Client, req *http.Request) (*http.Response, er
 func pluginsOff() []string {
 	var out []string
 	for _, p := range storedFile().Providers {
-		if !p.Off {
+		if !p.Off || p.ID == "" || slices.Contains(out, p.ID) {
 			continue
 		}
-		for _, id := range []string{p.ID, strings.TrimSuffix(p.ID, "-plugin")} {
-			if id != "" && PluginID(id) == p.ID && !slices.Contains(out, id) {
-				out = append(out, id)
-			}
-		}
+		// a plugin's provider is matched exactly by the id the host knows
+		// it by (quietOf): the stored id alone, never a "-plugin" alias
+		// that could name another provider of the same plugin
+		out = append(out, p.ID)
 	}
 	return out
 }

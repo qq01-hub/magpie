@@ -438,10 +438,20 @@ func keepPluginPlan(pp plugin.Provider, key, plan string) {
 
 // PluginAccountUser is who the plugin id's account at key is (an email, a
 // login), as the Routing trace and the request log name it: "" when no
-// account is kept there.
+// account is kept there, or when Account Discovery is off.
+//
+// The sign-in is kept in logins.json under the plugin's agent with its key
+// in Home (pluginLogins settle); it is read through Logins so that
+// Account Discovery being off is honoured, and loginsNow's memo is
+// refreshed when another magpie wrote the file.
 func PluginAccountUser(id, key string) string {
+	if key == "" || settings.AccountDiscoveryOff() {
+		return ""
+	}
+	agent := "plugin:" + id
+	rememberLogins(false)
 	for _, l := range readLogins() {
-		if l.Agent == "plugin:"+id && l.Home == key {
+		if l.Agent == agent && l.Home == key {
 			return l.User
 		}
 	}

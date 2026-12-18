@@ -1008,7 +1008,7 @@ func CodexNativeWindow(restore bool) func(slug string, backendWindow, backendMos
 		}
 		if full && !typed && backendWindow > 0 {
 			if w := capped.Capped(backendMost); w > backendWindow {
-				return w, most, true
+				return w, max(most, w), true
 			}
 		}
 		return n, most, ok
