@@ -684,3 +684,66 @@ func TestCodexResetsUntilUnread(t *testing.T) {
 		t.Fatalf("the background look: %+v", r)
 	}
 }
+
+// The look and the spend run with no lock of the expiring checks held: a
+// slow look of one account doesn't hold up wake or another account's
+// check (R16). The turn is per account: a second check of the same
+// account waits for the first to finish.
+func TestExpiringCheckLookOutlivesNoLock(t *testing.T) {
+	now := time.Now().Round(0)
+	e := expiringResets{next: map[string]time.Time{}, until: map[string]time.Time{}}
+	inLook := make(chan struct{})
+	release := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		e.check("slow@example.com", now, func() ([]QuotaWindow, *ResetCredits, error) {
+			close(inLook)
+			<-release
+			return nil, nil, nil
+		}, func() (ResetOutcome, error) { return ResetOutcome{}, nil })
+	}()
+	<-inLook
+	// wake doesn't wait on the slow look
+	woke := make(chan time.Duration, 1)
+	go func() { woke <- e.wake(now) }()
+	select {
+	case d := <-woke:
+		if d <= 0 || d > resetExpiryClose {
+			t.Errorf("wake during a slow look: %v, want within %v", d, resetExpiryClose)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("wake blocked on a slow look")
+	}
+	// another account's check runs meanwhile
+	other := make(chan struct{})
+	go func() {
+		e.check("other@example.com", now, func() ([]QuotaWindow, *ResetCredits, error) { return nil, nil, nil },
+			func() (ResetOutcome, error) { return ResetOutcome{}, nil })
+		close(other)
+	}()
+	select {
+	case <-other:
+	case <-time.After(5 * time.Second):
+		t.Fatal("another account's check blocked on a slow look")
+	}
+	close(release)
+	<-done
+}
+
+// A text row's Used is display text, not usage: windowsUsed ignores it,
+// as usedUp and backAt do, so a reset isn't spent on nothing (R16).
+func TestWindowsUsedIgnoresText(t *testing.T) {
+	if windowsUsed([]QuotaWindow{{Name: "Extra usage", Used: 100, Text: true}}) {
+		t.Error("a text row counted as usage")
+	}
+	if windowsUsed([]QuotaWindow{{Name: "On-demand", Used: 50, Aside: true}}) {
+		t.Error("an on-demand window counted as usage")
+	}
+	if !windowsUsed([]QuotaWindow{{Name: "5h", Used: 1}}) {
+		t.Error("a used window didn't count")
+	}
+	if windowsUsed(nil) {
+		t.Error("no windows counted as used")
+	}
+}

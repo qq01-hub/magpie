@@ -87,6 +87,10 @@ type expiringResets struct {
 	// pass is the accounts check was asked about since the loop last
 	// woke (wake): the ones whose next look it waits for
 	pass map[string]bool
+	// flying: by account, the turn of a check's look and spend out now
+	// (claimTurn): they run without e.Lock held, so wake and the other
+	// accounts don't wait on the network
+	flying map[string]chan struct{}
 }
 
 // check spends one of user's resets, if its windows have been used, when
@@ -95,11 +99,16 @@ type expiringResets struct {
 // resets, spend spends the one that runs out first. Code is "" when none
 // was tried. now is wall-clock time: a Mac asleep doesn't count it on the
 // monotonic clock, and the reset runs out by the wall clock.
+//
+// The account's turn (claimTurn) is held across the look and spend, so
+// one check runs for it at a time; e.Lock itself is only taken to read
+// and write the maps, never across the network.
 func (e *expiringResets) check(user string, now time.Time, look func() ([]QuotaWindow, *ResetCredits, error), spend func() (ResetOutcome, error)) (ResetOutcome, error) {
 	key := strings.ToLower(user)
 	now = now.Round(0)
+	release, _ := claimTurn(context.Background(), &e.Mutex, &e.flying, key)
+	defer release()
 	e.Lock()
-	defer e.Unlock()
 	if e.until == nil {
 		e.until = map[string]time.Time{}
 	}
@@ -108,8 +117,10 @@ func (e *expiringResets) check(user string, now time.Time, look func() ([]QuotaW
 	}
 	e.pass[key] = true
 	if now.Before(e.next[key]) {
+		e.Unlock()
 		return ResetOutcome{}, nil
 	}
+	e.Unlock()
 	windows, resets, err := look()
 	if err == nil && resets != nil && resets.Count > 0 && resets.untilUnread {
 		// held, but when they run out wasn't read: unknown, not never —
@@ -119,23 +130,31 @@ func (e *expiringResets) check(user string, now time.Time, look func() ([]QuotaW
 	}
 	if err != nil {
 		// tried again by the reset last read, soon when it is near
+		e.Lock()
 		e.next[key] = now.Add(resetExpiryWatch)
 		if u, ok := e.until[key]; ok {
 			e.next[key] = retryResetLook(u, now)
 		}
+		e.Unlock()
 		return ResetOutcome{}, err
 	}
 	if resets == nil || resets.Count <= 0 || resets.Until == nil {
 		// none held, or none runs out
+		e.Lock()
 		delete(e.until, key)
 		e.next[key] = now.Add(resetExpiryFar)
+		e.Unlock()
 		return ResetOutcome{}, nil
 	}
 	until := resets.Until.Round(0)
+	e.Lock()
 	e.until[key] = until
+	e.Unlock()
 	if !until.After(now) {
 		// gone already: another may run out soon after it
+		e.Lock()
 		e.next[key] = now.Add(resetExpiryClose)
+		e.Unlock()
 		return ResetOutcome{}, nil
 	}
 	q := SubscriptionQuota{Windows: windows}
@@ -144,21 +163,27 @@ func (e *expiringResets) check(user string, now time.Time, look func() ([]QuotaW
 		// not yet, or nothing to start again yet: the account may be used,
 		// or held up, before it runs out; or out of the days set for a
 		// reset used by itself (ResetDays) when it would be
+		e.Lock()
 		e.next[key] = nextResetLook(until, now)
+		e.Unlock()
 		return ResetOutcome{}, nil
 	}
 	out, err := spend()
 	if err != nil {
+		e.Lock()
 		e.next[key] = retryResetLook(until, now)
+		e.Unlock()
 		return out, err
 	}
+	e.Lock()
 	if out.Code != "reset" {
 		e.next[key] = nextResetLook(until, now)
-		return out, err
+	} else {
+		// another may run out soon after it
+		e.next[key] = now.Add(resetExpiryClose)
 	}
-	// another may run out soon after it
-	e.next[key] = now.Add(resetExpiryClose)
-	return out, nil
+	e.Unlock()
+	return out, err
 }
 
 // nextResetLook is when an account holding a reset that runs out at until
@@ -257,11 +282,11 @@ func resetRunsOut(agent, user string, windows []QuotaWindow, resets *ResetCredit
 	return *resets.Until
 }
 
-// windowsUsed says whether any of windows, the on-demand ones aside, has
-// been used: a reset starts those again.
+// windowsUsed says whether any of windows, the on-demand and text ones
+// aside, has been used: a reset starts those again.
 func windowsUsed(windows []QuotaWindow) bool {
 	for _, w := range windows {
-		if !w.Aside && w.Used > 0 {
+		if !w.Aside && !w.Text && w.Used > 0 {
 			return true
 		}
 	}
@@ -309,10 +334,15 @@ func SpendExpiringCodexResets(ctx context.Context) {
 			who, windows, resets, err = codexUserWindows(ctx, user)
 			return windows, resets, err
 		}, func() (ResetOutcome, error) {
-			// one spend at a time, with the week's used-up one too
-			autoReset.Lock()
-			defer autoReset.Unlock()
-			// read again under the lock: the week's used-up one may have
+			// one spend at a time for the account, with the week's
+			// used-up one too; the network runs without autoReset.Lock held
+			key := strings.ToLower(user)
+			release, err := autoReset.hold(ctx, key)
+			if err != nil {
+				return ResetOutcome{}, err
+			}
+			defer release()
+			// read again under the turn: the week's used-up one may have
 			// been spent since the look, and a held-up account freed by it
 			// isn't one to spend another on
 			credit, ok := stillExpiring(ctx, who)
