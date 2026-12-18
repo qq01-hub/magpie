@@ -117,7 +117,7 @@ func RecentRequests(group string) (routes []Route, scope string) {
 	var all, own []Route
 	days, _, _ := History("")
 	for i, d := range days {
-		if i >= replayDays || len(own) >= replayMax {
+		if i >= replayDays || len(own) >= replayMax || len(all) >= replayMax {
 			break
 		}
 		_, rs, _ := History(d.Day)

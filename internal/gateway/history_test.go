@@ -548,12 +548,12 @@ func TestHistoryReadsOnlyWhatWasAdded(t *testing.T) {
 	blank := bytes.Repeat([]byte(" "), len(line(1))-1)
 	f, _ := os.OpenFile(path, os.O_WRONLY, 0)
 	f.WriteAt(blank, 0)
-	// a route added, and one being written
+	// a route added, and one being written: only the whole line counts
 	f.WriteAt([]byte(line(n+1)+line(n + 2)[:20]), int64(b.Len()))
 	f.Close()
 	days, _, _ := History("")
-	if len(days) != 1 || days[0].Requests != n+2 {
-		t.Fatalf("days %+v, want %d requests", days, n+2)
+	if len(days) != 1 || days[0].Requests != n+1 {
+		t.Fatalf("days %+v, want %d requests", days, n+1)
 	}
 	f, _ = os.OpenFile(path, os.O_WRONLY, 0)
 	f.WriteAt([]byte(line(n+2)), int64(b.Len()+len(line(n+1))))
@@ -622,5 +622,52 @@ func TestHistoryParsesOnlyAGzDaysLatest(t *testing.T) {
 	}
 	if n := historyParsed.Load(); n > historyMax+historySlack {
 		t.Fatalf("parsed %d routes for a day's latest %d", n, historyMax)
+	}
+}
+
+// A route line longer than the old 16 MiB Scanner cap no longer hides the
+// routes after it: readDayFrom reads lines whole.
+func TestHistoryReadsARouteLongerThanTheScannerCap(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	day, dir := time.Now().Format(dayForm), HistoryDir()
+	os.MkdirAll(dir, 0o700)
+	path := filepath.Join(dir, day+".jsonl")
+	big, _ := json.Marshal(Route{ID: 1, Model: "m", Error: strings.Repeat("e", 17<<20), Time: time.Now()})
+	next, _ := json.Marshal(Route{ID: 2, Model: "after", Time: time.Now().Add(time.Second)})
+	os.WriteFile(path, append(append(append(big, '\n'), next...), '\n'), 0o600)
+	_, rs, _ := History(day)
+	if len(rs) != 2 || rs[1].ID != 2 || rs[1].Model != "after" {
+		t.Fatalf("routes after a long line: %d, %+v", len(rs), rs)
+	}
+}
+
+// history.counts drops a day file's entry once the file is renamed to .gz
+// or removed: the table is kept for the process's life.
+func TestHistoryCountsDropsGoneFiles(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	now := historyNoon(t)
+	yday := now.AddDate(0, 0, -1)
+	saveRoute(Route{ID: 1, Time: yday, Model: "a", Done: true})
+	saveRoute(Route{ID: 2, Time: now, Model: "b", Done: true})
+	dir := HistoryDir()
+	plain := filepath.Join(dir, yday.Format(dayForm)+".jsonl")
+	History(yday.Format(dayForm))
+	history.mu.Lock()
+	_, had := history.counts[plain]
+	history.mu.Unlock()
+	if !had {
+		t.Fatalf("counts has no entry for %s", plain)
+	}
+	pruneHistory(dir, now)
+	History(now.Format(dayForm))
+	history.mu.Lock()
+	_, still := history.counts[plain]
+	left := len(history.counts)
+	history.mu.Unlock()
+	if still {
+		t.Fatalf("counts kept %s after it was gzipped", plain)
+	}
+	if left != 2 { // today's .jsonl and yesterday's .gz
+		t.Fatalf("counts holds %d entries, want 2", left)
 	}
 }

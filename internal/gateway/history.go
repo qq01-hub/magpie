@@ -172,20 +172,23 @@ func saveRoute(r Route) {
 	if err != nil {
 		return
 	}
-	history.mu.Lock()
-	defer history.mu.Unlock()
 	dir := HistoryDir()
-	if os.MkdirAll(dir, 0o755) != nil {
-		return
+	// the slow pruning (gzipping a day's file) runs outside history.mu: a
+	// look at the history (History, DayTallies) isn't held for it
+	now, prune := time.Time{}, false
+	history.mu.Lock()
+	if os.MkdirAll(dir, 0o755) == nil {
+		if f, err := os.OpenFile(dayAppendPath(dir, historyDay(r.Time)), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
+			f.Write(append(b, '\n'))
+			f.Close()
+		}
 	}
-	f, err := os.OpenFile(dayAppendPath(dir, historyDay(r.Time)), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-	if err != nil {
-		return
+	if n := historyClock(); n.Sub(history.pruned) > time.Hour {
+		history.pruned = n
+		now, prune = n, true
 	}
-	f.Write(append(b, '\n'))
-	f.Close()
-	if now := historyClock(); now.Sub(history.pruned) > time.Hour {
-		history.pruned = now
+	history.mu.Unlock()
+	if prune {
 		pruneHistory(dir, now)
 	}
 }
@@ -238,6 +241,16 @@ func pruneHistory(dir string, now time.Time) {
 			total -= d.size
 		}
 	}
+	// drop the counts of day files that were renamed to .gz or removed: the
+	// map lives for the process's life and each plain day holds a start
+	// offset per route (historyTest resets it, nothing else does)
+	history.mu.Lock()
+	for p := range history.counts {
+		if _, err := os.Stat(p); os.IsNotExist(err) {
+			delete(history.counts, p)
+		}
+	}
+	history.mu.Unlock()
 }
 
 // gzipFile gzips a day's file into its .gz. A day gzipped already keeps its
@@ -451,7 +464,10 @@ func History(day string) (days []HistoryDay, routes []Route, cut bool) {
 		history.counts = map[string]counted{}
 	}
 	total := 0
-	for _, d := range historyFiles(HistoryDir()) {
+	files := historyFiles(HistoryDir())
+	seen := make(map[string]bool, len(files))
+	for _, d := range files {
+		seen[d.path] = true
 		// a .gz is read only when it is the one asked for, or it has
 		// changed since it was counted: thirty days gzipped are not read
 		// again at every look; a .jsonl only past what was tallied
@@ -509,6 +525,12 @@ func History(day string) (days []HistoryDay, routes []Route, cut bool) {
 	if len(routes) > historyMax {
 		routes = routes[len(routes)-historyMax:]
 	}
+	// a day file gone (renamed to .gz, dropped by a prune) keeps no count
+	for p := range history.counts {
+		if !seen[p] {
+			delete(history.counts, p)
+		}
+	}
 	return days, routes, cut || total > historyMax
 }
 
@@ -544,15 +566,15 @@ func tally(d dayFile, c counted) counted {
 	}
 	f, err := os.Open(d.path)
 	if err != nil {
-		return counted{size: d.size}
+		// unknown, not empty: keep the old count so the next look retries
+		return c
 	}
 	defer f.Close()
 	if _, err := f.Seek(c.off, io.SeekStart); err != nil {
-		return counted{size: d.size}
+		return c
 	}
 	buf := make([]byte, 256<<10)
 	at, start, full := c.off, c.off, false
-	tail := false
 	for {
 		k, err := f.Read(buf)
 		for i, b := range buf[:k] {
@@ -570,14 +592,12 @@ func tally(d dayFile, c counted) counted {
 		}
 		at += int64(k)
 		if err != nil {
-			tail = full
 			break
 		}
 	}
+	// only whole lines are counted: a tail without its newline waits for
+	// the next tally, as History's route parse drops it
 	c.size, c.n = d.size, len(c.starts)
-	if tail {
-		c.n++ // counted as a line, as readDay reads it, but tallied again
-	}
 	return c
 }
 
@@ -617,7 +637,8 @@ func (r *Route) routedAgain() {
 func readDay(path string, f func([]byte) bool) { readDayFrom(path, 0, f) }
 
 // readDayFrom calls f with each line of a day's file from byte off of a
-// .jsonl, a line's start.
+// .jsonl, a line's start. Lines are read whole however long they are: the
+// 16 MiB Scanner cap used to drop every route after a longer line.
 func readDayFrom(path string, off int64, f func([]byte) bool) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -638,13 +659,16 @@ func readDayFrom(path string, off int64, f func([]byte) bool) {
 		defer z.Close()
 		r = z
 	}
-	sc := bufio.NewScanner(r)
-	sc.Buffer(make([]byte, 64<<10), 16<<20)
-	for sc.Scan() {
-		if line := bytes.TrimSpace(sc.Bytes()); len(line) > 0 {
-			if !f(line) {
+	br := bufio.NewReaderSize(r, 256<<10)
+	for {
+		line, err := br.ReadBytes('\n')
+		if l := bytes.TrimSpace(line); len(l) > 0 {
+			if !f(l) {
 				return
 			}
+		}
+		if err != nil {
+			return
 		}
 	}
 }
