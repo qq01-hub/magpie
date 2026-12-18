@@ -394,6 +394,9 @@ var codexApp struct {
 	stale map[int]int
 	// stuck: one of them outlived codexAppTries ends, or may not be ended
 	stuck bool
+	// stuckAt: the app-servers seen when stuck was last set, so a new
+	// app-server running later (the user quit and reopened the app) clears it
+	stuckAt map[int]bool
 	// switched: Codex's ChatGPT account changed since the app-servers were
 	// last listed (codexAppAccountSwitched)
 	switched bool
@@ -718,7 +721,7 @@ func codexAppStep(ctx context.Context, now time.Time, busy func() (int, time.Tim
 		c.spent = c.spent || into
 		c.seen, c.route, c.out, c.switched, c.auto = true, route, out, false, false
 		c.changedAt = now
-		c.stale, c.stuck = map[int]int{}, false
+		c.stale, c.stuck, c.stuckAt = map[int]int{}, false, nil
 		for _, p := range pids {
 			if !read[p] {
 				c.stale[p] = 0
@@ -753,6 +756,12 @@ func codexAppStep(ctx context.Context, now time.Time, busy func() (int, time.Tim
 			delete(c.stale, p)
 		}
 	}
+	// the user may have quit and reopened the app by hand: a new
+	// app-server runs now that is not one stuck was set at, so the app is
+	// on its provider again
+	if c.stuck && slices.ContainsFunc(pids, func(p int) bool { return !c.stuckAt[p] }) {
+		c.stuck, c.stuckAt = false, nil
+	}
 	none := false
 	if len(c.ended) > 0 {
 		// any other app-server running serves the app; one ended and
@@ -783,7 +792,7 @@ func codexAppStep(ctx context.Context, now time.Time, busy func() (int, time.Tim
 		}
 		if codexAppGotNone(ctx) {
 			c.Lock()
-			c.stuck = true
+			c.stuck, c.stuckAt = true, pidSet(pids)
 			c.Unlock()
 		}
 		return nil
@@ -832,14 +841,14 @@ func codexAppStep(ctx context.Context, now time.Time, busy func() (int, time.Tim
 	defer c.Unlock()
 	for p, tries := range c.stale {
 		if tries >= codexAppTries {
-			c.stuck = true
+			c.stuck, c.stuckAt = true, pidSet(pids)
 			continue
 		}
 		c.stale[p] = tries + 1
 		if err := endCodexAppServer(p); err != nil {
 			log.Printf("codex: restarting the Codex app's app-server %d on its provider: %v", p, err)
 			if errors.Is(err, proc.ErrDenied) {
-				c.stale[p], c.stuck = codexAppTries, true
+				c.stale[p], c.stuck, c.stuckAt = codexAppTries, true, pidSet(pids)
 			}
 			continue
 		}
@@ -883,7 +892,9 @@ func codexAppDeskStep(ctx context.Context, now time.Time, takeover bool, home st
 	c.Lock()
 	fresh := !at.IsZero() && !at.Equal(c.desk)
 	if fresh && (takeover || c.back != nil) {
-		c.desk, fresh = at, false
+		// not handled yet: c.desk stays as it was, so the naming is taken
+		// up once the takeover and c.back are off
+		fresh = false
 	}
 	held := fresh && !c.deskEnded.IsZero() && now.Sub(c.deskEnded) < codexAppDeskGap
 	if held {
@@ -1193,6 +1204,18 @@ func sessionLineTime(b []byte, i int) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	return l.Timestamp, true
+}
+
+// pidSet is pids as a set, nil for none.
+func pidSet(pids []int) map[int]bool {
+	if len(pids) == 0 {
+		return nil
+	}
+	m := make(map[int]bool, len(pids))
+	for _, p := range pids {
+		m[p] = true
+	}
+	return m
 }
 
 // codexAppGoneWait is how long RestartCodexApp waits for the app-servers

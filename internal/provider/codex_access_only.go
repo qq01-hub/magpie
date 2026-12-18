@@ -88,10 +88,17 @@ func SetLoginAccessOnly(agent, user string, on bool) error {
 	if agent != "codex" {
 		return fmt.Errorf("only ChatGPT accounts can be kept access token only")
 	}
-	// not while the account is being refreshed: that refresh would finish
-	// after the account was said to be left alone
-	savedTokenMu.Lock()
-	defer savedTokenMu.Unlock()
+	// the sign-in Codex holds and the other CODEX_HOME folders are read
+	// once, before loginsMu is taken: liveLogin opens the keychain and
+	// codexHeldIn stats and parses other folders' auth.json, and every
+	// request's renewal and every account listing needs loginsMu. The
+	// saved entry is compared under it again, since it can change meanwhile
+	live, liveOK := liveLogin(agent)
+	ls0 := readLogins()
+	heldHome := ""
+	if i := pickSaved(ls0, func(l savedLogin) bool { return l.Agent == agent && strings.EqualFold(l.User, user) }); i >= 0 {
+		heldHome = codexHeldIn(ls0[i])
+	}
 	loginsMu.Lock()
 	defer loginsMu.Unlock()
 	ls := readLogins()
@@ -101,11 +108,11 @@ func SetLoginAccessOnly(agent, user string, on bool) error {
 	}
 	l := ls[i]
 	if on {
-		if live, ok := liveLogin(agent); ok && (sameLogin(live, l) || sameRefresh(live.Auth, l.Auth)) {
+		if liveOK && (sameLogin(live, l) || sameRefresh(live.Auth, l.Auth)) {
 			return fmt.Errorf("Codex is signed in to %s, and renews its sign-in itself as it runs: switch Codex to another account first", l.User)
 		}
-		if home := codexHeldIn(l); home != "" {
-			return fmt.Errorf("%s is signed in to Codex in %s, which renews its sign-in itself as it runs", l.User, home)
+		if heldHome != "" {
+			return fmt.Errorf("%s is signed in to Codex in %s, which renews its sign-in itself as it runs", l.User, heldHome)
 		}
 		if l.Pi {
 			return fmt.Errorf(errPiHolds, l.User)
