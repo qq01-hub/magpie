@@ -1,6 +1,6 @@
 # Magpie R16
 
-深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交修复（当前已修复 128 项，其余分支持续合入）。
+深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交修复（当前已修复 149 项，其余分支持续合入）。
 
 按类别：逻辑与协议正确性 276、数据丢失与持久化 37、资源与泄漏 33、安全 26、并发与竞态 26、性能 19、跨平台与兼容 18、接口与契约 5、界面与交互 1。按严重度：中 216、低 186、高 39。
 
@@ -185,6 +185,7 @@
 - 触发：脚本携带 Cookie 或 Proxy-Authorization 调用管理 API 的任意路由。
 - 影响：管理 API 处理函数可能读到/记录调用者非为它准备的凭据头，扩大攻击面。
 - 修复方向：按白名单只保留管理 API 需要的头（Content-Type、Accept 等），其余全部删除。
+- 修复提交：`d261d0760`
 
 ### 20. cliproxy_mgmt 的 auth_index 仅取 sha256 前 8 字节（64 bit）且在 api-call 中只按 index 匹配，碰撞或同 index 会串账户
 
@@ -221,6 +222,7 @@
 - 触发：crypto/rand 在极端受限环境或异常系统上失败。
 - 影响：生成的 id 冲突或可预测，调用方无法察觉。
 - 修复方向：检查 err 并回退（用时间/计数混入）或把错误传给调用方。
+- 修复提交：`d261d0760`
 
 ### 24. BalanceQuery / BalanceFound 原样返回含 key 的 BalanceURL，CLI 输出与错误信息会显示用户写入 URL 的明文密钥
 
@@ -260,6 +262,7 @@
 - 触发：某 agent 的 Sync（文件被锁/WSL 命令/网络挂起）超过 syncStall（1 分钟）仍未返回，下一次 SyncCatalog 轮次重新启动该步骤或旧 goroutine 最终结束时与新轮次重叠。
 - 影响：同一配置文件被两个 goroutine 并发读改写（丢更新/写坏），stuck 状态被误清，挂起步骤可能无限重入。
 - 修复方向：给每个 step 维护 generation/token 或按 goroutine 身份记录，只有当前轮次能清 stuck；新轮次在旧 goroutine 真正退出前不要并行启动同一步骤（用 channel/singleflight 串行化）。
+- 修复提交：`eb21b5f24`
 
 ### 28. noteRoute 在解锁 f.mu 后再次读取 f.unrouted，与 watchUnrouted 收尾置 nil 存在数据竞争/空指针风险
 
@@ -318,6 +321,7 @@
 - 触发：一次 catalog 变化正在 SyncCatalog 运行中，CLI 紧接着保存设置并调用 SyncCatalogSettled：第二个 SyncCatalogSoon 被合并（again=true）后立即完成，Settled 返回时新配置尚未写入任何 agent 文件。
 - 影响：CLI 认为 agents 的模型列表已同步，实际文件仍是旧列表；短时间窗口内读取/使用 agent 的用户看到旧模型。
 - 修复方向：SyncCatalogSettled 不仅要等 soon.n==0，还要等 SyncCatalog 的 running/again 轮次结束（例如让 SyncCatalog 置一个可等待的 done channel，或在 soon 计数中把合并的 again 轮也算作 pending）。
+- 修复提交：`eb21b5f24`
 
 ### 34. readClaim.told 绕过 nearCap.check 直接调用 lanes.readThrough，与 nearCapOf 的 usage+inReading 读取不在同一临界区
 
@@ -496,6 +500,7 @@
 - 触发：网关重试/改写同一 *http.Request 的 URL，同时页面读取该调用的请求头展示。
 - 影响：Upstream URL 展示错误，或 -race 报数据竞争。
 - 修复方向：保存副本：u := *req.URL; t.url = &u，或在 upstreamBegins 时直接存 scrub 后的字符串。
+- 修复提交：`d261d0760`
 
 ## 数据丢失与持久化
 
@@ -2510,6 +2515,7 @@
 - 触发：用户运行中修改某 client id 的 clientAgents/路由规则等设置，而 agent 复用已有 HTTP/1.1 keep-alive 连接。
 - 影响：新设置对该连接后续请求不生效，直到连接重建，行为与设置页不一致。
 - 修复方向：让缓存随 settings 变更版本失效，或每次请求都查（只是小 map 查询）。
+- 修复提交：`d261d0760`
 
 ### 268. withLastField 不校验 body 是合法 JSON 对象就按首尾花括号切片插入字段
 
@@ -2519,6 +2525,7 @@
 - 触发：插件/中间件或其它调用方在 model 校验之后改写 body 为非对象/含未配对花括号的 JSON，再经 clinePin/openRouterUpstream。
 - 影响：改写后的 body 非法导致上游 400，或字段错位。
 - 修复方向：先用 jsonCheck/topGet 验证 body 是合法对象，或复用 rewriteTopMember 的成员偏移逻辑再追加。
+- 修复提交：`d261d0760`
 
 ### 269. codexUpstreamOn 用 redactedHits 包装 w 后，在 200 流式分支写到原 w 或 extra headers 的顺序不当，masking 还原可能不完整
 
@@ -2726,6 +2733,7 @@
 - 触发：结构体在 Go 字段名上仅大小写不同（如 Foo/FOO 且无 json tag 区分），被 decodeJSON 解码且 JSON 传 "foo"。
 - 影响：fastjson 填了第一个字段而 json.Unmarshal 两个都留零，违反“dst gets what json.Unmarshal gives it”。
 - 修复方向：在 jsonFieldsOf 里检测仅大小写折叠重复的名字并置 errFastFieldsUnfit 回退 json.Unmarshal；或 field() 命中多个折叠候选时返回 -1 回退。
+- 修复提交：`d261d0760`
 
 ### 292. etagMatches 用 strings.TrimPrefix(TrimSpace(t), "W/") 但未对空/星号做 trim+大小写无关，且弱标签判断与 If-None-Match 的逗号列表含引号场景可误判
 
@@ -2837,6 +2845,7 @@
 - 触发：gateway-keys 存储文件不可读或写失败时调用 DELETE /v1/magpie/keys/{id}。
 - 影响：脚本以为 key 不存在（404）而不是存储故障，误判并可能重试其它 key。
 - 修复方向：区分错误类型：仅不存在返回 404，其它返回 500。
+- 修复提交：`d261d0760`
 
 ### 304. loadNoticesLocked 在读取文件前就标记 loaded[path]=true，启动时一次读取失败便永不再加载已保存的限流提示
 
@@ -2901,6 +2910,7 @@
 - 触发：上游曾拒绝整个 internal_chat_message_metadata_passthrough，而 Codex 请求的 input item 含 <、>、& 或带格式空白的 JSON。
 - 影响：重试体与客户端原字节不一致：prompt cache 前缀被改写、含 < 的文本被转义（对端可能重新分词）。
 - 修复方向：whole 分支也按字节切：定位 passthrough 成员 span 后只删这一段（复用 eachMemberAt/placedIn 偏移逻辑）。
+- 修复提交：`d261d0760`
 
 ### 311. peakBehind 的 `inPeak` 判定只看顶层成员（unit(i)==""），顶层全 off-peak 而子组内成员在 peak 时整个函数提前 return，嵌套子组内的峰值成员未被后移
 
@@ -3073,6 +3083,7 @@
 - 触发：agent 执行 `grep foo#bar file`、`git show HEAD#1`、`curl https://x/#a` 等。
 - 影响：本是只读检索的调用被判为非检索，missingFile/retrieval 豁免失效，更易被误判为失败/停滞。
 - 修复方向：按 shell 词法只在词首（前一字符是空白/分隔符）把 '#' 当注释，其余位置不置 bad。
+- 修复提交：`d261d0760`
 
 ### 330. stepsignals shellWords 只跳过 env 的 -x 选项本身，不跳过其取值，env -u/-C 后命令识别错位
 
@@ -3082,6 +3093,7 @@
 - 触发：agent 用 `env -u FOO node write.js`、`env -C dir python script.py`、`env -u X cp a b` 等形式执行读写命令。
 - 影响：写入/编辑被归为 effectOther（不增加 Written、score 不降），或 runsProgram 漏检；stepsOf 的停滞/升级判断与 retrieval 豁免失真。
 - 修复方向：shellWords 对 env 的带值选项（-u/--unset、-C/--chdir、-S/--split-string 等）一并跳过其值，或直接复用 wrapperArgs("env", ...)。
+- 修复提交：`d261d0760`
 
 ### 331. stepsignals 把任何含小写 i 的 perl 选项当作 -i 原地编辑
 
@@ -3091,6 +3103,7 @@
 - 触发：agent 执行只读的 `perl -Ilib -ne '...'` 或 `perl -Mlib -e '...'`。
 - 影响：effectOf 误判 effectEdit 使 made++、Written>0 且 score 被拉低，settled()/stuck() 的升级判断被误导。
 - 修复方向：正确解析短选项簇：仅 -i、-pi、-i.bak 等编辑形态（选项以 -i 开头）才算，而不是 Contains("i")。
+- 修复提交：`d261d0760`
 
 ### 332. firstToken.see 在任何单次写入超过 firstMost (8 MiB) 时在解析前直接 off，缓冲型中继的 TTFT/首字/流式速度全部丢失
 
@@ -3555,6 +3568,7 @@
 - 触发：局域网/集群中超过 256 个不同内网地址调用网关（或经代理带 X-Forwarded-For 的内网地址），或地址轮换。
 - 影响：每次超限整表清空，所有已解析的名字失效并引发新一轮 DNS 查询风暴，每次 lookup 最长阻塞 3s。
 - 修复方向：改为淘汰最旧/最少使用条目（LRU）而不是 clear 整表，并把 c.max 提高或与 RTT 结合；清表时先删除旧条目的外观。
+- 修复提交：`d261d0760`
 
 ### 382. mdnsName 收到不匹配的 UDP 应答后继续阻塞读直到 ctx 超时，无读次数上限
 
@@ -3564,6 +3578,7 @@
 - 触发：局域网主机在 3s 窗口内先返回一个不含该 PTR 的 UDP 包，或对端应答被分片。
 - 影响：名称解析被拖到超时（最多 3s），miss 后 10 分钟才重试。
 - 修复方向：限制读取包数与总字节，收到不含目标 PTR 的应答立即重发或返回，避免拖满超时。
+- 修复提交：`d261d0760`
 
 ### 383. codexDeltaIgnored 的记录只在有 new deltaIgnored 事件时才清理过期键，codexNoDelta 长期残留
 
@@ -3640,6 +3655,7 @@
 - 触发：24 小时内出现超过 1024 个不同的 restID（多账号/多模型，或大量“不支持模型”404 路由）。
 - 影响：lacking.m 无上界增长、锁内 O(n) 扫描随时间劣化且不会回落到 1024 以下。
 - 修复方向：清理后若仍 >= 上限则淘汰最旧条目（LRU 或删最小时间戳），保证表大小有硬上界。
+- 修复提交：`d261d0760`
 
 ### 391. relayCheck 的 CheckRelay 合成请求以内部 CheckAgent 令牌经 Handler 全流程执行，不经过 gateway key 限制且污染 Usage 账本（11 条 CheckAgent 记录）
 
@@ -3808,6 +3824,7 @@
 - 触发：一个请求脱敏出大量不同值且请求体很大（几百 KB 到 4MiB）。
 - 影响：masking 结束后额外 O(hits x len(sent)) CPU 开销。
 - 修复方向：先一次扫描建立 placeholder 首次位置索引，或复用 snipWith 已有 snip 缓存。
+- 修复提交：`d261d0760`
 
 ### 409. maxoutput 系列查询每个 try 反复线性扫描 provider.Served() 目录
 
@@ -3817,6 +3834,7 @@
 - 触发：每个路由组请求（走 outputLimit 分支）或默认思考的 Gemini/Tencent 模型请求，每次 try（含重试）。
 - 影响：热路径上每 try 多次 O(目录大小) 线性查找，带来 CPU 与缓存抖动。
 - 修复方向：按 Served() 快照构建一次 map[providerID/model]*Entry（或一次遍历同时算所需值），按目录代次复用。
+- 修复提交：`d261d0760`
 
 ### 410. RecentRequests 在 scope=all 时若最新一天已超过 replayMax，仍继续对剩余最多 6 天调用 History(day) 白解析并持锁
 
@@ -3836,6 +3854,7 @@
 - 触发：开启路由组评审（Review）且大量会话被评审时，每个 approve/redo/stall 结论都触发一次全表清扫。
 - 影响：全局互斥锁被 O(n) 操作长时间持有，并发评审时抬高尾延迟。
 - 修复方向：改为 ticker 定时清扫，或按时间有序/分桶清理，避免每次调用全表遍历。
+- 修复提交：`d261d0760`
 
 ### 412. titleReplyDigest 把整段回复 body 先转 string 再读，多一次全量拷贝
 
@@ -3845,6 +3864,7 @@
 - 触发：Codex thread_title 请求的流式回复较大时（含长思考等）。
 - 影响：每次标题归属判定多一次 O(len) 拷贝与分配。
 - 修复方向：用 []byte 版 readSSE（或 bytes.NewReader + 行切割），避免 string 转换。
+- 修复提交：`d261d0760`
 
 ### 413. grokShaped 的 tools=[] 且 tool_choice 为 null 时仍 dirty 删除 tool_choice，导致整包重新序列化
 
@@ -4014,6 +4034,7 @@
 - 触发：magpie 数据目录放在不支持硬链接的文件系统或沙箱；另一 magpie 询问 GET /?self=<nonce>。
 - 影响：self proof 始终为空，跨进程“这是本机 magpie 吗”的探测一直失败。
 - 修复方向：os.Link 返回不支持/权限错误（非 EEXIST）时回退到 O_EXCL 创建或 rename 落盘。
+- 修复提交：`d261d0760`
 
 ### 431. codexDaemonEnv 对代理变量大小写敏感去重，可能同时保留两套代理/PATH 重复
 
