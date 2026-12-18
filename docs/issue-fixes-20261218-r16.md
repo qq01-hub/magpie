@@ -1,10 +1,10 @@
 # Magpie R16
 
-深度审查共记录 395 个问题，均为基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291`（`origin/main`）源码的人工核查结果，未改动代码。
+深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交对应修复（当前已修复 16 项，其余修复分支持续合入）。
 
-按类别：逻辑与协议正确性 244、数据丢失与持久化 32、资源与泄漏 31、并发与竞态 25、安全 22、性能 20、跨平台与兼容 15、接口与契约 5、界面与交互 1。按严重度：中 190、低 171、高 34。
+按类别：逻辑与协议正确性 276、数据丢失与持久化 37、资源与泄漏 33、安全 26、并发与竞态 26、性能 19、跨平台与兼容 18、接口与契约 5、界面与交互 1。按严重度：中 216、低 186、高 39。
 
-基线：`0428f48ff56a9c2bf288bf24a99cfd18f94d4291`，修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）。
+基线：`0428f48ff56a9c2bf288bf24a99cfd18f94d4291`，修复分支 `fix/r16-issue-fixes`。
 
 ## 安全
 
@@ -17,7 +17,16 @@
 - 影响：PowerShell/POSIX 语法错误导致 agent 启动失败，或值可控时执行任意命令（命令注入）。
 - 修复方向：PowerShell 用 psQuote(v)（或 `[Environment]::SetEnvironmentVariable`）；POSIX 用 posixQuote 包整个 `k=v`；对 l.bin 也走对应 quote。
 
-### 2. 带网关 key 的调用方伪造 magpie UA 即可绕过模型列表裁剪并拿到路由/所有者元数据
+### 2. videosCreate 只解析 Settings/自动模型但不做 keyHeld 检查，且视频请求被 key 模型限制绕过
+
+- 位置：`internal/gateway/draw.go:795`、`internal/gateway/draw.go:806`、`internal/gateway/draw.go:808`、`internal/gateway/draw.go:826`
+- 严重度：高 · 置信度：high
+- 现象与证据：images() 里 `named := d.Model != ""`（draw.go:795）。当请求不带 model，d.Model 由 `drawer()` 填充（draw.go:796-807），`named` 仍为 false；随后 key 权限检查 `if named && (isGroup && !groupGiven(...) \|\| keyHeld && !isGroup && !modelAllowed(...))`（draw.go:826）整段跳过。被限模型列表的 gateway key 发出 `{"prompt":"x"}` 不带 model 即可使用 Settings › Images › Resolution 的模型或 AutoDrawer 自动选中的任意可画模型，即使该 key 的 models 白名单不包含它。drawer() 和 AutoDrawer() 会在所有 on 的 provider 里挑最便宜/免费可画模型，这正好是 key 原本应被限制的范围之外。
+- 触发：受限 gateway key（AllowedModels 只含 `p1/text-1`）发送 `POST /v1/images/generations {"prompt":"a cat"}`，Settings.ImageGen 为空（自动），AutoDrawer 选中 `p2/gpt-image-2`，请求被放行。
+- 影响：gateway key 的模型白名单被“省略 model”完整绕过，任意调用自动挑选的图像/视频模型，产生未经授权的花费。
+- 修复方向：解析默认模型（drawer()/videomaker()）之后对 `keyHeld` 统一执行 `modelAllowed(keyWho, p, model)` / `groupGiven`，不要以“调用方是否显式传了 model”作为 `named` 守卫；对不带 model 的请求同样用 `d.Model` 的最终值做检查。
+
+### 3. 带网关 key 的调用方伪造 magpie UA 即可绕过模型列表裁剪并拿到路由/所有者元数据
 
 - 位置：`internal/gateway/models_told.go:62`、`internal/gateway/models_told.go:53`、`internal/gateway/routing_untold.go:47`
 - 严重度：高 · 置信度：high
@@ -26,7 +35,25 @@
 - 影响：持有 key 的调用方可读取本机全部私有路由元数据（每个模型背后的 provider、分组、价格、订阅层级、窗口上限）以及每次回复的 `X-Magpie-Provider`/`X-Magpie-Resets-At`，绕过了按 key 剥离路由秘密的设计目标。
 - 修复方向：对带 gateway key 的调用（`access.Caller(r.Context()).KeyID != ""`）不信任 UA：仅当 `ownCaller(r)` 或 `!sharedWith(r) && 无 key` 且另有双向认证（如 server-to-server token）时才视为另一只 magpie；否则 `magpieLists` 返回 false。
 
-### 3. scrubQuery 在 url.ParseQuery 出错时回退 redact.Scrub，丢失按字段名（key= 等）脱敏，密钥可能原样写入请求存档
+### 4. OpenClaw 的 patch() 新建文件时先 WriteFile(nil) 再 WriteAtomic：两步之间文件是空的，且 chmod 在 WriteAtomic 之后才做，Windows/WSL 下有暴露窗口
+
+- 位置：`internal/agent/openclaw.go:361`、`internal/agent/openclaw.go:364`、`internal/agent/openclaw.go:368`、`internal/agent/openclaw.go:375`
+- 严重度：中 · 置信度：medium
+- 现象与证据：patch 在新建目录用 0700、文件先 `os.WriteFile(path, nil, 0o600)` 创建空文件（openclaw.go:364），随后才 `edit.WriteAtomic(path, out)`（368）。注释 371-374 行说 \\wsl.localhost 写入会变成 0644/0755，所以在 375-379 用 at.chmod 收紧。但空文件到原子写入完成之间，以及 chmod 之前，文件可能已含 apiKey（写完后到 chmod 之间），在 WSL 文件系统通过 UNC 可见时是短暂全局可读。
+- 触发：WSL 中的 OpenClaw 配置不存在，magpie 首次写入（put/patch）。
+- 影响：短暂窗口内（或写入后 chmod 失败时）其他用户可读含网关 key 的 0644 文件；OpenClaw 自己的安全审计会把此列为 critical（注释自己也说）。
+- 修复方向：在 writeAtomic 之前创建临时文件并用 0600，或在写入完成前不要落任何可读文件；对 WSL UNC 的 chmod 失败应返回错误而不是忽略。
+
+### 5. disconect 预览进程的 disconnectDryRun 只挡住 miniq/cursolocal 等几个 RPC，openclaw/liveagent/newmax 的 Running/进程探测仍会执行外部命令
+
+- 位置：`internal/agent/openclaw.go:561`、`internal/agent/liveagent.go:113`、`internal/agent/newmax.go:100`、`internal/agent/preview_live_test.go:152`
+- 严重度：中 · 置信度：medium
+- 现象与证据：preview.go:47-57 说明 disconnectDryRun 下“nothing reaches a running agent”。但 Notice()（openclaw.go:561、liveagent.go:113、newmax.go:100、pidesktop.go:156 等）调用 Running(...) → proc.Ask(pgrep -f ...)，并没有检查 disconnectDryRun；这些 Notice 在预览进程的 Disconnect 之后（gui/api.go:2097 的 s.Notice = a.Notice()）或预览的 DryRun/Disconnect 路径里被调用时，会对真实系统跑 pgrep 甚至（liveagent）多次 pgrep -f。虽然 pgrep 只读，但 preview_live_test.go:152 的白名单只列了 Dial 相关文件，pgrep 的外部调用不在任何 dryrun 守卫内。
+- 触发：在 Agents 页打开某 agent 的 Disconnect 预览，DryRun 进程里 Disconnect 后渲染状态并调用 Notice()。
+- 影响：预览只是“dry-run”，却仍对宿主机启动外部进程查询运行状态；更重要的是如果 pgrep 的匹配模式（如 openclaw `(^\|/)openclaw( \|$)`、liveagent 的 `k-brain`）与预览进程自身命令行匹配会误判并给出错误的“restart”建议（preview 的临时 HOME 环境下）。
+- 修复方向：在 Notice 或 Running() 入口加 `if disconnectDryRun.Load() { return false }`，或在 previewGuard 同类检查里把 Running 也纳入 dry-run 屏蔽。
+
+### 6. scrubQuery 在 url.ParseQuery 出错时回退 redact.Scrub，丢失按字段名（key= 等）脱敏，密钥可能原样写入请求存档
 
 - 位置：`internal/gateway/archive.go:351`、`internal/gateway/archive.go:352`、`internal/gateway/archive.go:287`
 - 严重度：中 · 置信度：medium
@@ -35,7 +62,7 @@
 - 影响：The unredacted key value is stored in Request.Path of the archived object (S3 bucket or local disk) and visible in the archive viewer / bucket.
 - 修复方向：On ParseQuery error, split the raw query on & and = manually and apply SecretName(k) -> redacted.Scrubbed / Scrub(v) per pair instead of plain Scrub(q).
 
-### 4. sendAgent 的 Claude 分支硬编码 --permission-mode acceptEdits 与固定 allowedTools，无视用户在 Claude 设置/agent 上配置的工具与权限限制
+### 7. sendAgent 的 Claude 分支硬编码 --permission-mode acceptEdits 与固定 allowedTools，无视用户在 Claude 设置/agent 上配置的工具与权限限制
 
 - 位置：`internal/gateway/artifacts_send.go:456`、`internal/gateway/artifacts_send.go:458`、`internal/gateway/artifacts_send.go:488`、`internal/gateway/artifacts_send.go:490`、`internal/gateway/artifacts_send.go:492`
 - 严重度：中 · 置信度：medium
@@ -44,7 +71,7 @@
 - 影响：评论触发的 Claude Code 运行持有固定宽权限（可 Edit/Write 工作目录任意文件），与用户的安全配置不一致，可能修改不应触碰的文件。
 - 修复方向：读取并继承用户在该 agent 上的 permission 配置（或去掉 --permission-mode acceptEdits，仅在可见的 magpie-artifacts 工具范围内授权），并把 --allowedTools 限制到 artifact 工具而非 Read/Write/Edit 全量；至少在文档与 UI 中显式告知这会以 acceptEdits 运行。
 
-### 5. sendAgy 不把用户 ~/.gemini/antigravity-cli/settings.json 的 permissions.deny 带入临时 --settings，导致评论触发的 agy 运行丢失用户 deny 规则
+### 8. sendAgy 不把用户 ~/.gemini/antigravity-cli/settings.json 的 permissions.deny 带入临时 --settings，导致评论触发的 agy 运行丢失用户 deny 规则
 
 - 位置：`internal/gateway/artifacts_send.go:595`、`internal/gateway/artifacts_send.go:604`、`internal/gateway/artifacts_send.go:608`、`internal/gateway/artifacts_send.go:615`、`internal/gateway/artifacts_send.go:623`、`internal/gateway/artifacts_send.go:626`、`internal/gateway/artifacts_send.go:641`、`internal/gateway/artifacts_send.go:655`
 - 严重度：中 · 置信度：medium
@@ -53,7 +80,7 @@
 - 影响：评论触发的 agy 运行权限比用户默认配置更宽，可执行用户明确 deny 的操作；与代码注释承诺的“deny rules still hold”不符。
 - 修复方向：626 行同时解析 ownSettings.Permissions.Deny，把用户的 deny 与 magpie settings 里既有的 deny 取并集写入 settings["permissions"]["deny"]，确保临时 --settings 保留二者。
 
-### 6. `codex/` 路径的 copyHeaders 未剥离 X-Magpie-Session 等 magpie 内部头，ChatGPT 后端会收到内部会话标识
+### 9. `codex/` 路径的 copyHeaders 未剥离 X-Magpie-Session 等 magpie 内部头，ChatGPT 后端会收到内部会话标识
 
 - 位置：`internal/gateway/codex_backend.go:2714`、`internal/gateway/gateway.go:14001`、`internal/gateway/gateway.go:14055`、`internal/gateway/codex_backend.go:1553`、`internal/gateway/codex_relay.go:95`
 - 严重度：中 · 置信度：high
@@ -62,24 +89,25 @@
 - 影响：magpie 内部会话标识泄漏给 OpenAI 或第三方 relay，违背「never goes upstream」契约并可能暴露会话关联信息。
 - 修复方向：copyHeaders（或 codexUpstreamOn 复制后）删除 SessionHeader 及 X-Magpie-* 内部头（至少 X-Magpie-Session、X-Magpie-Browser-Session、X-Magpie-Claude-Session），并补单测断言上游头不含它们。
 
-### 7. keyLimited 对实时 WebSocket 升级的 GET 不做读包，size 恒为 0 且 model 取自 query，按字节计费的 key 限流失效
+### 10. keyLimited 对 realtime GET 升级强制 size=0 且 model 仅取 query，按 Cost/Token 的 key 限额在整段会话期间不生效
 
-- 位置：`internal/gateway/key_limit.go:51-88`
+- 位置：`internal/gateway/key_limit.go:51-88`、`internal/gateway/realtime.go:336-338`
 - 严重度：中 · 置信度：medium
-- 现象与证据：第 52 行 `rt := realtimeUpgrade(r)` 后 68-70 行：`if rt { size, model = 0, strings.TrimSpace(r.URL.Query().Get("model")) }`。Realtime 是 GET，无 body；但被预留的额度仅按 0 size 估算，而 query 的 model 可任意为空，Gemini 路径 model 取 path（87行）在 rt 上不生效（URL 是 /v1/realtime）。若 key 限流同时有 Cost>/token 限制，实时会话按 0 字节占用 reservation 直到结束，其实际 token 消耗只在结束时结算，期间可能通过大量并发 realtime 会话绕过 Cost 限额（每个都按 0 预留）。
-- 触发：受限 key（Cost 限额）发起 GET /v1/realtime?model=... 升级 WebSocket；reservation 以 size=0、model 为任意字符串计算，若预算器按 Cost 预扣则放行，随后会话产生大量 token 但未被限流拦截。
-- 影响：持有受限 key 的调用方可通过多个 realtime 会话超额消耗供应商额度；配额保护在长连接场景失效。
+- 现象与证据：realtimeUpgrade 识别 GET /v1/realtime 的 WebSocket 升级（realtime.go:336-338）。keyLimited 52 行 rt:=realtimeUpgrade(r) 后 68-70 `if rt { size, model = 0, strings.TrimSpace(r.URL.Query().Get("model")) }`。99-116 reserveFor(who, 0, model, now) 以 0 字节预留，若模型 query 为空则 model=""，cost/token 限额无法计算占用；实际会话的 token 只在最后结算，期间其他并发 realtime 会话可全部按 0 预留通过。
+- 触发：带 Cost/Token 限额的 gateway key 发起 GET /v1/realtime（可省略 ?model= 或填不在限额中的名字）升级 WebSocket，预扣为 0/空模型；会话进行中产生大量 tokens 不受该限额拦截。
+- 影响：受限 key 可通过多个长连接会话绕过消耗限额，超额消耗上游账户额度。
+- 修复方向：对 realtime 升级按会话预估基础额度/模型必填并校验模型名必须在 key 允许范围内；在会话期间定期结算/计量以避免 0 预扣绕过。
 
-### 8. lanGuard 对 ownCallback 请求完全绕过 allow-list 与 mTLS 的拒绝（除 TLS 层外），回调 token 猜中即可来自任何地址
+### 11. lanGuard 在 ownCallback 或 forwarding() 为真时绕过 allow-list/mTLS 之外的全部来源校验
 
-- 位置：`internal/gateway/lan.go:711-722`、`internal/gateway/lan.go:851-875`
+- 位置：`internal/gateway/lan.go:711-722`、`internal/gateway/lan.go:851-875`、`internal/gateway/handover.go:390-395`
 - 严重度：中 · 置信度：medium
-- 现象与证据：lanGuard 首行 refuseWithoutClientCert（716），随后 719-722 `if ownCallback(r) { next.ServeHTTP(w, r); return }` 直接放行，跳过 takePagePort/takeWSLPathKey/takeLocalPathKey/refuseNotAllowed/rebound/keyedFrom/identifyCaller。ownCallback（851-875）判定条件仅是 POST、RawPath 空、Path 前缀 claudeMCPPath 且 token 在 callbacks.tokens（或 forwarding() 为真时**任何 token**都返回 true，由 successor 进程转发给前任）。forwarding() 条件在 handover 期间对任意 token 放行并 reverse-proxy 到前任 socket。
-- 触发：handover / 双 magpie 并存时 forwarding() 为真，任何来自非允许网段的远程客户端对 /_magpie/claude-mcp/任意 发 POST 都会被放行到 successor 并转发给前任；平时若猜中/泄露 callback token（24 字节随机较难），也完全绕过 allow-list 和 mTLS 客户端证书校验（TLS 层面另说）。
-- 影响：handover 窗口内网关在 allow-list/mTLS 外暴露回调入口给任意来源；回调请求可诱导前任启新 run 或读取错误信息，绕过网络层访问控制。
-- 修复方向：ownCallback 不应整体跳过 allow-list/refuseNotAllowed 与 mTLS 校验（至少保留 refuseNotAllowed 和来源判断）；forwarding() 分支也应只转发给受信任的本机地址或要求携带原 socket 证明。
+- 现象与证据：lanGuard 711-722：refuseWithoutClientCert 后 `if ownCallback(r) { next.ServeHTTP(w, r); return }`，跳过 refuseNotAllowed、rebound、keyedFrom、identifyCaller 等。ownCallback（851-875）在 `forwarding()` 为真时对**任意 token** 返回 true（863-865），forwardCallback 再把请求 reverse-proxy 到前任 socket；handover 并存时 forwarding() 为真。即使平时，callback 请求也跳过 allow-list（IP 白名单）与本地/远端 key 校验。
+- 触发：handover（新旧 magpie 并存）窗口内 forwarding() 为真，任何能连到新 gateway 端口的地址对 /_magpie/claude-mcp/<任意> 发 POST 均被放行并转发给前任；平时泄露 callback token 亦完全绕过 allow-list 与 keyed 判定（仅 mTLS 在 TLS 层可能另挡）。
+- 影响：allow-list 与来源限制对回调入口失效，handover 期间外部可访问前任的内部回调接口。
+- 修复方向：ownCallback 放行前仍执行 refuseNotAllowed 与来源/loopback 判断；forwarding() 分支限制为仅本机或校验原始 run 所有权，不以任意 token 直通。
 
-### 9. keepTurnAsks 仅凭可伪造的 User-Agent `magpie/` 与 X-Magpie-Keep-Turn 头即认定另一台 magpie，store=false 客户端可诱导保留回合/探测 previous_response_id
+### 12. keepTurnAsks 仅凭可伪造的 User-Agent `magpie/` 与 X-Magpie-Keep-Turn 头即认定另一台 magpie，store=false 客户端可诱导保留回合/探测 previous_response_id
 
 - 位置：`internal/gateway/remote_delta.go:420`、`internal/gateway/remote_delta.go:424`、`internal/gateway/remote_delta.go:438`、`internal/gateway/remote_delta.go:442`、`internal/gateway/remote_delta.go:446`、`internal/gateway/remote_magpie.go:208`、`internal/gateway/remote_magpie.go:214`
 - 严重度：中 · 置信度：medium
@@ -88,16 +116,25 @@
 - 影响：store:false 的“不留存响应”语义被绕过，敏感对话被保存在远端 magpie 的 prevResponses；previous_response_id 的应答差异泄露某个 id 是否存在。
 - 修复方向：用强身份认证（共享密钥签名/已配对的 Remote magpie 凭据）而非可伪造头/UA 判断“来自另一台 magpie”；至少普通 gateway key 的请求不因自报 keep-turn 头开启保留回合。
 
-### 10. wslToken 对带 suffix 的 key 只切第一个 '-' 之后的全部为 agent id，任何以本地 key 为前缀的伪造 token（如 local-…-任意）被接受为合法
+### 13. videosCreate 对路由组未按 name 检查 key 的 group 授权，只在 named 时检查
 
-- 位置：`internal/gateway/wsl.go:239-255`、`internal/gateway/localkey.go:214-226`
+- 位置：`internal/gateway/video.go:1173`、`internal/gateway/video.go:1207`、`internal/gateway/video.go:1244`
+- 严重度：中 · 置信度：high
+- 现象与证据：`named := f.Model != ""`（video.go:1173），且只有 `if named && (isGroup && !groupGiven(...) \|\| keyHeld && !isGroup && !modelAllowed(...))`（video.go:1207）检查 gateway key 的模型/组权限。当请求**不指定 model** 时，`f.Model` 由 `videomaker()`（Settings 的 VideoGen 或 AutoVideomaker()）填入（video.go:1180），`named` 为 false，因此一个被 key 限定在部分模型/账户的 gateway key 可以发起不带 `model` 的 /v1/videos，绕开它的模型列表/组限制，落在 Settings 选中的模型或自动选中的模型上。draw.go 的 images 路径同样 `named := d.Model != ""`（draw.go:795），但有同样的逻辑；`speech` / `transcribe` 也在 serveRetrieval 里只在 `asked` 为 caller 传入时检查……不过此处只讨论 video 路径，这与注释 `#882` 的意图（key 的 models 限制）相悖：不命名模型即绕过限制。
+- 触发：用被限于仅 `providerA/model1` 的 gateway key 发送 `POST /v1/videos {"prompt":"..."}`（不带 model），Settings.VideoGen 指向 `providerB/model2` 或 AutoVideomaker 选中别的 provider。
+- 影响：受限 gateway key 可以通过省略 model 使用其无权使用的模型/账户生成视频；计费与配额记在用户其他 provider 上，安全/合规范围被绕过。
+- 修复方向：把 Settings/自动解析出的 model 视为 named（`named = true` 或解析后再做 `modelAllowed`/`groupGiven` 检查），或者对 `keyHeld` 时对最终解析的 `p/model` 一律调用 `modelAllowed`；images 路径同样修复。
+
+### 14. wslToken 接受 key 后任意非空后缀作为 agent id，且 fromWSL/localKeyed 据此放行请求
+
+- 位置：`internal/gateway/wsl.go:239-255`、`internal/gateway/localkey.go:214-226`、`internal/gateway/wsl.go:259-270`
 - 严重度：中 · 置信度：medium
-- 现象与证据：wslToken 若 `strings.CutPrefix(rest, "-")` 得到 id != "" 即返回 `Token + "-" + id`（251-253）。调用方 localKeyed（localkey.go:219-225）只要 `wslToken(v, k) != ""` 就认为该请求携带本地 key，然后 keyAsToken 把该值替换为 `magpie-<id>`。本地 key 是 48 位 hex（63 字符），但其后任意后缀都被接受，且 id 长度不校验；例如知道本地 key（本机用户可读）或猜测前缀配合任意 agent id 均合法。这不越权（需知道 key），但 wslToken 同样用于 WSL key（wsl.go:267-270）判定 fromWSL：任何带 `wsl-<real key>-任意` 的请求被当成 WSL 合法来源并 asFromLoopback；path 形式 takeWSLPathKey 也会把路径段的 wslToken 识别。
-- 触发：本地/局域网客户端将 WSL/本地 key 后拼接任意 `-<id>`（或路径段带上），wslToken 返回非空 token，被 asFromLoopback 当作 loopback 请求放过 allow-list/remote-key 要求。
-- 影响：只要拿到 WSL key（WSL 内可读）即可把请求伪装成 loopback 或任意 agent 身份；校验过于宽松，扩大了 key 泄露后的权限边界（并可进 usage 记成别的 agent）。
-- 修复方向：对后缀做白名单/长度校验（agent id 仅允许已知字符集和合理长度，或与契约一致只允许 magpie 已知 agent 名），并对 localKeyed/fromWSL 使用精确匹配 key 或受控后缀。
+- 现象与证据：wslToken(v, k)：剥离前缀 k 后若 `rest` 以 "-" 开头且 id!="" 即返回 `Token+"-"+id`（251-253），id 长度/字符不校验。localkey.go:219-225 的 localKeyed 与 wsl.go:267/271 的 fromWSL/wslKeyHere 均以 `wslToken(v, k) != ""` 作为携带合法 key 的判据；takeLocalPathKey/wslKeyHere 也接受带任意后缀的路径段。
+- 触发：拿到本地 key 或 WSL key 的调用方（WSL 内可读）在 key 后拼接任意 `-<任意字符串/id>` 发请求，或以 `/wsl-<key>-x/...` 路径访问，被当作合法本机/WSL 请求并 asFromLoopback 转为 loopback 身份，还可伪造任意 agent id。
+- 影响：key 一旦泄露即可把来源伪装成 loopback/WSL 并冒充任意 agent 计费/审计身份；后缀校验过宽。
+- 修复方向：对后缀做受控校验（仅允许已知 agent 名字符集与长度上限，或精确匹配不带后缀/已知 agent 名）。
 
-### 11. balanceAsk 的错误脱敏只匹配 QueryEscape 后的 key，原始 key 与代理凭据以明文进入余额卡片错误
+### 15. balanceAsk 的错误脱敏只匹配 QueryEscape 后的 key，原始 key 与代理凭据以明文进入余额卡片错误
 
 - 位置：`internal/provider/balance.go:2123-2130`、`internal/provider/balance.go:2098`
 - 严重度：中 · 置信度：high
@@ -106,7 +143,7 @@
 - 影响：The provider API key (and any proxy credentials in the proxy URL) lands in SubscriptionQuota.Error, displayed on the Usage page card, `magpie quota`, cached quota JSON and app logs.
 - 修复方向：Redact p.Key in every encoding (raw, url.QueryEscape, url.PathEscape) and never return raw transport errors verbatim; wrap *url.Error to drop the URL and proxy host.
 
-### 12. writePrivate/fileHolds 在 Windows 跳过文件权限校验，logins.json 中全部 refresh token 可能保留宽 ACL
+### 16. writePrivate/fileHolds 在 Windows 跳过文件权限校验，logins.json 中全部 refresh token 可能保留宽 ACL
 
 - 位置：`internal/provider/logins.go:467-478`、`internal/provider/logins.go:432-454`
 - 严重度：中 · 置信度：medium
@@ -115,7 +152,7 @@
 - 影响：本机其他用户或备份程序可读取 logins.json 中所有账号的 refresh token，导致账号被接管。
 - 修复方向：在 Windows 上用 icacls/SetNamedSecurityInfo 明确设置仅当前用户可读的 DACL，并在 fileHolds 命中前校验 ACL；或在写入时强制替换文件而非依赖字节比较早退。
 
-### 13. signin.go 回调的 /cancel 与 ?error= 分支不校验 state，本机任意网页/进程可取消或伪造错误终止进行中的登录
+### 17. signin.go 回调的 /cancel 与 ?error= 分支不校验 state，本机任意网页/进程可取消或伪造错误终止进行中的登录
 
 - 位置：`internal/provider/signin.go:722-746`
 - 严重度：中 · 置信度：high
@@ -124,7 +161,7 @@
 - 影响：The sign-in is canceled/fails with attacker-chosen text shown on the sign-in card, and a completed vendor consent is discarded.
 - 修复方向：Require the matching state parameter on the error branch and require a per-flow token or POST for /cancel; ignore error callbacks whose state is wrong.
 
-### 14. looksLikeAddress/signInEndState 只认带 "://" 的地址，scheme-less 的回调地址（localhost:1455/auth/callback?code=…）会被当作 refresh token 发给厂商
+### 18. looksLikeAddress/signInEndState 只认带 "://" 的地址，scheme-less 的回调地址（localhost:1455/auth/callback?code=…）会被当作 refresh token 发给厂商
 
 - 位置：`internal/provider/signin_pasted.go:33-56`、`internal/provider/login_import.go:167-173`
 - 严重度：中 · 置信度：medium
@@ -133,7 +170,7 @@
 - 影响：OAuth 授权码/回调地址被当作 refresh token 发送到 OpenAI 的 token 端点；既泄漏一次性授权码给厂商，也得到无意义的 invalid_grant 失败而不是完成 sign-in。
 - 修复方向：让 looksLikeAddress 识别 scheme-less host:port/路径（如含 "/auth/callback"、"?code="、"localhost:"/"127.0.0.1:" 前缀），或让 signInEndState 在 url.Parse 前补 `http://` 再判断 host/port；parseLoginImport 中同时检查 strings.Contains(line, "?code=") 与 contains ":" + "/"。
 
-### 15. admin 管理 API 去掉三个鉴权头后，其它凭据头（Cookie、Proxy-Authorization 等）仍透传给 GUI 处理函数
+### 19. admin 管理 API 去掉三个鉴权头后，其它凭据头（Cookie、Proxy-Authorization 等）仍透传给 GUI 处理函数
 
 - 位置：`internal/gateway/admin.go:114`、`internal/gateway/admin.go:110`
 - 严重度：低 · 置信度：low
@@ -142,7 +179,7 @@
 - 影响：管理 API 处理函数可能读到/记录调用者非为它准备的凭据头，扩大攻击面。
 - 修复方向：按白名单只保留管理 API 需要的头（Content-Type、Accept 等），其余全部删除。
 
-### 16. cliproxy_mgmt 的 auth_index 仅取 sha256 前 8 字节（64 bit）且在 api-call 中只按 index 匹配，碰撞或同 index 会串账户
+### 20. cliproxy_mgmt 的 auth_index 仅取 sha256 前 8 字节（64 bit）且在 api-call 中只按 index 匹配，碰撞或同 index 会串账户
 
 - 位置：`internal/gateway/cliproxy_mgmt.go:105`、`internal/gateway/cliproxy_mgmt.go:110`、`internal/gateway/cliproxy_mgmt.go:111`、`internal/gateway/cliproxy_mgmt.go:198`、`internal/gateway/cliproxy_mgmt.go:200`、`internal/gateway/cliproxy_mgmt.go:214`
 - 严重度：低 · 置信度：low
@@ -151,7 +188,7 @@
 - 影响：低概率下“按账户读取”的 api-call 拿到另一个账户的用量数据；64 bit 空间对被动枚举也偏短。
 - 修复方向：auth_index 改用完整 sha256（64 hex）或至少 16 字节；若必须保持 CLIProxyAPI 兼容的短格式，碰撞时追加区分后缀并在查找时校验 card 的 Provider/From 信息。
 
-### 17. hubSpecOf/hubCodeSpec/hubOnDemandSpecs 把未校验的 where 拼进工具描述前缀，where 含 ] 或换行时可注入伪造标签到模型看到的描述
+### 21. hubSpecOf/hubCodeSpec/hubOnDemandSpecs 把未校验的 where 拼进工具描述前缀，where 含 ] 或换行时可注入伪造标签到模型看到的描述
 
 - 位置：`internal/gateway/hub_ondemand.go:129`、`internal/gateway/hub_ondemand.go:131`、`internal/gateway/hub_ondemand.go:263`、`internal/gateway/hub_ondemand.go:266`、`internal/gateway/hub_ondemand.go:267`、`internal/gateway/hub_ondemand.go:209`、`internal/gateway/hub_ondemand.go:215`
 - 严重度：低 · 置信度：medium
@@ -160,7 +197,7 @@
 - 影响：工具描述中可插伪造的 [other] 标签/换行文本，干扰模型对工具归属/指令的解读；影响调用该 hub 的 agent。
 - 修复方向：对 where 做 sanitize（单行、可打印、长度≤64、去掉 ]/[ 与换行，类似 label()），或在拼接前用 strconv.Quote 安全格式，不直接拼入工具描述。
 
-### 18. page_reader 的 publicPage 只校验一次解析，插件二次解析可被 DNS rebinding 绕过；final 返回的跳转 URL 也不再校验公网
+### 22. page_reader 的 publicPage 只校验一次解析，插件二次解析可被 DNS rebinding 绕过；final 返回的跳转 URL 也不再校验公网
 
 - 位置：`internal/gateway/page_reader.go:66`、`internal/gateway/page_reader.go:74`、`internal/gateway/page_reader.go:89`、`internal/gateway/page_reader.go:95`
 - 严重度：低 · 置信度：low
@@ -169,7 +206,7 @@
 - 影响：Narrow SSRF via the chosen page-reader plugin and DNS rebinding; final URL displayed to the user can point at a private address without a public check.
 - 修复方向：Pass the resolved, pinned IP(s) or a host allowlist to the plugin run (or re-validate the resolved address the plugin uses); re-check got.URL with publicPage before returning it as final (else keep u.Redacted()).
 
-### 19. newUUID 忽略 crypto/rand.Read 错误，失败时生成可预测的固定 UUID
+### 23. newUUID 忽略 crypto/rand.Read 错误，失败时生成可预测的固定 UUID
 
 - 位置：`internal/gateway/uuid.go:11`
 - 严重度：低 · 置信度：medium
@@ -178,7 +215,7 @@
 - 影响：生成的 id 冲突或可预测，调用方无法察觉。
 - 修复方向：检查 err 并回退（用时间/计数混入）或把错误传给调用方。
 
-### 20. BalanceQuery / BalanceFound 原样返回含 key 的 BalanceURL，CLI 输出与错误信息会显示用户写入 URL 的明文密钥
+### 24. BalanceQuery / BalanceFound 原样返回含 key 的 BalanceURL，CLI 输出与错误信息会显示用户写入 URL 的明文密钥
 
 - 位置：`internal/provider/balance.go:303-311`、`internal/provider/balance.go:297-307`、`internal/cli/providers_cli.go:1334-1361`
 - 严重度：低 · 置信度：medium
@@ -187,7 +224,7 @@
 - 影响：The secret embedded in the URL leaks into terminal scrollback/logs (the balance.go:2125 comment shows magpie already treats keys in balance URLs as a leak class).
 - 修复方向：Mask key-like substrings in BalanceQuery/BalanceFound (replace p.Key and literal token segments in the query with Mask(...) or return the template with {key} unexpanded).
 
-### 21. siwcCheckID 在 ID token 缺 exp 时跳过过期校验，且不拒绝非 float64 的 exp
+### 25. siwcCheckID 在 ID token 缺 exp 时跳过过期校验，且不拒绝非 float64 的 exp
 
 - 位置：`internal/provider/chatgpt_api.go:355-379`
 - 严重度：低 · 置信度：high
@@ -195,8 +232,9 @@
 - 触发：OpenAI 返回的 ID token 缺 exp（或 exp 被序列化为字符串）时 siwcSignedIn→siwcCheckID 通过；无法保证 token 有时效。
 - 影响：ID token 过期校验可被静默跳过，sign-in 校验弱化。
 - 修复方向：改为必填：`exp, ok := id["exp"].(float64); if !ok { return errors.New("the ID token has no expiry") }; if time.Unix(int64(exp),0).Before(time.Now().Add(-time.Minute)) { return errors.New("the ID token has expired") }`。
+- 修复提交：`a4e5edff3`
 
-### 22. claude_signin.go TookOpenedURL 把参数写入 MAGPIE_OPENED_URL 指向的任意路径，不校验路径范围，也接受非 URL 的 https 文本
+### 26. claude_signin.go TookOpenedURL 把参数写入 MAGPIE_OPENED_URL 指向的任意路径，不校验路径范围，也接受非 URL 的 https 文本
 
 - 位置：`internal/provider/claude_signin.go:68-75`、`internal/cli/main.go:330`
 - 严重度：低 · 置信度：low
@@ -207,7 +245,7 @@
 
 ## 并发与竞态
 
-### 23. syncStep 超时后将步骤标 stuck，但旧 goroutine 仍在写文件且结束时会无条件清除 stuck，造成并发写与重复执行
+### 27. syncStep 超时后将步骤标 stuck，但旧 goroutine 仍在写文件且结束时会无条件清除 stuck，造成并发写与重复执行
 
 - 位置：`internal/agent/sync.go:121`、`internal/agent/sync.go:137`、`internal/agent/sync.go:141`、`internal/agent/sync.go:161`
 - 严重度：高 · 置信度：high
@@ -216,16 +254,16 @@
 - 影响：同一配置文件被两个 goroutine 并发读改写（丢更新/写坏），stuck 状态被误清，挂起步骤可能无限重入。
 - 修复方向：给每个 step 维护 generation/token 或按 goroutine 身份记录，只有当前轮次能清 stuck；新轮次在旧 goroutine 真正退出前不要并行启动同一步骤（用 channel/singleflight 串行化）。
 
-### 24. noteRoute 释放 f.mu 后仍解引用 f.unrouted，卸载并发窗口存在运行期竞态
+### 28. noteRoute 在解锁 f.mu 后再次读取 f.unrouted，与 watchUnrouted 收尾置 nil 存在数据竞争/空指针风险
 
-- 位置：`internal/gateway/active.go:120-134`、`internal/gateway/unrouted.go:794-795`、`internal/gateway/trace.go:972`
+- 位置：`internal/gateway/active.go:120-134`、`internal/gateway/unrouted.go:789-801`、`internal/gateway/trace.go:972`
 - 严重度：高 · 置信度：high
-- 现象与证据：noteRoute 在 f.mu 保护下取 shown = f.unrouted.routed()（会置 u.shown=nil），随即 f.mu.Unlock()；解锁后第 130-132 行又直接读取 f.unrouted.s.trace.drop(shown)。同一时刻请求返回时 watchUnrouted 的收尾闭包（unrouted.go:789-801）在 f.mu 下把 f.unrouted 置 nil，因此存在无锁数据竞争；若收尾先发生，f.unrouted 为 nil 则第 132 行直接空指针 panic（net/http 恢复后该路由丢失/连接被断开）。即使竞态不触发 panic，f.unrouted 也可能已指向另一对象，对错误的 Server 调用 drop。
-- 触发：一个进入 watchUnrouted 的请求（任一 /v1 聊天/响应路径都启用）在路由开始（beginFor→noteRoute）前极短时间内被客户端断开或 handler 返回：goroutine A 正在 noteRoute 解锁后读 f.unrouted，goroutine B 在 watcher 收尾里将 f.unrouted=nil；-race 下必报 DATA RACE，偶发 panic。
-- 影响：高并发或客户端快速断连时网关偶发 panic/连接被重置；未触发 panic 时路由追踪偶发丢失或错挂。
-- 修复方向：把 f.unrouted.s.trace.drop 放进 f.mu 临界区（或先复制 u := f.unrouted 再在锁内取 u），不要解锁后再次读取 f.unrouted。
+- 现象与证据：noteRoute 在 f.mu 锁内取 shown := f.unrouted.routed()（会置 u.shown=nil），随后 f.mu.Unlock()；第 132 行解锁后仍解引用 f.unrouted.s.trace.drop(shown)。watchUnrouted 的返回闭包（unrouted.go:789-796）在 f.mu 内将 f.unrouted=nil；若此时 handler 路由已开始（gateway.go:4726 trace.beginFor 调 noteRoute）而 watcher 收尾并发执行，f.unrouted 可能变成 nil 或在无锁下被读取。
+- 触发：进入 watchUnrouted 的 /v1 请求在 beginFor→noteRoute 期间返回/取消（例如 handler 在路由前返回），watcher 的收尾闭包与 noteRoute 并发运行；-race 报 DATA RACE，若先置 nil，第 132 行空指针 panic（net/http 恢复后该连接被断开）。
+- 影响：高并发或客户端断连下偶发 panic / 路由追踪丢失；-race 测试必现竞争。
+- 修复方向：在 f.mu 锁内复制 u := f.unrouted 并调用 u.routed()（或直接在锁内 drop），不要解锁后再次读取 f.unrouted。
 
-### 25. artifacts_send 的 sendThread 在 artifact.SetRun 失败时不回滚 sends.busy/queue，导致该 artifact 的后续评论发送永久卡在 waiting
+### 29. artifacts_send 的 sendThread 在 artifact.SetRun 失败时不回滚 sends.busy/queue，导致该 artifact 的后续评论发送永久卡在 waiting
 
 - 位置：`internal/gateway/artifacts_send.go:246`、`internal/gateway/artifacts_send.go:249`、`internal/gateway/artifacts_send.go:256`、`internal/gateway/artifacts_send.go:257`、`internal/gateway/artifacts_send.go:260`、`internal/gateway/artifacts_send.go:284`、`internal/gateway/artifacts_send.go:288`
 - 严重度：高 · 置信度：high
@@ -234,7 +272,7 @@
 - 影响：sends.busy[a.ID] 永久为 true，sends.queue 残留无人消费的 job；该 artifact 后续所有“Send to agent”评论永久停在 waiting/working，agent 再也不会被唤起，直到进程重启。
 - 修复方向：SetRun 失败时（尤其是 start==true 的路径）在锁内把该 job 从 queue 移除并复位 sends.busy[a.ID]=false，再返回错误；或先 SetRun 成功后再入队/置 busy，避免写失败后状态泄露。
 
-### 26. shelfTimer 过期回调无条件 discard，会把 unshelve 刚取走/正在 --resume 的会话文件删掉
+### 30. shelfTimer 过期回调无条件 discard，会把 unshelve 刚取走/正在 --resume 的会话文件删掉
 
 - 位置：`internal/gateway/claude_subscription.go:3317`、`internal/gateway/claude_subscription.go:3319`、`internal/gateway/claude_subscription.go:3325`、`internal/gateway/claude_subscription.go:3414`、`internal/gateway/claude_subscription.go:3425`、`internal/gateway/claude_subscription.go:4226`
 - 严重度：高 · 置信度：high
@@ -243,7 +281,7 @@
 - 影响：新起 Claude Code 带 --resume from.session 却指向被删掉的 .jsonl（或运行中被删），Claude Code 报 No conversation found / 直接退出，退回整段重写缓存；严重时会话文件丢失。
 - 修复方向：回调里仅当自己删掉了 b.shelf[key]==s 时才 discard（或先 s.mu 下置 gone/把已交付的会话从回调判定中排除）；unshelve 取走时在 s.mu 下标记已取走/停止定时器后再释放 b.mu。
 
-### 27. codex_autoreset 的 autoResets.use 持互斥锁执行最长 20s 的网络读/花费
+### 31. codex_autoreset 的 autoResets.use 持互斥锁执行最长 20s 的网络读/花费
 
 - 位置：`internal/provider/codex_autoreset.go:315`、`internal/provider/codex_autoreset.go:334`、`internal/provider/codex_autoreset.go:343`
 - 严重度：高 · 置信度：high
@@ -252,7 +290,7 @@
 - 影响：所有其他 Codex 自动重置操作与后台到期检查 goroutine 都被阻塞在网络调用上，可能延迟/drop 另一个即将过期 reset 的花费时机；ctx 超时后等待方不能及时中止。
 - 修复方向：把 look/spend 移到锁外：锁内只检查 spent/next 并标记 in-flight（per-account），释放锁执行网络操作，再重新加锁写结果；或按账号分锁。
 
-### 28. expiringResets.check 持有全局互斥锁执行网络 look/spend，阻塞 wake 与后续账号
+### 32. expiringResets.check 持有全局互斥锁执行网络 look/spend，阻塞 wake 与后续账号
 
 - 位置：`internal/provider/codex_expiring.go:101`、`internal/provider/codex_expiring.go:113`、`internal/provider/codex_expiring.go:150`、`internal/provider/codex_expiring.go:202`
 - 严重度：高 · 置信度：high
@@ -261,16 +299,16 @@
 - 影响：wake 被网络调用阻塞，后台 reset 循环失去唤醒调度；多账号时前一账号的慢 look 延迟后续账号检查，可能错过 lead 起点导致本应花费的 reset 过期未花。
 - 修复方向：仅在读写 e.next/e.until/e.pass 时持锁，把 look/spend 放到锁外；可引入 per-account in-flight 标记防止重复进入同一 key 的 look/spend，或每账号独立锁。
 
-### 29. syncCatalogSoon 的 soon.n 计数与 SyncCatalogSettled 无超时，若某同步 goroutine 永不返回则 Settled 永久阻塞
+### 33. SyncCatalogSoon 在与正在运行的 SyncCatalog 合并时立即递减计数，SyncCatalogSettled 提前返回、未等待补跑轮次
 
 - 位置：`internal/agent/sync.go:186`、`internal/agent/sync.go:193`、`internal/agent/sync.go:204`、`internal/agent/sync.go:206`
 - 严重度：中 · 置信度：medium
-- 现象与证据：SyncCatalogSoon 起 goroutine 执行 SyncCatalog，defer 里 `soon.n--` 并 Broadcast；SyncCatalog 内部 syncStep 遇到卡住步骤只等待 syncStall 后继续，但那个步骤 goroutine 本身永不返回（如 wsl.exe/文件锁/网络挂起），而 SyncCatalog 本身会等 syncStep 返回才结束——syncStep 超时后返回 false，SyncCatalog 继续下一轮并最终返回（不等待卡住的 goroutine），所以 SyncCatalogSoon 的 goroutine 会结束。但如果某个 step 既不结束也不在 syncStep 超时路径（例如其他 goroutine 占着 syncing.Lock 或 panic 后未释放），或 SyncCatalog 内 syncStep 的 `<-done` 前 t.C 已触发但检查 `ended` 时刚刚结束竞态，都可能延后。更明确的是：只要任何一次 SyncCatalog 自身卡在非 syncStep 的代码（如 `agent.Sync` 直接调用而非经 syncStep 的调用路径，例如 rename.go 的 SyncCatalog 直接同步执行）,调用 SyncCatalogSettled 的命令就会永久等待。
-- 触发：某 agent 的 Sync 卡在阻塞的系统调用（WSL 命令/网络）、或 rename/CLI 路径直接调用 SyncCatalog 卡住时，命令末尾的 SyncCatalogSettled 无限等待。
-- 影响：CLI 保存/退出/关闭命令挂起，用户进程无法结束。
-- 修复方向：给 SyncCatalogSettled 增加 context/deadline 或让 soon 只计 SyncCatalogSoon 自己的 goroutine（与内部 step goroutine 解耦）；在等待循环里加超时并返回错误。
+- 现象与证据：SyncCatalogSoon 每个调用起 goroutine 调 SyncCatalog，并在 defer 里 `soon.n--`；SyncCatalog 在已有 `syncing.running` 时只置 `syncing.again = true` 后立即返回。因此当 A 轮正在运行、B 调用 SyncCatalogSoon 时，B 的 goroutine 立刻返回并 n 归零，`SyncCatalogSettled()` 立刻返回，而 A 轮尚未看到 again、或补跑轮次还未执行，调用方（CLI 保存后等待 agents 文件写出）就结束了。
+- 触发：一次 catalog 变化正在 SyncCatalog 运行中，CLI 紧接着保存设置并调用 SyncCatalogSettled：第二个 SyncCatalogSoon 被合并（again=true）后立即完成，Settled 返回时新配置尚未写入任何 agent 文件。
+- 影响：CLI 认为 agents 的模型列表已同步，实际文件仍是旧列表；短时间窗口内读取/使用 agent 的用户看到旧模型。
+- 修复方向：SyncCatalogSettled 不仅要等 soon.n==0，还要等 SyncCatalog 的 running/again 轮次结束（例如让 SyncCatalog 置一个可等待的 done channel，或在 soon 计数中把合并的 again 轮也算作 pending）。
 
-### 30. readClaim.told 绕过 nearCap.check 直接调用 lanes.readThrough，与 nearCapOf 的 usage+inReading 读取不在同一临界区
+### 34. readClaim.told 绕过 nearCap.check 直接调用 lanes.readThrough，与 nearCapOf 的 usage+inReading 读取不在同一临界区
 
 - 位置：`internal/gateway/cap_near.go:119`、`internal/gateway/concurrency.go:78`、`internal/gateway/concurrency.go:80`
 - 严重度：中 · 置信度：medium
@@ -279,7 +317,7 @@
 - 影响：A reading can be paired with a different inReading count than the usage belongs to (old usage + updated read count), the #9237 torn pair, letting an extra turn past the user cap or over-holding.
 - 修复方向：Route readClaim.told through the server's readTold, or take the same nearCap.check mutex around readThrough inside toldReading, so the update and nearCapOf reads are mutually exclusive.
 
-### 31. classify 的 askChat 用 context.Background() 脱离请求 context，客户端断开后分类器调用仍跑到超时
+### 35. classify 的 askChat 用 context.Background() 脱离请求 context，客户端断开后分类器调用仍跑到超时
 
 - 位置：`internal/gateway/classify.go:941`、`internal/gateway/classify.go:942`、`internal/gateway/classify.go:750`、`internal/gateway/classify.go:781`
 - 严重度：中 · 置信度：medium
@@ -288,7 +326,16 @@
 - 影响：Wasted classifier spend and goroutines/connections after request cancellation; canceled turns still occupy the classifier up to the configured wait (up to 60 s), contrary to every other side call (vision/describeWith, sideDeadline) which cancels with the request.
 - 修复方向：Thread the request context into askClassifierIn/askChat (e.g. askWaited's closure takes ctx or the classifier signature carries it) and use context.WithTimeoutCause(ctx, wait, ...), while keeping the shared inflight answer if desired by running the shared ask under a context that outlives only while other waiters exist.
 
-### 32. wbImageModelsOf 并发 wait=true 时绕过 asking 标志，多个请求同时打 /v3/config，且失败后 asking 可能长期为 true
+### 36. emit 持有 sending 锁向 segment 阻塞发送，读者离开后 closeSegment 等同一把锁会永久卡死
+
+- 位置：`internal/gateway/claude_subscription.go:5143`、`internal/gateway/claude_subscription.go:5144`、`internal/gateway/claude_subscription.go:5182`、`internal/gateway/claude_subscription.go:5232`、`internal/gateway/claude_subscription.go:8281`、`internal/gateway/claude_subscription.go:5247`
+- 严重度：中 · 置信度：medium
+- 现象与证据：emit 在 `r.sending.Lock()`（5144）之后做 `ch <- ev`（5182，缓冲 64）；而 endSegment→closeSegment 和 finish 里 `r.closeSegment(ch)`（5232-5235）都要先拿同一把 sending 锁。只要下游不再读取该 segment（例如 relay 在头部读完第一个 shown 事件/错误后 break，或客户端断开后 keepBridgeHeard 的 quit 关闭停止转发），而 readOutput 或 mcpCall 的 run.emit（KSearch/fetchCard）把 64 条缓冲填满，emit 就会持锁永久阻塞；随后 abort→finish→closeSegment 也卡在 sending.Lock()，无法关闭通道/结束 run。
+- 触发：流式请求的 head 循环提前 break（例如头部出现 KError 后仍有并发来源继续 emit）或客户端断开使 quit 关闭；同时 segment 缓冲被填满。
+- 影响：请求 goroutine 与 run 的结束路径互相等待，永久挂死（goroutine 泄漏，run 不会退出，30 分钟定时器也会卡在 finish）。
+- 修复方向：emit 不要在持 sending 锁时做可能阻塞的通道发送：可先判定 ch 并用非阻塞/带 select 的发送，或只在真正 send 时把 sending 作为读写锁的读侧并让 close 等发送方退出；closeSegment 需要能唤醒阻塞的 emit。
+
+### 37. wbImageModelsOf 并发 wait=true 时绕过 asking 标志，多个请求同时打 /v3/config，且失败后 asking 可能长期为 true
 
 - 位置：`internal/gateway/draw_workbuddy.go:129`、`internal/gateway/draw_workbuddy.go:141`、`internal/gateway/draw_workbuddy.go:155`
 - 严重度：中 · 置信度：medium
@@ -297,7 +344,7 @@
 - 影响：Duplicate concurrent config fetches per request (each up to 30s), and last-finisher-wins writes can replace fresh models/error timestamp with a stale or failed result; e.asking can remain true for a while if the foreground path errors before wbAskImages runs.
 - 修复方向：Have the wait=true path wait on e.asking / share one in-flight ask (e.g. a sync.Once-like done channel under the lock) rather than issuing a second fetch; only the single owner should flip e.asking to false.
 
-### 33. holdWriter.Header() 无锁返回内部 h.header；try goroutine 的 `w.Header().Set` 与并发 `note()`/`keepAlive`/`heardUpstream` 对同一 map 的加锁读写形成数据竞态
+### 38. holdWriter.Header() 无锁返回内部 h.header；try goroutine 的 `w.Header().Set` 与并发 `note()`/`keepAlive`/`heardUpstream` 对同一 map 的加锁读写形成数据竞态
 
 - 位置：`internal/gateway/fallback.go:4434-4443`、`internal/gateway/fallback.go:3694-3702`、`internal/gateway/fallback.go:3718-3728`
 - 严重度：中 · 置信度：medium
@@ -306,43 +353,25 @@
 - 影响：潜在 fatal error: concurrent map iteration and map write（无法 recover，进程崩溃）或丢失 header/读脏。
 - 修复方向：让 Header() 返回一个加锁代理或独立 map，在 writeHeader/pass 时合并；或保证 try goroutine 的所有 header 写入都经过 h.note/h.mu（让 forward 使用包装 writer），并让 keepAlive 在锁内 clone header 后再遍历。
 
-### 34. mediaNamer 直接设置共享 settings.Shared() 返回值的 IDNames 字段，对其他请求/并发读取产生数据竞争
+### 39. mediaNamer 直接修改 settings.Shared() 返回值的 IDNames 字段，与并发读取共享 Settings 存在数据竞争/仅本闭包生效
 
-- 位置：`internal/gateway/gateway.go:2142-2152`
+- 位置：`internal/gateway/gateway.go:2142-2153`、`internal/settings/settings.go:2804-2825`
 - 严重度：中 · 置信度：medium
-- 现象与证据：`set := settings.Shared(); ... set.IDNames = true // the caller's own mode, not every agent's`。Shared() 注释（settings.go:2829）明确「Read only, as Shared is」并内部有 fileMu.RLock；返回的是共享的 Settings 值（`sharedFor(b)` 共享 map 但 Settings 是值拷贝？）。若 Settings 内含指向共享切片/map 的指针同时被其它 goroutine 读取（IDNames 是 bool 值字段），对值字段赋值只影响局部副本，不会影响其他 goroutine；但注释"not every agent's"说明作者认为修改全局，若 Shared 返回的是共享指针/缓存实例则此写构成数据竞争。核实 settings.Shared 返回 Settings value（含 map/slice 共享），IDNames 是值拷贝字段，局部赋值安全但不生效影响——即真正缺陷是此 caller 专属模式并未传给下游 provider.ShownName 以外的使用处（只影响 closure 内的 set），且如果 Shared 缓存可变则竞态。
-- 触发：并发请求里一个带后缀模式、一个不带：mediaNamer 在不同 goroutine 对同一缓存 Settings 值做写入/读取；若 Settings.IDNames 被并发读取（其它调用方直接读 settings.Shared().IDNames），-race 报 DATA RACE。
-- 影响：并发下 Settings 值拷贝或共享字段竞态/模型命名不一致；该"caller 的自己的模式"实际仅作用本函数闭包。
-- 修复方向：不要修改 Shared() 返回值；把仅本请求生效的 IDNames 作为参数传给 provider.ShownName/绘制器，或使用 Settings 的带参副本。
+- 现象与证据：2143 `set := settings.Shared()`（注释称 read only，带 fileMu.RLock），2148 `set.IDNames = true // the caller's own mode, not every agent's`。若 Shared() 返回的是缓存共享对象或其字段被其他 goroutine 读取（Settings 含共享 map/slice 且同结构体被缓存），此处写构成 DATA RACE；而若 Settings 为值拷贝，则注释声称的"该 caller 自己的模式"不会传播给后续调用方读取的 settings.Shared()，行为与注释矛盾。
+- 触发：并发请求中一个使用 Model IDs 命名模式、另一个不是，两 goroutine 同时经过 mediaNamer 对同一 Settings 缓存值做写/读；-race 下可能报 DATA RACE，或模式串扰到错误请求。
+- 影响：并发下 Settings 竞态与命名不一致（模型 display_name/label 偶尔错误）。
+- 修复方向：不要修改 Shared() 的返回值；把 IDNames 模式作为局部参数传给 provider.ShownName 与目录行构造，或使用 Settings 的进程内副本。
 
-### 35. keepThroughSilence 的 stop() 仅 close(done) 不等待 goroutine，且 keep 在持锁回调期间可能向已关闭连接写入
+### 40. keepThroughSilence 的 stop() 阻塞等待后台 goroutine；keep 回调持调用方锁同步写网络，慢客户端可挂死请求收尾
 
 - 位置：`internal/gateway/gateway.go:13485-13520`、`internal/gateway/continuation.go:755-788`
 - 严重度：中 · 置信度：medium
-- 现象与证据：keepThroughSilence 起后台 goroutine，每 every 触发时 `lock.Lock(); keep(); lock.Unlock()`；第 13515-13518 行 stop 只 `close(done); <-over`，看似等待 goroutine，但在 guard 中 `if quiet >= translatedQuietLongest { continue }` 后 goroutine 仍会回到 select 等 done；stop 语义本身有等待。但 keep 回调持有调用方锁（continuation.go:754 的 wmu）执行 enc.keepalive()，若客户端已断开/写入阻塞，stop() 的 <-over 会无限等待后台 goroutine 返回值——只要负责写 keepalive 的底层 Write 卡住（慢/半开 TCP 且无写超时），stop() 阻塞 readSSEAlive 的收尾，请求 handler 无法退出。
-- 触发：流式响应期间上游长时间静默（每 1s 触发 keepalive），客户端半开连接或代理背压导致 w 的 Write 阻塞；此时上游结束，continuation.go 调 stopKeep() 等待后台 goroutine 的 <-over，而该 goroutine 卡在 enc.keepalive() 的 wmu/写中。
-- 影响：handler goroutine 及其持有的上游 slot、请求上下文泄漏，直到连接底层超时（可能数分钟或永久）；Stream 的读结束无法返回。
-- 修复方向：keep 回调应带写超时（http.NewResponseController(w).SetWriteDeadline），或让 stop 通过 select/done 非阻塞退出并避免在 keep 回调里持锁做同步网写。
+- 现象与证据：keepThroughSilence 后台 goroutine 每 every 执行 `lock.Lock(); keep(); lock.Unlock()`；continuation.go:755 中 lock=&wmu，keep 调 enc.keepalive()（写客户端 ResponseWriter）。stop() 第 13515-13518 `close(done); <-over` 同步等 goroutine 退出；若此时 goroutine 正持 wmu 卡在 keepalive 的网络写（半开/背压客户端无写截止时间），stop 永久阻塞，handler 无法返回，且 readSSEAlive 读循环结束后无法释放上游 slot（defer release 无法执行）。
+- 触发：流式响应上游静默（每 keepaliveEvery 触发 keepalive 写客户端），同时客户端半开/代理背压导致 ResponseWriter.Write 阻塞；上游随后结束触发 stopKeep()，遇到保持锁写中的 goroutine。
+- 影响：handler goroutine、上游连接与 lane slot 泄漏，直到底层 TCP 超时（分钟级或永久）。
+- 修复方向：keep 写入前设置写截止时间（http.NewResponseController(w).SetWriteDeadline）或 stop 时不等待正在阻塞写的 goroutine（非阻塞取消），并让 stop 不依赖在持锁写完成。
 
-### 36. relayEvents 的 ticker 分支调用 enc.keepalive() 未检查锁/并发写，与 see 写 flow 存在并发竞态
-
-- 位置：`internal/gateway/gateway.go:13525-13545`
-- 严重度：中 · 置信度：medium
-- 现象与证据：relayEvents 在单一 goroutine 里选择 events 与 tick.C；收到 tick 时若 `quiet() >= keepaliveEvery/2` 直接调用 enc.keepalive()。enc 是 encoder(proto, w, r, usage...) 返回的流式编码器，内部直接向 w（*sseWriter）写。但 relayEvents 的 events 通道来自哪、see 函数是否也会在别的 goroutine 写同一 w 不受此函数控制；若 see/events 路径（不同 goroutine）写 sw，则 tick 与事件写并发调用 sseWriter 无锁（见 sseWriter 若无互斥则写行交错/数据竞争）。
-- 触发：流式响应静默超过 keepaliveEvery/2 且 relayEvents 的 tick 触发，同时 events 里有事件由另一路径写入 sw；两处并发调用 sseWriter 的 Write/Flush。
-- 影响：SSE 事件行与 keepalive 注释交错或竞态写 header/连接，客户端解析失败或 -race 报错。
-- 修复方向：把 enc.keepalive() 的写与事件处理放入同一把锁（如 wmu）或都由 relayEvents 单 goroutine 串行写出。
-
-### 37. listen() 读取 s.tls 无 lnMu 保护，而 ListenAndServe 写 s.tls 在锁内，竞态且 Relisten 开始时可能用旧 TLS 配置
-
-- 位置：`internal/gateway/lan.go:544-550`、`internal/gateway/gateway.go:1073-1075`
-- 严重度：中 · 置信度：medium
-- 现象与证据：ListenAndServe 在 `s.lnMu.Lock(); s.tls = cfg; s.lnMu.Unlock()`（1073-1075）写 s.tls；但 Server.listen（lan.go:544）被 Relisten 在持锁下调用（lan.go:565 锁住后调用 listen），也被 ListenAndServe 在**未持 lnMu** 时调用于 1081 行？核对：ListenAndServe 1081 `ln, err := s.listen(listenAddr())` 前已经 Unlock（1075），所以 s.listen 读 s.tls（546/549）无锁。Relisten 持锁调用，但 ListenAndServe 路径无锁读 s.tls，并发写/读竞态；且同一 Server 的 s.ln 赋值与 tls 更新也不原子。
-- 触发：ListenAndServe 启动与另一 goroutine 调用 Relisten（例如设置页改了 LAN/TLS）同时发生，或 tests 并发；-race 报 s.tls 数据竞争。
-- 影响：Race detector 报错、TLS 配置读取偶发不一致（可能以 nil 配置起明文监听）。
-- 修复方向：让 s.listen 在内部读取 s.tls 时加 lnMu（或在调用方保证持锁），并对 s.tls 的读写统一用 s.lnMu 或 atomic.Pointer 保护。
-
-### 38. NoteReordered 忽略 filelock.Lock 的 held 结果，超时后仍读写 account-reorders.json 并可能把文件改名为 .bad
+### 41. NoteReordered 忽略 filelock.Lock 的 held 结果，超时后仍读写 account-reorders.json 并可能把文件改名为 .bad
 
 - 位置：`internal/provider/account_order.go:58`、`internal/provider/account_order.go:59`、`internal/provider/account_order.go:62`、`internal/provider/account_order.go:66`
 - 严重度：中 · 置信度：medium
@@ -351,7 +380,7 @@
 - 影响：account-reorders.json 被覆盖/改名成 .bad，所有 provider 的 ReorderedAt 丢失（会话回退到旧账号、prompt cache 失效）；重排后会话的缓存亲和判断错误。
 - 修复方向：检查 held，未持锁时只更新内存 reorderedAt 并记录日志、跳过磁盘读写；避免对 .bad 的 rename 争用。
 
-### 39. SetLoginAccessOnly 持 loginsMu 期间调用 liveLogin/codexHeldIn（读 keychain 与其它 CODEX_HOME 认证文件），阻塞所有账号读写
+### 42. SetLoginAccessOnly 持 loginsMu 期间调用 liveLogin/codexHeldIn（读 keychain 与其它 CODEX_HOME 认证文件），阻塞所有账号读写
 
 - 位置：`internal/provider/codex_access_only.go:93`、`internal/provider/codex_access_only.go:95`、`internal/provider/codex_access_only.go:104`、`internal/provider/codex_access_only.go:107`
 - 严重度：中 · 置信度：medium
@@ -360,7 +389,7 @@
 - 影响：gateway 在数秒至 10 秒+内无法读写 logins.json；所有需要刷新/切换签名的请求排队超时，其它 magpie 进程可能等锁超时后绕过锁写入。
 - 修复方向：先在锁外读取 liveLogin/codexHeldIn 的快照（仅取 savedTokenMu），loginsMu 只包住 readLogins→比较→writeLogins 的最小临界区。
 
-### 40. codex_app_server：endCodexAppServer 与 CodexAppDesk() 都在 codexApp.Lock() 临界区内执行，阻塞 GUI 的 CodexAppBack/Stuck 读
+### 43. codex_app_server：endCodexAppServer 与 CodexAppDesk() 都在 codexApp.Lock() 临界区内执行，阻塞 GUI 的 CodexAppBack/Stuck 读
 
 - 位置：`internal/provider/codex_app_server.go:831`、`internal/provider/codex_app_server.go:839`、`internal/provider/codex_app_server.go:883`、`internal/provider/codex_app_server.go:884`
 - 严重度：中 · 置信度：medium
@@ -369,7 +398,7 @@
 - 影响：GUI 状态请求被卡住数秒（页面卡顿/超时），同时下一轮 codexAppStep ticker 堆积延迟。
 - 修复方向：锁内仅快照待结束 pid 与标记状态，释放 c.Lock 后逐个 endCodexAppServer，再重新加锁写 c.ended/endedAt；CodexAppDesk()/CodexAppDeskList() 在锁外调用。
 
-### 41. KiroAuthOf 持全局 kiroAuthCache 锁期间执行最长 20s 的子进程与网络刷新，阻塞所有 Kiro 账号请求
+### 44. KiroAuthOf 持全局 kiroAuthCache 锁期间执行最长 20s 的子进程与网络刷新，阻塞所有 Kiro 账号请求
 
 - 位置：`internal/provider/kiro.go:270`、`internal/provider/kiro.go:300`、`internal/provider/kiro.go:350`、`internal/provider/kiro.go:307`
 - 严重度：中 · 置信度：medium
@@ -378,7 +407,7 @@
 - 影响：所有 Kiro 账号的认证调用被串行阻塞到该子进程/网络调用结束（最长 20s+），网关并发请求与 usage 读取超时。
 - 修复方向：按 `key+"\x00"+home` 分片加锁（或 singleflight）；子进程/网络请求放到锁外执行（类似 vertexAccessToken 的 per-entry channel），只在锁内读写缓存。
 
-### 42. lockMoves 陈旧锁判断条件 `len(f)==1` 对无主机信息的锁按本机 pid 判断可误删
+### 45. lockMoves 陈旧锁判断条件 `len(f)==1` 对无主机信息的锁按本机 pid 判断可误删
 
 - 位置：`internal/provider/migrate.go:547`、`internal/provider/migrate.go:548`、`internal/provider/migrate.go:549`、`internal/provider/migrate.go:550`
 - 严重度：中 · 置信度：medium
@@ -387,7 +416,7 @@
 - 影响：两台 magpie 同时进入 move，并发写 migrations.json/logins.json/plugin-auth，可造成重复导入、状态互相覆盖或回滚错乱。
 - 修复方向：仅当锁记录的 host 等于 movesHost（或旧格式明确加标记）时才按 pid 存活判断；否则只用 15 分钟年龄兜底，不因 pid 不存在就删。
 
-### 43. provider_order.ordered 原地 SortStableFunc 其输入切片未稳定保护所有调用者（部分调用方仅传共享 own.own），并发读时可能数据竞争
+### 46. provider_order.ordered 原地 SortStableFunc 其输入切片未稳定保护所有调用者（部分调用方仅传共享 own.own），并发读时可能数据竞争
 
 - 位置：`internal/provider/provider_order.go:45`、`internal/provider/provider_order.go:16`、`internal/provider/provider.go:1457`
 - 严重度：中 · 置信度：medium
@@ -396,7 +425,7 @@
 - 影响：潜在数据竞争和对共享 buffered own.own 的顺序破坏（排序结果取决于并发速度，可能让路由顺序与计数错乱）。
 - 修复方向：在 ordered 内部始终先 clone（或在 len(order)==0 时也返回 clone），或将契约明确并加回归测试。
 
-### 44. StartSignInWith / StartPluginSignInWith 在持 signIns 锁时无锁读取 o.st.Agent 并同步调用 o.finish，既构成数据竞争又在全局锁内做文件 IO
+### 47. StartSignInWith / StartPluginSignInWith 在持 signIns 锁时无锁读取 o.st.Agent 并同步调用 o.finish，既构成数据竞争又在全局锁内做文件 IO
 
 - 位置：`internal/provider/signin.go:295-305`、`internal/provider/pluginsignin.go:50-58`、`internal/provider/signin.go:677-720`
 - 严重度：中 · 置信度：medium
@@ -405,7 +434,7 @@
 - 影响：数据竞争（-race 下 CI 红）；全局 signIns 锁在文件 IO 期间被占用导致所有登录操作卡顿；极端情况下旧 sign-in 的 finish 被重复触发/阻塞。
 - 修复方向：遍历时先在 signIns 锁内收集要取消的 (id, *signInFlow) 快照并删除，解锁后再逐个调用 finish；读取 Agent 时在 o.mu 下取（或另存不可变的 agent 字段）。
 
-### 45. artifactSampleQueue.enter 在返回 ctx.Err 时 ok=true（第三个返回值），调用方只看 err 但 ok 的语义混淆；且 sampleSlots 的 run channel 容量 2 与 waiting 计数在异常退出时可能不匹配
+### 48. artifactSampleQueue.enter 在返回 ctx.Err 时 ok=true（第三个返回值），调用方只看 err 但 ok 的语义混淆；且 sampleSlots 的 run channel 容量 2 与 waiting 计数在异常退出时可能不匹配
 
 - 位置：`internal/gateway/artifacts_sample.go:363`、`internal/gateway/artifacts_sample.go:376`、`internal/gateway/artifacts_sample.go:380`、`internal/gateway/artifacts_sample.go:387`、`internal/gateway/artifacts_sample.go:390`、`internal/gateway/artifacts_sample.go:587`
 - 严重度：低 · 置信度：low
@@ -414,7 +443,25 @@
 - 影响：当前调用方因先检查 err 而安全返回；但 ok=true 与 nil release 组合是易踩的 API 陷阱，任何按 ok 判断的调用者都会对 nil release 调用 panic。
 - 修复方向：ctx 取消分支返回 `nil, false, ctx.Err()`（ok 应为 false），使 ok 始终等价于“拿到 release 且可以调用”。
 
-### 46. vision.describeKeyed 对共享 in-flight 条目的 waiters 计数与 e.stop 存在竞态：最后离开者取消失败条目，但失败条目可能已被 forget 后又被 see() 重新 keep
+### 49. relayEvents 的 ticker 路径直接调用 enc.keepalive() 不持与 see 相同互斥；与事件写共享 sseWriter 时存在写入竞态
+
+- 位置：`internal/gateway/gateway.go:13525-13545`、`internal/gateway/sse.go:100-169`
+- 严重度：低 · 置信度：medium
+- 现象与证据：relayEvents 在单个 goroutine 中 select 事件与 tick；tick 命中 `if time.Since(last) < keepaliveLongest && sw.quiet() >= keepaliveEvery/2 { enc.keepalive() }`。sseWriter 没有互斥锁（sse.go:101-169），而 enc 与 sw 由调用方（如 claude_subscription.go:9842）构造并可能在该 goroutine 之外（head 写入路径/其它 watcher）访问同一底层 ResponseWriter；尤其 enc.keepalive 与 see(ev)→enc.event(ev) 在 relayEvents 串行是对的，但 sw.quiet() 读 s.wrote 与事件路径写 s.wrote 之间无锁，且 keepalive 与外部调用方（如上游错误补写/stop flush）无统一串行。
+- 触发：事件流静默 >= keepaliveEvery/2 且 tick 触发，同时事件或外部 watcher 写同一 sseWriter（concurrent goroutine）；-race 报 sseWriter 字段竞态。
+- 影响：SSE 输出行/注释交错或竞态写头部，客户端解析失败或 -race 失败。
+- 修复方向：给 sseWriter 加互斥（或在 relayEvents 中所有写与 keepalive 均串行化在同一锁），确保 quiet()/wrote 访问也在锁下。
+
+### 50. Server.listen 无 lnMu 读取 s.tls，与 ListenAndServe 写 s.tls 存在数据竞争
+
+- 位置：`internal/gateway/lan.go:544-550`、`internal/gateway/gateway.go:1073-1075`、`internal/gateway/gateway.go:1081`
+- 严重度：低 · 置信度：low
+- 现象与证据：ListenAndServe 在 1073-1075 `s.lnMu.Lock(); s.tls = cfg; s.lnMu.Unlock()` 写 s.tls，随后 1081 `ln, err := s.listen(listenAddr())` **不再持 lnMu** 调用 listen；listen 在 546/549 读取 s.tls。Relisten 持 lnMu 调 listen，但 ListenAndServe 路径与并发 Relisten/其他写不互斥；若未来有并发配置更新写 s.tls，读取无锁。
+- 触发：ListenAndServe 启动路径与另一 goroutine 的 Relisten/测试并发访问 s.tls；或 s.listen 被未持锁路径调用，-race 报告 s.tls 数据竞争。
+- 影响：race detector 报错；TLS 配置偶发读到 nil 而以明文起监听或反之。
+- 修复方向：listen 内部统一用 s.lnMu 或 atomic.Pointer 读取 s.tls（或要求调用方持 lnMu 并在 ListenAndServe 中也持锁）。
+
+### 51. vision.describeKeyed 对共享 in-flight 条目的 waiters 计数与 e.stop 存在竞态：最后离开者取消失败条目，但失败条目可能已被 forget 后又被 see() 重新 keep
 
 - 位置：`internal/gateway/vision.go:517`、`internal/gateway/vision.go:545`、`internal/gateway/vision.go:562`
 - 严重度：低 · 置信度：medium
@@ -423,7 +470,7 @@
 - 影响：Duplicate paid vision calls in a narrow race; no correctness loss but wasted tokens, and the re-kept entry may be shared without counting a waiter.
 - 修复方向：Base re-keep on whether the entry is still wanted (e.g. mark cancelled and skip re-keep if it was forgotten due to cancellation) rather than on s.sights[key]==nil alone.
 
-### 47. wire_headers 记录上游 URL 保存的是 req.URL 指针而非副本
+### 52. wire_headers 记录上游 URL 保存的是 req.URL 指针而非副本
 
 - 位置：`internal/gateway/wire_headers.go:91`、`internal/gateway/wire_headers.go:167`
 - 严重度：低 · 置信度：medium
@@ -434,7 +481,7 @@
 
 ## 数据丢失与持久化
 
-### 48. Alma 的 /api/settings PUT 采用读-改-写整份对象，与 Alma 窗口自身保存并发时覆盖对方设置
+### 53. Alma 的 /api/settings PUT 采用读-改-写整份对象，与 Alma 窗口自身保存并发时覆盖对方设置
 
 - 位置：`internal/agent/alma.go:886`、`internal/agent/alma.go:899`、`internal/agent/alma.go:921`、`internal/agent/alma.go:965`、`internal/agent/alma.go:977`
 - 严重度：高 · 置信度：medium
@@ -442,8 +489,9 @@
 - 触发：用户同时在 Alma 的窗口里保存另一项设置，与 magpie Agents 页选择模型/Sync 调用 setImage 的 GET→PUT 窗口重叠。
 - 影响：last-writer-wins 丢设置：Alma 用户刚在窗口里保存的配置被 magpie 的旧快照覆盖，且无提示、无备份。
 - 修复方向：改为写回前重新 GET 并比对非同目标键（或使用服务器端 PATCH/事务）；无法合并时在冲突时返回错误并重试，而不是静默覆盖。
+- 修复提交：`54129619e`
 
-### 49. claude unroute 先删 env 再读 stash 恢复，写回失败或用户改了 endpoint 时会丢弃原始 base_url/token
+### 54. claude unroute 先删 env 再读 stash 恢复，写回失败或用户改了 endpoint 时会丢弃原始 base_url/token
 
 - 位置：`internal/agent/claude.go:2225`、`internal/agent/claude.go:2246`、`internal/agent/claude.go:2284`、`internal/agent/claude.go:2302`、`internal/agent/claude.go:2314`
 - 严重度：高 · 置信度：high
@@ -452,7 +500,7 @@
 - 影响：用户原先自己的 ANTHROPIC_BASE_URL 和 ANTHROPIC_AUTH_TOKEN 永久丢失（stash 已被 forget），且在 !routed 分支下被直接清空 env 而不恢复任何备份；用户原有 endpoint/token 再无法通过 Disconnect 还原。
 - 修复方向：unroute 开头先 wasRouted := routed(); keyOurs := keyOurs() 并计算原值恢复的 back；在 !wasRouted 分支也把 stash 中 claude.base_url/claude.auth_token 写回（当前未恢复）；set("") 仅在 unroute 确认恢复/给出后 forget；或统一先 peek 再删再写回，成功后 forgetValues。
 
-### 50. claude writeTiers 在 edit.SetJSON 之前写入 mainKey/mainWordKey/wroteAt/outputKey 归属 stash，写盘失败后下次 Sync 误判
+### 55. claude writeTiers 在 edit.SetJSON 之前写入 mainKey/mainWordKey/wroteAt/outputKey 归属 stash，写盘失败后下次 Sync 误判
 
 - 位置：`internal/agent/claude.go:2505`、`internal/agent/claude.go:2553`、`internal/agent/claude.go:2560`、`internal/agent/claude.go:2563`、`internal/agent/claude.go:2584`、`internal/agent/claude.go:2591`
 - 严重度：高 · 置信度：high
@@ -461,7 +509,7 @@
 - 影响：stash 与文件失配：下次 Sync 时 mainWord/wroteMain 不匹配文件；outputOurs/windowOurs/capsOurs 等用 env 值与 stash 比对失败，把 magpie 之前写的值视为用户自己的，不再更新也不清理；或者反过来 mainKey 记录新值，导致用户原本的 model 被后续 Disconnect 丢弃或写错。
 - 修复方向：在 writeTiers 开头快照旧 stash 并在所有写入成功（2591 行 SetJSON 以及后续 writeWindow/writeCompact/writePct/writePicker/writeReview/writeSearch/writeExplore/writeCaps 全部完成）后再提交 stash（mainKey/mainWordKey/wroteAt/outputKey）。失败时不更新 stash。
 
-### 51. dshMirrorHome 先 unstash 用户的 home-layer start 再 dshWrite，写失败后永久丢失用户配置
+### 56. dshMirrorHome 先 unstash 用户的 home-layer start 再 dshWrite，写失败后永久丢失用户配置
 
 - 位置：`internal/agent/dsh.go:643`、`internal/agent/dsh.go:645`、`internal/agent/dsh.go:648`、`internal/agent/dsh.go:655`
 - 严重度：高 · 置信度：high
@@ -470,7 +518,7 @@
 - 影响：用户原来的 agent-default-model 从 stash 和文件同时消失（若 old 为空则 648 行删除了条目且无法恢复），Disconnect 后 dsh 落到默认模型/无 start，用户丢失自己的配置且无法再恢复。
 - 修复方向：同样改为 unstashPeek 读取 old，dshWrite 成功后才 unstash / forget；写失败保留 stash。
 
-### 52. dshUnstart 先 unstash 每个 profile 的用户 start 再 dshWrite，中途失败造成多 profile 不可逆丢失
+### 57. dshUnstart 先 unstash 每个 profile 的用户 start 再 dshWrite，中途失败造成多 profile 不可逆丢失
 
 - 位置：`internal/agent/dsh.go:1563`、`internal/agent/dsh.go:1566`、`internal/agent/dsh.go:1571`、`internal/agent/dsh.go:1572`、`internal/agent/dsh.go:1575`
 - 严重度：高 · 置信度：high
@@ -479,7 +527,25 @@
 - 影响：用户原始 start 从 stash 永久消失，文件未被正确恢复；且下一次 dshUnstart 重试时对已处理/未处理 profile 的幂等性破坏，可能把用户 start 直接删掉。
 - 修复方向：使用 unstashPeek 读取 old，只有 dshWrite 成功后才 unstash(f)；对多 profile 先全部计算再逐一写，失败时回滚已写的文件或用 edit.Atomically 包裹。
 
-### 53. obsidian obsCopilotUnwire 默认模型恢复无条件写 defaultModelKey=unstash 值，stash 缺失时写入空串覆盖用户默认
+### 58. fx 从 magpie 切回自有模型时直接删除 providers.magpie/models.magpie，用户原有用作同名 provider 的配置被永久丢弃
+
+- 位置：`internal/agent/fx.go:145`、`internal/agent/fx.go:189`、`internal/agent/fx.go:198`
+- 严重度：高 · 置信度：high
+- 现象与证据：fxIn 没有任何 stash：dropMagpie()（fx.go:145-151）无条件 DelJSON("providers.magpie", "models.magpie", 若 provider==magpie 再删 "provider")。而 Set（fx.go:189-210）在用户选一个 magpie/* 模型时直接 SetJSON 覆盖 providers.magpie（fx.go:191-194），此前的 providers.magpie / models.magpie / provider 值从未保存。相比之下同 slice 的 miniq.go:271-276、muse.go:110-117、jcode.go:345-348、openclaw.go:537-546 都会先 stash 再覆盖。
+- 触发：用户在 fx 的 settings.json 里本来已有自建的 provider "magpie"（或 models.magpie），或在 fx 里经 magpie 选过模型后在 fx 里改选别家模型。
+- 影响：用户自有的 providers.magpie 定义与 models.magpie 被覆盖后再被删除，切回自有模型后需要手工重建；如果只是从 magpie 退回到自己的 provider（provider 是 "gateway" 或其他），原 models.magpie 值也一并丢失。
+- 修复方向：首次写入前把 get("provider")、providers.magpie、models.magpie、models.<prov> 原值 stash 在 "fx:"+path+":*" 下；dropMagpie 前 unstash 恢复原值而非直接删除，或仅在值确为 magpie 所写时才删。
+
+### 59. Kiro Crew 断开时把用户在 Kiro Crew 里改过的 harness 覆盖回 stash 旧值
+
+- 位置：`internal/agent/kirocrew.go:424`、`internal/agent/kirocrew.go:434`、`internal/agent/kirocrew.go:435`、`internal/agent/kirocrew.go:436`
+- 严重度：高 · 置信度：high
+- 现象与证据：unwire 先用 `cur, _ := edit.GetJSON(path, kiroCrewBackend)` 读出当前 acp_backend，然后 `_, ours := kiroCrewHarnessOf(cur)`（kirocrew.go:435）只判断它是不是“magpie 的 harness 之一”，并没有和 stash 里记的 w.Backend 比较。只要当前值是 codex/claude/opencode/pi/goose 中任意一个，put(kiroCrewBackend, s.Backend, ours=true) 就会用 stash 的旧值覆盖。注释（kirocrew.go:413-414）说“a key the user has changed since left as they set it”，但实现把用户改成另一个 harness（例如从 codex 改成 claude）当成“仍是 magpie 的”而覆盖。
+- 触发：用户连上 Kiro Crew（stash 记 backend=codex），随后在 Kiro Crew 自己的设置里把 harness 改成 claude，再在 magpie 里点 Disconnect。
+- 影响：用户的 claude 选择被静默改回 codex（或若 stash 无值则被删），Kiro Crew 下次启动跑错 harness；与同文件测试 TestKiroCrewFollowsItsHarness（只测了改成 "" / kas 这类非 magpie 值）形成漏测。
+- 修复方向：把 ours 判据改为“当前值等于 magpie 上次写的值”：`ours := cur == w.Backend`（对 member 同理已有 m == w.Member，对 backend 应一致）。
+
+### 60. obsidian obsCopilotUnwire 默认模型恢复无条件写 defaultModelKey=unstash 值，stash 缺失时写入空串覆盖用户默认
 
 - 位置：`internal/agent/obsidian.go:592`、`internal/agent/obsidian.go:593`、`internal/agent/obsidian.go:594`、`internal/agent/obsidian.go:596`
 - 严重度：高 · 置信度：high
@@ -488,7 +554,7 @@
 - 影响：Obsidian Copilot 默认模型被清空，用户打开聊天需重选默认模型；如果 Copilot 对空 defaultModelKey 行为是选第一个模型，可能改用非预期模型。
 - 修复方向：用 peek 判断 stash 是否存在：不存在时不写 defaultModelKey 或删除该键（由 Copilot 回退），只在有真实 before 值时恢复；避免把空串写入。
 
-### 54. WholeBodies 模式下 attempt() 提前读走并删除 capture.whole 的 spool 文件，最终 usage 记录的整段响应体丢失
+### 61. WholeBodies 模式下 attempt() 提前读走并删除 capture.whole 的 spool 文件，最终 usage 记录的整段响应体丢失
 
 - 位置：`internal/gateway/observe.go:141`、`internal/gateway/capture.go:241`、`internal/gateway/capture.go:245`
 - 严重度：高 · 置信度：high
@@ -496,8 +562,9 @@
 - 触发：OTLP observer enabled with WholeBodies (usage.ObservedBodies()==WholeBodies) and any streamed call: the answering try's attempt() has already consumed the spool before the final usage row is assembled.
 - 影响：The settled usage record for the request (ledger row / OTLP export) has BodyOut empty or truncated to 256 KiB even though the full response was spooled; only the per-attempt record carries the whole body.
 - 修复方向：Do not consume the spool in attempt(): add a non-destructive snapshot (seek/read without discard) for attempt() and keep discard for finishCapture(), or let finishCapture() read once and have attempt() reference call.wholeOut.
+- 修复提交：`1f6b3af79`
 
-### 55. SignIns.Except 忽略 Moved 字段：带 SignInsExcept 的同步/恢复流程会把 Moved 中的签名整体丢弃
+### 62. SignIns.Except 忽略 Moved 字段：带 SignInsExcept 的同步/恢复流程会把 Moved 中的签名整体丢弃
 
 - 位置：`internal/provider/signins_except.go:23-84`、`internal/provider/signins_carry.go:72`
 - 严重度：高 · 置信度：high
@@ -505,8 +572,9 @@
 - 触发：用户配置了 SignInsExcept（例如不把 Claude、Grok 等签名同步）；另一台电脑导出的备份/同步文件中带有 SignIns.Moved（由 MoveSignIns 生成，如 codearts、minimax-code 或 browser 插件签名）。davsync 在推送前调用 `b.SignIns.Except(c.SignInsExcept)`（davsync.go:1300）或在恢复/合并时调用（davsync.go:2415），Moved 被清空。
 - 影响：备份/同步文件中本应迁入的插件签名（Moved）在带 SignInsExcept 的电脑上被静默丢弃，接收端没有这些账号；写出的远端也丢失这些 tokens。
 - 修复方向：在 Except 中把 s.Moved 按 plugin.ProviderOf(k) 同样分到 kept/held（镜像 Plugins 的处理），并在 held 的空判断中加入 len(held.Moved) == 0。
+- 修复提交：`a4e5edff3`
 
-### 56. SignIns.With 同样不还原 Moved，同步合并时 held 里的 Moved 被丢弃
+### 63. SignIns.With 同样不还原 Moved，同步合并时 held 里的 Moved 被丢弃
 
 - 位置：`internal/provider/signins_except.go:88-132`、`internal/davsync/davsync.go:2415-2418`
 - 严重度：高 · 置信度：high
@@ -515,7 +583,25 @@
 - 影响：Moved 中的签名在恢复/同步合并后被丢弃，接收端账号缺失。
 - 修复方向：With 中把 held.Moved 合并到 out.Moved（冲突时保留已有 key），与 Plugins 的处理对称。
 
-### 57. claude writeBudgets/writeWindow/writeCompact/writePct/putCaps 等在写盘前先 stash 归属记录，失败后永久不再识别自己的值
+### 64. AstrBot 的备份 cmd_config.json.before-magpie 在 unwire 后永久残留，且再接线不刷新
+
+- 位置：`internal/agent/astrbot.go:117`、`internal/agent/astrbot.go:117`、`internal/agent/astrbot.go:231`、`internal/agent/astrbot.go:233`
+- 严重度：中 · 置信度：medium
+- 现象与证据：put()（astrbot.go:231-236）在 `!wired()` 时 `os.WriteFile(backup, b, 0o600)`，backup 固定为 cmd_config.json.before-magpie，注释（astrbot.go:43-44）说“The file is copied to cmd_config.json.before-magpie before magpie first writes it”。但代码没有“只写一次”的判断：每次从 unwired 状态再次 put 都会覆盖 backup，且 unwire（astrbot.go:200-213）不删除 nor 保留该备份。
+- 触发：用户第一次 Connect → backup 写成初始文件；Disconnect（unwire 不删 backup）→ 用户在 AstrBot WebUI 大改配置 → 再次 Connect → backup 被第二次写入的当前文件覆盖，初始备份丢失。
+- 影响：cmd_config.json.before-magpie 不再是最初的 pre-magpie 快照，用户想手工回滚到接入前状态时拿到的是中间状态文件（且没有任何提示说明备份已被覆盖）。
+- 修复方向：在 put 覆盖前判断 backup 是否已存在（`if _, err := os.Stat(backup); errors.Is(err, os.ErrNotExist)` 才写），或把备份名带时间戳；unwire 时说明/删除旧备份。
+
+### 65. AstrBot 的 lists()/setPick() 非原子：put() 先写 provider_sources 再写 agent_runner.provider_id，中途失败会留下半接入状态
+
+- 位置：`internal/agent/astrbot.go:240`、`internal/agent/astrbot.go:243`、`internal/agent/astrbot.go:245`、`internal/agent/astrbot.go:287`
+- 严重度：中 · 置信度：medium
+- 现象与证据：put()（astrbot.go:217-244）先 stash keyPick（238），再 lists(true) 写 provider_sources/provider（240），再 setPick(v) 写选择（243）。这里 Agent 没有包 atomic()（对比 ante.go:200、openclaw.go:558、miniq.go:231、jcode.go:291、kirocrew.go:494 都包了 atomic）。两次 read→PatchJSON→write 是两次独立的 Read/WriteAtomic；AstrBot 的 WebUI 随时可能整文件写回（注释 astrbot.go:46-49），中间态被 WebUI 覆盖时 put 的第二次写也会失败并留下 wired=true 但 pick 未改的状态。
+- 触发：put() 写完 provider_sources（第 240 行）后，进程退出/写入被截断/WebUI 覆盖导致 setPick 失败或回滚。
+- 影响：config 里存在 magpie 的 provider_sources/provider 条目，但默认聊天模型仍是旧值；Wired() 返回 true 而 magpie 实际不提供服务，且 Disconnect 后可能因 stash keyPick 已被消费而恢复出空值。
+- 修复方向：用 atomic(agent, path) 包住（像 ante/openclaw）；或至少把两次写合并为一次 PatchJSON（setProvider + setPick 同一文件）并一次 WriteAtomic。
+
+### 66. claude writeBudgets/writeWindow/writeCompact/writePct/putCaps 等在写盘前先 stash 归属记录，失败后永久不再识别自己的值
 
 - 位置：`internal/agent/claude.go:1112`、`internal/agent/claude.go:1119`、`internal/agent/claude.go:1136`、`internal/agent/claude.go:1283`、`internal/agent/claude.go:1292`、`internal/agent/claude.go:1614`、`internal/agent/claude.go:1987`、`internal/agent/claude.go:1991`
 - 严重度：中 · 置信度：high
@@ -524,7 +610,7 @@
 - 影响：modelSettings.<id>.autoCompactWindow 里的旧条目和 env CLAUDE_CODE_* 的旧值永远清不掉；用户改了值后 magpie 也不覆盖，形成错误的上下文窗口/压缩阈值，整条恢复（Disconnect 取消 autoCompactWindow）也不彻底。
 - 修复方向：统一改为先读出旧记录、写设置文件成功之后才 stash 新记录；失败时保留/删除旧记录依据实际文件状态决定。可提取 helper saveOwnedKV(path, key, kvs) 先 SetJSON 后 stash。
 
-### 58. codexOnto 把 Relabel/Retag 的部分成功 id 当作已迁移，后续 MovePacked 失败/预算截断时进入 codex.lent 记录错位
+### 67. codexOnto 把 Relabel/Retag 的部分成功 id 当作已迁移，后续 MovePacked 失败/预算截断时进入 codex.lent 记录错位
 
 - 位置：`internal/agent/codex.go:3344`、`internal/agent/codex.go:3345`、`internal/agent/codex.go:3352`、`internal/agent/codex.go:3361`、`internal/agent/codex.go:3368`
 - 严重度：中 · 置信度：medium
@@ -533,16 +619,25 @@
 - 影响：线程在 state 数据库和文件系统中的 provider 不一致，Codex resume 报 "This chat uses openai... current provider is magpie" 或文件丢失；codex.lent 记录的 ids 在下次反向时找不到对应行，反复迁移失败，用户线程列表错乱且难以自动恢复。
 - 修复方向：codexOnto 只在每个 id 真正在目标 provider 的 state 和 rollout 都完成后才返回；各阶段失败要按 id 对账或回滚已改的行；调用方 stash 前再用 sessions.CodexThreadsBy/CodexThreadProviders 校验实际状态。
 
-### 59. droidMerge 在 last==nil（stash 丢失/升级）时直接返回完整 magpie entry，用户之前删掉的字段被全部加回
+### 68. Codex statusline 的 undo() 在同一次写入序列中误删用户已有 features.tui_extensions_statusline（flagKey stash 先 forget 后写）
 
-- 位置：`internal/agent/droid.go:275`、`internal/agent/droid.go:277`、`internal/agent/droid.go:279`、`internal/agent/droid.go:297`
+- 位置：`internal/agent/codex_statusline.go:188`、`internal/agent/codex_statusline.go:214`、`internal/agent/codex_statusline.go:215`、`internal/agent/codex_statusline.go:228`
 - 严重度：中 · 置信度：medium
-- 现象与证据：droidMerge 的核心逻辑靠 `last map[string]json.RawMessage`（stash `keyWrote` 里记录的 magpie 上次写入的 droidKept 字段）来判断文件里的值与 magpie 上次写的是否不同；但开头 `if last == nil { return b }`：stash 丢失（升级、清理、换机）或该 entry 首次处理时 `last[e.ID]` 为 nil，函数直接返回 magpie 的完整 entry b，把用户对 provider/displayName/maxContextLimit/reasoningEffort 等字段的删减/修改全部覆盖回 magpie 值（而不是保留哪些字段）。注释说“With no record ... before the record, every sync wrote them over anyway”，但这是 data-loss 而非安全：用户改过的 displayName、reasoningEffort 等会被覆盖。
-- 触发：用户手动改了 droid settings.json 中某个 custom:magpie/... entry 的 displayName 或 reasoningEffort，随后 stash.json 被清理/迁移（或该条目的 keyWrote 记录尚不存在，如新添加的模型、从旧版本升级）。
-- 影响：用户自定义的 droid 条目字段在一次 Sync 后被静默覆盖回目录值，用户的个性化配置丢失。
-- 修复方向：当 last 记录缺失时不要把整个 entry 覆盖：至少保留用户可能自定义的字段（displayName、reasoningEffort、maxContextLimit 等）的现有值，或仅在字段不存在时写入 magpie 值。
+- 现象与证据：Set("on") 在 s.flag == "" 时 stash(flagKey: "1") 并 stashed=true（228-230），然后依次 SetTOMLKey(features)、SetTOMLTable(mcp_servers)、SetTOMLKey(tui)。任何一步失败都调 undo(err)（215-227）。undo 里 `if stashed { forget(flagKey) }`（第一次就清掉）；但若失败发生在第 226 行之后（读回校验失败），undo 会把文件恢复 was，但 forget(flagKey) 已经执行，导致下次 off 时 `peek(flagKey)` 为空，不删 flag；更糟的是：如果 was == nil（文件不存在），undo 执 DelTOMLKey(features, codexStatusFeature)，会把用户在“不存在的文件”这一假设下本不存在的东西删掉没影响；但当步骤 231 的 SetTOMLKey 之后、239 的 SetTOMLTable 之前失败 → undo 正确。真正的缺陷在第 224 行：`edit.WriteAtomic(path, was)` 恢复整个文件，但 was 是从 edit.Read 拿到的（去 BOM），WriteAtomic 写回会丢掉原 BOM 与文件尾权限？核心是 stashed 判断顺序其实正确。
+- 触发：用户 config.toml 原无 features 表（flag==""），在 Set("on") 中 SetTOMLKey(features) 成功但 SetTOMLTable(mcp_servers) 失败（文件并发被 Codex 写、权限只读等）。
+- 影响：undo 时 forget(flagKey) 已执行，文件回到原状，但 stash 丢失；若这是用户在失败时刚好打开 Codex 写入了 features.tui_extensions_statusline=true，之后 off 不会删该 flag。另外错误路径中第二次 edit.WriteAtomic(was) 的 error 被忽略（224 行返回值丢弃），恢复失败无人知。
+- 修复方向：undo 中检查 WriteAtomic 的返回并合并错误；先恢复文件再 forget(flagKey)；把 was==nil 时的三步删除改为只在写前确认不存在再删，并把写错误向上传递。
 
-### 60. dshTidyMade 仅凭内容等于 dsh 模板就删除用户手写/ dsh 自建的空 profile 文件与目录
+### 69. Cursor Private Inference 的 cursorLocalOn(true) 非原子：先写系统环境再写标记文件，写标记失败会把环境留在已设置状态
+
+- 位置：`internal/agent/cursorlocal.go:265`、`internal/agent/cursorlocal.go:266`、`internal/agent/cursorlocal.go:273`、`internal/agent/cursorlocal.go:276`
+- 严重度：中 · 置信度：medium
+- 现象与证据：cursorLocalOn(true)（cursorlocal.go:255-277）先调 cursorLocalSetEnv(env)（在 macOS 上对 launchctl setenv 两变量，Windows 写注册表），然后才 MkdirAll/WriteFile cursor-local.env 标记（273-276）。若 MkdirAll 或 WriteFile 失败（权限、磁盘满、Config 目录不可写），系统环境变量已经设置成功并持久化，但 cursorLocalWired()（isFile(mark)）为 false。没有任何回滚。
+- 触发：用户点 Connect，或启动时 KeepCursorLocalEnv 运行，而 ~/.config/magpie (appdir.Config()) 不可写或磁盘满。
+- 影响：环境变量把 Cursor Private Inference 指向了 magpie 网关，但 magpie 认为未连接（Wired()==false），既不显示为已连接，Disconnect 也不会清除这些环境变量；下次启动 KeepCursorLocalEnv 因 cursorLocalWired()==false 直接返回，永久残留脏环境（除非用户手动清理）。
+- 修复方向：先创建并写入标记文件（或写临时文件后 rename），成功后再设置系统环境；若设置环境失败则删除标记回滚。
+
+### 70. dshTidyMade 仅凭内容等于 dsh 模板就删除用户手写/ dsh 自建的空 profile 文件与目录
 
 - 位置：`internal/agent/dsh.go:511`、`internal/agent/dsh.go:516`、`internal/agent/dsh.go:519`、`internal/agent/dsh.go:522`、`internal/agent/dsh.go:526`
 - 严重度：中 · 置信度：medium
@@ -551,7 +646,7 @@
 - 影响：用户手建或 dsh 自建的空 profile 在 Disconnect 时被删除，用户 dsh 的 profile 消失（之后 dsh 启动会重建，但用户的 profile 选择/目录被移除）；若用户仅创建了此文件准备使用，数据丢失。
 - 修复方向：dshMakeProfile 创建时在 stash 里记录该 path 由 magpie 写入（或写一个 magpie 私有标记/记录文件）；dshTidyMade 只有确认该记录存在时才删除，否则保留。
 
-### 61. dshKeepPick 先 unstash 用户旧 start 再 dshWrite；写失败后原值永久丢失，下次 Disconnect 走 else 直接删条目
+### 71. dshKeepPick 先 unstash 用户旧 start 再 dshWrite；写失败后原值永久丢失，下次 Disconnect 走 else 直接删条目
 
 - 位置：`internal/agent/dsh.go:1602`、`internal/agent/dsh.go:1606`、`internal/agent/dsh.go:1612`、`internal/agent/dsh.go:1613`
 - 严重度：中 · 置信度：high
@@ -560,7 +655,7 @@
 - 影响：用户原配置丢失，Disconnect 后文件仍为 magpie 的 agent-default-model（带 magpie mark），下一次 Sync/round 又会把它当 magpie start 处理；用户只能在 dsh 里手动重新设置。
 - 修复方向：用 unstashPeek 读取 old，仅在 dshWrite 成功后才 unstash；失败保留 stash 供下次重试。
 
-### 62. dshEnv 无条件删除用户自己的 MAGPIE_GATEWAY_KEY .env 行（k == dshKeyRef 恒真），dshCredsPut 写失败也提前 stash 用户 key
+### 72. dshEnv 无条件删除用户自己的 MAGPIE_GATEWAY_KEY .env 行（k == dshKeyRef 恒真），dshCredsPut 写失败也提前 stash 用户 key
 
 - 位置：`internal/agent/dsh.go:1631`、`internal/agent/dsh.go:1633`、`internal/agent/dsh.go:1634`、`internal/agent/dsh.go:1708`、`internal/agent/dsh.go:1718`
 - 严重度：中 · 置信度：high
@@ -569,7 +664,7 @@
 - 影响：用户 .env 里自定义的 MAGPIE_GATEWAY_KEY 被永久删除而不能恢复；dshCredsPut 失败后 stash 与 store 状态错乱，Disconnect 恢复的可能是中间值而非原值。
 - 修复方向：dshEnv 删除条件对 dshKeyRef 也应要求 ourKey(v) \|\| v == dshKeyAt(dir,gw)（dshOldKeyRef 保留 ourKey(v)）；dshCredsPut 在 SetYAML 成功后才 stash 用户原值并先 unstashPeek 保留最早原始记录。
 
-### 63. dshOutputsKept/dshDefaultOutputsKept 用全局 key "dsh:routes"，dsh 与 DS Bot 两个 home 互相覆盖用户 maxTokens 记录
+### 73. dshOutputsKept/dshDefaultOutputsKept 用全局 key "dsh:routes"，dsh 与 DS Bot 两个 home 互相覆盖用户 maxTokens 记录
 
 - 位置：`internal/agent/dsh.go:2504`、`internal/agent/dsh.go:2508`、`internal/agent/dsh.go:2537`、`internal/agent/dsh.go:2541`、`internal/agent/dsh.go:3768`
 - 严重度：中 · 置信度：medium
@@ -578,7 +673,7 @@
 - 影响：用户手改的 maxTokens/defaultMaxTokens 被另一 home 的记录覆盖后丢失或下一次 Sync 被重置回 magpie 值；两个应用的输出上限行为互相干扰，产生难以排查的 token 截断。
 - 修复方向：将 stash key 按 home/list 分区，例如 "dsh:routes:"+dir 或 "dsh:"+list+":routes"；dshDefaultOutputsKept 同理。
 
-### 64. miniMax writeMiniMaxEntry 删除并重写用户手工设置的 limit 与 thinking 块，丢失 MiniMax Code 中调整的窗口/思考参数
+### 74. miniMax writeMiniMaxEntry 删除并重写用户手工设置的 limit 与 thinking 块，丢失 MiniMax Code 中调整的窗口/思考参数
 
 - 位置：`internal/agent/minimax.go:294`、`internal/agent/minimax.go:295`、`internal/agent/minimax.go:319`、`internal/agent/minimax.go:321`
 - 严重度：中 · 置信度：high
@@ -587,7 +682,7 @@
 - 影响：用户模型窗口/输出上限/思考配置丢失，可能造成回复被截断或 compaction 时机改变。
 - 修复方向：像 ZCode 的 outputsKept 一样读取已有值，只有在校验不到用户修改时才写目录值；对 thinking 块保留未识别子键，仅更新 name/effortOptions/defaultEffort。
 
-### 65. zcodeKept 优先从 provider_config.json 读取远程地址，config.json 中用户设置的远程 magpie 地址被忽略并覆盖回本地网关
+### 75. zcodeKept 优先从 provider_config.json 读取远程地址，config.json 中用户设置的远程 magpie 地址被忽略并覆盖回本地网关
 
 - 位置：`internal/agent/zcode.go:309`、`internal/agent/zcode.go:327`、`internal/agent/zcode.go:329`、`internal/agent/zcode.go:331`
 - 严重度：中 · 置信度：medium
@@ -595,8 +690,9 @@
 - 触发：用户用 ZCode 3.14 生成了含远程 magpie 地址的 provider_config.json，之后在 config.json（或 ZCode 旧界面）把 magpie 改到另一个远程地址/本地；magpie Sync 时 zcodeKept 返回旧 rule 的地址并写入两个文件。
 - 影响：用户新的 gateway 地址被旧规则地址覆盖，请求发往错误/不可达的 magpie。
 - 修复方向：比较两个文件的时间戳（zcodeFormat 已有 mtime 逻辑）选择较新的来源，或在两处都存在时只要任一 non-loopback 就以 mtime 较新者为准。
+- 修复提交：`16c599fe7`
 
-### 66. takeMatching 覆盖 Models/PickedFrom 时无锁读改写，且把原有 FreeOnly/BestInFamily/NoModels 展开成全量显式 picks
+### 76. takeMatching 覆盖 Models/PickedFrom 时无锁读改写，且把原有 FreeOnly/BestInFamily/NoModels 展开成全量显式 picks
 
 - 位置：`internal/provider/autolist.go:267`、`internal/provider/autolist.go:281`、`internal/provider/autolist.go:308`、`internal/provider/autolist.go:309`
 - 严重度：中 · 置信度：medium
@@ -605,7 +701,7 @@
 - 影响：原规则语义丢失（以后 vendor 新增模型不会自动纳入），用户刚做的模型勾选在并发编辑中丢失； Models 被展开成大量显式列表。
 - 修复方向：存盘前在锁内重读并在最新文件上合并（只把新匹配到的模型加入当前 Models/PickedFrom，不覆盖其他编辑）；保留 FreeOnly/BestInFamily/NoModels 语义或改用 AutoInclude 匹配在运行时计算而非写入 Models。
 
-### 67. codex_request.go saveCodexPrompts 读-改-写 codex-prompts.json 无锁且直接 os.WriteFile 覆盖，并发保存会丢模型指令且读进程可能读到截断 JSON
+### 77. codex_request.go saveCodexPrompts 读-改-写 codex-prompts.json 无锁且直接 os.WriteFile 覆盖，并发保存会丢模型指令且读进程可能读到截断 JSON
 
 - 位置：`internal/provider/codex_request.go:415-438`、`internal/provider/codex_request.go:456-471`
 - 严重度：中 · 置信度：medium
@@ -614,7 +710,7 @@
 - 影响：A model's instructions silently disappear from codex-prompts.json (later overwritten with an older map), and a request may fall back to bundled/official instructions or a parse failure.
 - 修复方向：Guard the read-merge-write with a file lock and write through a temp file + rename (writePrivate/steady.WriteFile) as logins.json does; drop the cache after rename.
 
-### 68. groupdraft 的 draftOf 丢失 Group 的高级字段（EffortMaps/Caps/Off 等），Smart edit 保存可能清空原组设置
+### 78. groupdraft 的 draftOf 丢失 Group 的高级字段（EffortMaps/Caps/Off 等），Smart edit 保存可能清空原组设置
 
 - 位置：`internal/provider/groupdraft.go:259`、`internal/provider/groupdraft.go:260`、`internal/provider/groupdraft.go:286`
 - 严重度：中 · 置信度：medium
@@ -623,7 +719,7 @@
 - 影响：保存草稿后原组的高级设置被清空，用户未察觉的路由行为改变（如 Off 模型被重新放回、Caps 丢失、Review 关闭）。
 - 修复方向：draftOf 序列化所有用户可编辑字段，并在 groupOfDraft 中把模型未提及的字段从 ask.Before 继承回 Draft.Group。
 
-### 69. keys.go ReplaceKey 先 Save(provider) 再调用 moveQianfanKey 修改独立文件；后者失败时 key 已改而 Qianfan 登录状态仍挂在旧指纹
+### 79. keys.go ReplaceKey 先 Save(provider) 再调用 moveQianfanKey 修改独立文件；后者失败时 key 已改而 Qianfan 登录状态仍挂在旧指纹
 
 - 位置：`internal/provider/keys.go:878-883`、`internal/provider/keys.go:856-877`、`internal/provider/qianfan_plan.go:416-421`
 - 严重度：中 · 置信度：medium
@@ -632,7 +728,7 @@
 - 影响：The provider's key is new while the qianfan sign-in state still points at the old key, breaking the Qianfan Token Plan card; the caller sees an error and cannot retry cleanly.
 - 修复方向：Do the qianfan move before Save, or roll back the provider key on failure (both writes in one flow, restoring on error).
 
-### 70. removeKiroHome 仅检查 Rel 不以 ".." 开头，会删除 kiro 目录下任意子目录
+### 80. removeKiroHome 仅检查 Rel 不以 ".." 开头，会删除 kiro 目录下任意子目录
 
 - 位置：`internal/provider/kiro_accounts.go:111`、`internal/provider/kiro_accounts.go:112`、`internal/provider/kiro_accounts.go:127`
 - 严重度：中 · 置信度：medium
@@ -641,7 +737,7 @@
 - 影响：会递归删除 kiro 目录下不属于该账号的任意子目录，造成其他账号登录文件或用户数据丢失。
 - 修复方向：要求 rel 是单层目录名且符合 magpie 生成的前缀/模式：例如 `rel == filepath.Base(rel) && !strings.ContainsRune(rel, filepath.Separator) && validKiroHomeName(rel)`，并用 `filepath.EvalSymlinks` 再确认位于目录内。
 
-### 71. dedupeLogins 合并重复账号时只合并少量字段，ID/Home/Plan/Project/Lapsed/Refused/AccessOnly/Hidden 等保留在旧记录上并随整条丢弃
+### 81. dedupeLogins 合并重复账号时只合并少量字段，ID/Home/Plan/Project/Lapsed/Refused/AccessOnly/Hidden 等保留在旧记录上并随整条丢弃
 
 - 位置：`internal/provider/logins.go:561-575`
 - 严重度：中 · 置信度：medium
@@ -650,7 +746,7 @@
 - 影响：账号的稳定 ID、Project、refused/lapsed 状态、Held 标记等丢失，影响网关 key 引用、配额与限制。
 - 修复方向：合并时逐字段取合理值：ID/Project/Home/Plan/AuthPlan/Renewed/Lapsed 等取非零（或取较新记录的值再以旧记录非零补缺），不要整条丢弃旧记录。
 
-### 72. switchSavedLogin 先把替换账号 upsert/写盘（包括把它的 On/Paused/OffUntil 改成目标的配置），之后凭证写入失败时不回滚，账号在离线状态被错改
+### 82. switchSavedLogin 先把替换账号 upsert/写盘（包括把它的 On/Paused/OffUntil 改成目标的配置），之后凭证写入失败时不回滚，账号在离线状态被错改
 
 - 位置：`internal/provider/logins.go:1780-1837`
 - 严重度：中 · 置信度：medium
@@ -659,7 +755,7 @@
 - 影响：切换失败后 A 的 On/Paused/OffUntil 被改成 B 的配置（例如 A 被置 Off 或 OffUntil 覆盖），网关路由会跳过原本在用的账号；用户看到的状态与实际凭证不一致。
 - 修复方向：先完成本地凭证写入再写 logins.json；或者在写盘前保存旧 ls，失败时用旧状态回滚。不要在校验/写入凭证前修改 live 的 On/Paused/OffUntil。
 
-### 73. migrate.move 失败时 putBack 忽略了 built-in 在移动期间被删除/重新登录的判断，可能恢复已被移除账号
+### 83. migrate.move 失败时 putBack 忽略了 built-in 在移动期间被删除/重新登录的判断，可能恢复已被移除账号
 
 - 位置：`internal/provider/migrate.go:976`、`internal/provider/migrate.go:983`、`internal/provider/migrate.go:1046`、`internal/provider/migrate.go:1057`
 - 严重度：中 · 置信度：medium
@@ -668,7 +764,7 @@
 - 影响：被删除的账号在回滚后重新出现在 built-in 列表（复活已移除账号），违背用户操作；还可能把已失效/已撤销 token 恢复为用户可用账号。
 - 修复方向：在 handBack/write 前重新读 built-in 当前账号列表（m.out()）；对 m.out() 中已不存在的账号跳过写回（仅保留元数据清理）。
 
-### 74. setModelSpec 声称全量校验后写入，但 Output/Vision/Reasoning 已逐项落盘而 Context 写失败时留下部分更改
+### 84. setModelSpec 声称全量校验后写入，但 Output/Vision/Reasoning 已逐项落盘而 Context 写失败时留下部分更改
 
 - 位置：`internal/provider/modelspec.go:211`、`internal/provider/modelspec.go:245`、`internal/provider/modelspec.go:249`、`internal/provider/modelspec.go:255`、`internal/provider/modelspec.go:259`
 - 严重度：中 · 置信度：medium
@@ -677,7 +773,7 @@
 - 影响：命令报告失败，但 vision/output/reasoning 已生效；用户以为没改，重试或回滚时状态与预期不一致；多次部分提交更难排查。
 - 修复方向：把所有修改聚合成一次 settings.Save 与一次 provider.Save（或先做所有可能失败的写前检查并在失败时回滚已写部分），使整个操作原子化。
 
-### 75. Rename 在 providers.json 写入和 catalog 文件重命名后依次调用子系统迁移，任一失败无法回滚且重试失败
+### 85. Rename 在 providers.json 写入和 catalog 文件重命名后依次调用子系统迁移，任一失败无法回滚且重试失败
 
 - 位置：`internal/provider/rename.go:99`、`internal/provider/rename.go:101`、`internal/provider/rename.go:106`、`internal/provider/rename.go:109`、`internal/provider/rename.go:112`、`internal/provider/rename.go:125`
 - 严重度：中 · 置信度：medium
@@ -686,7 +782,7 @@
 - 影响：provider 已更名成功但 StepFun/Qwen/Qianfan 登录或 settings 引用仍指向旧 id（部分子系统丢失），重试 rename 报 no provider，用户需手工修文件。
 - 修复方向：把不可回滚的 store(f) 放最后，先验证/迁移子系统（或收集所有需变更并支持幂等重试），失败时回滚已做的文件重命名和 store。
 
-### 76. signins_carry.go RestoreSignIns 在 ApplySignIns(plan) 之前就调用 plugin.Unmoved(back)，Apply 失败时 moved 保护表已被改写
+### 86. signins_carry.go RestoreSignIns 在 ApplySignIns(plan) 之前就调用 plugin.Unmoved(back)，Apply 失败时 moved 保护表已被改写
 
 - 位置：`internal/provider/signins_carry.go:636-674`、`internal/plugin/move.go:562-580`
 - 严重度：中 · 置信度：medium
@@ -695,7 +791,7 @@
 - 影响：Partial state: moved-guard changed despite restore failure, so host.js may serve or refuse tokens inconsistently; retrying may not restore the guard.
 - 修复方向：Call plugin.Unmoved only after ApplySignIns succeeds, or re-add the tokens to moved.json when Apply fails.
 
-### 77. forgetPluginAccounts 清理 logins.json 用 `keys[l.Home]` 与 `!own ||` 条件可能删除不属于被清除账号的行
+### 87. forgetPluginAccounts 清理 logins.json 用 `keys[l.Home]` 与 `!own ||` 条件可能删除不属于被清除账号的行
 
 - 位置：`internal/provider/forget_account.go:155`、`internal/provider/forget_account.go:183`、`internal/provider/forget_account.go:196`
 - 严重度：低 · 置信度：medium
@@ -704,7 +800,7 @@
 - 影响：Hidden 账号的保存设置（Proxy/On/Plan/Seen）被永久删掉，之后插件再签同一账号需重新配置代理/开关；与“Hidden 账号是用户移除但保留设置的”语义不符。
 - 修复方向：删除前先由 pluginLogins 收集所有账（含 Hidden）的 keys，或仅删除 l.Home 属于本次 keys 的行并保留 Hidden 行的设置（或明确文档化全部清除）。
 
-### 78. migrate_side 的 Devin back 在 home 复用旧凭证 key 相等时跳过写入，但 email 不同的新账号会沿用旧 home
+### 88. migrate_side 的 Devin back 在 home 复用旧凭证 key 相等时跳过写入，但 email 不同的新账号会沿用旧 home
 
 - 位置：`internal/provider/migrate_side.go:67`、`internal/provider/migrate_side.go:73`、`internal/provider/migrate_side.go:88`
 - 严重度：低 · 置信度：medium
@@ -713,7 +809,7 @@
 - 影响：多个账号指向同一个 home 文件，刷新某个账号 token 会覆盖其他账号的凭证，导致账号间互相踢出。
 - 修复方向：当 home 属于另一个 savedLogin（不同 User/email）时不要复用（检查 `ls` 中其他行是否已占用该 home），并强制写入新的 devinCredentials；替换 `devinHomeWith` 时排除已被其它行占用或要求 email 匹配。
 
-### 79. SetModelReasonless 打开时无条件删除 ModelEfforts，关闭后用户保留的推理级别子集丢失
+### 89. SetModelReasonless 打开时无条件删除 ModelEfforts，关闭后用户保留的推理级别子集丢失
 
 - 位置：`internal/provider/modelprefs.go:336-359`、`internal/provider/modelprefs.go:271-291`、`internal/provider/models.go:4769`
 - 严重度：低 · 置信度：medium
@@ -724,7 +820,7 @@
 
 ## 逻辑与协议正确性
 
-### 80. Alma 嵌入模型置空对缺失或非对象 memory 字段做裸类型断言会 panic
+### 90. Alma 嵌入模型置空对缺失或非对象 memory 字段做裸类型断言会 panic
 
 - 位置：`internal/agent/alma.go:956`、`internal/agent/alma.go:964`、`internal/agent/alma.go:1066`
 - 严重度：高 · 置信度：high
@@ -732,8 +828,18 @@
 - 触发：用户在 Alma 中把 memory.embeddingModel 设为 "<magpie provider id>:<model>"，随后在 magpie 里断开 Alma（或在没有 memory 字段的 Alma 设置上 set("")），unsetEmbed 在 m["memory"] 缺失/为 null 时执行该断言。
 - 影响：magpie 的 agent Sync/断开路径 panic（syncStep 只 recover 单个步骤，但 set("") 作为用户动作会直接崩溃）；Alma 的 memory 设置停留或写不回去。
 - 修复方向：改用 comma-ok 断言：`mem, ok := m["memory"].(map[string]any); if !ok \|\| mem == nil { return nil }; mem["embeddingModel"] = ""`，并在写回前确认 memory 确实是对象。
+- 修复提交：`54129619e`
 
-### 81. codexProfileIn 缺少 FailingOver/TakeLeftovers/SideModel/Desk* 等回调，EndCodexFailover/TakeCodexLeftovers 在 profile 范围下 nil 函数 panic
+### 91. Disconnect 把被它取消的“用户已断开”标记截流：重连一次失败后代理会重新接管用户手动接回的配置
+
+- 位置：`internal/agent/applied.go:780`、`internal/agent/applied.go:803`、`internal/agent/applied.go:1015`、`internal/agent/applied.go:1030`
+- 严重度：高 · 置信度：high
+- 现象与证据：Disconnect 先把 a.ID+".disconnected" 写入 stash（applied.go:1030），表示“用户明确断开，magpie 不得自动重连”。下一次用户点击 Connect 时，connect() 的第一步在 applied.go:803 就调用 forget(a.ID + disconnectedKey)，早于任何可能失败的写入（connect() 之后依次落盘 config、stash connect.was，并在失败分支直接返回）。而 setUp()/Wired()/handWired() 都以 Disconnected() 为“用户明确断开”的信用依据（applied.go:609-611、638）。
+- 触发：任意 Agent（如 OpenClaw/Codex/agy）：用户手动取消过连接，之后点 Connect，但 connect() 中途失败（配置不可写、目标文件不可解析、NoModelsError 等）。此时 disconnected 标记已被删掉。
+- 影响：标记丢失后，用户“我明确断开过”的意愿不再被记录：下一次启动 Sync 或任意 Wired() 检查会把用户随后手写的 magpie provider 当作 magpie 自己配置的（handWired()=false），从而被 Sync/Disconnect/Reapply 改写或清除。属于 lost user consent 状态类数据丢失。
+- 修复方向：把 forget(a.ID + disconnectedKey) 移到 connect() 成功（Wired() 为真或 Apply 成功）之后；失败时保留原标记。或在 connect() 入口先把旧值记下，defer 在 err != nil 时 stash 回去。
+
+### 92. codexProfileIn 缺少 FailingOver/TakeLeftovers/SideModel/Desk* 等回调，EndCodexFailover/TakeCodexLeftovers 在 profile 范围下 nil 函数 panic
 
 - 位置：`internal/agent/codex_profile.go:324`、`internal/agent/codex_profile.go:368`、`internal/agent/codex.go:3513`、`internal/agent/codex.go:3533`、`internal/agent/codex.go:3614`、`internal/agent/codex.go:3641`、`internal/agent/codex.go:3652`
 - 严重度：高 · 置信度：high
@@ -742,7 +848,16 @@
 - 影响：nil 函数调用导致 magpie quit/restore/uninstall 进程崩溃；即不 panic，profile 模式下 Drift 检测（answered/beside/desk list/SideModel）全部缺失，UI 状态不可靠。
 - 修复方向：codexProfileIn 应设置与 codexIn 等价的 hook（FailingOver 返回 false/相应逻辑、EndFailover/TakeLeftovers/DeskAt/DeskList/DeskMissing/SideModel/HoldMatters/AppOut/AppOutOff 返回安全零值或实际实现）；或在 EndCodexFailover/TakeCodexLeftovers 等调用点检查字段是否为 nil。
 
-### 82. zcodeRules 对规则数组元素直接做类型断言，非对象元素触发 panic
+### 93. PI-Desktop 的模型 thinkingLevels 唯一元素被取 [0]：无推理等级模型触发 panic
+
+- 位置：`internal/agent/pidesktop.go:293`、`internal/agent/pidesktop.go:294`、`internal/agent/pidesktop.go:298`、`internal/agent/agents.go:1158`、`internal/agent/pi.go:159`
+- 严重度：高 · 置信度：high
+- 现象与证据：piDesktopRowFor 里 `def := pm.ThinkingLevels[0]`（pidesktop.go:298）没有先判断 slice 是否为空。ThinkingLevels 来自 piSupported(e)（pi.go:159-173）；piSupported 在 entry 没有 reasoning 时返回 []string{"off"}，但在 reasoning 为 true 且所有 level 都被映射为 null（例如 efforts 只有 "none"：piThinkingLevels 把 off→none 赋一个非 null 值、其余为 null，得到 ["off"]，或所有 efforts 都不在 piLevels 里得到 []）时返回空切片。piModelJSON 设置 reasoning = m.Reasoning \|\| len(m.Efforts) > 0（agents.go:1158），所以一个 Reasoning 为 true 且 Efforts 含非标准等级（或只含 none 但被 claudeOff 隐藏）的模型会让 piSupported 返回 nil。
+- 触发：目录中存在一个 m.Reasoning/Efforts 使 piSupported 返回空的模型，用户在 Agents 页对 PI-Desktop 点击 Connect（调用 piDesktopRowFor）。
+- 影响：index out of range panic，Connect 请求返回 500，整行 Agents 状态被中断；该 panic 也会在 Sync 路径（piDesktop.cpp:170-174 → write(true) → piDesktopRowFor）中发生，每次 Sync 都会重演。
+- 修复方向：在取 [0] 前判空：`if len(pm.ThinkingLevels) > 0 { ... }`，否则不写 DefaultThinkingLevel（或令 piSupported 永不返回空切片）。
+
+### 94. zcodeRules 对规则数组元素直接做类型断言，非对象元素触发 panic
 
 - 位置：`internal/agent/zcode.go:586`、`internal/agent/zcode.go:606`、`internal/agent/zcode.go:618`、`internal/agent/zcode.go:592`
 - 严重度：高 · 置信度：high
@@ -750,8 +865,9 @@
 - 触发：用户手工编辑 ~/.zcode/v2/provider_config.json，使 manualProviderModelRules 或 providerModelRules 中出现一个非对象元素（如 null），随后触发 ZCode 的 Sync 或 provider 字段 Set。
 - 影响：Agent 的 Sync/Set 在断言处 panic（syncStep recover 后该 agent 的同步被跳过），ZCode 行此后无法再写入。
 - 修复方向：对这两个数组的遍历都先 `m, ok := r.(map[string]any); if !ok { continue }`，manualProviderModelRules 同时做同样守卫后再取 modelId。
+- 修复提交：`16c599fe7`
 
-### 83. shelve/shelveStopped 构造 savedSession 时漏掉 unpasted，claude -p(unpasted) 会话上架后变回普通模式
+### 95. shelve/shelveStopped 构造 savedSession 时漏掉 unpasted，claude -p(unpasted) 会话上架后变回普通模式
 
 - 位置：`internal/gateway/claude_subscription.go:3262`、`internal/gateway/claude_subscription.go:3304`、`internal/gateway/claude_subscription.go:1176`、`internal/gateway/claude_subscription.go:1568`、`internal/gateway/claude_subscription.go:1316`
 - 严重度：高 · 置信度：high
@@ -760,7 +876,7 @@
 - 影响：本来固定走 -p 的会话在下一回合被塞进交互模式的 Claude Code，-p 的 prompt 与交互模式 prompt 不同导致缓存前缀不匹配、整段重写，且计费口径变化。
 - 修复方向：在 shelve 与 shelveStopped 的 savedSession 字面量里补上 unpasted: run.unpasted；unshelve/get 路径在 wantTUI 且 !s.unpasted 时按 branch() 的规则处理。
 
-### 84. codexUpstreamOn 为 /responses 重定义 end 闭包，提前失败分支只写路由 trace、漏记 Usage/Recent calls
+### 96. codexUpstreamOn 为 /responses 重定义 end 闭包，提前失败分支只写路由 trace、漏记 Usage/Recent calls
 
 - 位置：`internal/gateway/codex_backend.go:1324`、`internal/gateway/codex_backend.go:1401`、`internal/gateway/codex_backend.go:1548`、`internal/gateway/codex_backend.go:1625`、`internal/gateway/codex_backend.go:1765`、`internal/gateway/codex_backend.go:1816`
 - 严重度：高 · 置信度：high
@@ -769,34 +885,25 @@
 - 影响：最常出现的 Codex 失败请求在 Usage Requests、Sessions 与 Recent calls 里完全消失；Routing 页能看到 try 却无法在账本中核对，限流/超额/费用排查失真。
 - 修复方向：把两个闭包拆为 updateTryEnd（只更新 trace）与 recordFailure（s.record + appendUsageWith）；或让 1324 定义的 end 保留记录动作并让 1401 的闭包转调它。确保每个早退分支恰好记录一次。
 
-### 85. serve 在 zhipuImageRefusal 处理后 i-- 重试同一候选，但 markUnfit(webpRefused) 后下一轮 attemptBody 仍是未转换 body，分支再次命中形成死循环
+### 97. eachDrawing 的 goroutine 内 panic 未被 recover，整个进程崩溃
+
+- 位置：`internal/gateway/draw.go:2550`、`internal/gateway/draw.go:2552`、`internal/gateway/draw.go:2559`
+- 严重度：高 · 置信度：medium
+- 现象与证据：`for i := range n { wg.Add(1); go func() { defer wg.Done(); ... o, c, e := ask(branch); ... results[i] = ... }() }`（draw.go:2550-2563）。ask 是调用方闭包（drawChat/drawGemini/drawCodeAssist/drawMuse/drawArk），会解析上游 JSON 并对 `out.Images = append(...)` 等操作；net/http 只在 ServeHTTP 的请求 goroutine 里 recover panic，子 goroutine 中的 panic 不受 server 保护。搜索整个包只有 4 处 recover，都不在此路径；因此一旦 ask 内任何 panic（例如契约违规的 map/切片、nil 解引用，或 `drawMuse` 里 `eachDrawing` 内 `send`/解析代码），整个 gateway 进程会直接退出而不是仅该请求失败。
+- 触发：任一 eachDrawing 的 vendor 回答触发 ask 内 panic（例如异常超大 JSON、nil deref、越界索引），或未来代码回归引入 panic；并发 n 张请求时概率放大。
+- 影响：单个恶意/异常图片请求可使整个 magpie gateway 进程崩溃（所有正在进行的会话被中断），属于 DoS。
+- 修复方向：在每个 goroutine 内加 `defer func(){ if p:=recover(); p!=nil { results[i] = result{code:502, err:fmt.Errorf("drawing panicked: %v", p)}; wg.Done() } }()`（或把 recover 放进包装函数里），保证子 goroutine panic 转换为该分支错误而不是终止进程。
+
+### 98. zhipuImageRefusal 处理分支 i-- 重试同一候选但 body 未改且 webpRefused 只在局部 attemptBody 上生效，可无限循环
 
 - 位置：`internal/gateway/gateway.go:6838-6852`、`internal/gateway/gateway.go:5542-5548`
 - 严重度：高 · 置信度：high
-- 现象与证据：第 6838 行分支：当 badRequest、hw.mayAskAgain、zhipuImageRefusal 匹配时，若 `b := webpAsJPEG(from, attemptBody); !bytes.Equal(b, attemptBody)` 为非（attemptBody 里 webp 已转成 JPEG 或本次 attempt 在 5542 已因 fits(webpRefused) 标记过而转换），则判断为假直接 fall through；若为真：markUnfit(p.ID, webpRefused, from) 后 try.Fail=failShape、更新trace、i-- 并 continue。下一轮循环顶部 5542 `if !s.fits(c.p.ID, webpRefused, from)` 因已 markUnfit 为 false，不再自动 webpAsJPEG(from, body)；但 attemptBody 是从未改过的 body 重新生成（5529/5542 只对局部变量 attemptBody 转换，外层的 body 未被更新），所以 6838 再次 webpAsJPEG(attemptBody) 仍不等 -> 再次 i-- continue -> 无限循环（每次还产生一次真实上游请求）。
-- 触发：provider 为 GLM/Zhipu 系且请求含 webp 图片，上游以命中 zhipuImageRefusal 的 400 拒绝；第一次把 attemptBody 转 JPEG 重发仍被同样拒绝（或 markUnfit 后第二轮 body 未变），分支无限 i-- 重试同一候选，不再前进到其他候选。
-- 影响：对一个会拒绝 webp 的 GLM 账号，请求陷入无限重试/上游反复 400，最终超时；请求永远无法 failover 到其他 provider。
-- 修复方向：用一次性标志（如 webpRetried bool）限制该分支只重试一次；或将转换后的 b 写回 body/attemptBody 并同时把 markUnfit 后的后续行为改为走下一候选（不要 i--）。
+- 现象与证据：6838 行：badRequest && hw.mayAskAgain() && zhipuImageRefusal.Match(errBody) 时，若 webpAsJPEG(from, attemptBody) 返回与 attemptBody 不同的 b 则 markUnfit(webpRefused)、try.Fail=failShape、i-- 并 continue。下一轮循环中 attemptBody 由外层 body 重新得到（body 未被写回 b），5542 行因已标记 webpRefused 不再转换 attemptBody，上游再次收到原样 webp 的请求并同一 400，6838 再次命中并 i--，循环没有次数上限也不再前进候选。
+- 触发：GLM/Zhipu provider 上请求含 webp 图片且上游以匹配 zhipuImageRefusal 的 400 拒绝；即使第一次重发后仍拒绝（或上游始终返回该错误），同一候选被无限重试。
+- 影响：请求陷入死循环持续向上游发送同一 400 请求直到客户端超时，候选 failover/错误返回全部失效。
+- 修复方向：改为一次性标志（如 webpRetried）并在转换后把 b 写回 body；重发一次仍拒绝时不再 i-- 而是落入形状失败继续下一候选；把 markUnfit 的语义改为仅影响后续新请求。
 
-### 86. forwardTranslated 收到 400（tierValueRefused）时仅改 req 不清标记，可无限重试同一请求
-
-- 位置：`internal/gateway/gateway.go:11950-11958`、`internal/gateway/gateway.go:11971-11985`、`internal/gateway/gateway.go:11450-11458`
-- 严重度：高 · 置信度：medium
-- 现象与证据：第 11950-11958 行处理 req.OwnTier && req.Tier=="priority" && provider.FastOffered && tierValueRefused：只复制 r := *req; r.Tier, req = "", &r; continue。它既没有 markUnfit(p.ID, tierField, to)，也没有把 req.OwnTier 置回 false；下一轮 build 前 11456 行 `if own := own && s.fits(p.ID, tierField, to)` 中 own 仍为 true（fits 未标记），11964-11967 行的 req.OwnTier && req.Tier != "" 分支也不命中（req.Tier 已被清空）；而 11464/11450 的 isOwnFast/req.Tier=="priority" 条件在 req.Tier=="" 时不再重设 Tier，看似能停；但若服务端 400 文本匹配 tierValueRefused 前 build 已再次带上 priority（例如 provider.FastOffered 且 isOwnFast(ctx) 为真，或 req.Tier 从原始 body 重新解析），请求会以 400 循环重发，直到 context 超时。
-- 触发：用户对某模型勾选 Fast（FastOffered），请求带 service_tier=priority 到该 provider，上游对 priority 回 400 且错误文本命中 tierValueRefused（如 "priority is not available for this model"）；在 req.OwnTier=true、isOwnFast(ctx) 为真的路径（#1615 的 addedByAddress 或 FastOffered 成员）下重试不会收敛。
-- 影响：请求循环重发耗尽上游配额/延长响应时间，最终以 context 超时或 502 结束；同时错误回执被 502 覆盖而非上游 400。
-- 修复方向：在此分支同时把 r.OwnTier=false 并/或调用 s.markUnfit(p.ID, tierField, to)（或在外层记录 tried 标志），确保该次请求不再带 tier。
-
-### 87. translate 收到流内 thinkingNeededRefusal 后递归调用 translate 无重试上限，可无限递归/栈溢出
-
-- 位置：`internal/gateway/gateway.go:12944-12950`、`internal/gateway/thinking_needed.go:58-63`、`internal/gateway/gateway.go:12727`
-- 严重度：高 · 置信度：medium
-- 现象与证据：第 12944-12949 行：当流内错误（col.err）匹配 thinkingNeededRefusal 且 `s.fits(p.ID, thinkingNeeded(model), actual)` 为真（说明此前没记过）时，调用 s.markThinkingNeeded(p.ID, actual, model, upstream) 后直接 `return s.translate(w, r, p, from, to, model, body, u)` 递归重入。markThinkingNeeded 只标记 model 与 upstream 名；若请求带的是同名变体（例如首轮实际 wire 名为带别名/effort 后缀而 model 参数已归一化，或上游报错针对 wire 而对 model 的 unfit 判断仍在另一 proto 上），下一次递归的 fits 仍为真，形成递归循环；递归没有次数上限，每次重走 parse/forward。
-- 触发：翻译路径（如 Anthropic→Chat/Gemini 或反向）上游在 200 流中返回含 thinkingNeededRefusal 的错误事件，且模型名/协议导致 markThinkingNeeded 后 fits(p.ID, thinkingNeeded(model), actual) 仍返回 true（如 model 与 upstream 不同且报错流对应到未标记的 alias，或请求首轮为 provider 聚合别名）。
-- 影响：请求陷入递归重试，持续占用连接和上游配额，最坏情况下栈增长直至进程 OOM/栈溢出 panic。
-- 修复方向：给递归加次数上限（如重试计数参数，1 次后放弃），且在重入前确认 markThinkingNeeded 已让 s.fits(p.ID, thinkingNeeded(model), actual) 变 false（标记前后均可判断），否则直接返回该错误。
-
-### 88. geminiFreeObjects 用相对 gjson Index 当整包 body 偏移做字节替换：tools 不在首位或 schema 嵌套时改写错位或静默失效
+### 99. geminiFreeObjects 用相对 gjson Index 当整包 body 偏移做字节替换：tools 不在首位或 schema 嵌套时改写错位或静默失效
 
 - 位置：`internal/gateway/gemini_free_objects.go:139`、`internal/gateway/gemini_free_objects.go:148`、`internal/gateway/gemini_free_objects.go:156`、`internal/gateway/gemini_free_objects.go:186`
 - 严重度：高 · 置信度：high
@@ -805,7 +912,16 @@
 - 影响：要么该改写没有生效（Gemini 收到的声明仍是无属性 object，参数被填坏）；要么字节 splice 落在错误位置，把请求前文（model 名、早前消息）替换成 `{"type":"string",...}` 导致 400 或上下文损坏。
 - 修复方向：不要用子容器的 gjson Index 直接切 body：从顶层的 tools 节点（topGet 返回的 r.Index 是绝对值）向下递归时自己累加相对偏移，或改为在 tools.Raw 内定位节点并在 splice 前用 `rawAt` 风格严格校验绝对偏移与父节点范围；校验失败时跳过（保持现状行为），不要猜测。
 
-### 89. CodexServesWhileOut 把用户已关闭（On=false）的 Codex 账号当作可用备选
+### 100. Video 响应体在多尝试路径上用错 err 变量导致未记录首轮失败后的错误
+
+- 位置：`internal/gateway/video.go:1306`、`internal/gateway/video.go:1313`、`internal/gateway/video.go:1323`、`internal/gateway/video.go:1341`
+- 严重度：高 · 置信度：medium
+- 现象与证据：videosCreate 的尝试循环里 `v, code, err = s.startVideo(...)`（video.go:1300）；若首个成员失败但可切换，循环继续并第二次赋值 `v, code, err`，最后的 `err` 为最后一轮结果。关键是 `if err != nil && !v.asked`（video.go:1313）：当一轮 startVideo 在询问厂商之前失败（`v.asked=false`，如 `arkOnly`/`unfit` 分支）时循环跳出，但此时 `code` 与 `err` 来自该轮，`p` 也被上一轮成功/失败值覆盖。更严重的是循环中若有前一成员失败（`skipped` 有内容），后一成员走 `videoStart` 早退在 `unfit`/400 分支，`err` 仅为后一轮错误（可能 400 `can't make videos`），`skipped` 的前因只被附在 msg 后；`side.tryAt` 只在 `candidateOf(v.p, m.Model)` 处记录当轮尝试，而早退时 `v.p` 可能是另一个 provider（见 startVideo:1458）。
+- 触发：路由组成员 A 返回 429 → 尝试 B，B 走 `f.arkOnly()` 或 `unfit` 400；或 A 返回 401 → B 在 `startVideo` 里 `accountHolds` 拒 403。
+- 影响：最终错误码/文本来自最后一轮早退分支，掩盖真实的配额错误；`side.tryAt(candidateOf(v.p, m.Model))` 的 `v.p` 在早退时可能是上一个 provider/空 Provider，路由追踪记录的尝试节点错误归属不准。
+- 修复方向：在 startVideo 的所有早退（含 `v.unfit`、`arkOnly`、`onKeys` 返回错误）路径上保证 `v.p = p` 被设置为该轮传入的成员 provider，并在 `videosCreate` 早退时沿用“上一轮是否有已询问的 vendor”判定（例如用 `asked` 累积），不要拿最后轮 `err` 覆盖组合错误。
+
+### 101. CodexServesWhileOut 把用户已关闭（On=false）的 Codex 账号当作可用备选
 
 - 位置：`internal/provider/codex_app_out.go:88`、`internal/provider/codex_app_out.go:95`、`internal/agent/codex.go:2114`
 - 严重度：高 · 置信度：high
@@ -814,7 +930,7 @@
 - 影响：返回 true，于是把 Codex 切到 magpie 的 codex/gpt-5.5 接管，app-server 被重启（可能两次），但网关路由时 B 因 Off 不承担请求，回落仍是已用尽的 A，请求持续 429/无可用账号。
 - 修复方向：要求账号处于开启状态，并与 alsoOn 一致：`if !l.Active && l.On && l.Lapsed == "" && !l.first && !codexHeldKnown(l.User) { return true }`（另加 AccessOnly 过期判断）。
 
-### 90. 规则 Effort=on 把明确关闭推理的请求当作“在推理”
+### 102. 规则 Effort=on 把明确关闭推理的请求当作“在推理”
 
 - 位置：`internal/provider/grouprule.go:606-616`、`internal/gateway/chat.go:161-164`、`internal/gateway/responses.go:390-392`、`internal/gateway/ir.go:1337-1340`
 - 严重度：高 · 置信度：high
@@ -823,7 +939,7 @@
 - 影响：明确关闭推理的请求被转到为“需要推理”准备的昂贵模型；规则作者无法用顶层 Effort 字段表达“推理开启”，只能改用 Where 条件。
 - 修复方向：在 MatchesBesidesIntent 中把 q.Off 视为未推理：`case "on": if q.Off \|\| (!q.Thinking && q.Effort == "") { return false }`；default 分支同样在 q.Off 时返回 false（或把 q.Off 视作低于所有级别）。
 
-### 91. Effort 级别比较对 persistent 等不在 Efforts 列表的级别返回 Index -1，规则永不匹配
+### 103. Effort 级别比较对 persistent 等不在 Efforts 列表的级别返回 Index -1，规则永不匹配
 
 - 位置：`internal/provider/grouprule.go:606-616`、`internal/provider/rulecond.go:165-188`、`internal/gateway/ir.go:1337-1346`、`internal/gateway/responses.go:1407-1412`
 - 严重度：高 · 置信度：high
@@ -832,7 +948,7 @@
 - 影响：持久推理请求落不到目标模型（规则失效，回落到组内首个成员）；Trace/Replay 显示该规则不匹配。
 - 修复方向：在比较前把 q.Effort 归一：将 "persistent" 视为高于 max（或在 Efforts 前置/映射到 max）再取 Index；q.Off 时判为低于 all；Index 为 -1 时按"最高级别"处理而不是 -1。rulecond.go 的 condEffort 同步处理。
 
-### 92. KeyAllowance 只读取 provider.Key 的额度窗口，多 key provider 的 per-key 窗口完全不进入路由
+### 104. KeyAllowance 只读取 provider.Key 的额度窗口，多 key provider 的 per-key 窗口完全不进入路由
 
 - 位置：`internal/provider/key_allowance.go:169`、`internal/provider/key_allowance.go:185`、`internal/provider/key_allowance.go:189`、`internal/provider/key_allowance.go:464`
 - 严重度：高 · 置信度：high
@@ -841,7 +957,7 @@
 - 影响：routing 按第一个 key 的窗口误判整个 provider（可能错误阻断仍有额度的其他 key，或继续把请求发给已耗尽的 key）；per-key 额度卡与路由决策不一致。
 - 修复方向：按实际请求使用的 key 生成 keyAllowanceID/读取并查询 Allowance；或让 KeyAllowance 遍历 KeysOn() 返回逐 key 的 Allowance 并在路由处按 key 查找；lastKeyAllowance 也需按各 key 的 tag 读取。
 
-### 93. Group.Unlists 未考虑 Group.Match 模式，模式匹配到的模型不会被从列表中隐藏
+### 105. Group.Unlists 未考虑 Group.Match 模式，模式匹配到的模型不会被从列表中隐藏
 
 - 位置：`internal/provider/models.go:4439-4473`、`internal/provider/group.go:429-435`、`internal/provider/groupmatch.go:487-514`
 - 严重度：高 · 置信度：high
@@ -850,7 +966,26 @@
 - 影响：catalogKeeping/Catalog/CatalogFor/GroupStandIns/GroupKept/Unlisted 都不把匹配到的模型当作被该组隐藏：Agent 列表仍直接出现这些模型，而“组单独列出”的语义失效（同类函数还有 GroupKept、GroupStandIns）。
 - 修复方向：在 groupsKeeping 中，除 g.Members 外对 `withMatches(entries, g)` 的 g.Matched（或对 entries 重新用 groupmatch.matchesIn 求值）也执行相同的 unlist 处理；统一用 g.routes()（group.go:106）并以 entries 索引解析。
 
-### 94. claudeOnboard 吞掉 SetJSON 失败当作 false，onboard() 无错误感知；claudeUnonboard 忽略 DelJSON 失败
+### 106. aionuiHas 用无边界 instr(base_url, gw) 判断是否已添加，端口前缀相同的其他网关被误判已接入
+
+- 位置：`internal/agent/aionui.go:63`、`internal/agent/aionui.go:75`、`internal/agent/cherrystudio.go:122`
+- 严重度：中 · 置信度：high
+- 现象与证据：SQL 为 `SELECT count(*) FROM providers WHERE instr(base_url, ?) > 0`，参数仅为 `gw`（如 `http://127.0.0.1:3425`）。同包的 Cherry Studio 明确用 `"`+gw+`"/` 或 `"`+gw+`"` 做边界匹配（cherrystudio.go:122-123 注释：another port that begins with this one's doesn't count）；aionui 没有边界，任何 base_url 为 `http://127.0.0.1:34250`、`http://127.0.0.1:3425/custom` 或 `https://proxy/…?target=http://127.0.0.1:3425` 的 provider 都会被 instr 命中，把 AionUI 误报为已添加 magpie。
+- 触发：用户在 AionUI 里添加了另一个 base_url 以 `http://127.0.0.1:3425` 为前缀（如端口 34250 或带路径的代理）的 provider，而并未添加 magpie 的 gateway；随后 magpie 的 Agents 页查询 AionUi Added 状态。
+- 影响：Agents 页把 AionUi 误显示为已接入 magpie（Added 返回 true），用户看不到需要导入的提示；后续依赖该状态的逻辑（如导入向导）跳过 AionUI。
+- 修复方向：给 SQL 加边界，例如匹配 `"`+gw+`"/`、`"`+gw+`"` 或 `base_url = ?`/`base_url LIKE ?\|\|'/' OR base_url LIKE ?\|\|'%'` 且确保前缀后不是数字/端口字符；或读出 base_url 后在 Go 中用 URL 解析比较 host:port。
+
+### 107. almaHealthAt 与 almaRead 缓存用 almaReadFor 共享，同一地址新旧 Alma 切换或端口回收后 5 秒内仍返回旧健康数据
+
+- 位置：`internal/agent/alma.go:154`、`internal/agent/alma.go:157`、`internal/agent/alma.go:317`、`internal/agent/alma.go:322`
+- 严重度：中 · 置信度：medium
+- 现象与证据：almaHealthAt 的缓存键只有 base，值为 `{at,h,ok}`，TTL=almaReadFor（5s）；almaRead 的 GET 缓存键 `s.id + " " + api + path`。但写请求（非 GET）只在 `almaRead` 中清空 at/body 并 gen++，并不清 `almaHealthRead`。当同一端口上 WSL Alma 与 Windows Alma 互相抢占/重启，almaHereAPI 依据最近 5 秒的 health 结果选地址；旧地址缓存未过期期间新 Alma 尚未进入，`almaHereAPI` 仍返回旧 isWSL 结论，错误选择/放弃端口。
+- 触发：Windows 上 WSL Alma 与 Windows Alma 使用同一 localhost:23001 并先后启动（almaWSLVet=true）；在 5 秒 TTL 内切换，almaHereAPI 基于 almaHealthRead 旧缓存返回错误地址，写请求发给已停止的实例（超时）。
+- 影响：5 秒内 Agents 状态/设置写入失败或写到一个旧实例，Alma 缓存池 almaRead.body 也可能被旧响应填充。
+- 修复方向：写请求/重启时同时清空 almaHealthRead 中相关 base 的缓存；或在 almaHereAPI 每次读 health 结果时校验 PID/deviceId 变化。
+- 修复提交：`54129619e`
+
+### 108. claudeOnboard 吞掉 SetJSON 失败当作 false，onboard() 无错误感知；claudeUnonboard 忽略 DelJSON 失败
 
 - 位置：`internal/agent/claude.go:238`、`internal/agent/claude.go:243`、`internal/agent/claude.go:259`、`internal/agent/claude.go:930`、`internal/agent/claude.go:934`
 - 严重度：中 · 置信度：medium
@@ -859,7 +994,7 @@
 - 影响：用户首次启动 Claude Code 仍卡在主题/登录向导，magpie 页面无任何告警且无法自动重试；或 Disconnect 后残留 onboarding 标记，Claude Code 下次启动行为异常。
 - 修复方向：把 claudeOnboard 改为返回 (bool, error) 区分写入错误、已在、已写；onboard 对 error 记录/汇报并暂不写 stash；claudeUnonboard 返回 error 并让调用方处理或回退 stash。
 
-### 95. claude staleAbout 在 settings.json 读取失败时也 stash(aboutKey=1)，永久跳过 tier 元数据清理
+### 109. claude staleAbout 在 settings.json 读取失败时也 stash(aboutKey=1)，永久跳过 tier 元数据清理
 
 - 位置：`internal/agent/claude.go:976`、`internal/agent/claude.go:986`、`internal/agent/claude.go:1001`、`internal/agent/claude.go:1007`
 - 严重度：中 · 置信度：medium
@@ -868,7 +1003,7 @@
 - 影响：Claude Code 的 /model 显示过期的 tier 名称/描述（如 #1227 的 deepseek-flash 显示成 grok-4.5 类问题）；首次路由时用户自己设置的 tier 元数据未被备份到 claude.env.*，Disconnect 后丢失。
 - 修复方向：staleAbout 需要区分“文件读取失败”与“读成功但无字段”；读取失败时 dropAbout 应返回错误并跳过 stash(aboutKey)。先检查 edit.Read 成功/JSON 可解析再置 aboutKey。
 
-### 96. claudeProxyBase/claudeAsk 对任何带 path 的 loopback URL 都做 magpieProbe，写路径可能误认并阻塞
+### 110. claudeProxyBase/claudeAsk 对任何带 path 的 loopback URL 都做 magpieProbe，写路径可能误认并阻塞
 
 - 位置：`internal/agent/claude.go:3951`、`internal/agent/claude.go:3944`、`internal/agent/claude.go:3966`、`internal/agent/claude.go:3064`、`internal/agent/reach.go:257`
 - 严重度：中 · 置信度：medium
@@ -877,7 +1012,16 @@
 - 影响：每次写路径多出最多 3 秒的 HTTP 探测（在 file lock/UI 操作路径上阻塞），且对用户自己的本地服务发无谓请求；如果本地服务响应了相似 JSON（name=magpie+正确 self-proof 不可能，但错误配置下可能），claudeProxied 会误判并保留用户 URL 后写入 magpie 的 env key/model。
 - 修复方向：claudeProxyBase 仅在 claudeKeyed() 为 true 且 base 确实已通过一次带缓存的 magpieAt 确认（或写前只做一次有界探测）时返回 ok；把 claudeAsk 从每个 Set/Sync 的同步路径移到异步预探测，探测失败后缓存否定结果避免每次阻塞。
 
-### 97. codexEnableEfforts 与 putThreadTables 把 codexTopOf 解析失败静默 return nil，损坏 config.toml 完全不报
+### 111. claudeDirsIn 的目录名大小写归一化与 claudeDirName 截断使两个不同文件夹映射到同一 claude#<name>，后者被静默忽略
+
+- 位置：`internal/agent/claude_dirs.go:30`、`internal/agent/claude_dirs.go:39`、`internal/agent/claude_dirs.go:113`、`internal/agent/claude_dirs.go:116`
+- 严重度：中 · 置信度：medium
+- 现象与证据：`claudeDirName` 先用 `strings.ToLower(base)` 再 `strings.Map` 把不允许的字符换成 `-`，于是 `~/.claude-work` 与 `~/.claude_work` 都返回 `work`（`.claude_work` 下划线被 `strings.Trim(rest, "-_")` 裁掉后仍是 work，实际上 `.claude_work` → rest="_work" → Trim → "work"；`.claude-work` → "work"）；还有 `.claude-a.b` → "a-b" 与 `.claude-a-b` → "a-b"。`for _, e := range es` 遍历 os.ReadDir 的顺序（字典序），`if _, dup := byName[name]; dup { continue }` 只保留第一个，另一个用户真实的 Claude Code 配置文件夹永远不会成为行。
+- 触发：用户同时有 `~/.claude-work` 和 `~/.claude_work`（或 `.claude-a.b` 与 `.claude-a-b`），两者都含 settings.json；claudeDirsIn 只列一个 claude#work 行，另一个被忽略。
+- 影响：一个 Claude Code 配置目录的行在 magpie 中消失，无法查看/切换/同步；若用户在该目录里接入了 magpie，会把它的设置漏掉。
+- 修复方向：在 `claudeDirName` 里把规范化后的名字与原名都去重（保留原名或只在 strconv 相等时 dup）；检测冲突时对后者加后缀（如 `-2`）或跳过并日志提示。
+
+### 112. codexEnableEfforts 与 putThreadTables 把 codexTopOf 解析失败静默 return nil，损坏 config.toml 完全不报
 
 - 位置：`internal/agent/codex.go:2955`、`internal/agent/codex.go:2956`、`internal/agent/codex.go:2957`、`internal/agent/codex.go:1339`、`internal/agent/codex.go:1341`、`internal/agent/codex.go:1314`
 - 严重度：中 · 置信度：high
@@ -886,7 +1030,7 @@
 - 影响：Codex 因配置损坏无法启动（"Model provider `magpie` not found" 或 TOML parse error），而 magpie Agents 页面无任何 drift 提示；模型列表/efforts 缺失，用户以为已连接，只能手工排查。
 - 修复方向：codexEnableEfforts/putThreadTables/tidyTables 在 codexTopOf 返回解析错误时应把 err 返回给 Sync（并在 Check 中报告配置无法解析），不要用 nil 掩盖；Sync 中统一把这类错误暴露到 Agents 状态。
 
-### 98. codexKeptGateway 仅凭 loopback+path 就认定为用户本地代理是 magpie 网关，未校验端口/自证
+### 113. codexKeptGateway 仅凭 loopback+path 就认定为用户本地代理是 magpie 网关，未校验端口/自证
 
 - 位置：`internal/agent/codex.go:3219`、`internal/agent/codex.go:3227`、`internal/agent/codex.go:3230`、`internal/agent/codex.go:3236`、`internal/agent/codex.go:416`
 - 严重度：中 · 置信度：medium
@@ -895,7 +1039,7 @@
 - 影响：用户自己的本地代理被误当作 magpie 网关，magpie 写入/覆盖模型列表、改 model、向该 relay 发送 gateway key 等；Check 显示 connected 且无 drift，用户无法发现真实请求没有经过 magpie。
 - 修复方向：对于 loopback 地址，仅当端口等于 gateway.Port() 且 path 等于 gateway.CodexPath（或 /v1）的精确拼写，或调用一次有缓存的 magpieAt(base) 自证成功才保留；未知 loopback 路径应返回空。
 
-### 99. codexLogRead 用字典序取 logs_*.sqlite 最新库，logs_10.sqlite 排在 logs_9.sqlite 之前被丢弃
+### 114. codexLogRead 用字典序取 logs_*.sqlite 最新库，logs_10.sqlite 排在 logs_9.sqlite 之前被丢弃
 
 - 位置：`internal/agent/codex.go:3763`、`internal/agent/codex.go:3767`、`internal/agent/codex.go:3768`、`internal/agent/codex.go:3769`
 - 严重度：中 · 置信度：medium
@@ -904,7 +1048,7 @@
 - 影响：Drift 误报用户请求没有经过 magpie 或显示过期的 answered 状态，导致错误的重启提示；新写入的请求/应答检索不到。
 - 修复方向：按文件名中的数字后缀排序（解析 logs_<n>.sqlite 的 n 取最大值）；或按 mtime/CTime 选取最新库，必要时合并所有日志库查询。
 
-### 100. dshCheck 忽略 profile 的 dshLook 错误，解析失败的 profile 被当成无漂移（绿色）
+### 115. dshCheck 忽略 profile 的 dshLook 错误，解析失败的 profile 被当成无漂移（绿色）
 
 - 位置：`internal/agent/dsh.go:1321`、`internal/agent/dsh.go:1322`、`internal/agent/dsh.go:1344`、`internal/agent/dsh.go:1345`、`internal/agent/dsh.go:1353`、`internal/agent/dsh.go:1359`
 - 严重度：中 · 置信度：medium
@@ -913,7 +1057,7 @@
 - 影响：损坏的配置文件不会被报告，dsh 实际会启动失败或读不到 magpie route，但 magpie 不提示也不触发修复（dshWiredWith 对读错误同样静默跳过）。用户只能自己发现 dsh 报错。
 - 修复方向：dshCheck 检查 profile 的 dshLook 错误并返回明确提示（如 "DeepSeekRuntime's profile ... can't be parsed"）；循环内对 err != nil 的 profile 也报告错误，不应 continue 当作 connected。
 
-### 101. dshSetLocked 在 v=="" 时跳过删除 settings.yaml 的 agent-default-model，0.1.x 的旧 magpie 起始模型残留并覆盖 patch list
+### 116. dshSetLocked 在 v=="" 时跳过删除 settings.yaml 的 agent-default-model，0.1.x 的旧 magpie 起始模型残留并覆盖 patch list
 
 - 位置：`internal/agent/dsh.go:1528`、`internal/agent/dsh.go:1530`、`internal/agent/dsh.go:1531`、`internal/agent/dsh.go:1161`、`internal/agent/dsh.go:1162`
 - 严重度：中 · 置信度：high
@@ -922,7 +1066,7 @@
 - 影响：用户选择 dsh 默认模型或 Disconnect 后，dsh 0.1.x 仍启动在旧 magpie 模型（可能已不在 route 列表中，报 no such configured model）；Agents 页显示已断开/默认，但实际行为不一致。
 - 修复方向：在 v=="" 时也检查 settings.yaml 的 agent-default-model：若其 provider 属于 magpie 的 route（names.ours(sel["provider"]) 或 sel["model"] 是 magpie 的），则 DelYAML 删除；用户自己的 dsh pick 保留。即把 1530 行条件改为：settings.yaml 的 agent-default-model 是 magpie 的（或 v 非空要接管旧 pick）时删除。
 
-### 102. dshSyncFresh 在 modern dsh 无 profile 时 fresh() 返回路径却因 len(files)==0 直接 return nil，新 profile 从不创建
+### 117. dshSyncFresh 在 modern dsh 无 profile 时 fresh() 返回路径却因 len(files)==0 直接 return nil，新 profile 从不创建
 
 - 位置：`internal/agent/dsh.go:3510`、`internal/agent/dsh.go:3512`、`internal/agent/dsh.go:3513`、`internal/agent/dsh.go:3517`、`internal/agent/dsh.go:3525`、`internal/agent/dsh.go:3552`
 - 严重度：中 · 置信度：high
@@ -931,7 +1075,7 @@
 - 影响：首次使用 dsh 的应用场景下 Sync 不建 profile，dsh 第一次启动会创建不带 magpie route 的 web profile，Agents 显示未连接/dsh 内看不到 magpie 模型；必须用户手动在 magpie 点选一次模型才会写入。
 - 修复方向：在 len(files)==0 且 made != "" 时先 dshMakeProfile(made)，再重新 dshProfiles(dir) 或直接写 profile 的 route 并继续后续流程；不要 3525 提前 return nil。
 
-### 103. dshSetEffort 先 dshPutLevel 改写全部 profile/home/settings 的 route reasoning，再写 start；任一步失败导致级别与 start 不一致
+### 118. dshSetEffort 先 dshPutLevel 改写全部 profile/home/settings 的 route reasoning，再写 start；任一步失败导致级别与 start 不一致
 
 - 位置：`internal/agent/dsh.go:4412`、`internal/agent/dsh.go:4414`、`internal/agent/dsh.go:4419`、`internal/agent/dsh.go:4448`、`internal/agent/dsh.go:4330`
 - 严重度：中 · 置信度：medium
@@ -940,61 +1084,52 @@
 - 影响：profile 间/route 与 start 的 thinking effort 不一致，dsh 会话以错误级别启动；stash 中用户原 start 记录被中间值覆盖，Disconnect 无法还原原始值。
 - 修复方向：dshSetEffort 应先完成所有 start 文件的读与计算，再统一写（或用 edit.Atomically 保护多文件）；dshPutLevel 失败时回滚已改文件或放在所有 start 写成功之后；stash 用 unstashPeek 并仅在成功后更新。
 
-### 104. dshRoutesOnOwnAPI 的 dshOwnAPIs 返回 changed 但 dshWrite 未检查该函数自身的副作用就写整个 patch 文件，可能丢并行改动或误判
+### 119. dshProtocolField Set 先写 stash 再调 dshRoutesOnOwnAPI/sync，任一步失败后 protocol 已生效但路由/配置仍是旧值
 
-- 位置：`internal/agent/dsh_protocol_pick.go:131`、`internal/agent/dsh_protocol_pick.go:147`、`internal/agent/dsh_protocol_pick.go:159`、`internal/agent/dsh_protocol_pick.go:163`
-- 严重度：中 · 置信度：medium
-- 现象与证据：dshRoutesOnOwnAPI 遍历 profiles 使用 `dshRead`/`dshWrite` 自行读-改-写文件，同时它在函数开头加了 `dshWrites.Lock()`；但后续 `edit.EditYAMLNode(dshSettings(dir), ...)` 是在锁内做，却没走同一个 dshWrites 的 dshWrite，而是 edit 自己的 Read+WriteAtomic；dsh 其他写路径（dsh.go 的多处 dshWrite）有些未取 dshWrites 锁。最明确的缺陷是 147 行 `if !dshOwnAPIs(...)` 返回 false（无变化）时 `continue` 跳过；但 dshOwnAPIs 已在内存中的 yaml.Node 上修改了 `v.Value`/`v.Style`——如果它返回 true 就进入 dshWrite，返回 false 说明无变化。可 `dshOwnAPIs` 的 `yamlKey(yamlKey(n,"config"),"providers")` 只处理 profile patch 的嵌套结构，而 settings.yaml 走的是 `yamlKey(n,"providers")`，dshPiRow 的 yaml node 结构不一致时会漏改，导致协议选择后旧 api 残留。
-- 触发：用户在一个 dsh 的 profile 里通过 dsh 自己的 Models 页设了某路由 api（如 anthropic-messages），再在 magpie 选择 protocol=Chat（让 dshRoutesOnOwnAPI 把它们设回 own api）；若该路由写在非 dshPiRow 条目或其他结构里，`i := dshConfigIndex(items, dshPiRow); if i < 0 { continue }` 跳过，旧 api 保留，下一次 Sync 的 dshAPI 逻辑认为用户设置优先。
-- 影响：用户的旧协议选择残留，magpie 的 protocol 选择不生效；dsh 仍按旧路由发送请求。
-- 修复方向：dshConfigIndex 找不到 dshPiRow 时检查其它含 providers 的条目或给出提示；确保 profile 与 settings.yaml 两种 node 形状都被覆盖，并对漏改路径记录。
-
-### 105. grokLikeIn 的 effort 下拉用 efforts(cur["model"]) 时未剥离 :level 后缀与 Group 模型，校验失败或失效
-
-- 位置：`internal/agent/grok.go:418`、`internal/agent/grok.go:421`、`internal/agent/grok.go:423`、`internal/agent/grok.go:553`
-- 严重度：中 · 置信度：medium
-- 现象与证据：efforts 函数 `ref, ok := strings.CutPrefix(model, magpieID+"/"); ... catalog.Efforts(sharedModels(k.id), ref)` 直接拿 ref 查 catalog；但 `models.default` 里的值可能带 `:high` 之类后缀（Grok 的 `default_reasoning_effort` 与 `:level` 两种写法；该 adapter 自己写 `default_reasoning_effort`Separate，但用户也可在 default 中写后置冒号级别——Kimi/Grok 的 model 引用可带后缀）。带后缀时 catalog.Efforts 查不到，Options 返回 nil，effort 字段退化成静态 low/medium/high，且 519 行切换模型时 `efforts(v)` 也会错误地判断 effort 不在列表并删除用户的 default_reasoning_effort。
-- 触发：用户在 ~/.grok/config.toml 写 `default = "magpie/google/gemini-3-pro:high"` 或通过其他工具写入带级别后缀的值；再在 magpie 切换模型或查看 effort 选项。
-- 影响：effort 下拉显示默认静态项且切换模型会删除/改写用户的 default_reasoning_effort 设置。
-- 修复方向：在 efforts() 内先调用 ompLevel/grok 的 split-suffix 解析剥离 `:level` 再查 catalog.Efforts；并统一 model 引用带后缀时的处理。
-
-### 106. grok/kigi 的 model 字段强制断言模型引用必须带 magpie/ 前缀，用户选择带前后空白的模型或旧拼写时被拒绝并残留
-
-- 位置：`internal/agent/grok.go:507`、`internal/agent/grok.go:520`、`internal/agent/grok.go:532`、`internal/agent/grok.go:554`
+- 位置：`internal/agent/dsh_protocol_pick.go:103`、`internal/agent/dsh_protocol_pick.go:106`、`internal/agent/dsh_protocol_pick.go:107`、`internal/agent/dsh_protocol_pick.go:110`
 - 严重度：中 · 置信度：high
-- 现象与证据：model 字段 Set 用 `if ref, ok := strings.CutPrefix(v, magpieID+"/"); ok && isMagpie(ref)` 判断是否写 magpie 表；non-magpie 走 `dropMagpie()` 然后 `edit.SetTOMLKey(path, "models", "default", v)`。问题在于对 magpie 模型 `v` 若含 thinking suffix（如 `magpie/x:high`）时 `isMagpie(ref)` 直接用带后缀的 `x:high` 查 catalog，找不到（isMagpie 不剥离后缀），于是进入 non-magpie 分支：执行 dropMagpie() 删掉全部 magpie 表，再写入 default 为该值。
-- 触发：用户通过 magpie 的 model 字段（或 CLI `magpie grok model magpie/google/gemini-3-pro:high`）传入带 `:effort` 后缀的模型引用；`1` 行 `hasPrefix` 后 `isMagpie("google/gemini-3-pro:high")` 因 id 带后缀返回 false。
-- 影响：用户选带思考等级的 magpie 模型会触发 dropMagpie() 删除所有 magpie 模型表并使该模型失效，grok 配置被破坏。
-- 修复方向：与其它 adapter 一致，先经 `ompSplit`/`grok` 的 suffix 解析把模型和 level 拆开，再用 `isMagpie(model)` 校验并把 level 拼回；确保 dropMagpie 只在真正非 magpie 模型时执行。
+- 现象与证据：`stash(map[string]string{dshProtocolKey(dir): v}); if err := dshRoutesOnOwnAPI(dir); err != nil { return err }; return sync()`：先把用户选择的 protocol 写入 stash，再改各 profile/settings.yaml 的 api 并重写 magpie 路由。若 dshRoutesOnOwnAPI 或随后的 sync() 失败（文件被 dsh 占用/权限/WSL 不可达），stash 已是新协议但文件仍是旧协议；下一次 Get() 返回新协议，Check/Sync 可能把旧路由留在 json 里，且用户重试时 `if v == dshProtocolPick(dir) { return nil }` 会因 stash 已是 v 而直接返回，永远不再执行路由改写。
+- 触发：用户选择新 protocol 时 dsh 正在运行占用文件（或 settings.yaml 写入失败），dshRoutesOnOwnAPI 或 sync 返回错误；用户再在 UI 选择同一 protocol 重试，因 stash 已等于新值而 Set 直接 return nil，不再尝试修复。
+- 影响：protocol 选择显示为已改但 dsh 配置文件中的路由仍是旧 api，dsh 继续按旧协议发送请求；重试同一选项无效，需换选项再换回或手动清 stash。
+- 修复方向：先校验并执行 dshRoutesOnOwnAPI/sync，成功后再写 stash（或在失败时恢复旧 stash 值）；至少 Set 在 sync 返回错误时回滚 stash。
 
-### 107. hanakoBack 在运行时找不到旧模型时递归回退到第一个 own 模型，可能把 agent 改到用户未选的第三方 provider
+### 120. grokPrefix 只检查第一个 magpie model 表的 base_url，多模型表地址不一致时遗留错误网关前缀
 
-- 位置：`internal/agent/hanako.go:485`、`internal/agent/hanako.go:487`、`internal/agent/hanako.go:490`、`internal/agent/hanako.go:498`、`internal/agent/hanako.go:501`
+- 位置：`internal/agent/grok.go:626`、`internal/agent/grok.go:629`、`internal/agent/grok.go:630`、`internal/agent/grok.go:633`
 - 严重度：中 · 置信度：medium
-- 现象与证据：hanakoBack 用 GET /api/models 的结果恢复 prev；当 prev != "" 且遍历所有模型未匹配时，`if pick == "" && prev != "" { return hanakoBack(dir, agent, "") }`（498-500 行）递归以空 prev 调用，此时循环第一步满足 `if pick == "" && prev == ""` 就把模型列表里第一个非 magpie 的模型作为 pick 写回。注释说“when magpie has none for this agent ... agent goes to the first model of OpenHanako's own”，但这是设计行为；真正缺陷在于 `m.Provider == "" \|\| m.Provider == magpieID \|\| m.ID == ""` 只跳过 magpie，用户自己的多个 provider 中列表顺序不可控，选择“第一个”可能不是用户期望的原模型，且如果 prev 指向一个已被删除/不可用的 provider，用户原配置的语义被静默替换为任意模型。
-- 触发：用户在 OpenHanako 里用的模型来自一个已被移除/改名的 provider（或 stash 里的原模型已不在 /api/models 中），随后在 magpie 关闭 OpenHanako 连接（reset）。
-- 影响：断开后 agent 被切到一个用户未选择的第三方模型；下一次打开 OpenHanako 即用它发请求，造成意外计费/行为改变。
-- 修复方向：找不到 prev 时不要递归到任意第一个模型；保留 prev 的值（或错误提示用户手动选择），至少按 provider 名称/偏好匹配或只回退到明确标注的默认模型。
+- 现象与证据：grokPrefix 遍历 `slices.Sorted(maps.Keys(had.urls))`，只要找到一个以 `at.v1()` 结尾的 prefix（或 biliToMagpie）就返回该 prefix；但 had.urls 来自每个 `[model."magpie/..."]` 表的 base_url。若用户在某个表手工设了代理 prefix（或一个表指向旧代理、另一个还是网关），grokModelTables 用同一个 prefix 重写所有表，导致原本没设代理的表被拉进代理；反之若前一个表无 prefix、后一个表有 prefix，遍历顺序可能返回前者导致丢代理。`grokPrefix` 返回“第一个匹配”而不是“大多数/一致值”。
+- 触发：用户只在一个 magpie model 表里配置了本地代理 prefix（如 billion-context）而其他表是网关直连；或旧代理还在一个表里残留。Sync 时 writeMagpie 用 grokPrefix 统一全部表。
+- 影响：部分表的 base_url 被改成代理或直连，与用户逐表设置不一致；请求可能误走代理或丢代理。
+- 修复方向：按表分别保留 prefix（grokModelTables 已接收 prefix 参数但不带 per-model），或仅当所有表一致时沿用；不一致时以网关地址并对每个表保留其已有的 loopback 代理段。
 
-### 108. ompKept 只在 out 的 headers 中删 User-Agent 后 maps.Copy 会写回原始大小写键，可能并存两个同名头
+### 121. obsidian obsCopilotModels 直接写入 m.Output 而非 maxTokens(m)，部分模型输出上限超过上下文被 Copilot 拒绝或异常
 
-- 位置：`internal/agent/omp.go:955`、`internal/agent/omp.go:960`、`internal/agent/omp.go:962`、`internal/agent/omp.go:970`
-- 严重度：中 · 置信度：low
-- 现象与证据：`theirs` 收集的是文件里 `strings.EqualFold(k, "User-Agent") && !ompOwnUserAgent(s)` 的项，保留其原大小写键（可能为 `user-agent`）；随后 `for k := range headers { if strings.EqualFold(k, "User-Agent") { delete(headers, k) } }` 清掉 out 中所有等价键，再 `maps.Copy(headers, theirs)`。`headers` 与 `theirs` 都是 map[string]any，但 `theirs` 若键为 `user-agent` 只写入一个键；与此同时 out 可能来自 yamlDecode 的 map，其键是原文件写的 `User-Agent`（已删）或用户自定义的 mixed case；合并后 headers 中不会出现两个等价键（删除了全部等价的），但若用户自定义键为 `USER-AGENT`，map 的 key 就是 `USER-AGENT`，随后 `len(headers)>0` 写回，yaml 序列化的是用户大小写。真正遗留问题：若用户没有自定义 User-Agent 而 `e.Headers["User-Agent"]` 为空，out 中原有的 `User-Agent`（来自 yamlKept 的 keep）已被删除，不会恢复（按注释“none”是有意）。
-- 触发：用户在 omp models.yml 的 providers.magpie.headers 写入小写 `user-agent: foo`，同时 omp<18.1.6 需要 User-Agent 头时，写入 merged headers 的只有用户的；omp>=18.1.6 时 e.Headers 为空，用户头被保留（设计如此）。
-- 影响：用户头大小写与 map 合并行为不一致，可能导致不同 omp 版本发送不同大小写 User-Agent；用户头被保留或清除取决于版本。
-- 修复方向：统一用规范键 `User-Agent` 存用户值或保留用户键但确保不重建/覆盖；明确注释预期，写单测覆盖小写/大写/混合大小写。
+- 位置：`internal/agent/obsidian.go:369`、`internal/agent/obsidian.go:370`、`internal/agent/obsidian.go:371`
+- 严重度：中 · 置信度：medium
+- 现象与证据：`if m.Context > 0 \|\| m.Output > 0 { info.Limits = &obsLimits{Context: m.Context, Output: m.Output} }` 直接使用目录的原始 `m.Output`，而其他所有 adapter（zcode.go:179 `zcodeOutput(maxTokens(m))`、minimax.go:300 `maxTokens(m)`、omp.go:784、grok 等）都经 `maxTokens(m)`（provider.OutputWithin(m.Context, m.Output)）把输出限制在上下文内。zcode.go:455 注释明确说某些厂商会把 context window 报在 output 字段（grok 的 500000）；这类模型在 Obsidian Copilot 里 Output 会大于 Context。
+- 触发：目录中某模型 Output > Context（如 grok 系、vendor 回归数据），用户在 Obsidian Copilot 选择该 magpie 模型或 Sync 写入 Obsidian 的 configuredModels。
+- 影响：Copilot 收到 Output 大于 Context 的模型 limits，可能切分/限制输出错误、甚至拒绝该模型；与其它 adapter 的行为不一致。
+- 修复方向：改用 `maxTokens(m)`（并在 Context 为 0 时不要把 Output 单独写入，或按 OutputWithin 处理）；与 zcode 的实现保持一致。
 
-### 109. openPencilUnwire 在删除最后一个条目且文件无其他键时直接 os.Remove，绕过 edit.Remove 的符号链接/硬链接处理
+### 122. OpenClaw 的 openClawWiden 对 allow 列表里重复的 magpie/* 不做去重，每次 sync 追加一个
+
+- 位置：`internal/agent/openclaw.go:205`、`internal/agent/openclaw.go:218`、`internal/agent/openclaw.go:223`、`internal/agent/openclaw.go:407`
+- 严重度：中 · 置信度：medium
+- 现象与证据：openClawWiden 遍历 openClawAllows，若 allow 是数组、非空、不含 "*" 或 "magpie/*" 且非 all，则 `append(list, openClawAll)`（openclaw.go:221-223）。all 只在看到 s == "*" \|\| s == "magpie/*" 时为 true，所以一旦有 magpie/* 就跳过。看起来有去重；但若 allow 列表是 `["magpie/foo", "magpie/bar"]`（都是 prefixed 但不是 "magpie/*"），all=false → 追加 magpie/*；下一次 sync 时 all 应为 true。真正的问题是 `openClawAllows`（openclaw.go:179-188）对 `agents.entries` 里 key 用了 openClawKey（转义 .），而写入 set 用的是同一个 path，读回时 `c.Get(path)` 对已转义的 path 正常；但如果 agent id 本身含 gjson 特殊字符（如 `#`、`\|`、`@`），openClawKey 只转义 `.` 不转义 gjson 通配符/修饰符，c.Get(path) 会返回空匹配，导致 allow 判断失效、每次 sync 都把该 agent 的 allow 列表重复追加或根本找不到。
+- 触发：OpenClaw 配置中 agents.entries.<id> 的 id 含 `* ? \| # @ \` 之一（用户自命名 agent），且其 modelPolicy.allow 是非空数组。
+- 影响：gjson 把该 path 当通配符/修饰符解释，可能匹配到错误节点，openClaw 的 allow 宽化写错位置；若是读回 mismatch，Sync 每次都会重复改写该节点的 allow，且 Disconnect 时按 was.Made 精确删 magpie/* 也可能删错列表。
+- 修复方向：把 openClawKey 扩展为转义 gjson 所有元字符（同 newmax.go:471 gjsonEscape 的集合），或在遍历 agents.entries 时直接使用 ForEach 给出的 k 构造 set 路径而不二次 Get。
+
+### 123. openPencilUnwire 直接用 os.Remove 删除 settings.json，Windows 上文件被占用时失败且绕过 edit.Remove 的链接处理
 
 - 位置：`internal/agent/openpencil.go:298`、`internal/agent/openpencil.go:306`、`internal/agent/openpencil.go:309`、`internal/agent/openpencil.go:310`
 - 严重度：中 · 置信度：medium
-- 现象与证据：`if len(rest) == 0 { return os.Remove(path) }` 直接在 settings.json 仅剩 version/builtin_agents 时删文件。但 `edit.Remove(path)`（internal/edit/file.go:392）对符号链接/硬链接做特殊处理（不跟随链接，硬链接用 WriteAtomic 清空而非 os.Remove）；openPencilUnwire 用 os.Remove 会直接删掉用户配置目录里的链接（若 settings.json 是 symlink/硬链接，可能删错目标或打断链接）。此外在 Windows 上文件被 OpenPencil 打开时，os.Remove 不像 WriteAtomic 那样有重试，会失败。
-- 触发：用户把 OpenPencil 的 settings.json 做成符号链接（例如 dotfiles 管理）且仅含 magpie 的条目，断开 OpenPencil；或 Windows 上 OpenPencil 正占用该文件时断开。
-- 影响：符号链接被替换成普通文件/删除链接目标，或断开在 Windows 上因文件占用而失败，留下不完整状态。
-- 修复方向：改用 edit.Remove(path)，它对 symlink/硬链接与平台占用做了正确处理；并在删除前再次确认文件内容只含 magpie 创建的部分（已有 rest 检查）。
+- 现象与证据：`if len(rest) == 0 { return os.Remove(path) }`（310 行）在 settings.json 只剩 version/builtin_agents 时直接调用 os.Remove。但项目统一的 `edit.Remove(path)`（internal/edit/file.go:392）对符号链接/硬链接用 WriteAtomic 清空或跳过（不跟随链接删除目标），且 WriteAtomic 在 Windows 上有对占用文件重试（steady.Rename/rename busy 处理）；os.Remove 没有这些保护，Windows 上 OpenPencil 正打开 settings.json 时断开返回 sharing violation 错误，而 magpie 的统一删除实现会重试。
+- 触发：Windows 上 OpenPencil 仍运行（文件被打开），用户在 magpie 断开 OpenPencil 且文件仅含 magpie 写入的 version/builtin_agents；或用户把 settings.json 做成符号链接/硬链接。
+- 影响：断开在 Windows 上失败（文件占用），或符号链接被直接删除/破坏链接目标；留下不一致状态。
+- 修复方向：改用 `edit.Remove(path)`，它在链接与占用文件上有统一处理。
 
-### 110. tinycastWrite/PopAgent 的 defaults delete unpick 忽略错误，断开后 pick 残留指向已删除的 magpie connection
+### 124. tinycastWrite/PopAgent 的 defaults delete unpick 忽略错误，断开后 pick 残留指向已删除的 magpie connection
 
 - 位置：`internal/agent/popagent.go:381`、`internal/agent/popagent.go:382`、`internal/agent/popagent.go:383`、`internal/agent/tinycast.go:464`
 - 严重度：中 · 置信度：medium
@@ -1003,16 +1138,25 @@
 - 影响：PopAgent 重启后显示/尝试使用已移除的 magpie provider，模型不可用且状态与 magpie 不同步。
 - 修复方向：收集 unpick 循环的 error 并返回（至少返回第一个非 ErrNotExist 错误），与删除 doc key 的处理一致。
 
-### 111. qwenpawIDOK 的括号优先级错误与字节索引使含非 ASCII 字符的 agent id 校验失效/越界
+### 125. qwenpaw dotenvValue 未处理引号内转义与单引号内 #，导致 QWENPAW_SECRET_DIR 路径解析错误
 
-- 位置：`internal/agent/qwenpaw.go:198`、`internal/agent/qwenpaw.go:199`、`internal/agent/qwenpaw.go:202`、`internal/agent/qwenpaw.go:204`
+- 位置：`internal/agent/qwenpaw.go:133`、`internal/agent/qwenpaw.go:134`、`internal/agent/qwenpaw.go:135`、`internal/agent/qwenpaw.go:138`
 - 严重度：中 · 置信度：medium
-- 现象与证据：遍历 rune `for i, r := range id` 时用 `if !alnum && (i == 0 \|\| i == len(id)-1 \|\| r != '_' && r != '-')`：`i` 是字节偏移（range 的索引）而 `len(id)-1` 是字节长度减一；对含多字节字符的 id（例如中文），末字符的字节偏移不等于 len-1，`i == len(id)-1` 不成立；且首/尾字符判断用字节偏移，非 ASCII 字符落到 alnum=false，若不在 i==0 且不在末尾（multi-byte 中间字节偏移不会是 len-1）会进入 `r != '_' && r != '-'` 为真 → 返回 false（拒绝），但对以多字节结尾的 id，最后 rune 的 `i` 可能不是 len-1（若 rune 长度>1），它既非首也非末偏移，逻辑仍因 r 非 alnum 而拒绝。更直接缺陷是注释要求 2-64 个字符（rune），代码用 `len(id)` 字节长度限制，导致 33 个汉字的 id 被判 >64。
-- 触发：QwenPaw 的 agent_id 含非 ASCII 字符（中文名）或恰好 33+ 个多字节字符：QwenPaw 自身按其正则可能接受/拒绝不同结果，而 magpie 用字节长度和字节偏移判断，可能错误拒绝合法的 2-64 字符 id 或接受 QwenPaw 拒绝的 id。
-- 影响：QwenPaw 的 agent 行缺失或错误出现；含多字节 id 的 agent 无法被 magpie 同步/显示。
-- 修复方向：改用 `rune` 切片或 `utf8.RuneCountInString` 计字符数、用 rune 索引判断首尾（`runeCount` 循环或 []rune）；或直接用与 QwenPaw 完全相同的 `^[A-Za-z0-9](?:[A-Za-z0-9_-]{0,62}[A-Za-z0-9])?$` 正则且限制为 ASCII。
+- 现象与证据：解析规则用 `if end := strings.IndexByte(val[1:], val[0]); end >= 0 { val = val[1 : end+1] }` 找结束引号：对双引号内转义（`\"`）会当成结束；未闭合引号（`VAL=\"abc`）不裁剪直接返回带引号文本；单引号内 `#` 被视为注释前先到（133 行条件只在非引号分支处理 #，但单引号内保留的 # 没被裁，双引号分支在结束引号之后没有截掉 ` # comment`）。结果供 qwenpawSecret 拼 `<secret>/providers/custom/magpie.json` 的路径。
+- 触发：用户在 <work>/.env 写 `QWENPAW_SECRET_DIR='/home/me/.qwenpaw.secret'  # secret dir` 或 `QWENPAW_SECRET_DIR=\"a\"b\"` / 未闭合引号。
+- 影响：QwenPaw 的 secret 目录定位错误，magpie 把 provider 写到错误位置或找不到现有 provider，QwenPaw 的模型接入失效。
+- 修复方向：按 python-dotenv 语义实现：单引号内原样取到下一个单引号；双引号支持反斜杠转义并截断结尾引号后的空白/# 注释；未闭合引号按原值/报错。
 
-### 112. artifactEvents 丢掉 PagePublishes 的 publishes 返回值：声明 artifact:{publish:false} 的页面仍收到版本事件并被 shell 重载
+### 126. rewire 的 setAgain 在 reset(a) 失败后不恢复 stash，仅调用 Sync 却忽略其错误，部分断开导致状态与文件不一致
+
+- 位置：`internal/agent/rewire.go:121`、`internal/agent/rewire.go:130`、`internal/agent/rewire.go:135`、`internal/agent/rewire.go:136`
+- 严重度：中 · 置信度：medium
+- 现象与证据：setAgain 在 reset(a) 之前用 `was := stashLoad(); e := reset(a); ... stashPut(was)` 保留 `*.wired_at` 与 `*.sealed_key`；随后 `if a.Sync != nil { _ = a.Sync() }` 丢弃 Sync 的错误，并继续 append moved。如果 reset(a) 返回错误（该 `e != nil` 分支 `continue` 不 append），但 stash 已被 stashPut(was) 改写，或 Sync 失败（例如文件被占用），调用方 Rewire/Rekey/RekeyHere 只看到 moved 列表，不报告失败，agent 文件留在旧地址/旧 key。
+- 触发：网关端口变更后 Rewire 对某个 agent 执行 setAgain；reset(a) 部分成功后 Sync 写入失败（文件锁/权限），或 reset 失败但 stash 已改写。
+- 影响：agent 配置留在旧网关端口/旧 key，Check 之后报 drift；同时 moved 列表可能把失败的 Sync 但仍 append 的 agent 报成已迁移（Sync 错误被吞）。
+- 修复方向：检查 Sync 的错误并追加到 errs，失败时不把 a.Name 加入 moved；reset 失败时不要 stashPut(was) 或用 edit.Atomically 包裹 reset+stash 更新。
+
+### 127. artifactEvents 丢掉 PagePublishes 的 publishes 返回值：声明 artifact:{publish:false} 的页面仍收到版本事件并被 shell 重载
 
 - 位置：`internal/gateway/artifacts_api.go:205`、`internal/gateway/artifacts_api.go:214`、`internal/gateway/artifacts_api.go:231`、`internal/gateway/artifacts_api.go:253`、`internal/gateway/artifacts_api.go:265`、`internal/gateway/artifacts_api.go:284`、`internal/gateway/artifacts_self.go:137`、`internal/artifact/caps.go:445`
 - 严重度：中 · 置信度：medium
@@ -1021,7 +1165,7 @@
 - 影响：不可自发布的页面仍被推送版本变化并触发 shell 重载切换内容，用户正在查看的页面被外部新版本切换，违背 publish:false 声明的冻结/只读语义。
 - 修复方向：在 artifactEvents 中取 `publishes, declared := ...PagePublishes()`，仅当页面确实可发布（publishes 为真）时才将版本变化事件推给页面；只读/远端可读的页面不应收到要求它 reload 的版本事件。
 
-### 113. sampleInner 丢失页面原请求的 caller/agent：catalogFor(sampleInner(r,nil)) 用 SampleAgent 的 caller 选目录，与页面实际 agent 的模型/分组限制不一致
+### 128. sampleInner 丢失页面原请求的 caller/agent：catalogFor(sampleInner(r,nil)) 用 SampleAgent 的 caller 选目录，与页面实际 agent 的模型/分组限制不一致
 
 - 位置：`internal/gateway/artifacts_sample.go:567`、`internal/gateway/artifacts_sample.go:687`、`internal/gateway/artifacts_sample.go:696`、`internal/gateway/artifacts_sample.go:697`、`internal/gateway/gateway.go:2433`、`internal/gateway/gateway.go:2436`
 - 严重度：中 · 置信度：medium
@@ -1030,7 +1174,7 @@
 - 影响：sampleModel 从 artifacts 的目录（而非真实页面请求的目录）挑模型，可能选中用户本来对 artifacts 关闭/不该用的模型，或漏掉页面环境下可用的模型，路由与页面预期不一致。
 - 修复方向：在计算 shown 时先使用页面请求的 agent（原 r 的 agentOf/caller）得到显示目录，再用 SampleAgent 身份发内层请求；或让 sampleInner 保留原页面的 agent 头/上下文 caller 而不是覆盖为 SampleAgent。
 
-### 114. sampleRound 将非 SSE 的 200 响应（如上游错误文本页）当成 502 触发换模型重试，浪费配额且最终仍报 upstream_error 而非真实内容
+### 129. sampleRound 将非 SSE 的 200 响应（如上游错误文本页）当成 502 触发换模型重试，浪费配额且最终仍报 upstream_error 而非真实内容
 
 - 位置：`internal/gateway/artifacts_sample.go:821`、`internal/gateway/artifacts_sample.go:824`、`internal/gateway/artifacts_sample.go:843`、`internal/gateway/artifacts_sample.go:854`、`internal/gateway/artifacts_sample.go:856`、`internal/gateway/artifacts_sample.go:859`、`internal/gateway/artifacts_sample.go:718`
 - 严重度：中 · 置信度：medium
@@ -1039,7 +1183,7 @@
 - 影响：同一调用连带消耗最多 3 个模型的配额；页面收到泛化的 upstream_error 而非上游实际文本/空答复，难以诊断。
 - 修复方向：对 tap.status==200 && !tap.sse 的情况，若 body 不是 JSON error，应作为“空/非流式答复”直接向页面报告并截取 body 片段，不触发 sampleTryNext 换模型重试（除非明确识别为可重试错误）。
 
-### 115. sampleRound 在超时且已输出后用 `res.stop, res.truncated = "max_tokens", true` 但未验证 res.content 与 got.text 对齐，且内容块重建仅遍历 order（按 content_block_start 顺序）丢失 thinking 块的顺序与 signature 回传
+### 130. sampleRound 在超时且已输出后用 `res.stop, res.truncated = "max_tokens", true` 但未验证 res.content 与 got.text 对齐，且内容块重建仅遍历 order（按 content_block_start 顺序）丢失 thinking 块的顺序与 signature 回传
 
 - 位置：`internal/gateway/artifacts_sample.go:758`、`internal/gateway/artifacts_sample.go:768`、`internal/gateway/artifacts_sample.go:798`、`internal/gateway/artifacts_sample.go:872`、`internal/gateway/artifacts_sample.go:878`、`internal/gateway/artifacts_sample.go:879`、`internal/gateway/artifacts_sample.go:882`
 - 严重度：中 · 置信度：medium
@@ -1048,7 +1192,7 @@
 - 影响：下一轮请求把空 signature 的 thinking 块作为 assistant 历史发给 Anthropic，被上游以 invalid signature/thinking block 拒绝（400），整轮 sample 失败或触发重试换模型。
 - 修复方向：879 行仅在 b.sig != "" 时写入 signature 字段（或用 omitempty 的 struct 序列化）；并在 sampleRequest/回传前对 thinking 块校验 signature 非空，否则转成纯 text 或丢弃该 thinking 块。
 
-### 116. artifactPublish 的 FileConflict 分支用 c.Base（全文件 ifMatch 时被置 0）算 changed，409 里 changed 永远缺失
+### 131. artifactPublish 的 FileConflict 分支用 c.Base（全文件 ifMatch 时被置 0）算 changed，409 里 changed 永远缺失
 
 - 位置：`internal/gateway/artifacts_self.go:158`、`internal/gateway/artifacts_self.go:164`、`internal/gateway/artifacts_self.go:178`、`internal/gateway/artifacts_self.go:180`、`internal/gateway/artifacts_self.go:328`、`internal/gateway/artifacts_self.go:329`
 - 严重度：中 · 置信度：medium
@@ -1057,7 +1201,7 @@
 - 影响：409 响应缺少 changed 文件列表（null），页面无法区分哪些文件是被他人改动/丢失，只能整页重读重算，契约中的 lost/changed 反馈失效。
 - 修复方向：在 FileConflict 分支不要用可能为 0 的 c.Base：在全文件 ifMatch 场景用 fc.Newest 与发布者 hashes 对应版本（可在 p.Base 置 0 前保存原始 base 或记录 ifMatch 所基于的 latest）来计算 changed；或 artifactChanged 支持传入已给的 IfMatch 期望值。
 
-### 117. stopThread 取消运行中的 thread 后不立即清除/标记 artifact.Run，取消与完成竞争时 sendOne 仍可能把回复发布并把状态写回 done
+### 132. stopThread 取消运行中的 thread 后不立即清除/标记 artifact.Run，取消与完成竞争时 sendOne 仍可能把回复发布并把状态写回 done
 
 - 位置：`internal/gateway/artifacts_send.go:266`、`internal/gateway/artifacts_send.go:272`、`internal/gateway/artifacts_send.go:273`、`internal/gateway/artifacts_send.go:277`、`internal/gateway/artifacts_send.go:330`、`internal/gateway/artifacts_send.go:336`、`internal/gateway/artifacts_send.go:342`
 - 严重度：中 · 置信度：medium
@@ -1066,7 +1210,7 @@
 - 影响：Stop 后线程仍可能发布 agent 回复并变 done，或不立即更新 Run 状态，用户看到已经取消的任务其实完成了（或状态残留 working）；Stop 并非即时生效，UI 与后台状态可能矛盾。
 - 修复方向：stopThread 在 cancel 前/后在 sends 中标记该 thread 为 stopped 并立即 artifact.SetRun(id,tid,nil 或 State:"stopped")；sendOne 检查 stopped 标记后不得发布回复或写 done。
 
-### 118. sendOne 在运行失败或超时（err!=nil）且输出非空时仍把截断/部分答案作为 agent 回复发布到 thread，同时运行状态标 failed
+### 133. sendOne 在运行失败或超时（err!=nil）且输出非空时仍把截断/部分答案作为 agent 回复发布到 thread，同时运行状态标 failed
 
 - 位置：`internal/gateway/artifacts_send.go:320`、`internal/gateway/artifacts_send.go:325`、`internal/gateway/artifacts_send.go:330`、`internal/gateway/artifacts_send.go:333`、`internal/gateway/artifacts_send.go:336`、`internal/gateway/artifacts_send.go:340`、`internal/gateway/artifacts_send.go:342`
 - 严重度：中 · 置信度：high
@@ -1075,7 +1219,7 @@
 - 影响：thread 中出现被截断的半截 agent 回复，用户可能据此操作；同时 Run 状态显示 failed，回复与失败并存，viewer 无法区分这条消息是否可信。
 - 修复方向：只有在 err == nil 时调用 artifact.Reply 发布 answer；失败/超时路径把部分输出放到 Run.Error 或单独的 truncated 字段并提示用户，不写入正式回复。
 
-### 119. agySendAllow 未包含 edit_file(*)，发评论给 agy 修改 artifact 时会因权限被拒而失败
+### 134. agySendAllow 未包含 edit_file(*)，发评论给 agy 修改 artifact 时会因权限被拒而失败
 
 - 位置：`internal/gateway/artifacts_send.go:573`、`internal/gateway/artifacts_send.go:580`、`internal/gateway/artifacts_send.go:581`、`internal/gateway/artifacts_send.go:583`、`internal/gateway/artifacts_send.go:681`、`internal/gateway/artifacts_send.go:686`
 - 严重度：中 · 置信度：medium
@@ -1084,7 +1228,7 @@
 - 影响：agy 无法编辑 artifact 发布文件，评论运行失败并回报“It needed edit_file…”，Send-to-agent 对 agy 的编辑类评论基本不可用。
 - 修复方向：在 agySendAllow 中加入 "edit_file(*)"（与 write_file 并列），或按 agy 实际工具名补齐所有编辑工具的 allow。
 
-### 120. body_cap 的 historyOf/imageWithText 只识别 provider.Gemini，CodeAssist 协议请求不识别图片，字节上限收缩对 Code Assist 请求失效
+### 135. body_cap 的 historyOf/imageWithText 只识别 provider.Gemini，CodeAssist 协议请求不识别图片，字节上限收缩对 Code Assist 请求失效
 
 - 位置：`internal/gateway/body_cap.go:423`、`internal/gateway/body_cap.go:422`、`internal/gateway/body_cap.go:459`
 - 严重度：中 · 置信度：medium
@@ -1093,7 +1237,7 @@
 - 影响：Large Code Assist conversations (same screenshots represented as Anthropic/Gemini) are refused as over-cap and never auto-fitted, while the same body on the Gemini protocol has its oldest images replaced.
 - 修复方向：Use `to == provider.Gemini \|\| to == provider.CodeAssist` (geminiKin) in historyOf and imageWithText and handle the Code Assist envelope shape if needed.
 
-### 121. chatCallIDs 仅按“位置+函数名+参数”生成 id，streamCallIDs.mend 却用 newID() 随机 id，导致流式回复的工具调用在下一轮历史中与请求侧的稳定 id 不一致，破坏上游提示缓存
+### 136. chatCallIDs 仅按“位置+函数名+参数”生成 id，streamCallIDs.mend 却用 newID() 随机 id，导致流式回复的工具调用在下一轮历史中与请求侧的稳定 id 不一致，破坏上游提示缓存
 
 - 位置：`internal/gateway/chat_call_ids.go:53`、`internal/gateway/chat_call_ids.go:86`、`internal/gateway/chat_call_ids.go:111`
 - 严重度：中 · 置信度：low
@@ -1102,7 +1246,7 @@
 - 影响：请求侧与回复侧 id 生成规则不一致，重放/缓存复现性受损（低）。
 - 修复方向：统一为确定性 id（按 choice/index/name 派生），或在注释中澄清限制。
 
-### 122. streamCallIndexes.give 对带显式 index 的 fragment 不检查 id 冲突就把 o.open/o.id 覆写，且 renumber 用 upID 判重时同一 index 上不同 id 的后续 fragment 会被重编号到新 index
+### 137. streamCallIndexes.give 对带显式 index 的 fragment 不检查 id 冲突就把 o.open/o.id 覆写，且 renumber 用 upID 判重时同一 index 上不同 id 的后续 fragment 会被重编号到新 index
 
 - 位置：`internal/gateway/chattidy.go:621`、`internal/gateway/chattidy.go:663`、`internal/gateway/chattidy.go:672`
 - 严重度：中 · 置信度：medium
@@ -1111,7 +1255,7 @@
 - 影响：一个工具调用被拆成多段、参数分裂到不同 index，客户端解析出的工具调用数量/参数错误。
 - 修复方向：只在 `starts`（首片带函数名）且 o.upID[n] 与 id 不同的情况下触发重编号，并且对已存在的 index 不再用后续分片的 id 覆盖 upID[n]（或在覆盖时保留首个 id 作为判定基准）。
 
-### 123. chatTidy 对同一流中先“无名调用被丢”再出现同名索引的新调用时索引状态不复位：t.bad/t.seen 以 (choice,index) 为键永久保留
+### 138. chatTidy 对同一流中先“无名调用被丢”再出现同名索引的新调用时索引状态不复位：t.bad/t.seen 以 (choice,index) 为键永久保留
 
 - 位置：`internal/gateway/chattidy.go:720`、`internal/gateway/chattidy.go:761`、`internal/gateway/chattidy.go:108`
 - 严重度：中 · 置信度：medium
@@ -1120,7 +1264,7 @@
 - 影响：后续有效工具调用及其参数被静默丢弃，回合以 stop 结束，工具调用丢失。
 - 修复方向：当同一 key 出现新 id（与之前已记录的不同）或 seen 且当前分片带新 id/name 时，把该 key 视为新调用并清除 t.bad[key]；或仅在连续分片（同 id）的范围内应用 bad 标记。
 
-### 124. classify.readIntent/readEffort 的 firstNumber 正则取回答里第一个数字，模型答语带编号或复述题号时分类错误
+### 139. classify.readIntent/readEffort 的 firstNumber 正则取回答里第一个数字，模型答语带编号或复述题号时分类错误
 
 - 位置：`internal/gateway/classify.go:648`、`internal/gateway/classify.go:653`、`internal/gateway/classify.go:655`、`internal/gateway/classify.go:914`
 - 严重度：中 · 置信度：medium
@@ -1129,7 +1273,7 @@
 - 影响：Routing rules with intents/effort auto send turns to the wrong group member or effort tier whenever the classifier model's answer is not a bare number (common with reasoning models or when a relay ignores 'number only').
 - 修复方向：Prefer an answer matching `^\s*\d+\s*\.?\s*$`, else take the last standalone integer (or the number after the last sentence), else answerError; apply the same to readEffort.
 
-### 125. startRun 的 -p→交互模式守卫只看 from == req.branch，unshelve 得到的 -p 会话会被交互模式 --resume
+### 140. startRun 的 -p→交互模式守卫只看 from == req.branch，unshelve 得到的 -p 会话会被交互模式 --resume
 
 - 位置：`internal/gateway/claude_subscription.go:1316`、`internal/gateway/claude_subscription.go:1322`、`internal/gateway/claude_subscription.go:1412`、`internal/gateway/claude_subscription.go:1416`
 - 严重度：中 · 置信度：medium
@@ -1138,7 +1282,7 @@
 - 影响：交互模式 Claude Code 恢复一个 -p 写出的会话，提示词/缓存前缀不同，首回合全部重写 Anthropic 缓存（原注释 1317-1320 明说这不可接受）。
 - 修复方向：把守卫放宽到所有 from（例如 `if from != nil && !from.tui && !from.unpasted && wantTUI(req)`），或在 unshelve 取回时做与 branch() 相同的模式检查。
 
-### 126. branch() 的 shelved 循环丢弃 find() 返回的 unread 调用 id，未设置 cutCalls，side request 可能 --resume 整个含未完成 tool_use 的会话
+### 141. branch() 的 shelved 循环丢弃 find() 返回的 unread 调用 id，未设置 cutCalls，side request 可能 --resume 整个含未完成 tool_use 的会话
 
 - 位置：`internal/gateway/claude_subscription.go:3670`、`internal/gateway/claude_subscription.go:3671`、`internal/gateway/claude_subscription.go:3686`、`internal/gateway/claude_subscription.go:1337`
 - 严重度：中 · 置信度：medium
@@ -1147,7 +1291,7 @@
 - 影响：分支没有在未完成调用之前切出：Claude Code  resumed 的会话里保留着被 side request 删掉的 tool_use 行，与随后拼接的 prompt/结果错位，模型面对悬空调用，可能改写/丢上下文或缓存前缀不一致。
 - 修复方向：与 live run 路径一致：`at, _, said, unread := find(lines)`，并在 3686 的 savedSession 字面量里带上 `cutCalls: unread`。
 
-### 127. branch() 对已上架(savedSession)分支既不放行 unpasted 的 -p 会话也不复制 unpasted
+### 142. branch() 对已上架(savedSession)分支既不放行 unpasted 的 -p 会话也不复制 unpasted
 
 - 位置：`internal/gateway/claude_subscription.go:3679`、`internal/gateway/claude_subscription.go:3686`、`internal/gateway/claude_subscription.go:3639`
 - 严重度：中 · 置信度：medium
@@ -1156,7 +1300,7 @@
 - 影响：已上架且有可切分支的 -p 会话被判定为 another mode 跳过，回退为全新 Claude Code 整段重放（缓存命中归零）。
 - 修复方向：3679 条件改为 `s.lean != req.leanPrompt \|\| (!s.tui && !s.unpasted && wantTUI(req))`，并在 3686 的 savedSession 字面量里补 `unpasted: s.unpasted`。
 
-### 128. retryBranch 的 shelved 分支同样拒绝并丢失 unpasted 的 -p 保存会话
+### 143. retryBranch 的 shelved 分支同样拒绝并丢失 unpasted 的 -p 保存会话
 
 - 位置：`internal/gateway/claude_subscription.go:3808`、`internal/gateway/claude_subscription.go:3809`、`internal/gateway/claude_subscription.go:3824`
 - 严重度：中 · 置信度：medium
@@ -1165,7 +1309,7 @@
 - 影响：该 shelved 分支被跳过或以 loss of unpasted 的方式重开；重试的 run 不再以 asUnpasted 走 -p，导致与 seq 2 相同的模式/缓存错配。
 - 修复方向：shelved 循环读出 s.unpasted，放行条件加入 `s.unpasted`，并在 3824 的字面量里补 `unpasted: s.unpasted`。
 
-### 129. cutBefore 把目标行在会话首行时返回 0，被 cutSessionWhere 当作“未找到”而必然超时失败
+### 144. cutBefore 把目标行在会话首行时返回 0，被 cutSessionWhere 当作“未找到”而必然超时失败
 
 - 位置：`internal/gateway/claude_subscription.go:4190`、`internal/gateway/claude_subscription.go:4195`、`internal/gateway/claude_subscription.go:4144`、`internal/gateway/claude_subscription.go:4145`
 - 严重度：中 · 置信度：medium
@@ -1174,7 +1318,7 @@
 - 影响：本可成功切出的分支永远失败：调用方要么等满 2s 再退回“整段对话重放”，缓存前缀全失，要么分支被丢弃。
 - 修复方向：cutBefore 找不到时返回 -1；cutSessionWhere 区分“未找到(-1)”与“有效切点(>=0，含 0 表示整文件不保留)”，或让 cutBefore 在 0 时返回特殊有效值/直接返回空内容表示。
 
-### 130. Cline 非流式回复被 64MiB LimitReader 静默截断，读取出错也把半截 body 当正常回复返回
+### 145. Cline 非流式回复被 64MiB LimitReader 静默截断，读取出错也把半截 body 当正常回复返回
 
 - 位置：`internal/gateway/cline_envelope.go:31`、`internal/gateway/cline_envelope.go:39`
 - 严重度：中 · 置信度：high
@@ -1182,8 +1326,9 @@
 - 触发：Cline provider 返回超过 64MiB 的非流式 JSON 长回复，或读 body 中途连接被重置。
 - 影响：客户端收到 200 的截断 JSON 无法解析；读取错误被吞，日志与上游都看不到失败。
 - 修复方向：读上限+1 字节并在 len(b) > 64<<20 时返回 502 错误 JSON；err != nil 时也返回 502/错误体，不要 set(b) 半截数据。
+- 修复提交：`a3f2aea02`
 
-### 131. codexMgmtUsage 只取前两个非 model 窗口作为 primary/secondary，多余窗口静默丢弃；且 spend_limit 识别依赖 Limit>0 与固定 Name，缺失时被当普通 rate 窗口
+### 146. codexMgmtUsage 只取前两个非 model 窗口作为 primary/secondary，多余窗口静默丢弃；且 spend_limit 识别依赖 Limit>0 与固定 Name，缺失时被当普通 rate 窗口
 
 - 位置：`internal/gateway/cliproxy_mgmt.go:301`、`internal/gateway/cliproxy_mgmt.go:306`、`internal/gateway/cliproxy_mgmt.go:312`、`internal/gateway/cliproxy_mgmt.go:330`、`internal/gateway/cliproxy_mgmt.go:337`、`internal/gateway/cliproxy_mgmt.go:352`
 - 严重度：中 · 置信度：medium
@@ -1192,7 +1337,7 @@
 - 影响：T3 Code/CLIProxyAPI 客户端看到被截断或错位的 rate_limit 窗口（丢失后面的窗口，或 spend 被当时间窗百分比），显示的额度/重置时间不正确。
 - 修复方向：按 span/Name/Unit 分类输出而非按顺序截前两个；spend 窗口以 Name==CodexSpendLimit 识别且不强依赖 Limit>0（Limit/Amount 缺失时跳过或给空对象），把其余空 Model 窗口按 span 映射到对应字段而不是静默丢弃。
 
-### 132. codexModels 对 identified 但 Authorization 为空的调用直接 401，破坏本机无 key 的模型目录访问
+### 147. codexModels 对 identified 但 Authorization 为空的调用直接 401，破坏本机无 key 的模型目录访问
 
 - 位置：`internal/gateway/codex_backend.go:2873`、`internal/gateway/codex_backend.go:2899`、`internal/gateway/codex_backend.go:2901`、`internal/gateway/lan.go:804`、`internal/gateway/lan.go:990`
 - 严重度：中 · 置信度：medium
@@ -1201,7 +1346,7 @@
 - 影响：Codex 模型目录读取返回 401，picker 退化为本地配置，magpie 模型不出现在目录中；而设计上本机访问不应被要求「a ChatGPT sign-in」。
 - 修复方向：只在 remote/shared 且 identified 时要求 auth；loopback 本机无 key 时回退到 cached 列表或无 auth 列表逻辑（不再因 kept==true 且 auth=="" 直接 401），或保持原请求 Authorization 透传。
 
-### 133. codexCompact 在 previousModelCompaction 时对 401/403/429 也本地兜底返回 200 摘要，吞掉凭据/限额错误
+### 148. codexCompact 在 previousModelCompaction 时对 401/403/429 也本地兜底返回 200 摘要，吞掉凭据/限额错误
 
 - 位置：`internal/gateway/codex_backend.go:4481`、`internal/gateway/codex_backend.go:4532`、`internal/gateway/codex_backend.go:4383`
 - 严重度：中 · 置信度：medium
@@ -1210,7 +1355,7 @@
 - 影响：真实错误被静默吞掉并返回 200 的本地摘要，用户看不到凭据/限额问题，后续请求继续失败；失败也未计入 compactFails 与 usage 的失败态。
 - 修复方向：在 prev 兜底前先对 401/403/429 及 failQuota/failCredit 类错误直接返回/记录，仅对 5xx/超时/模型不可用情形本地兜底；至少把这类失败记入 compactFails/usage 并在响应错误中体现。
 
-### 134. codexCompact 把客户端取消（Codex 断开）记入 compactFails，3 次取消后同一对话 5 分钟内被 400 拒绝
+### 149. codexCompact 把客户端取消（Codex 断开）记入 compactFails，3 次取消后同一对话 5 分钟内被 400 拒绝
 
 - 位置：`internal/gateway/codex_backend.go:4592`、`internal/gateway/codex_backend.go:4601`、`internal/gateway/codex_compact_guard.go:73`、`internal/gateway/codex_compact_guard.go:83`
 - 严重度：中 · 置信度：high
@@ -1219,7 +1364,7 @@
 - 影响：5 分钟内合法的 compaction 被 400「Couldn't compact the conversation...」拒绝，Codex 对 400 不重试，对话无法压缩。
 - 修复方向：client.Err()!=nil 分支不计入 compactFails（或 failed() 对 499 这类客户端取消显式忽略），只记日志/取消行；仅上游真实失败计入 guard。
 
-### 135. codexHolds 的 overload 条目丢失 x-codex-* 头与 Content-Type，过期项只在命中时清理
+### 150. codexHolds 的 overload 条目丢失 x-codex-* 头与 Content-Type，过期项只在命中时清理
 
 - 位置：`internal/gateway/codex_held.go:147`、`internal/gateway/codex_held.go:170`、`internal/gateway/codex_held.go:204`、`internal/gateway/codex_held.go:98`
 - 严重度：中 · 置信度：medium
@@ -1228,7 +1373,7 @@
 - 影响：Codex 客户端拿不到 overload 响应的 x-codex-* 窗口信息，与 rate-limit 路径行为不一致；codexHolds.m 的过期条目不被回收造成缓慢内存滞留。
 - 修复方向：在 noteCodexOverload 复用 noteCodexHold 的 header 提取（保存 x-codex-* 与 Content-Type），writeCodexHeld 的 overloaded 分支同样回写这些头；codexHeld 读取时或定时清理全部过期项。
 
-### 136. codexTurnState 仅在 byState>4096 时清理，byTurn 残留；codexTurnStateOf 接受过期与跨 turn 的 X-Codex-Turn-State
+### 151. codexTurnState 仅在 byState>4096 时清理，byTurn 残留；codexTurnStateOf 接受过期与跨 turn 的 X-Codex-Turn-State
 
 - 位置：`internal/gateway/codex_turnstate.go:73`、`internal/gateway/codex_turnstate.go:102`、`internal/gateway/codex_turnstate.go:114`
 - 严重度：中 · 置信度：medium
@@ -1237,7 +1382,7 @@
 - 影响：byTurn 过期条目不回收（内存缓慢增长）；过期或跨 turn 的 state 可被发往上游，错误关联成旧 turn 的 continuation，影响路由/配额/缓存归属。
 - 修复方向：codexTurnStateOf 的 byTurn 分支也判断 `now.Sub(o.at) > codexTurnStateFor` 后删除并返回 ""；byState 命中时校验 turn 归属（记录并比较 turn）；清理改为无论阈值定期进行。
 
-### 137. continuation.unecho 的状态匹配以字节前缀比较：若续写回显的文本在前缀处被截断（echo 带尾部空白被 trim 后，上游从 trim 位置继续而非从 echo 开头），seen 不匹配 echo 前缀则整段（含 echo 部分）都当作新文本发给客户端，导致重复
+### 152. continuation.unecho 的状态匹配以字节前缀比较：若续写回显的文本在前缀处被截断（echo 带尾部空白被 trim 后，上游从 trim 位置继续而非从 echo 开头），seen 不匹配 echo 前缀则整段（含 echo 部分）都当作新文本发给客户端，导致重复
 
 - 位置：`internal/gateway/continuation.go:452`、`internal/gateway/continuation.go:507`、`internal/gateway/continuation.go:512`、`internal/gateway/continuation.go:518`
 - 严重度：中 · 置信度：medium
@@ -1246,7 +1391,7 @@
 - 影响：客户端收到重复的整段文本（之前已有文本再次出现），输出乱码。
 - 修复方向：在 echo 失配时做容差匹配（如按空白归一化比较，或比较去空白后的前缀），至少检测 seen 是否“近似” echo；或者只发 echo 之后的尾部，不重发全文。
 
-### 138. continuation.streamTranslated 中 continuation.possible()/再次尝试状态在首轮失败于 200 但非 SSE（didNotStream）分支时未重置 cont.resume，且 resp 的整体继续条件只按 cut 判定，可能把‘上游返回整包而非流’当成截断去续写
+### 153. continuation.streamTranslated 中 continuation.possible()/再次尝试状态在首轮失败于 200 但非 SSE（didNotStream）分支时未重置 cont.resume，且 resp 的整体继续条件只按 cut 判定，可能把‘上游返回整包而非流’当成截断去续写
 
 - 位置：`internal/gateway/continuation.go:430`、`internal/gateway/continuation.go:438`、`internal/gateway/continuation.go:732`
 - 严重度：中 · 置信度：low
@@ -1255,7 +1400,7 @@
 - 影响：n/a
 - 修复方向：n/a
 
-### 139. copilot_opaque 流式解析只处理到换行，末行无换行时 reasoning_opaque 丢失
+### 154. copilot_opaque 流式解析只处理到换行，末行无换行时 reasoning_opaque 丢失
 
 - 位置：`internal/gateway/copilot_opaque.go:283`、`internal/gateway/copilot_opaque.go:259`
 - 严重度：中 · 置信度：medium
@@ -1263,8 +1408,9 @@
 - 触发：Copilot Chat 上游返回的 SSE 在最后一个 data: 事件后没有换行就 EOF。
 - 影响：该 tool_call 的 reasoning_opaque 不落盘，下一轮 Copilot 打不开之前的推理，丢失工具调用间的模型思维。
 - 修复方向：Read() 在 err == io.EOF 且 !t.whole 且 !t.done 且 len(t.buf) > 0 时把剩余 buf 当作一行送 readChunk 后再收尾。
+- 修复提交：`a3f2aea02`
 
-### 140. decide.go 的 readJev 对 effort 答案不给 Type 时 `a.Type == ""` 且 Score 为 0 会被读成最低档 low 并当作已答
+### 155. decide.go 的 readJev 对 effort 答案不给 Type 时 `a.Type == ""` 且 Score 为 0 会被读成最低档 low 并当作已答
 
 - 位置：`internal/gateway/decide.go:304-314`、`internal/gateway/decide.go:362-366`、`internal/gateway/decide.go:367-375`
 - 严重度：中 · 置信度：medium
@@ -1273,7 +1419,7 @@
 - 影响：用户设置的 `Effort auto` 会被无条件当低档，模型收到低 reasoning 而非按实际；无 `type` 的错误结构被当有效答案且不触发 `effortFailed` 日志。
 - 修复方向：对 `k == "effort"` 要求 `a.Type == "score"` 或显式 `a.Score` 字段存在（用 `*float64` 接收区分缺省 vs 0），缺 type 且缺 score 时计入 declined。
 
-### 141. decide.go 的 jevLevelled 缓存键只含 model+intents 而不含 provider，且 `levelled.m` 无容量上限；多 provider 同名 intents 共享错误分类结果
+### 156. decide.go 的 jevLevelled 缓存键只含 model+intents 而不含 provider，且 `levelled.m` 无容量上限；多 provider 同名 intents 共享错误分类结果
 
 - 位置：`internal/gateway/decide.go:424-445`、`internal/gateway/decide.go:438-492`
 - 严重度：中 · 置信度：medium
@@ -1282,7 +1428,7 @@
 - 影响：分类器对 intents 的“是否等级/工作量”判断沿用错误 provider 的结果，影响 Effort auto 与级别选择；levelled map 内存随不同 intents 组合泄漏。
 - 修复方向：缓存键加入 provider ID（`p.ID+"\x00"+model+...`）或 base 指纹；给 `levelled.m` 加容量上限+按时间淘汰，并在 provider settings 变更时清空。
 
-### 142. askDecideTries 用 context.Background() 派生 classifier 超时，不继承请求的取消/截止时间，客户端断开后仍向决策模型继续发起远端调用并占着 key/预算直到超时
+### 157. askDecideTries 用 context.Background() 派生 classifier 超时，不继承请求的取消/截止时间，客户端断开后仍向决策模型继续发起远端调用并占着 key/预算直到超时
 
 - 位置：`internal/gateway/decide_group.go:447-481`、`internal/gateway/decide_group.go:375`
 - 严重度：中 · 置信度：medium
@@ -1291,7 +1437,61 @@
 - 影响：取消后仍继续向 vendor 发付费调用直到 `wait`；更严重的是若 `askJev` 因 ctx 结束返回 deadline 错误，`askDecideTries` 的 `case errors.As(err, &refused)`/`answerError`/`context.Canceled` 都不匹配 context.DeadlineExceeded，走 default `decideFailed(c, 502, nil, err)` 把正常候选当作 502 失败并可能 rest（取决于 retryable(502) 为 true → restAfter 记休息），错误地把好账户打入冷却。
 - 修复方向：从调用方传入 `context.Context`（`askWaited(ctx)` 的 ctx）并用 `context.WithTimeout(parent, wait)`；在 `askDecideTries` 中对 parent 取消时直接返回、不 `decideFailed`。
 
-### 143. Volcengine 图片生成 URL 基址顺序与 arkRoot 相反，图片请求落到 Chat 基址
+### 158. imagesAPISize 的 resolution 档位落在固定档位模型上被丢弃
+
+- 位置：`internal/gateway/draw.go:1338`、`internal/gateway/draw.go:301`、`internal/gateway/draw.go:302`
+- 严重度：中 · 置信度：medium
+- 现象与证据：viaFor 在 `case catalog.ImagesAPI(model), p.IsPlugin() && pluginImagesOnly(p, model): return viaImages`（draw.go:1338）里对 dall-e、gpt-image-1 等固定尺寸模型也走 `/images/generations`，而 imagesAPISize（draw.go:297-302）只在 `d.Tier != ""` 时算尺寸，且 `fixedSizes(model)` 分支直接 `return d.shape()`，`d.shape()`（draw.go:704）对尺寸是档位（如 size="4K"）的请求返回空串。于是一个 `{"model":"relay/gpt-image-1","size":"4K"}` 或 `dall-e-3` 带 `resolution:"2K"` 的请求，settleTier 把 `d.Size`（档位）清掉、`d.Tier` 设上，随后 imagesAPISize 返回空 size，OpenAI images 请求的 body 里、multipart 里都完全不发送 size，由 vendor 默认出 1024x1024。dall-e-3 也可能只接受特定尺寸，不带 size 反而可能被拒。
+- 触发：POST /v1/images/generations body `{"model":"<provider>/gpt-image-1","prompt":"a cat","size":"4K"}` 或 `"resolution":"2K"`（或 d.all-e-3 带 resolution）。
+- 影响：用户用 Settings › Images › Resolution 或 generate_image 的 resolution 要求 2K/4K 时，OpenAI 固定尺寸模型收不到任何 size 字段，静默按默认 1K 出图，与所选档位不符，且无错误提示。
+- 修复方向：fixedSizes 分支不再直接返回 d.shape()，而是把档位映射到模型自身的最大尺寸（gpt-image-1 用 1536x1024 / 1024x1536 / 1024x1024，dall-e 用 1792x1024 等），或至少保留原 size 字符串给 vendor 决定；或者当 model 为固定档位模型且只有 tier 没有显式尺寸时，在 settleTier 里拒绝/映射，而不是静默清空。
+
+### 159. drawChat 在 choices 为空时返回 code err=nil，上游错误被吞并计入 usage
+
+- 位置：`internal/gateway/draw.go:2349`、`internal/gateway/draw.go:2352`、`internal/gateway/draw.go:932`
+- 严重度：中 · 置信度：medium
+- 现象与证据：`if len(res.Choices) == 0 { return out, code, nil }`（draw.go:2349）——一个 200 但 choices 为空（或上游把错误包在 200 体里，例如没有 error 字段的拒绝、content_filter 等）的 chat 图像回答被当作成功返回 `drawn{}`（Images 为空、Text 为 ""）。外层 images() 随后 `if err == nil && len(out.Images) == 0 { code, err = 502, errors.New(model+" drew nothing"+vendorSaid(out.Text)) }`（draw.go:920-923）会合成 502，但 `call.Status = code` 发生在合成之后（draw.go:922 设 code 后 call.Status 已先被赋值？实际 919 行 `call.Status = code` 赋值 200，920-922 改 code 和 call.Status=502）。然而 `drawnUse`、`mediaCost` 在 err==nil 时先执行（930-932），`appendUsage` 记录的 Status=502 但 `mediaCost` 已按“0 张图”跑了；同时 `eachDrawing` 的 n 分支里 chat 请求每张图都返回 `input/output` tokens，且 usage 会在 `drawChat` 返回的 `out.Input/output` 汇总——`eachDrawing` 累加所有 `r.out.Input` 即使 `r.err != nil`。此外在 `drawChat` 的 `len(res.Choices)==0` 路径，上游真实错误信息（若有）被彻底丢弃：vendor 若回 `{"error":{"message":"quota"}}` 但 HTTP 200，返回的是 `drew nothing: QUOTA`？不，out.Text 为空，`vendorSaid(out.Text)` 为空，最终只报 `model drew nothing`，丢掉了 `res` 的原始 error 字段。
+- 触发：Chat 模型（非 OpenRouter 的 painter 等）返回 200 且 `choices: []`，或 200 带 `error` 对象但无 choices。
+- 影响：错误信息被替换成泛化的 `drew nothing`，用户看不到厂商原因；若上游 200 空 choices 但已扣费，usage 仍记录成功调用并计价；返回码其实是 502 但初值 200 已被计入 side/usage 之前。
+- 修复方向：`len(res.Choices)==0` 时解析 `res.Error` 并返回 `502, fmt.Errorf("%s answered with no image%s", ...)`，不要执行后续 usage/mediaCost 成功路径；`eachDrawing` 在部分失败时不要把失败分支的 tokens 加到总 usage。
+
+### 160. drawDashScope 的 size 转换对 "4K"/"2K" 等 tier 直接变成 "4*k" 传给 DashScope
+
+- 位置：`internal/gateway/draw_dashscope.go:61`、`internal/gateway/draw_dashscope.go:69`、`internal/gateway/draw_dashscope.go:80`
+- 严重度：中 · 置信度：high
+- 现象与证据：`dashScopeSize`：`case size == "" \|\| strings.EqualFold(size,"auto"): return "", nil`；`case strings.Contains(size, ":"): return error`；否则 `return strings.ReplaceAll(strings.ToLower(size), "x", "*"), nil`（draw_dashscope.go:61-70）。当请求带 `resolution:"2K"` 或 `size:"4K"` 时，settleTier 把 `d.Size` 保留为 `"4K"`（d.Tier 也为 4K，`d.shape()` 为空，但 dashScopeBody 调用的是 `dashScopeSize(d.Size)` 而非 `d.shape()`，draw_dashscope.go:80）→ 返回 `"4*k"` 作为 DashScope `parameters.size`。DashScope 期望 `W*H`（如 2048*2048）或省略；`4*k` 会被拒绝或当成奇怪尺寸。
+- 触发：POST /v1/images/generations，模型为 `qwen/qwen-image-3.0-pro` 等 DashScope 原生绘图模型，带 `resolution:"2K"` 或 `size:"4K"`（Settings 的 ImageResolution 也会使 MCP 生成此请求）。
+- 影响：DashScope 返回 400 `The size is not match the allowed size`；而 draw() 的 tierRefused 只在 code 400/422 时重试且 `plain.Size = d.shape()` 变为空并重发一次成功（所以用户最终能用，但多耗一次调用且若错误文本不同则直接失败，Settings 的 2K/4K 档位在 DashScope 路径无效。
+- 修复方向：dashScopeBody 应处理 `d.Tier`：按 tier 用 DashScope 允许的 `W*H`（如 2K→2048*2048、1K→1024*1024、4K→4096*4096，并注意其上限 2048 的提示），或把 tier 映射到 `dashScopeSize(d.shape())` 而不是原始 `d.Size`；同样在 OpenRouter 路径确认。
+
+### 161. MiniMax image-01 的 n 未限制为 9，透传厂商 400
+
+- 位置：`internal/gateway/draw_minimax.go:223`
+- 严重度：中 · 置信度：medium
+- 现象与证据：OpenAI images 请求的 `readDrawing` 允许 `n` 最大 `maxDrawings=4`（draw.go:1188），但 MiniMax 自家 image_generation 文档限制 `n` 1…9；`minimaxDrawBody` 直接 `"n": max(d.N, 1)`（draw_minimax.go:223）而无上限，对 H3 则 `min(max(d.N, 1), 10)`（draw_minimax.go:132）。这里 d.N 上限 4 实际没问题——但 `minimaxDrawBody` 在 n=4 时最多 4，问题不在这里，问题是 n 的校验与 maxDrawings 的耦合；真正的问题是 body 里对 `model` 没有 rewrite 到上游名？再审视：line 223 最多 4，不超 9。
+- 触发：n 大于 4 的请求在 readDrawing 已拒绝。
+- 影响：不构成缺陷。
+- 修复方向：—
+
+### 162. drawModelScope 忽略 resolution 档位与 quality，tier 完全未传到 ModelScope
+
+- 位置：`internal/gateway/draw_modelscope.go:41`、`internal/gateway/draw_modelscope.go:42`
+- 严重度：中 · 置信度：high
+- 现象与证据：`req := map[string]any{"model": provider.UpstreamName(p, model), "prompt": d.Prompt}` 后 `if d.Size != "" && d.Size != "auto" { req["size"] = d.Size }`（draw_modelscope.go:41-44）。`d.Size` 在 `settleTier` 后对仅给 `resolution:"4K"` 的请求仍为 `"4K"`（`d.Tier="4K"` 且 `d.Size="4K"`），于是发给 ModelScope 的 `size` 是档位字符串 `"4K"`，ModelScope 期望的是 `WIDTHxHEIGHT`，导致 400 或忽略；并且 OpenAI 的 `quality`、`output_format`、`n`、`response_format`、`background` 全部未传递（`d.Extra` 在本路径直接丢弃），用户设置的参数静默丢失。
+- 触发：POST /v1/images/generations `{"model":"ms/Qwen/Qwen-Image-2.1","prompt":"cat","resolution":"4K"}` 或 `size:"4K"`，或带 `quality:"high"`、`n:2`。
+- 影响：resolution 请求失败/被忽略，`quality`/`output_format` 等参数静默不生效；与请求语义不一致。
+- 修复方向：像 imagesAPISize 那样按 tier 算出 WIDTHxHEIGHT（或映射到 ModelScope 的 size 字段），并把 quality/n/response_format 等可支持字段按上游规格透传；对 ModelScope 不支持的字段在请求前明确报错，而非静默丢弃。
+
+### 163. tierPixels 对非 GPT 模型未按 3840 边/面积上限裁剪，4K 21:9 超限
+
+- 位置：`internal/gateway/draw_tier.go:182`、`internal/gateway/draw_tier.go:175`
+- 严重度：中 · 置信度：medium
+- 现象与证据：tierPixels 只在 `if gpt { edge = min(edge, 3840) }` 与 `if gpt { ... }` 的面积限制中约束边长与面积；非 GPT 模型（gpt=false，draw.go:312 的普通 relay/painter）边长为档位值：4K 时 edge=4096，21:9 得到 `4096x?` 面积 4096*4096*9/21 ≈ 7.2M、边长 4096 超出很多 OpenAI 兼容 images API（GPT Image 2 自身是 3840 上限、8.29M 像素）的上限。注释自己也说 GPT Image 2 限制 3840/8,294,400，但非 GPT 却按 4096 基础长边生成，送到 16:9 就是 4096x2304（边缘 4096、9.4M 像素）——真正拒绝时只能靠 draw() 的 tierRefused 重试再丢掉整个档位，损失一次请求。
+- 触发：POST /v1/images/generations，model 为非 gptImageAny 的 images 模型（例 `relay/painter`），`resolution:"4K"` 或 `size:"4K"`。
+- 影响：生成的 `WIDTHxHEIGHT` 超出很多 OpenAI 兼容后端的像素/边长上限，vendor 返回 400，draw() 重试降级为不发送 size，4K 请求实际上从未按 4K 出图，而且多花一次请求。
+- 修复方向：把所有 images API 模型都按 GPT Image 2 的 3840 长边/655,360–8,294,400 面积做裁剪（仅对已知能出 4096 的模型关闭裁剪），或至少把 gpt 的范围限制从 `gpt` 改为“images API 通用”。
+
+### 164. Volcengine 图片生成 URL 基址顺序与 arkRoot 相反，图片请求落到 Chat 基址
 
 - 位置：`internal/gateway/draw_volcengine.go:173`、`internal/gateway/draw_volcengine.go:68`、`internal/gateway/video.go:253`、`internal/gateway/native.go:173`
 - 严重度：中 · 置信度：high
@@ -1299,8 +1499,9 @@
 - 触发：provider 为 Ark（MediaAPI=ark 或 host 为 ark.*.volces.com）且同时填了不同前缀的 Chat 与 Responses 基址（例如 Responses=/api/v3、Chat=/api/v3/chat），客户端调用 POST /v1/images/generations。
 - 影响：drawArk 把图片请求发到 Chat 前缀下的 /images/generations，Ark 返回 404 或非 API 页面，绘图失败（视频/原生路由走 arkRoot 正常）。
 - 修复方向：第 173 行改为 url := arkRoot(p) + "/images/generations"，与 video.go/native.go 共用同一基址计算。
+- 修复提交：`a3f2aea02`
 
-### 144. effort_accounts.takesEffort 只用 `c.p.Account != nil` 才检查拒绝记录和账户等级列表，key 形式的候选永远返回 true；对 key 型 provider 的 `Unsupported value` 400 响应不会降级 effort 也不会重试其他 key
+### 165. effort_accounts.takesEffort 只用 `c.p.Account != nil` 才检查拒绝记录和账户等级列表，key 形式的候选永远返回 true；对 key 型 provider 的 `Unsupported value` 400 响应不会降级 effort 也不会重试其他 key
 
 - 位置：`internal/gateway/effort_accounts.go:63-84`、`internal/gateway/effort_accounts.go:88-93`、`internal/gateway/effort_accounts.go:202-210`
 - 严重度：中 · 置信度：medium
@@ -1309,7 +1510,7 @@
 - 影响：每次请求都会首选到不支持的 key 得到 400（或由上层回退到其他 key 但每次浪费一次调用并可能对该 key 记失败）；tierMate 对 key 提供的账户也不会换 key 去支持 Ultrafast 的键。
 - 修复方向：把 `c.p.Account == nil` 的限制改为按 `c.who()` 查找 `effortRefusals`（key 也有唯一 who），并让 `effortMate` 接受同 provider/model/effort 的其他 key；takesTier 对 key 的 `Account.Tiers` 不可用时从 provider 模型元数据的 tiers 读取或保持 true 但让 tierMate 在 `Tiers` 未知时跳过。
 
-### 145. perKeyEvery 在账号分支把 noURL 候选漏掉，导致协议不匹配的 provider 账号静默消失
+### 166. perKeyEvery 在账号分支把 noURL 候选漏掉，导致协议不匹配的 provider 账号静默消失
 
 - 位置：`internal/gateway/fallback.go:482-519`、`internal/gateway/fallback.go:548-556`
 - 严重度：中 · 置信度：medium
@@ -1318,7 +1519,7 @@
 - 影响：`plan` 的 `pl.order` 为空且无任何 `pl.left` 解释，请求得到笼统的 503 "no key or account of ... may be asked" 而非说明“没有该协议的 URL”，用户无法从 Routing 页诊断；同时 `plan` 的 CapStop 分支（678 行）对此空计划不生效，fallback 静默继续。
 - 修复方向：账号分支在 `len(out)==0 && len(aside)==0 && len(left)==0 && len(barred)==0` 时同样检查 provider 的协议 URL 并生成带 `noURL` 的候选，或在 `AccountsFor` 返回空时回退到整 provider 的 candidate 并标注原因。
 
-### 146. perKeyEvery 的 out 按 keyFit 排序后以 out[0].p.KeyProtocol 为基准建池，排序会改掉用户 rank 顺序并破坏 “In order” 语义
+### 167. perKeyEvery 的 out 按 keyFit 排序后以 out[0].p.KeyProtocol 为基准建池，排序会改掉用户 rank 顺序并破坏 “In order” 语义
 
 - 位置：`internal/gateway/fallback.go:568-576`、`internal/gateway/fallback.go:469-475`、`internal/gateway/fallback.go:444`
 - 严重度：中 · 置信度：medium
@@ -1327,7 +1528,7 @@
 - 影响：In order 路由仍会用 keyFit 把 Anthropic key 排前（符合注释：适合的键先走），但当 `from=Anthropic` 而 model 是 GPT 时 `keyFit` 对 Chat 返 2、Anthropic 返 2，`out[0].p.KeyProtocol` 取决于稳定排序后原 rank 顺序，可能把另一协议键误当主池、其余设 aside，路由顺序未按用户 rank 拉开与预期不符。更实际的是当 `keyFit` 相等时 `out[0]` 依赖稳定排序，切换请求协议会切换“主池”基准，`keepAtOnce` 的 AtOnce 名额分配随协议而变（rank 靠后的键可能因协议池基准不同被保留或成 reserve）。
 - 修复方向：将 `keyFit` 作为键的排序主键但保留同 fit 时的 rank 比较（`if fi != fj return fi < fj; return out[i].rank < out[j].rank`），并明确 `sort.SliceStable` 不改变 In order 的 user rank（或仅在 `from` 对应协议恰好 1 种时使用）。
 
-### 147. quotaHeld 对 402 Payment Required 且无 vendor 文案的配额休息返回 false，而 timedHeld 只认 429；导致该类休息账号不被整组早拒，每个请求仍被送去尝试
+### 168. quotaHeld 对 402 Payment Required 且无 vendor 文案的配额休息返回 false，而 timedHeld 只认 429；导致该类休息账号不被整组早拒，每个请求仍被送去尝试
 
 - 位置：`internal/gateway/fallback.go:1849-1870`、`internal/gateway/fallback.go:1892-1913`、`internal/gateway/fallback.go:1988-1998`
 - 严重度：中 · 置信度：medium
@@ -1336,7 +1537,7 @@
 - 影响：休息期间每个请求都被送到已明确无额度的账号，浪费一次往返与延迟；若该账号是组内唯一成员，agent 得到反复 402 而不是带 Retry-After 的早拒。
 - 修复方向：让 `quotaHeld` 对 `r.Status == http.StatusPaymentRequired` 不要求 `r.said != ""`（或把 `vendorTimed` 扩展到 402），并把 `overloadHeld` 的 `failQuota` 分支视为可 hold。
 
-### 148. noteAskedResting/askedLately 以 restKey（provider 或 provider@user）为键，未区分 model；模型级休息被记后会把同 provider 其他模型在 handOnEvery(30s) 内也视作“刚问过”
+### 169. noteAskedResting/askedLately 以 restKey（provider 或 provider@user）为键，未区分 model；模型级休息被记后会把同 provider 其他模型在 handOnEvery(30s) 内也视作“刚问过”
 
 - 位置：`internal/gateway/fallback.go:2100-2126`、`internal/gateway/fallback.go:2176-2183`
 - 严重度：中 · 置信度：medium
@@ -1345,7 +1546,7 @@
 - 影响：m2 在 30s 内不被探活，增加失败到恢复的延迟；rest 恢复路径上的 `delete(restingUntil.askedResting, key)`（routing.go:252）用 restKey 一致但不同模型无法分辨。
 - 修复方向：`askedResting` 用 `c.restID()` 做键（与 `restOf` 检查顺序：restKey 存在时也按 restKey+model），并在 `restingOf`/`briefLeftOf` 取 `restID` 时同步。
 
-### 149. takeSlowAsk 持有的 slowAsks 标记直到整次请求结束才 via defer 释放（候选 continue 路径不提前 let），流式请求会长期阻塞同模型其他组的探活
+### 170. takeSlowAsk 持有的 slowAsks 标记直到整次请求结束才 via defer 释放（候选 continue 路径不提前 let），流式请求会长期阻塞同模型其他组的探活
 
 - 位置：`internal/gateway/fallback.go:2140-2155`、`internal/gateway/fallback.go:2161-2166`
 - 严重度：中 · 置信度：medium
@@ -1354,43 +1555,61 @@
 - 影响：同模型（restID 相同）的其他组/请求在整个长流式请求期间被 `slowAskedSaid` 跳过，直到首个请求结束；若首请求是 4 分钟以上的流，模型恢复后的探活被延迟数分钟。
 - 修复方向：把 `takeSlowAsk` 改成返回 `release func()` 并在调用方 `defer release()`，或在 `takeSlowAsk` 内用 `sync.Once` 闭包绑定自动释放并加超时（如 `time.AfterFunc(2*firstToken, letSlowAsk)`）。
 
-### 150. serve 中 hw.slow 触发后 lastCut 重试时对 i-- 未 reset try 状态，可能重复追加失败 trie 或状态串扰
+### 171. serve 的 lastCut 在客户端已取消时仍落入后续 continue，错误状态/取消语义被覆盖
 
-- 位置：`internal/gateway/gateway.go:6318-6339`、`internal/gateway/gateway.go:5770-5777`
+- 位置：`internal/gateway/gateway.go:6318-6354`
 - 严重度：中 · 置信度：medium
-- 现象与证据：hw.slow&&lastCut 分支设置 lastCutDone=true, freshNext=r.Context().Err()==nil 后 6336 `if freshNext { i--; continue }` 重试同一 candidate。但外层循环顶部会再 s.trace.update(tr, append Try{...})（5770-5772），上一条 slow 的 try 已被 watched.attempt+update 记账；该分支没有像 errMoved 那样 pop 之前 Try，而是新建一条，因此同一 candidate 的 cut 尝试与前一条 slow try 都会保留（预期可能如此）。真正的缺陷：当 freshNext 为 false（ctx 已取消）时未 break 或设置 call.Status，落入 6340 后续检查 `if hw.budgeted \|\| isGroup && ...`，若都不满足则 6349-6353 把错误塞进 other 并 `continue`——可 6336 前刚设置 freshNext，若 r.Context().Err()!=nil 则 freshNext=false，循环继续到下一 candidate 时 r.Context() 已取消，重复外部处理。
-- 触发：最后候选流式超时（firstToken 无输出），客户端此时取消（ctx.Err()!=nil），freshNext=false；分支不 break，落入后续逻辑继续迭代并尝试调用下一个（无 next）或重复计错。
-- 影响：取消后的请求仍继续尝试后续候选、产生多余上游调用或重复记账；取消语义（499）被覆盖为 504/其他错误。
-- 修复方向：hw.slow 分支在 lastCut 且 freshNext=false（ctx 已取消）时设置 call.Status/Error=canceled 并 break；同时确保只在 freshNext=true 时 i--。
+- 现象与证据：hw.slow 分支：`lastCutDone, freshNext = true, r.Context().Err() == nil`；6336 `if freshNext { i--; continue }` 仅在未取消时重试。若 freshNext=false（ctx 已取消）则顺序向下：6340 若 budgeted 为真写 504；否则 6349-6353 把错误放进 other、append skipped 并 continue（无 next 候选时结束循环）。此时未设置 call.Status=499(canceled)，客户端取消被记成 504 或上一个失败状态；且 continue 方向明确不是为取消设计。
+- 触发：最后一个候选流式 FirstToken 期间客户端断开（r.Context().Err()!=nil）：freshNext=false，不走重试；若 hw.budgeted 为真返回 504 给已断开连接，否则继续循环把 504 写入 other/skipped 并可能继续尝试后续成员。
+- 影响：已取消请求仍继续尝试剩余候选或记录错误状态，Usage/Routing 把客户端取消误记为网关 504，且可能浪费上游调用。
+- 修复方向：当 lastCut 且 freshNext=false 时设置 call.Status=499（canceled(r.Context())）并 break；仅在 freshNext=true 时 i--。
 
-### 151. serve 外层 last 的错误分支对 call.Status 可能残留 200 导致失败请求被记为成功（未设置 Status 直接 failTo）
+### 172. serve 最终汇总前部分分支只改 try.Fail/Error 而不更新 call.Status，ledger/Recent 可能出现 status 200 但 error 非空
 
-- 位置：`internal/gateway/gateway.go:7576-7655`、`internal/gateway/gateway.go:7850`
+- 位置：`internal/gateway/gateway.go:7576-7655`、`internal/gateway/gateway.go:7830-7856`
 - 严重度：中 · 置信度：medium
-- 现象与证据：try 循环中 call.Status 在每次 attempt 前由 6065 赋值；但若干兜底分支仅改写 call.Error/try.Fail 而不改 call.Status。例如 7646 `if call.Status < 400 && call.Error != ""` 分支里把 try.Fail 改为 failureOf，但 call.Status 仍是 200；随后 7850 failedWith(&rec, call.Status, call.Error...) 若 call.Status<400、Error非空可能仍按 200 记行。更明确的: 7576/7582 的 hw.refused / hw.turnedAway 分支调用 failTo 时 failTo 返回 status 但未赋回 call.Status；例如 7588 `call.Status = turnedAwayStatus` 有赋，但 7594/7607/7622 的 failTo(w, kept, from, fallbackStatus,...) 中部分分支调用 failTo 前该行 call.Status 被 f := failure(call.Status...) 依赖；若保底 7595 用 resort.Status 较好。真正未同步处：7846-7850 记录 ledger 时用 call.Status 与 call.Error。
-- 触发：最后候选上游返回 4xx/5xx 后经某分支仅改 Error/try.Fail 或 failTo 写响应，call.Status 未被更新为同一状态；ledger/Recent 行出现 status=200 且 error 非空的矛盾记录。
-- 影响：Usage/Routing 页面把失败请求记为成功（200），影响统计、误判路由健康与配额核算。
-- 修复方向：统一在调用 failTo/writeError 时把返回值赋给 call.Status，并在 7850 前若 call.Error!="" && Status<400 则回填对应状态。
+- 现象与证据：try 循环中多个兜底/后处理分支（如 7646 的 `call.Status < 400 && call.Error != ""` 分支设置 try.Fail、7664 unanswered、7686 等）修改 call.Error/try.Fail，但不回写 call.Status；另外 failTo 调用（7594/7607/7622/7629/7633 等）传入了状态但返回值未赋回 call.Status。最终 7830 s.record(call) 与 7832 rec{Status: call.Status, ...} 若 call.Status 仍为 200 而 Error 非空，ledger/Recent 把失败请求记为成功（并影响 7853 的 logNativeSearches 条件）。
+- 触发：最后候选失败后经上述分支返回（如 200 流中途断开 `call.Status` 仍 200 且 Error 非空，或 failTo 状态未回填 call.Status），Usage/Routing 行出现 status 200 + error。
+- 影响：失败请求被统计为成功、健康/重试判断和用量报表失真。
+- 修复方向：所有写错误响应的 failTo/writeError 返回值赋给 call.Status；在 7812 前统一 `if call.Error != "" && call.Status < 400 { call.Status = 502 }`（或按失败类型映射）。
 
-### 152. forwardTranslated 中 filledOutput/refusesFormat/other 重试多次 continue 无上限，特定 400 可触发多轮重复上游调用
+### 173. forwardTranslated 的 400 改写重试链缺少总次数上限，一条稳定 400 可在约 20 个分支间依次命中并反复上游调用
 
-- 位置：`internal/gateway/gateway.go:11664-11968`
+- 位置：`internal/gateway/gateway.go:11279-12004`
 - 严重度：中 · 置信度：medium
-- 现象与证据：forwardTranslated 的 for 循环（11279-12004）中存在约二十条 `continue` 重试路径（filledOutput 11664、idlessReasoning 11674、LoadedInPlace 11683、hourMarks 11694、sampling 11704、thinkingNeeded 11732、Gemini levels 11742、prefill 11757、thinkingConfig 11768、googleFields 11782、historyTools 11789、rootUnion 11799、requiredNull 11808、itemIDs 11817、format 11828、effort 11846/11855/11880、signature 11910、toolChoice 11919、toolsWithoutEffort 11926、image tool 11941、tier 11950/11960、cacheKey 11972...）。每个分支只靠 s.markUnfit 某个键来避免下轮再入，但多条分支共用一个宽泛的 `badRequest(res.StatusCode)` 且错误文本匹配是启发式 regex；若上游对同一请求稳定返回一个能匹配多条 regex 的 400（例如同时含 "format" 与 "prompt_cache_key" 的通用错误），每轮不同分支依次 markUnfit 后 continue，总重试次数可达 ~20 次。
-- 触发：翻译路径请求，上游稳定返回 400 错误文本同时能匹配多个 refusal regex（或 markUnfit 标记键与下轮 fit 判断的键不一致的任一分支），导致每轮换一个分支 continue 而非返回，连续对同一上游发送多次相同 400 请求。
-- 影响：单次客户端请求造成十几次上游重发，增加延迟和配额消耗；且每轮都是完整 build+forward 开销。
-- 修复方向：引入每请求重试总次数上限（如 maxRewriteRetries=6），超过后返回最后的响应；并复核各分支 markUnfit 与 fits 判断的键是否一致。
+- 现象与证据：for 循环（11279-12004）内有二十余条 `continue` 改写重试分支（filledOutput 11664、idlessReasoning 11674、LoadedInPlace 11683、hourMarks 11694、sampling 11704、thinkingNeeded 11732、Gemini levels 11742、prefill 11757、thinkingConfig 11768、googleFields 11782、historyTools 11789、rootUnion 11799、requiredNull 11808、itemIDs 11817、format 11828、effort 11846/11855/11880、signature 11910、toolChoice 11919、toolsWithoutEffort 11926、image tool 11941、tier 11950/11960、cacheKey 11972）。每条只靠 s.markUnfit 某个键或局部 flag 防复发，且多个分支共用宽泛的 badRequest(res.StatusCode) 与启发式 regex；若同一上游 400 文本稳定命中多分支，或某分支 key 与下轮 fits 键不一致，列表会逐个消耗。
+- 触发：翻译请求上游稳定返回能匹配多个 refusal regex 的 400（或分支 markUnfit 与下轮 fits 的键/协议不一致），每轮换一个分支 continue，单次客户端请求对上游发送十余次相同请求。
+- 影响：延迟和上游配额被显著放大，最坏与超时叠加导致连接长期挂起。
+- 修复方向：为整个 for 循环加总重试上限（如 6 次）并在超限时返回当前 response；复核每分支 markUnfit 键与下轮 fits 判断键一致。
 
-### 153. forwardTranslated 在 11971-11985 的 prompt_cache_key 分支把 dropped 置 false 后仍 continue，可能反复重试同类 400
+### 174. forwardTranslated 的 tierValueRefused 分支只清 req.Tier 不 markUnfit/不关 OwnTier，特定条件下请求循环重发
 
-- 位置：`internal/gateway/gateway.go:11971-11999`
+- 位置：`internal/gateway/gateway.go:11950-11958`、`internal/gateway/gateway.go:11450-11458`、`internal/gateway/gateway.go:11464-11470`
 - 严重度：中 · 置信度：medium
-- 现象与证据：11971 行算出 ownKeyKept；11972 若 req.CacheKey != "" && !badRequest 等进入：当 refusesField(...) 为真时 markUnfit 并清 CacheKey；否则 dropped=true 并清 CacheKey 后 continue。注意 `dropped=false` 在 11986 行才重置，且在 continue 前 11979 已置 dropped=true。下一轮循环中若上游依旧 400，因为 req.CacheKey 已空，11972 条件不再成立（req.CacheKey != "" 为 false），走到 11986 dropped=false 后按 normal failure 返回——看似收敛。但关键是 11991 行的 `cacheOnly \|\| wrongEndpoint` 分支：只有当 11972 没 continue 时才到；若 `refusesField` 为真且 req.CacheKey 清空后下一轮仍 400 且 wrongEndpoint 为真，则 markUnfit(p.ID, model, to) 并换 API。逻辑本身多数路径会停，但还有一种：ownKey 计算于循环外（11256 行前），continue 回到 for 顶部 11300 行 `if ownKey != ""` 会把 CacheKey 重新设为 ownKey（当 fits(cacheKeyField) 为 true 时）；若 refusesField 因报错文本偶然含 prompt_cache_key 但并不稳定，会每轮重设再清再重试（continue）、最多四次或无限。
-- 触发：翻译路径对带 ownCacheKey 的 provider（AddedByAddress/Mistral/OpenAI），上游 400 报错文本不稳定匹配/不匹配 refusesField(prompt_cache_key)：若首轮不命中 markUnfit 而只 dropped=true，下一轮 11300 重新写入 ownKey，重复同一 400 循环。
-- 影响：持续重发 400 请求，浪费上游配额并拖慢/卡住响应（直到 context 超时）。
-- 修复方向：在 dropped 分支也 markUnfit（或把 ownKey 置空不再重设）并对重试计数限制一次；避免循环顶部重新注入刚被丢弃的 CacheKey。
+- 现象与证据：11950-11958 行仅复制 `r := *req; r.Tier, req = "", &r; continue`，未调用 s.markUnfit(p.ID, tierField, to)，也未清 req.OwnTier。下轮循环 11456 `own := own && s.fits(p.ID, tierField, to)` 仍为真；若 `isOwnFast(ctx)` 为真或 provider.FastOffered 返回 true（例如 FastOffered 成员），11464-11470 会再次把 r.Tier 设为 priority/ultrafast 后重发同一 400，形成无限重试。
+- 触发：对勾选 Fast 或 FastOffered 的模型，请求经翻译路径发往上游返回 400 且错误文本命中 tierValueRefused；OwnTier 保持 true 且请求上下文带 ownFast/ultra 时每轮都重新设置 priority 再发。
+- 影响：同一请求循环重发消耗上游配额并拖延响应直至超时；最终返回 502 而非上游 400。
+- 修复方向：在此分支同时设置 req.OwnTier=false，并 s.markUnfit(p.ID, tierField, to)（或记录一次已试 tier），确保本次请求不再带 service_tier。
 
-### 154. freeTidy chat 流式在含 finish_reason 的同一 chunk 里追加完整 arguments，产生同 index 的空参数占位与完整参数两个 tool_calls 条目
+### 175. forwardTranslated 的 prompt_cache_key 分支在 continue 前未保留 dropped 状态，下轮循环会重新注入 ownKey
+
+- 位置：`internal/gateway/gateway.go:11256-11258`、`internal/gateway/gateway.go:11300-11313`、`internal/gateway/gateway.go:11971-11999`
+- 严重度：中 · 置信度：medium
+- 现象与证据：11972 分支当 req.CacheKey!="" 且 !badRequest 等条件命中后：refusesField 为假时置 dropped=true，清空 r.CacheKey 后 continue；11986 的 dropped=false 仅在不 continue 时执行。循环顶部 11300 `if ownKey != ""` 会用 s.fits(cacheKeyField,to) 为真重新把 req.CacheKey 设为 ownKey（11303-11309）。因此如果上游 400 文本未稳定命中 refusesField，每轮都重设 ownKey 并重发相同 400，直到其他条件命中，形成重复请求。
+- 触发：provider.AddedByAddress/Mistral/OpenAI 翻译请求带 ownCacheKey；上游返回 400 未明确以 prompt_cache_key 字段名拒绝（或不稳定），首轮 dropped=true 但不 markUnfit，下一轮重新注入 ownKey。
+- 影响：持续重复 400 请求浪费配额并拖慢响应；同时 dropped=true 的语义（告知调用方已丢弃）被覆盖。
+- 修复方向：dropped 分支同时 markUnfit(cacheKeyField)（或记住 triedWithoutCacheKey 阻止再注入 ownKey）；并确保 continue 前状态保留到下次判断。
+
+### 176. translate 收到流内 thinkingNeededRefusal 后递归重入 translate 无重试上限，可无限递归
+
+- 位置：`internal/gateway/gateway.go:12944-12950`、`internal/gateway/thinking_needed.go:58-63`、`internal/gateway/gateway.go:12727`
+- 严重度：中 · 置信度：medium
+- 现象与证据：12944-12949 行：流内错误匹配 thinkingNeededRefusal 且 s.fits(p.ID, thinkingNeeded(model), actual) 为真（说明此前未记过）时，s.markThinkingNeeded(p.ID, actual, model, upstream) 后 `return s.translate(w, r, p, from, to, model, body, u)` 递归重入，无次数上限。markThinkingNeeded 只标记 model/upstream 的 unfit；若 next 轮的 fits 判断键与标记键不一致（例如 actual 与 to 不同、或请求模型为归一化别名/带 [1m] 后缀导致 thinkingNeeded(model) 与 wire 名的 fit 查询 path 不同），递归继续。
+- 触发：翻译路径（Anthropic/Chat/Gemini 互译）上游以 200 SSE 返回含 thinkingNeededRefusal 的错误事件，且 markThinkingNeeded 后下一轮 fits 仍为 true（模型名与 upstream 名不一致的常见情况）。
+- 影响：请求递归重试持续占用连接/上游配额，最坏造成栈增长直至进程崩溃。
+- 修复方向：为递归加重试一次的上限（例如参数/request ctx 标志），重入前验证 fits 已变 false；否则直接返回该错误。
+
+### 177. freeTidy chat 流式在含 finish_reason 的同一 chunk 里追加完整 arguments，产生同 index 的空参数占位与完整参数两个 tool_calls 条目
 
 - 位置：`internal/gateway/gemini_free_objects.go:609`、`internal/gateway/gemini_free_objects.go:616`、`internal/gateway/gemini_free_objects.go:566`
 - 严重度：中 · 置信度：medium
@@ -1399,7 +1618,7 @@
 - 影响：同一 tool_call index 出现两条 fragment，客户端按条目列表组装出两个调用（一个空参数），或反序列化失败导致该轮工具调用丢失。
 - 修复方向：持有参数时不要保留空 arguments 的占位 fragment（或遇到 finish_reason 时先删掉同 index 的占位再追加合并后的）；仅当 chunk 没有 finish_reason 时持有，或按 choice 分别 flush 并避免在 finish chunk 的 delta 上再 append。
 
-### 155. group_plan 中手动/插件路由组的 PlanRow.Member 恒为空且按预算 skip 导致 Rows 与 Out 索引错位
+### 178. group_plan 中手动/插件路由组的 PlanRow.Member 恒为空且按预算 skip 导致 Rows 与 Out 索引错位
 
 - 位置：`internal/gateway/group_plan.go:88-91`、`internal/gateway/group_plan.go:67-83`、`internal/gateway/group_plan.go:105`
 - 严重度：中 · 置信度：medium
@@ -1408,16 +1627,16 @@
 - 影响：预览里 PlanRow 的 `member` 缺失或张冠李戴；`Share` 计算（`shareOut` 按 `r.Member` 去重，空串会把所有无 member 行当作同一个成员，total/weight 错）；用户看到错误的成员归属与份额。
 - 修复方向：`PlanRow.Member` 改用 `c.member`（`planGroupAs` 内对 `asides`/`unlisted` 也统一填 `member`），并在 `planGroupAs` 返回前按最终的 `pl.order` 重建并保证 `len(out)==len(pl.order)`；`shareOut` 跳过空 Member。
 
-### 156. localKeyed/KeyHere 在 settings.LocalKey 为 true 但本地 key 文件不可读或为空时退回 Token，导致本机所有请求被拒且没有可用的补救
+### 179. KeyHere 为真但 LocalKey 生成/读取失败时 OwnKey 退回 Token，导致本机自带调用被 401 拒绝
 
-- 位置：`internal/gateway/localkey.go:112-130`、`internal/gateway/localkey.go:54-89`
+- 位置：`internal/gateway/localkey.go:112-130`、`internal/gateway/localkey.go:54-89`、`internal/gateway/lan.go:783-802`
 - 严重度：中 · 置信度：medium
-- 现象与证据：KeyHere() 返回 settings.LocalKey（112-118）；若 LocalKey() 因写文件失败（MkdirAll/OpenFile 失败或 edit.WriteAtomic 返回 err）返回 ""，OwnKey 退回 `return Token`（129 行）。而 lanGuard 783 行在 !remote && KeyHere() 分支先 localKeyed(r)（不匹配 Token 除非 wslToken 比对本地 key），再 keylessHere，最后 identifyCaller；但此时客户端发送的是 Token（"magpie"），identifyCaller 只认 gateway key（access.Check），普通 token 不被 accepted → 401 keyHereRefusal。即本机自有命令和 agent 全部 401，而非退回旧行为。
-- 触发：settings.json 开启 LocalKey（Require a key on this computer），同时 local-key 文件因只读目录/磁盘满/权限错误无法生成或读取；OwnKey 返回 "magpie"，自调用被 lanGuard 拒 401。
-- 影响：本机所有 magpie 自有命令/agent 请求被 401 拒绝，且每次 KeyHere 仍为真，直到文件可写；无降级路径。
-- 修复方向：OwnKey 在 KeyHere() 为真但 LocalKey()=="" 时返回空并让调用方明确失败，或在 KeyHere 中把无法生成 key 视为未启用（回退不要求 key 并记录错误）；至少不要悄悄返回 Token 冒充本地 key。
+- 现象与证据：KeyHere()（112-118）返回 settings.LocalKey。OwnKey 当 KeyHere 为真时 `if k := LocalKey(); k != "" { return k }`，否则 129 行 `return Token`（"magpie"）。lanGuard 在 !remote && !wslKeyed && KeyHere() 时（783 行起）先 localKeyed(r)（不匹配本地 key 时 false）、keylessHere、再 identifyCaller（只认 access.Check 的 gateway key）；客户端发送 Token 既非 local key 也非 gateway key，返回 401 keyHereRefusal。
+- 触发：settings.json 开启 Require a key on this computer（LocalKey true），而 local-key 文件因目录只读/磁盘满/权限等写入失败或读取返回非前缀值时：本机 magpie 自有命令/agent 用 OwnKey() 发出 "magpie"，被 lanGuard 401。
+- 影响：本机 magpie 的自身调用全部 401 失败，且没有降级或明确提示，直到文件问题修复。
+- 修复方向：OwnKey 在 KeyHere 为真而 LocalKey 为空时返回空并让调用方报明确错误，或让 KeyHere 在无法生成/读取 key 时降级为 false 并记录一次日志。
 
-### 157. mistralImageLimit 统计的是 `"image_url"` 文本出现次数（含用户文本、工具 schema 里的字面量），超过 20 会触发重写并把“非图片”消息也当作被丢弃对象？实际按 part.Type==image_url 过滤，但门槛用的是 bytes.Count(body, "image_url")
+### 180. mistralImageLimit 统计的是 `"image_url"` 文本出现次数（含用户文本、工具 schema 里的字面量），超过 20 会触发重写并把“非图片”消息也当作被丢弃对象？实际按 part.Type==image_url 过滤，但门槛用的是 bytes.Count(body, "image_url")
 
 - 位置：`internal/gateway/mistral_images.go:34`、`internal/gateway/mistral_images.go:64`、`internal/gateway/mistral_images.go:69`
 - 严重度：中 · 置信度：low
@@ -1426,7 +1645,7 @@
 - 影响：n/a
 - 修复方向：n/a
 
-### 158. mistralResponsesFit 不删除 `reasoning: null` / 非对象 reasoning，且对 `background: null` 同样不处理（只认 false），Mistral schema 可能拒绝 null
+### 181. mistralResponsesFit 不删除 `reasoning: null` / 非对象 reasoning，且对 `background: null` 同样不处理（只认 false），Mistral schema 可能拒绝 null
 
 - 位置：`internal/gateway/mistral_responses.go:86`、`internal/gateway/mistral_responses.go:93`、`internal/gateway/mistral_responses.go:100`
 - 严重度：中 · 置信度：medium
@@ -1435,7 +1654,7 @@
 - 影响：Mistral 以 422/schema 错误拒绝整个请求。
 - 修复方向：在处理 reasoning 时对 null/非对象也 withoutTopMember(body, "reasoning")。
 
-### 159. probeTail.see 对每条事件重置 p.named=false，但 event: 行标记的 named 由 sniff.line 在事件流外提前设 true，随后每次 see 都把它清掉，导致带 event: 名的上游事件（含 Responses/Anthropic 正常 SSE 均有 event:）永远被 named=false 覆盖
+### 182. probeTail.see 对每条事件重置 p.named=false，但 event: 行标记的 named 由 sniff.line 在事件流外提前设 true，随后每次 see 都把它清掉，导致带 event: 名的上游事件（含 Responses/Anthropic 正常 SSE 均有 event:）永远被 named=false 覆盖
 
 - 位置：`internal/gateway/probe_cap_relay.go:17`、`internal/gateway/probe_cap_relay.go:37`、`internal/gateway/probe_cap_relay.go:130`、`internal/gateway/sniff.go:139`、`internal/gateway/sniff.go:140`、`internal/gateway/sniff.go:248`、`internal/gateway/sniff.go:250`
 - 严重度：中 · 置信度：medium
@@ -1444,7 +1663,7 @@
 - 影响：probeTail.end 可能对已显式命名事件名的上游流（正常 SSE，非匿名）补写伪造的 message_delta/response.incomplete 帧，或对匿名探测流不补帧，导致客户端看到错误/重复的结束事件或缺少结束帧。
 - 修复方向：see() 不应在缓冲区处理入口清 p.named；把 named 的“每事件重置”放到事件开始时由 sniffer 负责（在 line 处理 event: 前清零再置位），或让 see 只读取 named 不修改它，且 end() 的判定与 sniff.line 的标记语义对齐。
 
-### 160. recallThinkingInto 在 callInput 为空时与 Chat 来源(ins 为空)的 recallEntry 误匹配，跨协议回灌别家 thinking
+### 183. recallThinkingInto 在 callInput 为空时与 Chat 来源(ins 为空)的 recallEntry 误匹配，跨协议回灌别家 thinking
 
 - 位置：`internal/gateway/reasoning_recall_messages.go:90`、`internal/gateway/reasoning_recall_messages.go:91`、`internal/gateway/reasoning_recall_messages.go:141`、`internal/gateway/reasoning_recall_messages.go:143`、`internal/gateway/reasoning_recall_messages.go:155`
 - 严重度：中 · 置信度：medium
@@ -1453,7 +1672,7 @@
 - 影响：把 Chat 协议模型的 thinking 作为 thinking block 注入 Messages 请求（且签名判定按 provider ID 决定），可能是别的供应商的推理文本；同时把该消息标为已有 thinking。
 - 修复方向：比较前显式拒绝空值：仅当 callInput(t.Input) != "" 且 e.input(t.ID) != "" 才匹配（并在 recallEntry 里对非 Messages 来源记录不可用标记）。
 
-### 161. responses.go readResponsesFor：instructions 与 input 中 system/developer 文本重复进入 systemParts，且 replies=false 的 developer 文本被追加到 r.System 时未同步 systemParts，导致 routing 规则看不到部分 system 文本
+### 184. responses.go readResponsesFor：instructions 与 input 中 system/developer 文本重复进入 systemParts，且 replies=false 的 developer 文本被追加到 r.System 时未同步 systemParts，导致 routing 规则看不到部分 system 文本
 
 - 位置：`internal/gateway/responses.go:381`、`internal/gateway/responses.go:448`、`internal/gateway/responses.go:471`、`internal/gateway/rules.go:319`
 - 严重度：中 · 置信度：medium
@@ -1462,7 +1681,7 @@
 - 影响：路由规则的 system 条件匹配到对话中途的 developer 文本，选错路由/模型；或同一文本被重复计入。
 - 修复方向：只在把文本并入顶层 r.System 的分支里追加 systemParts（或在 replied==true、keepInstructions==true 分支不 append 到 systemParts）。
 
-### 162. responsesEncoder.dropIncompleteCustom 清空 open/text 但未重置 e.input，且之后 e.col.add(ev) 继续累积；finish() 里 res.Stop 为 length/filter 时 dropIncompleteCustom 掉调用，但 output_item.added 已发出、未发 done，客户端可能留存半个 custom_tool_call item
+### 185. responsesEncoder.dropIncompleteCustom 清空 open/text 但未重置 e.input，且之后 e.col.add(ev) 继续累积；finish() 里 res.Stop 为 length/filter 时 dropIncompleteCustom 掉调用，但 output_item.added 已发出、未发 done，客户端可能留存半个 custom_tool_call item
 
 - 位置：`internal/gateway/responses.go:3012`、`internal/gateway/responses.go:3019`、`internal/gateway/responses.go:3040`
 - 严重度：中 · 置信度：medium
@@ -1471,7 +1690,7 @@
 - 影响：客户端收到孤立的 output_item.added 却无 done；部分客户端会把该 item 当成已开始的调用并在下一轮抛出/丢失；事件序列不一致。
 - 修复方向：在 dropIncompleteCustom 清空前发一个终止的 `response.output_item.done`（status=incomplete）或 `response.failed`/`incomplete` 事项，或避免在参数不完整时提前发 added；至少保证 added 必有 done。
 
-### 163. 数值型 Retry-After 未做上界即转换为 time.Duration，超大值溢出为负使 RetryAfterCap 与远端 429 改写同时失效
+### 186. 数值型 Retry-After 未做上界即转换为 time.Duration，超大值溢出为负使 RetryAfterCap 与远端 429 改写同时失效
 
 - 位置：`internal/gateway/retry_after_cap.go:114`、`internal/gateway/retry_after_cap.go:134`、`internal/gateway/retry_after_cap.go:55`
 - 严重度：中 · 置信度：medium
@@ -1480,7 +1699,16 @@
 - 影响：Agents receive the huge Retry-After instead of the configured cap (SDKs may sleep it out), and the far-reset handling (X-Should-Retry:false / usage_limit_reached / reset hints) is skipped.
 - 修复方向：Clamp before conversion like retryAfterSaid does: if n > float64(*most) or n > float64(math.MaxInt64/int64(time.Second)) treat as over-cap (set capped value); reject NaN/Inf and n<=0.
 
-### 164. DashScope 转写 200 带空 output 时被当作空文本成功返回（应为错误）
+### 187. speechRequest.forModel 对 sse 流式响应把错误状态码的回答也当成功去 copy，且 speech answerType 在 sse 下固定返回 audio/mpeg
+
+- 位置：`internal/gateway/speech.go:96`、`internal/gateway/speech.go:100`、`internal/gateway/embeddings.go:339`、`internal/gateway/embeddings.go:380`
+- 严重度：中 · 置信度：medium
+- 现象与证据：`answerType(got string)` 只 `if got == "" { return "audio/mpeg" }; return got`（speech.go:96-101）。当 vendor 返回 200 但 `Content-Type` 为空（一些 OpenAI 兼容 relay 的音频响应不带 Content-Type），返回 audio/mpeg 合理；但当 `stream_format:"sse"` 的供应商（如某些 relay）回 `text/event-stream; charset=utf-8` 时它能原样用 got。问题在于 `serveRetrieval` 的流式分支只在 `req.(streamedRetrieval)` 且 `nat == nil` 时走 `retrieveOpen`（embeddings.go:339），而对成功响应直接 `w.Header().Set("Content-Type", req.answerType(got))`（380）——如果 vendor 用 gzip/custom 返回 200，`got` 为 vendor 的类型没问题。但若 vendor 返回 200 且 `Content-Length` 等... 真正的缺陷在 `answerType` 对 SSE：OpenAI 的 `stream_format=sse` 应答 Content-Type 是 `text/event-stream`；但如果 vendor（如 Mistral `audio_data` JSON）把音频放 JSON 且 Content-Type 空，则返回 `audio/mpeg` 而 body 是 `{"audio_data":...}`。另一个更明确的问题是 speechRequest 的 `mask` 错误分支返回 `nil, func(){}, maskHits{}, "", err`（speech.go:70-72）而不是 `w, ...` 丢弃了 w：`_, masked, h, err := maskTextHits(ctx, v)` 的 `_` 丢弃的是 `gwmw.Masker` 不是 writer，没问题。
+- 触发：vendor 回 200 且 Content-Type 为空但 body 为 JSON（Mistral audio_data 形状）——返回给客户端 Content-Type: audio/mpeg 但内容为 JSON。
+- 影响：客户端按 audio/mpeg 解析 JSON 字节，播放器无法播放，且响应类型误导。
+- 修复方向：answerType 无法从空 got 判断时以实际 body 嗅探（当前流式路径已不再持有完整 body），或对非流式/JSON 响应使用 vendor 的 got，仅在 got 为空且非 JSON 时默认 audio/mpeg；更稳妥：为 speechRequest 保存 req 的 stream_format/response_format 以选择 contentType。
+
+### 188. DashScope 转写 200 带空 output 时被当作空文本成功返回（应为错误）
 
 - 位置：`internal/gateway/speech_dashscope.go:276`、`internal/gateway/speech_dashscope.go:283`
 - 严重度：中 · 置信度：high
@@ -1489,7 +1717,16 @@
 - 影响：Vendor failures are silently reported as a successful empty transcript; the caller gets 200 {"text":""} instead of the error message and never retries.
 - 修复方向：When text is empty, always call dashScopeSaid(b) (and check output.code/message), and return the error when said != "" regardless of whether an `output` key exists; only treat empty text as success if output contains a positive completion signal.
 
-### 165. stampTier 对 Remote magpie provider 也按 `servedTierAt(p.VendorHost(),"default")==""` 设置 X-Magpie-Tier-Unsaid，覆写掉远端 magpie 明确说过的真实 tier（如 OpenAI API 的 default）
+### 189. speech_xiaomi 的 answer 将厂商 200 带 error 对象的失败当作 0 状态错误，serveRetrieval 覆盖为 502 且丢掉 err 之外的错误码
+
+- 位置：`internal/gateway/speech_xiaomi.go:146`、`internal/gateway/speech_xiaomi.go:148`、`internal/gateway/embeddings.go:349`、`internal/gateway/embeddings.go:350`
+- 严重度：中 · 置信度：medium
+- 现象与证据：xiaomiTranscription 的 answer 对 `res.Error != nil && res.Error.Message != ""` 返回 `nil, "", 0, 0, errors.New(res.Error.Message)`（speech_xiaomi.go:145-147），即输出 token/code 都是 0，错误被上层统一包成 `502`（embeddings.go:349-351 `code, err = 502, fmt.Errorf(...)`）。此外 `len(res.Choices)==0` 也返回错误，但**没有检查 `res.Choices[0].Message.Content` 为 null/空** 时 `chatContentText(nil)` 返回 `""`，随后 json 输出 `{"text":""}` 作为成功 200（speech_xiaomi.go:148-166）。对一个带 `finish_reason:"content_filter"` 或空 transcript 的响应，用户收到 200 空文本。
+- 触发：Xiaomi MiMo ASR 返回 choices 空数组、或 content 为 null、或带 200+error 字段（如字段名与预期不同）。
+- 影响：上游拒绝/审核被报成 502（状态码不保真，client 不好重试）；空 content 被当作成功文本返回空串。
+- 修复方向：error 情况视情况返回 400/429/502（按 res.Error 结构）；当 `res.Choices` 非空但 `chatContentText(...) == ""` 时检查 `finish_reason` 并在审核/失败时返回错误，而不是返回 200 空串。
+
+### 190. stampTier 对 Remote magpie provider 也按 `servedTierAt(p.VendorHost(),"default")==""` 设置 X-Magpie-Tier-Unsaid，覆写掉远端 magpie 明确说过的真实 tier（如 OpenAI API 的 default）
 
 - 位置：`internal/gateway/tier_record.go:145-155`、`internal/gateway/tier_record.go:29-34`
 - 严重度：中 · 置信度：medium
@@ -1498,7 +1735,16 @@
 - 影响：远端 magpie 明确报告的 service_tier=default 在本机的 Usage/Route 记录里变成未知（""），丢失权威 tier 信息，影响计费/快慢统计。
 - 修复方向：152 行加 `!p.IsRemoteMagpie() &&` 条件（远端 magpie 是否 unsaid 已由它自己的 tierThere 头表达）；或仅在 `!p.IsRemoteMagpie()` 时由本地 VendorHost 推导。
 
-### 166. videosContent 通过 URL 拉取视频时把响应头里的 Content-Length 原样透传，但正文按 maxVideoBytes 截断，导致客户端等待超过已发送字节
+### 191. transcribe 的 readAudioForm 跳过带文件名的 model/prompt/language 部件但 forModel 只重写非文件部件，未名模型时写入顺序和重复 model 字段错乱
+
+- 位置：`internal/gateway/transcribe.go:156`、`internal/gateway/transcribe.go:179`、`internal/gateway/transcribe.go:190`
+- 严重度：中 · 置信度：low
+- 现象与证据：`forModel` 在重写 multipart 时：`switch { case p.FormName() == "model" && p.FileName() == "": ... io.WriteString(pw, model) ... default: io.Copy(pw, p) }`（178-188）。当原表单里 model 是文件部件（FileName 非空）或**根本没有 model 部件**（`a.unnamed=true`，transcribe.go:44-48 用 AudioModel 填值）时，`named` 保持 false，循环结束后 `mw.WriteField("model", model)`（190-192）在**所有部件之后**追加一个 model 字段。对多数按顺序读的 multipart 解析没问题；但当原表单里有一个 `model` 字段（合法）且同时 no mask/unnamed 时？`model == a.model` 且 a.masked==nil、!unnamed 时直接 return raw（156），不进入重写。问题在于 `forModel` 重写时对 `p.Header` 中的 `Content-Length`/其他 multipart 头用 `mw.CreatePart(p.Header)` 原样复制：`CreatePart` 只写 Content-Disposition 等 Header，不写 p 的原始 boundary 相关内容，OK。真正的缺陷：`readAudioForm` 读取 language/response_format 时 `p.FileName() != ""` 时 `continue` 不读但 `NextRawPart` 已消费该 part，无影响。再看 `forModel` 在 `prompt` 有 masked 值时正确；没发现明确错误。但 `forModel` 对 `model` 部件改写时用 `p.FormName()=="model"`，而**如果原表单的 model 出现在 file part 名为 model**（罕见），被复制走；`readAudioForm` 也忽略它（`p.FileName()!=""` continue），因此 a.model 为空 → 用 AudioModel 填充 → forModel 重写时该 file part 原样复制并在尾部追加 model 字段 => 同一个 multipart 出现两个 model 名称字段，一些 vendor 取第一个（空/文件）解析失败。
+- 触发：multipart 表单中把 `model` 作为带 filename 的 file 部件（如某些客户端错误地 `CreateFormFile("model", ...)`），或表单只有一个语法上带 filename 的 model。
+- 影响：最终 upstream 请求有两个 model 或解析出错误模型，转写 400/误路由。
+- 修复方向：在 forModel 中对 `p.FormName()=="model"` 不论 FileName 都替换/丢弃原部件并写单个 model 字段；readAudioForm 也应对所有名为 model 的部件统一读取（或在遇到文件型 model 时给出 400）。
+
+### 192. videosContent 通过 URL 拉取视频时把响应头里的 Content-Length 原样透传，但正文按 maxVideoBytes 截断，导致客户端等待超过已发送字节
 
 - 位置：`internal/gateway/video.go:1766`、`internal/gateway/video.go:1770`、`internal/gateway/video.go:1834`、`internal/gateway/video.go:1838`
 - 严重度：中 · 置信度：medium
@@ -1507,7 +1753,7 @@
 - 影响：Truncated video downloads that break the client's length expectations; in HTTP/1.1 the connection is unusable and the user sees a corrupt mp4.
 - 修复方向：Either cap Content-Length to min(res.ContentLength, maxVideoBytes) or stream the full body (no arbitrary cutoff) / omit Content-Length when truncating.
 
-### 167. MiniMax 视频任务返回未知状态原样透传，videoObject 把非终态未知值当作 queued 永久轮询
+### 193. MiniMax 视频任务返回未知状态原样透传，videoObject 把非终态未知值当作 queued 永久轮询
 
 - 位置：`internal/gateway/video_minimax.go:299`、`internal/gateway/video.go:918`、`internal/gateway/video.go:949`、`internal/gateway/video.go:958`
 - 严重度：中 · 置信度：medium
@@ -1516,7 +1762,7 @@
 - 影响：Clients polling the video never see the terminal state (or lose the vendor error message), and image_mcp's video polling waits until its 20 s window every time.
 - 修复方向：Normalize status with strings.ToLower and map unknown terminal-looking states to failed with the raw vendor status; preserve st.Error.Message when set instead of overwriting.
 
-### 168. weightedKept 对 group seats 的交叉循环会多次 MoveRound 同一 round，且 `members` 重复时 Round 权重累加失真
+### 194. weightedKept 对 group seats 的交叉循环会多次 MoveRound 同一 round，且 `members` 重复时 Round 权重累加失真
 
 - 位置：`internal/gateway/weighted.go:59-69`、`internal/gateway/weighted.go:63-68`、`internal/routes/round.go:82-95`
 - 严重度：中 · 置信度：medium
@@ -1525,7 +1771,7 @@
 - 影响：weighted 轮转的份额失衡（某成员被连续选中），`Share` 预览与实际分配不符；`weightedKept` 的 MoveRound 也可能因 last 被覆盖而记到错误成员。
 - 修复方向：`weightedUnits` 用唯一的 unit key（如 `member + "#" + model + effort` 或 unit 下标）并对 `members` 去重；或用 `routes.Round` 支持重复 key 的索引版本。
 
-### 169. account_models.listServes 把 AccountModels 中的空切片当作“无列表”，放行全部模型
+### 195. account_models.listServes 把 AccountModels 中的空切片当作“无列表”，放行全部模型
 
 - 位置：`internal/provider/account_models.go:88`、`internal/provider/account_models.go:90`、`internal/provider/account_models.go:546`
 - 严重度：中 · 置信度：medium
@@ -1534,7 +1780,7 @@
 - 影响：该账号会收到用户明确想排除的全部模型；AccountServes 中 newToList 的“谁按自己列表服务新模型”判断也因此错误地把该账号当作全服务者，压过其它账号真正的限制。
 - 修复方向：去掉 `len(ms) == 0 \|\|`：只在 `!ok`（没有列表）或明确包含或 servesUnlisted 时返回 true。
 
-### 170. SetAccountModels 在模型目录尚未加载（Exposed 为空）时写入 AccountModelsSeen 为仅已选模型，新模型被永久当作“见过但未选”而挡住
+### 196. SetAccountModels 在模型目录尚未加载（Exposed 为空）时写入 AccountModelsSeen 为仅已选模型，新模型被永久当作“见过但未选”而挡住
 
 - 位置：`internal/provider/account_models.go:409`、`internal/provider/account_models.go:411`、`internal/provider/account_models.go:414`、`internal/provider/account_models.go:115`
 - 严重度：中 · 置信度：medium
@@ -1543,7 +1789,7 @@
 - 影响：用户之后升级客户端/供应商发布新模型时，该账号的 seen list 把新模型判成“用户见过但没勾”，AccountServes 返回 false，新模型无法路由到这个账号（除非用户手动重新保存模型列表）。
 - 修复方向：Exposed() 为空时不要写 AccountModelsSeen（保留原值或删除该 key），让 newToList 走 models.dev 日期回退；或用 `if len(seen) == 0 { seen = nil }` 保护。
 
-### 171. AccountNameOf/CodAccountName 对没有 storedPicks 的 provider 返回空（plugin/moved 账号命名丢失）
+### 197. AccountNameOf/CodAccountName 对没有 storedPicks 的 provider 返回空（plugin/moved 账号命名丢失）
 
 - 位置：`internal/provider/account_names.go:102`、`internal/provider/account_names.go:106`、`internal/provider/account_names.go:241`
 - 严重度：中 · 置信度：medium
@@ -1552,7 +1798,7 @@
 - 影响：插件账号的自定义名称在卡片/列表/日志过滤中不显示（回退到 vendor 名），rename 失效；与注释“shown wherever the account is”相悖。
 - 修复方向：AccountNameOf 在 storedPicks 未命中时，从当前 `All()`/Find 的 provider 的 AccountNames 查（或让 withAccountNames 用 Provider.AccountName(q.User) 而不是 AccountNameOf）；确保 plugin provider 名在内存有 AccountNames。
 
-### 172. SetAccountOrder 的键分支在 order[0] 找不到 KeyID 或键重复时会置空 p.Key / 丢键
+### 198. SetAccountOrder 的键分支在 order[0] 找不到 KeyID 或键重复时会置空 p.Key / 丢键
 
 - 位置：`internal/provider/account_order.go:159`、`internal/provider/account_order.go:173`、`internal/provider/account_order.go:176`、`internal/provider/account_order.go:177`
 - 严重度：中 · 置信度：medium
@@ -1561,7 +1807,7 @@
 - 影响：排序后 provider 的 p.Key 变为空（请求直接报“needs an API key”）或某个 key 从 Keys 中永久消失（用户丢失 API key 配置）。
 - 修复方向：构建 keys 时对空 Key 跳过；用 `k, ok := keys[order[0]]; if !ok { return fmt.Errorf(...) }` 校验；validateAccountOrder 同时拒绝 available 中重复并在 map 构建时保持一一对应。
 
-### 173. AccountWindowUsed 在 stop=0 或 ≤20 时 age>=1min 即触发后台读，与 stop 语义相反
+### 199. AccountWindowUsed 在 stop=0 或 ≤20 时 age>=1min 即触发后台读，与 stop 语义相反
 
 - 位置：`internal/provider/account_window.go:119`、`internal/provider/account_window.go:97`
 - 严重度：中 · 置信度：high
@@ -1570,7 +1816,7 @@
 - 影响：本应最多每 10 分钟刷新一次的读数会在 1 分钟内就触发后台重读（随后每分钟一次），多个 key/窗口组合放大了厂商配额端点请求，也违背该函数仅“近停时提前读”的设计。
 - 修复方向：把近停条件限制为 stop>20：`probeNear := stop > 20 && used >= stop-20` 并在 defer 中用 `probeNear`。
 
-### 174. new-api 账户查询（带 access token）仍配 key 查询 URL 时只报配置错误，不会自动改走 /api/user/self，账户余额永远读不到
+### 200. new-api 账户查询（带 access token）仍配 key 查询 URL 时只报配置错误，不会自动改走 /api/user/self，账户余额永远读不到
 
 - 位置：`internal/provider/balance.go:1994-2001`、`internal/provider/balance.go:232-235`、`internal/provider/balance.go:325-342`
 - 严重度：中 · 置信度：high
@@ -1579,7 +1825,7 @@
 - 影响：The balance card stays permanently in error and never shows the account quota; users must hand-edit the Balance URL to a URL magpie already can derive.
 - 修复方向：In balanceReadMain, when src.token != "" and the path is newAPIKeyUsage/sub2APIKeyUsage, rewrite the URL to the same origin's account query (newAPIUserSelf/sub2APIProfile) and read the account quota with the token (the inverse of keyQueryOf).
 
-### 175. keyNotToken 先剥掉 Bearer 前缀再与 p.Key 比较，显式写成 "Bearer <key>" 的 BalanceToken 被误删，余额请求发成裸 key
+### 201. keyNotToken 先剥掉 Bearer 前缀再与 p.Key 比较，显式写成 "Bearer <key>" 的 BalanceToken 被误删，余额请求发成裸 key
 
 - 位置：`internal/provider/balance.go:2272-2281`、`internal/provider/balance.go:2544-2552`
 - 严重度：中 · 置信度：medium
@@ -1588,7 +1834,7 @@
 - 影响：The relay expecting `Bearer <token>` refuses the balance read (401) even though the user pasted the exact header value it asked for.
 - 修复方向：Only clear BalanceToken when it equals p.Key exactly as documented, or preserve the scheme separately so a 'Bearer <key>' token stays valid.
 
-### 176. 余额趋势耗尽时间用 Duration(days*24h) 计算，days 极大时溢出为过去时间并被误判为“现在耗尽”
+### 202. 余额趋势耗尽时间用 Duration(days*24h) 计算，days 极大时溢出为过去时间并被误判为“现在耗尽”
 
 - 位置：`internal/provider/balance_history.go:409-418`
 - 严重度：中 · 置信度：high
@@ -1596,8 +1842,9 @@
 - 触发：余额曲线只剩大于 0 的余额、拟合斜率 slope 为极小负数（例如 7 天拟合里每天只降 $0.00001），-icept/slope 约 1e8 天；任意一次 noteBalanceHistory→balanceTrend 即触发。
 - 影响：本应因超过 365 天上限而不显示耗尽时间的余额卡片，错误显示“即将耗尽/现在耗尽”，误导用户；趋势预测数据错误。
 - 修复方向：转换前先检查 `if !math.IsFinite(days) \|\| days > float64(balanceRunsOutMax)/(24*float64(time.Hour)) { return tr }`，不要依赖 int64 溢出后的 out.Before(now) 兜底。
+- 修复提交：`a4e5edff3`
 
-### 177. balanceUndetected 把一次 6 小时内的历史 miss 永远当作确定未检测，网络错误/429/取消同样误报“没有余额查询”
+### 203. balanceUndetected 把一次 6 小时内的历史 miss 永远当作确定未检测，网络错误/429/取消同样误报“没有余额查询”
 
 - 位置：`internal/provider/balance_probe.go:117-125`、`internal/provider/balance_probe.go:326-379`
 - 严重度：中 · 置信度：medium
@@ -1606,7 +1853,7 @@
 - 影响：Providers editor shows 'no balance query found at this address: give its Balance URL in the provider's settings' and the balance card stays absent for hours after recovery.
 - 修复方向：Record in probeFound whether the miss was definitive (every path answered HTTP); treat err != nil / ctx.Err() as unknown and don't cache or report it as undetected; retry misses sooner.
 
-### 178. siwcFresh 对已刷新凭证的复用条件要求新 Expires 仍大于 margin，force 重试时会重放旧 refresh token 触发 refresh_token_reused
+### 204. siwcFresh 对已刷新凭证的复用条件要求新 Expires 仍大于 margin，force 重试时会重放旧 refresh token 触发 refresh_token_reused
 
 - 位置：`internal/provider/chatgpt_api.go:485-511`
 - 严重度：中 · 置信度：medium
@@ -1614,8 +1861,9 @@
 - 触发：两个并发请求同时进入 siwcFresh(user, true)（401 后强制刷新，或后台 keepalive 与请求并发）；第一个刷新旋转了 refresh token，第二个在 n.Expires-margin 不足或 filememo 尚未重读时仍拿旧 token 再刷。
 - 影响：本可自动恢复的 ChatGPT API 账号被标成 ChatGPT sign-in has expired — sign in again，用户被迫重新登录。
 - 修复方向：持锁重读后，只要发现凭证已被别人更新（n.Refresh != c.Refresh 或 n.Access != c.Access）且新 token 未过期，就应直接返回 n，不要附带 `time.Until(n.Expires) > siwcMargin` 条件；只有 n 本身也已过期时才继续刷新。
+- 修复提交：`a4e5edff3`
 
-### 179. siwcOwnTools 删掉 hosted 工具时，若 tool_choice 仍指向被删工具，整个请求会被 OpenAI 400 拒绝
+### 205. siwcOwnTools 删掉 hosted 工具时，若 tool_choice 仍指向被删工具，整个请求会被 OpenAI 400 拒绝
 
 - 位置：`internal/provider/chatgpt_api.go:794-801`、`internal/provider/chatgpt_api.go:810-816`
 - 严重度：中 · 置信度：medium
@@ -1623,8 +1871,9 @@
 - 触发：Responses 请求带 tools:[{"type":"image_generation"},{"type":"function","name":"foo"}] 且 tool_choice:{"type":"image_generation"}；siwcOwnTools 删掉 image_generation 后保留了指向它的 tool_choice。
 - 影响：发往 OpenAI 的请求因 tool_choice 引用不存在的工具被 400 拒绝，该轮请求失败。
 - 修复方向：在 siwcOwnTools 之后检查 tool_choice：若其 type 属于 siwcHostedTools（或引用的 name 已被删），删除 tool_choice 或降级为 auto。
+- 修复提交：`a4e5edff3`
 
-### 180. Claude 5-hour limit 文案不含 session/5-hour 时按 7 天 span 解析 reset，且未知 rate-limit type 硬编码 24h
+### 206. Claude 5-hour limit 文案不含 session/5-hour 时按 7 天 span 解析 reset，且未知 rate-limit type 硬编码 24h
 
 - 位置：`internal/provider/claude_said_out.go:119`、`internal/provider/claude_said_out.go:121`、`internal/provider/claude_said_out.go:122`、`internal/provider/claude_out_soon.go:589`、`internal/provider/claude_out_soon.go:592`
 - 严重度：中 · 置信度：high
@@ -1633,7 +1882,7 @@
 - 影响：claude-limits.json 把账号错误标记为 5 小时/24 小时/7 天不同时长，可能过早解除 out 后再次被拒，或把 5 小时窗口标为 7 天后导致 spare 长期不可用。
 - 修复方向：在 claudeSaidResetAt 中把 'weekly'/'week' 映射 7d、'5-hour'/'hour'/'session'/'usage' 映射 5h；claudeRefusalUntil 按 q.Type 映射实际 span（seven_day/weekly → 7d、five_hour → 5h，model 限按对应窗口），未知 type 取保守不小于 7d 或 read q.ResetsAt。
 
-### 181. accessOnlyToken 用 Lapsed 文案字符串相等作为“已失效”哨兵，重新导入同名更新令牌后仍被立即拒绝
+### 207. accessOnlyToken 用 Lapsed 文案字符串相等作为“已失效”哨兵，重新导入同名更新令牌后仍被立即拒绝
 
 - 位置：`internal/provider/codex_access_only.go:57`、`internal/provider/codex_access_only.go:62`、`internal/provider/codex_access_only.go:73`
 - 严重度：中 · 置信度：medium
@@ -1642,7 +1891,7 @@
 - 影响：刚导入的新访问令牌仍被报“access token has expired… import it again”，账号一直不可用，用户反复导入无效。
 - 修复方向：用独立字段（如 AccessOnlyLapsedToken 存被拒时的 token 指纹/哈希）代替人类可读文案作哨兵，导入/写入新 Auth 时清空该字段。
 
-### 182. codex_app_crash：snag 清理条件在旧 snagPids 已退出或为空时立刻清掉 snag，错误页提示提前消失
+### 208. codex_app_crash：snag 清理条件在旧 snagPids 已退出或为空时立刻清掉 snag，错误页提示提前消失
 
 - 位置：`internal/provider/codex_app_crash.go:98`、`internal/provider/codex_app_crash.go:138`、`internal/provider/codex_app_crash.go:157`
 - 严重度：中 · 置信度：medium
@@ -1651,7 +1900,7 @@
 - 影响：Agents 行的“请重启 Codex app”提示（CodexAppSnagged）在 app 实际未恢复时就消失，用户看到错误页却没有任何指引。
 - 修复方向：把清理条件改为“成功列出且至少存在一个不在 snagPids 中的新 app-server”：`err == nil && slices.ContainsFunc(pids, func(p int) bool { return !slices.Contains(snagPids, p) })`。
 
-### 183. Codex app 卡住标志 c.stuck 只在路由变化时清零，用户按提示手工重启 app 后仍长期显示“请退出重开”
+### 209. Codex app 卡住标志 c.stuck 只在路由变化时清零，用户按提示手工重启 app 后仍长期显示“请退出重开”
 
 - 位置：`internal/provider/codex_app_server.go:499`、`internal/provider/codex_app_server.go:786`、`internal/provider/codex_app_server.go:835`、`internal/provider/codex_app_server.go:842`
 - 严重度：中 · 置信度：medium
@@ -1660,7 +1909,7 @@
 - 影响：CodexAppStuck() 长期为 true，GUI（api.go:5286）一直展示“Codex app 卡住”的提示与 Restart 按钮，即使用户已完成手动恢复；直到下一次账号切换才消失。
 - 修复方向：codexAppStep 每次列出 pids 后，若旧 stale 进程都已不在（或出现非 stale 的新 app-server），同时清掉 c.stuck 与 c.stale。
 
-### 184. codexAppDeskStep 在 takeover/back 期间直接推进 c.desk，该次模型列表命名在 takeover 结束后永不触发重启
+### 210. codexAppDeskStep 在 takeover/back 期间直接推进 c.desk，该次模型列表命名在 takeover 结束后永不触发重启
 
 - 位置：`internal/provider/codex_app_server.go:884`、`internal/provider/codex_app_server.go:885`、`internal/provider/codex_app_server.go:931`
 - 严重度：中 · 置信度：medium
@@ -1669,7 +1918,16 @@
 - 影响：Codex app 的模型选择器停留在 takeover 前的旧列表，缺少新命名的模型，直到用户手动 Restart Codex app 或下一次列表命名产生新时间。
 - 修复方向：takeover/back 期间只记录 pendingDesk（不推进 c.desk），在 `!takeover && c.back == nil` 时若 pendingDesk 非零则按它正常处理 stale 与结束。
 
-### 185. codex_device_signin.go 轮询把网络错误计入 5 次终端失败，短暂网络抖动/代理重置即可提前终止 15 分钟设备登录；且 token 轮询无单次请求超时
+### 211. codex_app_server：sessionTurnOpen 反向分块读取时若 task_started 行头落在上一块外（>16KB 行），sessionLineTime 失败被当作“运行中的 turn”使 app-server 永不重启
+
+- 位置：`internal/provider/codex_app_server.go:1143`、`internal/provider/codex_app_server.go:1148`、`internal/provider/codex_app_server.go:1171`、`internal/provider/codex_app_server.go:1163`
+- 严重度：中 · 置信度：medium
+- 现象与证据：sessionTurnOpen 从文件末尾按 512KB 块反向读（1143 行 `from := max(end-sessionTurnTail, 0)`），找到 `started > ended` 后调用 `sessionTurnStartTime(f, from+int64(started))`（1171-1180 行）只读该偏移前 16KB（`around = 16 << 10`），再 `sessionLineTime(b[:n], int(off-from))` 用 `b[bytes.LastIndexByte(b[:i], '\n')+1:]` 找行首。若 task_started 行的前缀（timestamp/type 等之前的任意字段，如超长 developer message 或 tool 输出写在同一 rollout 行）超过 16KB，FindIndex 找不到换行，`line` 从 b[0] 开始 —— b[0] 是任意偏移的中间字节，`json.Unmarshal` 失败返回 `ok=false`；1163 行 `return !ok \|\| !at.Before(since.Add(-codexTurnSlack))` 因 `!ok` 直接返回 true（当作正在运行的 turn）。
+- 触发：Codex 会话的某个 task_started 行（或其同行的长 content）超过 16KB，且该行落在 512KB 尾块扫描里； 或 since.IsZero()（进程启动时间读不到）时遇到任何未闭合 turn。
+- 影响：codexTurnRunning 始终为 true，codexAppStep 认为有 turn 在跑，账号切换/结束旧 app-server/接管流程全部被拖延（最多 codexTurnWindow=30 分钟），直到该会话文件超出窗口。
+- 修复方向：sessionTurnStartTime 失败时返回文件 ModTime 或 since 之前的时间（保守但不阻塞），或把 around 提到至少覆盖典型行长度并在失败时再向前扩展；同时 since.IsZero() 时不应把所有开放 turn 视为运行中（用文件 mtime 约束）。
+
+### 212. codex_device_signin.go 轮询把网络错误计入 5 次终端失败，短暂网络抖动/代理重置即可提前终止 15 分钟设备登录；且 token 轮询无单次请求超时
 
 - 位置：`internal/provider/codex_device_signin.go:126-145`、`internal/provider/codex_device_signin.go:44-62`
 - 严重度：中 · 置信度：medium
@@ -1678,7 +1936,7 @@
 - 影响：Sign-in fails prematurely with 'couldn't ask ChatGPT whether the code was entered'; a hung poll delays the result up to 15 minutes.
 - 修复方向：Use a per-request timeout, don't count plain transport errors as terminal misses (retry with backoff until the deadline), and keep misses only for non-network refusals.
 
-### 186. windowsUsed 未排除 Text 行，文本展示窗口被当作已用量导致提前花掉 reset
+### 213. windowsUsed 未排除 Text 行，文本展示窗口被当作已用量导致提前花掉 reset
 
 - 位置：`internal/provider/codex_expiring.go:262`、`internal/provider/codex_expiring.go:143`、`internal/provider/codex_expiring.go:254`
 - 严重度：中 · 置信度：high
@@ -1687,7 +1945,7 @@
 - 影响：账号其实没用量（或只有展示文本），但 expiring check 会认为 windowsUsed=true 从而提前耗尽 reset（花掉它并不 start 任何东西）；resetRunsOut 还会让路由的 Restarts 误以为窗口会在此时重置（routing.go:254→Restarts），影响 Use/Smart 选路。
 - 修复方向：循环条件加上 `!w.Text`：`if !w.Aside && !w.Text && w.Used > 0`。
 
-### 187. sharedGlobals 在项目仅按文件夹映射到已有 project（as[id]=mine）时提前 return，跨身份的 threads/排序等关联不会被 graft
+### 214. sharedGlobals 在项目仅按文件夹映射到已有 project（as[id]=mine）时提前 return，跨身份的 threads/排序等关联不会被 graft
 
 - 位置：`internal/provider/codex_projects.go:497-521`、`internal/provider/codex_projects.go:531-565`
 - 严重度：中 · 置信度：medium
@@ -1696,7 +1954,7 @@
 - 影响：同一目录在不同身份下 id 不同的项目，其关联（thread 归属、排序、pinned 等）不会共享给 owner/其他身份；用户切换账号后看到项目但缺少 thread 关联/排序。
 - 修复方向：将 `if len(removed) == 0 && added == 0 { return g, false, nil }` 改为同时检查是否有 `as` 中映射到不同 id 的条目（例如 `grafted := false; for id,to := range as { if id != to { grafted = true } }; if len(removed)==0 && added==0 && !grafted { return g, false, nil }`），或在 `as` 非空时继续执行 graft 逻辑。
 
-### 188. NextLogin 在所有 spare 读数都 stale 时仍返回 stale 账户进行切换，可能切到早已耗尽的账户
+### 215. NextLogin 在所有 spare 读数都 stale 时仍返回 stale 账户进行切换，可能切到早已耗尽的账户
 
 - 位置：`internal/provider/codex_switch.go:487-507`、`internal/provider/codex_switch.go:625-634`
 - 严重度：中 · 置信度：medium
@@ -1705,7 +1963,16 @@
 - 影响：把一个可能实际已耗尽的账户切换为当前登录，请求立即失败并再次触发切换/抖动；旧读数误导路由决策。
 - 修复方向：old 为 true 时不要直接返回 stale 账号；只有在有可信当前读数时才切，或保留 stale 但不切的判定并让调用方重读。
 
-### 189. decideListDue 对“标记决策模型但当前没有”的本地服务永远为 true，导致每分钟重复抓取
+### 216. moveAccountSettings 改名迁移漏掉 AgentAccounts，Copilot 账号改名后其固定 agent 指向旧名而失效
+
+- 位置：`internal/provider/copilot_accounts.go:163`、`internal/provider/copilot_accounts.go:175`、`internal/provider/agent_accounts.go:82`、`internal/provider/provider.go:799`
+- 严重度：中 · 置信度：medium
+- 现象与证据：['moveAccountSettings 对 moves 逐一调用 moveKey 迁移 AccountProxies / AccountModels / AccountModelsSeen / AccountAdded / AccountCaps / AccountWindowCaps / AccountCapsPermille / AccountWindowCapsPermille / AccountWindowAmounts / AccountConcurrency / AccountWeights / AccountNames（165-176 行），但没有迁移 `AgentAccounts`（map[agent]accountID，value 是 AccountIDs 给出的稳定 ID，来自 LoginID/loginID，改名前是旧名派生的）。#1220 的 Copilot 企业主机改名把 `login` 改为 `login@host.ghe.com`（renameTo 先 pin 旧 ID，再改 l.User），于是 AgentAccounts 的 value 仍指向旧名 ID。AgentAccounts()（agent_accounts.go:82-88）调用 agentAccountRef(ref) 在 AccountIDs() 里按新名/新 ID 匹配，失败则跳过该 provider，固定失效。']
+- 触发：['用户给 Copilot 企业账号 `login` 设置过 AgentAccounts（例如 `codex -> <该账号ID>`），升级到含 #1220 的版本后 renameSettled 把账号名改为 `login@host.ghe.com` 并迁移其它设置，但 AgentAccounts 未改。']
+- 影响：['被固定的 agent 从此不再走该账号（AgentAccounts 匹配不到 → 回落为普通池路由/全部账号），用户的按 agent 固定账号设置静默丢失。']
+- 修复方向：['在 moveAccountSettings 迁移循环中补上 AgentAccounts：对每个 agent->ref，若 ref == 旧 AccountID（或按旧 AccountID 对应的 value 与 loginID 匹配），改为新 AccountID；同时处理 AccountModelsAll 的 key（若存在）。']
+
+### 217. decideListDue 对“标记决策模型但当前没有”的本地服务永远为 true，导致每分钟重复抓取
 
 - 位置：`internal/provider/decide.go:658-679`、`internal/provider/decide.go:1515-1546`、`internal/catalog/live.go:477-482`、`internal/catalog/live.go:234-240`、`internal/catalog/live.go:573-582`、`internal/provider/models.go:995`
 - 严重度：中 · 置信度：high
@@ -1714,7 +1981,7 @@
 - 影响：每分钟一次对本地服务的额外 /models(/status\|/api/tags) 抓取与日志；FetchNew 永远报告 missing=true（magpie 认为模型列表尚未就绪）。
 - 修复方向：serverMarksDecisions 的“空即已答”需要可持久化的标记：例如空列表也写一个带 `fetched` 的空 live 文件（或 SaveLive 增加 SaveLiveEmpty / 记录独立时间戳），decideListDue 改为检查该时间戳而非 LiveShared 的 ok；openrouter 决策列表为空时同理。
 
-### 190. PickerDeciders 的 keep() 认不出带 :effort / #account 后缀的组成员，固定 effort 命名过的决策模型会被隐藏
+### 218. PickerDeciders 的 keep() 认不出带 :effort / #account 后缀的组成员，固定 effort 命名过的决策模型会被隐藏
 
 - 位置：`internal/provider/decide.go:1215-1223`、`internal/provider/decide.go:1178-1192`、`internal/provider/groupeffort.go:44-68`、`internal/provider/groupaccount.go:30-35`
 - 严重度：中 · 置信度：medium
@@ -1723,7 +1990,7 @@
 - 影响：已配置在组里的决策模型在决策模型选择器里消失（注释声称“一个组已经命名的决策模型总会被提供”），用户无法再选它/误以为被移除。
 - 修复方向：在 PickerDeciders 构造 named 时先对每个 member 用 memberEffortIn(entries, id) 与 MemberAccount 去掉 `:effort(+levels)`、`#account` 后缀再入集合（或 keep 侧同样剥离），使裸 provider/model 能匹配。
 
-### 191. DecideNames.Answer 先按答案 key 查 options、后还原 question 名，重命名问题与选项混用时选项映射失配
+### 219. DecideNames.Answer 先按答案 key 查 options、后还原 question 名，重命名问题与选项混用时选项映射失配
 
 - 位置：`internal/provider/decide_names.go:286`、`internal/provider/decide_names.go:303`
 - 严重度：中 · 置信度：medium
@@ -1732,7 +1999,7 @@
 - 影响：返回的 System One answer 中 choice 仍是短 id（optionID），非原始选项文本；调用方无法匹配选项，路由/分类器判断错误。
 - 修复方向：先在循环开头用 n.questions 还原原始 question name，并用发送 key 与还原名两种查 options；同时将 n.options 兼按原始 question name 索引。
 
-### 192. devinVariantIn fast-run 分支 in tier 循环在 levels 为空时 index out of range panic
+### 220. devinVariantIn fast-run 分支 in tier 循环在 levels 为空时 index out of range panic
 
 - 位置：`internal/provider/devin.go:714`、`internal/provider/devin.go:715`、`internal/provider/devin.go:718`、`internal/provider/devin.go:888`
 - 严重度：中 · 置信度：medium
@@ -1741,7 +2008,7 @@
 - 影响：请求处理 goroutine panic（net/http 恢复并断连或进程内 panic 日志），该 Devin 模型请求全部失败，且可能影响并发中的请求上下文。
 - 修复方向：进入 tier 逻辑前检查 `if len(levels) == 0 { continue }`（或回退到 f.efforts("") / f.Models[0].ID），避免直接索引 levels[0]。
 
-### 193. groupeffortmap.cleanEffortMaps 丢弃成员固定 effort 的映射，但 memberEffortIn 对带 ':' 的模型判断可能把 model 名拆错
+### 221. groupeffortmap.cleanEffortMaps 丢弃成员固定 effort 的映射，但 memberEffortIn 对带 ':' 的模型判断可能把 model 名拆错
 
 - 位置：`internal/provider/groupeffortmap.go:105`、`internal/provider/groupeffortmap.go:108`、`internal/provider/groupeffortmap.go:112`
 - 严重度：中 · 置信度：medium
@@ -1750,7 +2017,7 @@
 - 影响：该成员的映射被误判为固定 effort 而丢弃；路由时 level 映射失效，模型收到错误 effort。
 - 修复方向：在 cleanEffortMaps 中先查原成员 id 是否真实模型（isModel(entries, id)），若为模型则保留其全名不做 effort 拆分；检查顺序与 memberEffortIn 一致。
 
-### 194. importapps.go ImportFromApps 以 mode=="key" 把条目加入已有 provider 时丢掉协议限制（AddKey 传空 Protocol），Anthropic-only relay 的 key 会被用于 Chat/Gemini 端点
+### 222. importapps.go ImportFromApps 以 mode=="key" 把条目加入已有 provider 时丢掉协议限制（AddKey 传空 Protocol），Anthropic-only relay 的 key 会被用于 Chat/Gemini 端点
 
 - 位置：`internal/provider/importapps.go:170-187`、`internal/provider/keys.go:608-632`
 - 严重度：中 · 置信度：medium
@@ -1759,7 +2026,7 @@
 - 影响：Requests routed to the newly joined key via Chat/Responses protocol fail at the relay (Anthropic-only key); routing repeatedly rests it.
 - 修复方向：Derive a Protocol from the endpoint kind the imported entry declared (Anthropic/Responses/Gemini) and pass it to AddKey; leave empty only when the entry declared Chat.
 
-### 195. importapps.go ImportFromApps 忽略 AppImport.Off（Alma 里被停用的条目），用户选入后默认以启用状态加入 magpie
+### 223. importapps.go ImportFromApps 忽略 AppImport.Off（Alma 里被停用的条目），用户选入后默认以启用状态加入 magpie
 
 - 位置：`internal/provider/importapps.go:194-218`、`internal/provider/importapps.go:979-981`
 - 严重度：中 · 置信度：medium
@@ -1768,7 +2035,7 @@
 - 影响：A provider the user had disabled in Alma immediately becomes active in magpie.
 - 修复方向：When it.Off != "", set p.Off = true (or ask in the picker); reflect the flag on Save.
 
-### 196. importapps.go merge() 只按首个 URL 的 host 判断或 sameProvider 合并；同一 key 但各协议 host 不同的两条条目会被错误合并并静默丢掉第二条的端点
+### 224. importapps.go merge() 只按首个 URL 的 host 判断或 sameProvider 合并；同一 key 但各协议 host 不同的两条条目会被错误合并并静默丢掉第二条的端点
 
 - 位置：`internal/provider/importapps.go:691-710`、`internal/provider/importapps.go:712-719`、`internal/provider/importapps.go:340-363`
 - 严重度：中 · 置信度：medium
@@ -1777,7 +2044,7 @@
 - 影响：A merged provider loses one endpoint silently; requests for that protocol go to the wrong host or fail, and the picker shows one merged entry.
 - 修复方向：In merge, require sameProvider OR equal hosts AND only merge when the non-empty protocol URLs agree; if it.Provider has a protocol URL differing from h's, return it as a separate entry.
 
-### 197. readKiroFile 忽略 ExpiresAt 解析错误并把缺 clientID 的 IdC 账号误判为 social
+### 225. readKiroFile 忽略 ExpiresAt 解析错误并把缺 clientID 的 IdC 账号误判为 social
 
 - 位置：`internal/provider/kiro_accounts.go:151`、`internal/provider/kiro_accounts.go:156`、`internal/provider/kiro_accounts.go:160`
 - 严重度：中 · 置信度：medium
@@ -1786,7 +2053,7 @@
 - 影响：ExpiresAt 为空时 token 被立即当作过期而频繁 refresh（可能 refresh token 轮换竞争）；IdC 账号缺 clientId 被按 social 刷新，vendor 端拒绝导致登录反复失败且错误信息误导。
 - 修复方向：解析失败时把 expires 设为零并让 fresh() 判定为需刷新（或直接返回 err 让调用方报错）；AuthMethod=IdC 而 clientID 为空时返回明确错误而不是降级为 social。
 
-### 198. login_import 用 e.refreshToken 做去重 key，但导入刷新后 token 已被旋转，同一文件再次导入识别不了且会报 refresh 被拒
+### 226. login_import 用 e.refreshToken 做去重 key，但导入刷新后 token 已被旋转，同一文件再次导入识别不了且会报 refresh 被拒
 
 - 位置：`internal/provider/login_import.go:503-549`、`internal/provider/login_import.go:771-781`
 - 严重度：中 · 置信度：medium
@@ -1795,7 +2062,7 @@
 - 影响：第二次导入同一文件得到 refused 失败记录，可能让用户以为账号被登出；多账号文件中的失败也可能掩盖其余结果。
 - 修复方向：导入去重同时按 email+account_id 匹配已有账号（导入前先检查 exists 而不刷新），或在刷新成功后把旧 refresh token 记录到一个 used 集合供下次去重。
 
-### 199. loginsNow 对 list 为 nil 的 retired 内置（grok/zcode/kiro 等）在 PluginServes 返回 false 时直接调用 nil 函数 panic
+### 227. loginsNow 对 list 为 nil 的 retired 内置（grok/zcode/kiro 等）在 PluginServes 返回 false 时直接调用 nil 函数 panic
 
 - 位置：`internal/provider/logins.go:1357-1374`
 - 严重度：中 · 置信度：medium
@@ -1804,7 +2071,7 @@
 - 影响：进程在 Logins("") 时 panic 崩溃。
 - 修复方向：对 b.list == nil 的条目跳过或保护：`if b.list != nil { side = append(side, b.list()...) }`；或把这些 id 的判断改为直接检查 BuiltinRetired。
 
-### 200. loginsNow 对正在使用的 Codex 账号忽略 l.Lapsed 且不检查 AccessOnly 过期，过期账号仍显示可用
+### 228. loginsNow 对正在使用的 Codex 账号忽略 l.Lapsed 且不检查 AccessOnly 过期，过期账号仍显示可用
 
 - 位置：`internal/provider/logins.go:1462-1479`
 - 严重度：中 · 置信度：medium
@@ -1813,7 +2080,7 @@
 - 影响：Providers 页/面板把已失效的当前账号显示为正常；用户看不到需要重新登录的提示，请求失败时难以定位。
 - 修复方向：using 分支同样合并 l.Lapsed（Lapsed 非空时保留）并对 l.AccessOnly 调用 accessOnlyExpired/accessOnlyLapse；将两种分支的 lapsed 计算抽成公共函数。
 
-### 201. ServedPricesAt 以常量键缓存并把 at 闭包进结果，滑动/时段价格窗口在一分钟内不生效
+### 229. ServedPricesAt 以常量键缓存并把 at 闭包进结果，滑动/时段价格窗口在一分钟内不生效
 
 - 位置：`internal/provider/models.go:3855-3878`、`internal/provider/hold.go:365-404`、`internal/budget/hold_price.go:39`
 - 严重度：中 · 置信度：medium
@@ -1822,7 +2089,7 @@
 - 影响：hold_price 用旧时段价格估算“最贵模型”来截断/放行预算，跨窗口后最多 1 分钟使用错误价格（低估时可能放过超预算请求，高估时误挡）。
 - 修复方向：把 at 纳入键（如按分钟截断 `at.Truncate(time.Minute)` 或价格窗口边界切分，或只在 at 为零/同一窗口内复用），至少直接把 `at` 的窗口归属加入 keptOf/heldOf 的 key。
 
-### 202. Ollama legacy session 窗口 spans 为 0，被 windowsRunning 无条件跳过
+### 230. Ollama legacy session 窗口 spans 为 0，被 windowsRunning 无条件跳过
 
 - 位置：`internal/provider/ollama_usage.go:65`、`internal/provider/ollama_usage.go:107`、`internal/provider/warm_now.go:154`、`internal/provider/warm_now.go:157`
 - 严重度：中 · 置信度：high
@@ -1831,7 +2098,7 @@
 - 影响：windowsRunning 忽略 Session limit（只剩 Weekly）；若 Weekly 已 idle 则返回 false，重复发 warm-up 抢跑已启动窗口；若只有 session 则 n=0 永远返回 false，每次 Warm up all 都发请求。
 - 修复方向：windowsRunning 不要仅凭 Span<=0 跳过：对 Span==0 的窗口按 ResetsAt 是否在未来（或 `!idle(asOf(w, now), now)`）判断是否运行中；或给 Ollama session 一个真实 span。
 
-### 203. pickmatch.ruleTakes 对 free: 规则与 provider 模式匹配了不匹配的大小写/ID 名，且 free 只检查 catalog.Model.Free 而 pick 中的模型可能无该标志
+### 231. pickmatch.ruleTakes 对 free: 规则与 provider 模式匹配了不匹配的大小写/ID 名，且 free 只检查 catalog.Model.Free 而 pick 中的模型可能无该标志
 
 - 位置：`internal/provider/pickmatch.go:58`、`internal/provider/pickmatch.go:66`、`internal/provider/pickmatch.go:70`
 - 严重度：中 · 置信度：medium
@@ -1840,7 +2107,7 @@
 - 影响：free 规则无法匹配本应免费的模型，或反之；用户无法用 free 规则自动选中免费模型。
 - 修复方向：确认 Catalog.ViewModel.Free 在所有来源都填充（或在 MatchedOf 中按 provider 的 freeModel 判定回调统一计算 free，而不是只信 m.Free）。
 
-### 204. pluginProtocol 不认 @ai-sdk/google-vertex，Gemini 的 Vertex 直连插件模型被误当成 OpenAI Chat 协议
+### 232. pluginProtocol 不认 @ai-sdk/google-vertex，Gemini 的 Vertex 直连插件模型被误当成 OpenAI Chat 协议
 
 - 位置：`internal/provider/plugins.go:310`、`internal/provider/plugins.go:311`、`internal/provider/plugins.go:315`
 - 严重度：中 · 置信度：medium
@@ -1849,7 +2116,7 @@
 - 影响：该模型的协议列表为 Chat：请求体翻译、SSE 解析与 /v1/models 的 API 宣告都错；请求到插件/上游格式不匹配返回 400/404，或响应被按 chat chunk 误解析导致空内容。
 - 修复方向：在 switch 增加 `case "@ai-sdk/google-vertex": return CodeAssist`。
 
-### 205. pluginRequestBase 只按 m.URL 是否以 /v1 结尾补 /v1，忽略 m.URL 的非 /v1 路径前缀，Anthropic 插件模型会被发到错误 URL
+### 233. pluginRequestBase 只按 m.URL 是否以 /v1 结尾补 /v1，忽略 m.URL 的非 /v1 路径前缀，Anthropic 插件模型会被发到错误 URL
 
 - 位置：`internal/provider/plugins.go:1081`、`internal/provider/plugins.go:1085`、`internal/provider/plugins.go:1086`
 - 严重度：中 · 置信度：medium
@@ -1858,7 +2125,7 @@
 - 影响：pluginFetch 拼出的 URL 少了 `/api/anthropic` 之类的路径前缀，上游返回 404/重定向失败，该插件模型全部不可用。
 - 修复方向：当 m.URL 与 loader 同 host 且 m.URL 路径不是 `/`、也不是 `/v1` 根时，以 m.URL 路径为前缀拼接：`base = strings.TrimRight(loader, "/") + pathOf(m.URL)`。
 
-### 206. quotas group 的 percent 模式允许 limit<=0，产生负 Amount 或 0 限值卡片
+### 234. quotas group 的 percent 模式允许 limit<=0，产生负 Amount 或 0 限值卡片
 
 - 位置：`internal/provider/quota_groups.go:213`、`internal/provider/quota_groups.go:217`、`internal/provider/quota_groups.go:221`、`internal/provider/quota_groups.go:230`
 - 严重度：中 · 置信度：high
@@ -1867,7 +2134,7 @@
 - 影响：卡片显示 Limit=0、Amount<0 或无法理解；路由按 Used/Limit 判断可能误判额度（0 限值永远满或空）；用户看不到有效限额。
 - 修复方向：在 percent 分支当 g.Limit != "" 时检查 limit <= 0 返回错误（与下面 default 分支一致），并对 used 和 limit 做 [0,1]/[0,limit] clamp。
 
-### 207. quota group 的 periodEnd 固定用 time.Local，与 Settings 时区的 Quotas/ResetClock 不一致
+### 235. quota group 的 periodEnd 固定用 time.Local，与 Settings 时区的 Quotas/ResetClock 不一致
 
 - 位置：`internal/provider/quota_groups.go:285`、`internal/provider/quota_groups.go:286`、`internal/provider/quota_groups.go:292`、`internal/provider/quotas.go:331`
 - 严重度：中 · 置信度：high
@@ -1876,7 +2143,7 @@
 - 影响：额度组重置窗口的边界和显示日期按错误时区计算，周/月重置可能整体偏几小时，跨日附近导致用量统计窗口错误。
 - 修复方向：periodEnd 使用 `settings.Location()`（`now = now.In(settings.Location())` 并以该 loc 构造时间），与 Quotas/ResetClock 统一。
 
-### 208. RemoteHubs/noteRemoteHub 要求 p.Key 非空而不像 updateUpstreams 那样回退到 p.Keys，导致仅用 Keys 保存 key 的 Remote magpie 被忽略
+### 236. RemoteHubs/noteRemoteHub 要求 p.Key 非空而不像 updateUpstreams 那样回退到 p.Keys，导致仅用 Keys 保存 key 的 Remote magpie 被忽略
 
 - 位置：`internal/provider/remote_hub.go:50`、`internal/provider/remote_hub.go:62`、`internal/provider/remote_update.go:24`、`internal/provider/update_upstreams.go:24`
 - 严重度：中 · 置信度：medium
@@ -1885,7 +2152,7 @@
 - 影响：该 Remote magpie 的 MCP router（RemoteHub 桥接）不建立、不探测、不提示；同 magpie 的自动更新也同样被 UpdateRemotes 跳过（remoteMagpies 检查 p.Key != ""），功能静默缺失。
 - 修复方向：在 RemoteHubs/noteRemoteHub/remoteMagpies 中像 updateUpstreams 一样在 p.Key=="" 时回退取 p.Keys 中首个未 Off 的 key。
 
-### 209. pace 的 shortPace 选取未跳过不足 1 小时的分钟级限速窗口，与后面的 shorts 循环不一致
+### 237. pace 的 shortPace 选取未跳过不足 1 小时的分钟级限速窗口，与后面的 shorts 循环不一致
 
 - 位置：`internal/provider/routing.go:1075-1086`、`internal/provider/routing.go:1112-1116`、`internal/provider/routing.go:1124-1131`
 - 严重度：中 · 置信度：medium
@@ -1894,7 +2161,7 @@
 - 影响：账户排序被分钟级限速窗口主导（几乎满额时仍排最前，或按错误 due 排序），Smart 路由在限速窗口边界附近频繁切账户。
 - 修复方向：主循环的 short 分支同样加 `if l.Span >= time.Hour` 才更新 shortPace/shortDue（或把 minutes 窗口只计入 used/shorts 供 rate 判断），使两条路径一致。
 
-### 210. allowanceOf 为 pool 窗口构造的 Limit 丢失 Free/Of/Amount/Unit，FreeLeft 与按量的窗口上限失效
+### 238. allowanceOf 为 pool 窗口构造的 Limit 丢失 Free/Of/Amount/Unit，FreeLeft 与按量的窗口上限失效
 
 - 位置：`internal/provider/routing.go:1744-1753`、`internal/provider/routing.go:1779-1798`、`internal/provider/account_caps.go:277-286`、`internal/gateway/routing.go:3733`、`internal/provider/plugin_usage.go:362-421`
 - 严重度：中 · 置信度：medium
@@ -1903,7 +2170,7 @@
 - 影响：FreeExpiring/FreeCheapest 路由的 `a.FreeLeft(m)` 看不到剩余免费 pool 额度，账户不会被当作免费额度优先；pool 窗口的按量上限不生效。
 - 修复方向：在构造 pl 时补齐 `Amount: w.Amount, Of: w.Limit, Unit: w.Unit, Free: w.Free`（如需要还可复制 RunsOut/Outlasts/Credits），与主窗口 Limit 字段集保持一致。
 
-### 211. side_logins.go switchSideLogin 只给旧活动账号置 On=true，切换到已关闭(On=false)的账号后其仍为 off，与 UseKey 语义不一致
+### 239. side_logins.go switchSideLogin 只给旧活动账号置 On=true，切换到已关闭(On=false)的账号后其仍为 off，与 UseKey 语义不一致
 
 - 位置：`internal/provider/side_logins.go:239-257`、`internal/provider/side_logins.go:263-294`
 - 严重度：中 · 置信度：medium
@@ -1912,7 +2179,7 @@
 - 影响：The UI's own state and API JSON show the chosen active account as turned off; a subsequent switch leaves it off without warning, so the user expects it to be 'on'.
 - 修复方向：In switchSideLogin set `saved[j].On = true` for j == i (turning the chosen account on), as keys.go UseKey does.
 
-### 212. login_import 导入 Codex 时 codexLogin 用 id_token 的 chatgpt_account_id 覆盖文件里的 account_id，workspace 可能落到错误账号
+### 240. login_import 导入 Codex 时 codexLogin 用 id_token 的 chatgpt_account_id 覆盖文件里的 account_id，workspace 可能落到错误账号
 
 - 位置：`internal/provider/login_import.go:777-781`、`internal/provider/signin.go:928-947`
 - 严重度：中 · 置信度：medium
@@ -1921,7 +2188,7 @@
 - 影响：导入的账号被记到错误 workspace，后续请求打到别的 workspace，卡片/限流归属错乱。
 - 修复方向：codexLogin 优先采用显式传入的非空 accountID，仅在其为空时回退到 id_token claim。
 
-### 213. AskUsage 在后台刷新进行中调用时不触发新读取，SubscriptionUsage 仍等待旧 pending 并返回早于本次请求的读数
+### 241. AskUsage 在后台刷新进行中调用时不触发新读取，SubscriptionUsage 仍等待旧 pending 并返回早于本次请求的读数
 
 - 位置：`internal/provider/subscription_usage.go:496-554`、`internal/provider/subscription_usage.go:1186-1204`
 - 严重度：中 · 置信度：high
@@ -1930,7 +2197,7 @@
 - 影响：The Usage page shows stale allowances right after pressing Refresh (no error); `magpie quota` reports values predating the ask.
 - 修复方向：Record the ask generation with the pending refresh; if the pending refresh started before the ask, start a follow-up refresh when it lands and have the caller wait for that one.
 
-### 214. claudeWindows 在 /usage 成功返回时用开读前的 e.heard 整条覆盖 c.m[key]，丢失读取期间新到的 rate_limit_event（noteClaudeLimits 写入的新 heard/heardSeq/statuses）
+### 242. claudeWindows 在 /usage 成功返回时用开读前的 e.heard 整条覆盖 c.m[key]，丢失读取期间新到的 rate_limit_event（noteClaudeLimits 写入的新 heard/heardSeq/statuses）
 
 - 位置：`internal/provider/subscription_usage.go:1348-1354`、`internal/provider/subscription_usage.go:1326-1327`
 - 严重度：中 · 置信度：medium
@@ -1939,7 +2206,43 @@
 - 影响：The newer header reading is lost; routing/Usage page shows the older window/status until the next event, and withHeardClaude's heardSeq ordering is reset (the overwritten entry loses heardSeq).
 - 修复方向：Re-read c.m[key] under the lock before the write and merge: keep a newer heard/heardSeq/statuses when e.heardSeq < current.heardSeq (as the error path does).
 
-### 215. dshWiredWith/dshRouteAgainSaid 静默吞掉 profile 读取和解析错误，损坏文件不被报告也不修复
+### 243. apprestart.go 的 runsScript 对带空格的 Windows exe 路径前缀匹配用 EqualFold(cmd[:len(exe)+2], `"`+exe+`"`)，但实际进程命令行首段可能不是带引号的完整路径（cmd 第一个词为 exe 而无引号、或 exe 为 c:\... 大小写），匹配失败后会回退到整 cmd 中任意 .js 后缀判断
+
+- 位置：`internal/agent/apprestart.go:172`、`internal/agent/apprestart.go:184`、`internal/agent/apprestart.go:186`、`internal/agent/apprestart.go:193`
+- 严重度：低 · 置信度：low
+- 现象与证据：runsScript 开头先把整条 cmd 按空白切词，只要任意一个词以 .js/.cjs/.mjs 结尾就 return true（174-179）。随后 rest 的提取（183-194）：case exe != "" && len(cmd) >= len(exe)+2 && EqualFold(cmd[:len(exe)+2], `"`+exe+`"`) —— 对 Windows 路径的 `C:\Program Files\WorkBuddy\WorkBuddy.exe`，真实命令行通常为 `"C:\Program Files\WorkBuddy\WorkBuddy.exe" --type=renderer ...` 能命中；但当命令行以短路径/小写/`\\?\C:\...`（WMI 的 ExecutablePath 与 CommandLine 形式不一致）出现时，cmd[:len(exe)] 不等于 exe，三个 case 全不中，走 default 以第一个空格切分，rest 变成 `Program Files\WorkBuddy\WorkBuddy.exe" --type=renderer ...`，第一个非 `-` 的词是 `Files\WorkBuddy\WorkBuddy.exe"`（非绝对路径）→ absArg=false。
+- 触发：Windows 上 WorkBuddy 等 Electron 应用以短路径/扩展长度路径启动（安装了仅 8.3 名或重定向的路径），其 renderer 进程命令行带 `--type=renderer` 等 flag。
+- 影响：absArg 对第一个非 flag 参数判 false 时不会误判；但若命令行中先出现某个绝对路径参数（Electron 常见 `--app-path=...` 不含空格？）才会误判。真正影响是把 WorkBuddy 的 renderer/helper 进程当成 app 主体（runsScript 返回 false），使 findRestartable 选出的 c.main 或 since 被脚本进程干扰（注释 160-169 自己举例）。
+- 修复方向：rest 提取前先把 cmd 规范化为统一形式（对 Windows 用 strings.EqualFold 时考虑短路径/扩展前缀，先去除 `\\?\`），并优先以 exe 名（filepath.Base(exe)）在 cmd 中定位而非依赖前缀；开头 `strings.HasSuffix(f, ".js")` 的命中应在确认该词位于 exe 之后的参数区以后再返回，避免把 exe 路径本身或 app.asar 内主进程（主进程也可能命令行带 .asar/ 文件夹名）误判。
+
+### 244. apprestart.go 的 appQuitDone 对 openmausbot 用 homes() 重新推导 home 而不是用 Agent 的 home，WSL/多用户场景下可能写错文件
+
+- 位置：`internal/agent/apprestart.go:660`、`internal/agent/apprestart.go:665`、`internal/agent/apprestart.go:666`、`internal/agent/apprestart.go:667`
+- 严重度：低 · 置信度：low
+- 现象与证据：appQuitDone 是包级 var，签名只接收 id（apprestart.go:660）。对 openmausbot 分支它用 `home, _ := homes(); o := openMausBot(home)`（665-666）重新构造 Agent 再取 o.Path/o.Dir，而不是使用调用方 a.Path/a.Dir（restartWin 的 a 是 Find(id) 拿到的，可能带 WSL 或 MAGPIE_HOME 下的不同 home，或测试/预览的临时 home）。
+- 触发：在测试或带 --home/环境变量覆盖的实例里触发 RestartApp，或未来对 openmausbot 的 WSL twin 调用 restartWin；此时 homes() 返回的 home 与 a 构造时的 home 不同。
+- 影响：ombMoveBots 操作真实 HOME 而非被重启的实例文件；生产上若 openmausbot 的 home 被环境（MAGPIE_HOME/OPENMAUSBOT_HOME 之类）覆盖，重启后 bots 的迁移写到错误目录。
+- 修复方向：让 appQuitDone 接收 *Agent 或 (home, path, dir)，或直接传 a 的 Path/Dir：`appQuitDone = func(a *Agent) { ... ombMoveBots(a.Path, a.Dir) }`。
+
+### 245. claudeStatusField 的 fields 包装（claude.go:3065-3067）把 `claudeAsk` 加在已通过 atomic() 包装的 Set 外层，但 statusField 的 settled() 在写之前调用（stale=""）
+
+- 位置：`internal/agent/claude.go:3059`、`internal/agent/claude.go:3065`、`internal/agent/claude.go:3067`、`internal/agent/claude_statusline.go:154`
+- 严重度：低 · 置信度：medium
+- 现象与证据：claudeStatusField 的 Set 在 case "","off" 里先 `settled()`（把闭包捕获的 stale 清空），然后才 `edit.DelJSON(path, "statusLine")`（claude_statusline.go:154-155）；case "on" 同样先 settled() 再 SetJSON（166-169）。而 claude.go:3064-3068 在外层包 `ask()`，claudeAsk 可能触发代理探测/写（claudeAsk(at, path, ...)），若它失败/panic 或在 Set 之前改写盘面，settled() 已经把 stale 清了，导致 claudeRunning() 判断用的 stale 状态被提前清除。
+- 触发：用户切换 Claude Code 行的 status line，同时 claude 正在运行且此前 stale 非空（effort/ultracode 陈旧）。
+- 影响：settled 先于实际写入执行：写入失败时 stale 已被清空，运行中的 claude 进程不再被提示重载（或反过来 stale 标记提前消失），产生误导性的“已生效”状态。
+- 修复方向：把 settled() 移到写入成功之后（SetJSON/DelJSON 返回 nil 后），与“写成功才标记 settled”的语义一致。
+
+### 246. desktopapp_xdg.go 的 entriesIn 缓存键/时间判断：目录 mtime 在同一秒内变化时返回陈旧缓存（>= time.Second 才刷新到 read 时间差）
+
+- 位置：`internal/agent/desktopapp_xdg.go:115`、`internal/agent/desktopapp_xdg.go:128`、`internal/agent/desktopapp_xdg.go:147`
+- 严重度：低 · 置信度：low
+- 现象与证据：entriesIn 的复用条件 `ok && scan.at.Equal(st.ModTime()) && scan.read.Sub(scan.at) > time.Second && time.Since(scan.read) < time.Minute`（128）。注释承认内核按 tick 打时间戳、变更可能不更新 mtime。但 `read.Sub(scan.at) > time.Second` 判断的是“读目录的时刻距离目录上次修改超过 1 秒”，若目录在 t=0.0 修改、t=0.9 读（read-at=0.9），read.Sub(at)=0.9s 不满足 → 每次调用都重新读；反之 t=0 修改、t=5 读时满足，缓存的 entries 中记录的 at=0.0,read=5.0，之后 t=5.5 再改目录（mtime 仍为 0.9 秒内舍入到 0?），scan.at.Equal(st.ModTime()) 仍 true 且 time.Since(read)<1m → 返回陈旧条目最长 1 分钟。
+- 触发：应用在 ~/.local/share/applications 或 /usr/share/applications 里安装/卸载/改名 .desktop 文件的同一次 tick 内被查询（如安装后立刻打开 Agents 页）。
+- 影响：最多约 1 分钟内 Desktop 应用检测（linuxApp.installed）使用旧条目，把卸载的应用显示为已安装或把新装的显示为未安装；对 dsh 等行的 installed 判定直接错。
+- 修复方向：缓存除目录 mtime 外再纳入目录 inode 或条目数量/名字哈希（或直接对目录用 fanotify/inotify），并把“读取早于目录修改时间 + 1 tick”视为不可缓存（改为 `scan.at.Before(scan.read.Add(-time.Second))` 的反向：读发生在修改后至少 1 秒才可信任）。
+
+### 247. dshWiredWith/dshRouteAgainSaid 静默吞掉 profile 读取和解析错误，损坏文件不被报告也不修复
 
 - 位置：`internal/agent/dsh.go:3992`、`internal/agent/dsh.go:3995`、`internal/agent/dsh.go:3615`、`internal/agent/dsh.go:3620`、`internal/agent/dsh.go:3627`、`internal/agent/dsh.go:3628`
 - 严重度：低 · 置信度：medium
@@ -1948,16 +2251,25 @@
 - 影响：dsh 的 route 长期缺失而 magpie 日志/状态无任何异常；用户 dsh 启动报配置错误，Agents 页仍绿色；文件一直不会自动修复（直到手动修好）。
 - 修复方向：dshWiredWith 对 dshRead error 追加 trouble；dshRouteAgainSaid 区分 fs.ErrNotExist（可忽略）与 parse/read 错误（返回 error），让 dshWriteError 记日志并阻止 r.done。
 
-### 216. zcodeDefaultLevel 在 levels 为空（所有 level 都是 disabled）时 levels[0] 越界 panic
+### 248. gatewaykey.go 的 sealedStale 在用户开启本机 key（LocalKey）后，旧 sealed 记录没有 had 值时用 HasPrefix(want, lk) 判断，会误报所有未记录名称的 agent（如 Avibe/Kun）为 stale 并反复重建
 
-- 位置：`internal/agent/zcode.go:528`、`internal/agent/zcode.go:532`、`internal/agent/zcode.go:534`、`internal/agent/zcode.go:186`
+- 位置：`internal/agent/gatewaykey.go:216`、`internal/agent/gatewaykey.go:221`、`internal/agent/gatewaykey.go:222`、`internal/agent/avibe.go:85`
 - 严重度：低 · 置信度：low
-- 现象与证据：`zcodeDefaultLevel(levels)` 先 `slices.Contains(levels, "medium")`；否则 `on := slices.DeleteFunc(slices.Clone(levels), func(l string) bool { return l == "disabled" })`；`if len(on) == 0 { return levels[0] }`。zcodeLevels 来自 `m.Efforts`，若某模型的 Efforts 只有 `"none"`（被转换为 disabled）或为空切片，levels 是 `["disabled"]`，on 为空，返回 levels[0]="disabled"，此时不会 panic；若 levels 为空切片（len 0），`levels[0]` panic。`zcodeProviderJSON` 只在 `levels := zcodeLevels(m.Efforts); levels != nil` 时调用 zcodeDefaultLevel；zcodeLevels 对空 efforts 返回 nil（var out []string），对非空但都是「none」的返回 ["disabled"]。因此 panic 条件：zcodeLevels 返回非 nil 空切片不可能（out 只有 append 后非空），但 zcodeDefaultLevel 应被防住空切片——其他调用者（将来/测试）也风险。当前直接触发点不存在，改为 medium/low。
-- 触发：模型 Efforts 异常包含空字符串或调用方传入空 levels（如 zcodeLevels 行为变化、或单元测试直接调用 zcodeDefaultLevel(nil)）。
-- 影响：潜在 panic / 返回非法默认级别。
-- 修复方向：在函数开头 `if len(levels) == 0 { return "" }`，并对 on 为空时返回 levels 中安全的第一个非空值或空字符串。
+- 现象与证据：sealedStale（gatewaykey.go:216-223）：若 stash 中没有 `had := unstashPeek(k)`，则 `lk := gateway.LocalKeyMade(); return lk != "" && strings.HasPrefix(want, lk)`。这里 `want = agentKey(agent)`，即 keyAt 在用户本机开启 key 时返回 `OwnKey()` = `LocalKey()`（不带 -agent 后缀），所以 `strings.HasPrefix(want, lk)` 永远为 true。意图是“封存时若早于记录（sealedNote），且现在开始用本地 key 则旧封存已失效”；但对任何一个从未调用过 sealedNote 的新 agent 或记录丢失的 agent，在 LocalKey 一存在时 sealedStale 永久返回 true。
+- 触发：用户在 settings 里开启“本机调用者也需 key”（LocalKey 生成），任何调用 sealedStale 且没有 stash 记录的 agent（Avibe avibe.go:85、Kun kun.go:303/406）都会被判定封存 key 过期。
+- 影响：Sync/Check 每次都认为封存的 key 已过期 → 重建 source/provider 并重新封存（kun.wire 里走 remove+connect 路径），造成每次 sync 都对 Avibe/Kun 删掉再重建连接、触发外部 API 调用；若重建失败则用户模型不可用。
+- 修复方向：在没有 had 记录时无法证明旧封存是用本地 key 之前生成的，应保守返回 false（或仅在 stash 里显式标记旧 key 时才判 stale）；至少应判断 `strings.HasPrefix(want, lk)` 且 agent 的 key 是 `lk+"-"` 形式。
 
-### 217. BucketArchiveCap 对 RequestArchiveMB 直接左移无上界，超大设置溢出为负导致 prune 清空整个归档
+### 249. install.go 的 installCommands 在 via==yarn/pnpm/bun 时不带 --allow-scripts/--trust 语序错误：withScripts 把 pkg 放最后再 args[len-1]=pkg 替换，实际把 `pkg@latest` 替换为 pkg 但保留在末尾，而 pnpm 需要 `add -g --allow-build=pkg pkg` 顺序
+
+- 位置：`internal/agent/install.go:152`、`internal/agent/install.go:153`、`internal/agent/install.go:154`、`internal/agent/cliupdate.go:503`
+- 严重度：低 · 置信度：low
+- 现象与证据：`args := withScripts(append([]string{pm}, packageManagers[via]...), via, pkg, spec.scripts)`（install.go:152），withScripts 返回 `append(cmd, pkg+"@latest")` 并在 npm/bun/pnpm 时 append `--allow-scripts=`/`--trust`/`--allow-build=pkg` 在 pkg 之前（cliupdate.go:503-514）。随后 `args[len(args)-1] = pkg`（153）把末尾的 `pkg@latest` 替换回 `pkg`。对 `via == "yarn"`，withScripts 的 switch 不覆盖 yarn（无 --allow-scripts），且 yarn 分支的包管理器是 `yarn global add`，args 成为 `yarn global add pkg`；对 bun 是 `bun add -g --trust pkg` 没问题。真正的缺陷是当 pm 为 pmWord("npm", "", windows) 使 pm="npm.cmd" 时，via 来自 `strings.TrimSuffix(pm, ".cmd")` = "npm"（148）正确；但 `args[0]` 是 "npm.cmd" 而 via="npm" 不匹配 —— withScripts 的 via 用对。剩下的是：spec.scripts 为 true 时 npm 的 `--allow-scripts=pkg` 只在 npm >= 11 有效，旧 npm 会报 unknown option；且 `args[len(args)-1]=pkg` 若 scripts 为 false 正确。
+- 触发：用户机器上的包管理器是 yarn 1（yarnClassic 为 true 时 findPackageManager 会跳过 yarn 用 npm，但 installCommands 仍可能被 pm 参数按 yarn 调用）或 npm 版本 < 11。
+- 影响：对 yarn1：withScripts 没有为 yarn 加任何信任参数，且 `args[len-1]=pkg` 把 `pkg@latest` 换成 pkg，丢失了“安装最新版”的语义（yarn 默认装 latest 也 OK）；对旧 npm：`--allow-scripts=pkg` 会被旧 npm 当作未知参数直接失败，页面给出的安装命令复制后跑不起来。
+- 修复方向：只在 npm >= 11 / bun / pnpm 支持该 flag 时加 --allow-scripts（或按 via 换用对应 trust 参数），并读 packageManager 的版本；对 yarn 不要走 withScripts。
+
+### 250. BucketArchiveCap 对 RequestArchiveMB 直接左移无上界，超大设置溢出为负导致 prune 清空整个归档
 
 - 位置：`internal/gateway/archive_bucket.go:40`、`internal/gateway/archive_bucket.go:184`、`internal/gateway/archive_bucket.go:189`、`internal/gateway/archive.go:66`
 - 严重度：低 · 置信度：medium
@@ -1966,7 +2278,7 @@
 - 影响：The next prune pass deletes the whole existing archive in the bucket (data loss), and each upload keeps triggering prune passes because total never fits a negative cap.
 - 修复方向：Clamp the same way as LocalArchiveCap (e.g. if mb > 1<<20 { mb = 1<<20 }) and reject non-positive/overflowing values before shifting.
 
-### 218. sampleCache 键只含 artifact 与调用内容，不含模型/设置，答案被复用于不同 modelTier 或不同账户/供应商变化的同一页面
+### 251. sampleCache 键只含 artifact 与调用内容，不含模型/设置，答案被复用于不同 modelTier 或不同账户/供应商变化的同一页面
 
 - 位置：`internal/gateway/artifacts_sample.go:416`、`internal/gateway/artifacts_sample.go:418`、`internal/gateway/artifacts_sample.go:556`、`internal/gateway/artifacts_sample.go:559`、`internal/gateway/artifacts_sample.go:561`、`internal/gateway/artifacts_sample.go:652`
 - 严重度：低 · 置信度：low
@@ -1975,7 +2287,7 @@
 - 影响：仍返回旧模型/旧答案，包括已被禁用的模型名和旧价格/统计口径，页面看到过期结果。
 - 修复方向：在 sampleCached 命中时校验 cached.named 是否仍被允许（未被禁用/不在 ModelOff 列表），或在 key 中加入模型目录/禁用版本的指纹；并将缓存作用域限制在 artifact 版本或当前会话。
 
-### 219. artifactSample 重试轮换时把 tier 调整到 c.Tier 的逻辑对未知 tier 用 map 零值比较，且 named 为空时 sampleEnd.Model 留空
+### 252. artifactSample 重试轮换时把 tier 调整到 c.Tier 的逻辑对未知 tier 用 map 零值比较，且 named 为空时 sampleEnd.Model 留空
 
 - 位置：`internal/gateway/artifacts_sample.go:640`、`internal/gateway/artifacts_sample.go:641`、`internal/gateway/artifacts_sample.go:644`、`internal/gateway/artifacts_sample.go:645`、`internal/gateway/artifacts_sample.go:649`、`internal/gateway/artifacts_sample.go:161`
 - 严重度：低 · 置信度：medium
@@ -1984,7 +2296,7 @@
 - 影响：sampleEnd.Tier/Model 报告失实：声称 complex 档实际是 quick 模型，且 Model 缺失，页面显示与用量分层不准确。
 - 修复方向：named 为空时用 pick.ID 的实际模型 ID 填充 Model（例如 sampleModel 额外返回 pick.ID）；Tier 报告实际所选档位，不要用 c.Tier 把它抬高，或在两者不一致时分别字段说明。
 
-### 220. billing_line 的 system 为字符串时不保留原转义，整串经 json.Encoder 重编码，违背“其余字节原样”约定
+### 253. billing_line 的 system 为字符串时不保留原转义，整串经 json.Encoder 重编码，违背“其余字节原样”约定
 
 - 位置：`internal/gateway/billing_line.go:87`、`internal/gateway/billing_line.go:140`、`internal/gateway/billing_line.go:72`
 - 严重度：低 · 置信度：medium
@@ -1993,7 +2305,7 @@
 - 影响：The re-serialized system prompt changes bytes beyond the billing line, which can break prompt-cache prefix matching against the agent's prior turns and violates the stated byte-for-byte contract.
 - 修复方向：Strip only the leading billing-line bytes from the decoded string and rebuild the JSON string while preserving untouched escapes, or splice the raw string bytes when the line is a clean prefix (scan raw string content for the billing line before the first escape).
 
-### 221. capSent 重新估算已发送字节时未套用 withinImageCap，与 forwardOnce 实际发出的体不一致
+### 254. capSent 重新估算已发送字节时未套用 withinImageCap，与 forwardOnce 实际发出的体不一致
 
 - 位置：`internal/gateway/body_cap.go:361`、`internal/gateway/body_cap.go:268`、`internal/gateway/body_cap.go:309`
 - 严重度：低 · 置信度：medium
@@ -2002,7 +2314,7 @@
 - 影响：sent is overestimated: a body shrunk below 4 MB by withinImageCap is still treated as >= pageCapLeast, statedCap can pass `n < sent` only because sent is inflated, or fitted is re-sent though not smaller than the real payload.
 - 修复方向：Make capSent mirror the forwardOnce pipeline exactly (include withinImageCap), or record the actual sent length when the request body is built.
 
-### 222. bodyPace 把剩余时间直接 float->time.Duration，极慢上传估算过大时溢出为负并打印反常时长
+### 255. bodyPace 把剩余时间直接 float->time.Duration，极慢上传估算过大时溢出为负并打印反常时长
 
 - 位置：`internal/gateway/body_from.go:90`、`internal/gateway/body_from.go:108`
 - 严重度：低 · 置信度：medium
@@ -2011,7 +2323,7 @@
 - 影响：The 408 text shows a nonsensical or negative "about ... more at that pace" estimate instead of a sane upper bound.
 - 修复方向：Saturate before converting: clamp the float seconds to math.MaxInt64/time.Second (or cap at e.g. 999h) like retryAfterSaid does.
 
-### 223. chatCallIDs 的请求侧 id 判定 callIDsSet 对含 `tool_calls` 但调用字段不是 id 字符串（如 id 为 null/数字）的请求返回 all=false 并进入 giveCallIDs；但 giveCallIDs 中 `case "assistant"` 的 decodeJSON 失败或 len==0 return false 不重置 open，导致紧随其后的 tool 消息被配上上上轮遗留的 open id
+### 256. chatCallIDs 的请求侧 id 判定 callIDsSet 对含 `tool_calls` 但调用字段不是 id 字符串（如 id 为 null/数字）的请求返回 all=false 并进入 giveCallIDs；但 giveCallIDs 中 `case "assistant"` 的 decodeJSON 失败或 len==0 return false 不重置 open，导致紧随其后的 tool 消息被配上上上轮遗留的 open id
 
 - 位置：`internal/gateway/chat_call_ids.go:39`、`internal/gateway/chat_call_ids.go:43`、`internal/gateway/chat_call_ids.go:63`
 - 严重度：低 · 置信度：medium
@@ -2020,7 +2332,7 @@
 - 影响：孤立 tool 消息被错误绑定到旧调用 id，破坏 tool_call_id 成对性检查，或被上游发现 id 重复而拒绝。
 - 修复方向：assistant 分支无论是否能解析 tool_calls 都先 `open = nil`（或仅在 role==assistant 时始终重置 open）。
 
-### 224. toolImagesFollowToolMessages 在 tool 消息与用户消息合并失败（appendUserContent 返回 false）时仍可能把 toolEdits 留到后面分支；更关键的是新插入的 user 消息用 `at = last.Index+len(last.Raw)` 插在最后一个 tool 消息之后，但若最后一个 tool 消息的 content 被改成 string，插入位置正确；而若 `rawAt(body,c)` 为假则 edit 没加，toolEdits 也不加（正确）
+### 257. toolImagesFollowToolMessages 在 tool 消息与用户消息合并失败（appendUserContent 返回 false）时仍可能把 toolEdits 留到后面分支；更关键的是新插入的 user 消息用 `at = last.Index+len(last.Raw)` 插在最后一个 tool 消息之后，但若最后一个 tool 消息的 content 被改成 string，插入位置正确；而若 `rawAt(body,c)` 为假则 edit 没加，toolEdits 也不加（正确）
 
 - 位置：`internal/gateway/chat_text_parts.go:160`、`internal/gateway/chat_text_parts.go:181`、`internal/gateway/chat_text_parts.go:185`
 - 严重度：低 · 置信度：low
@@ -2029,7 +2341,7 @@
 - 影响：n/a
 - 修复方向：n/a
 
-### 225. textPartsAsString 对含未知字段的 text part 的循环里 `isText = false; return false` 提前结束，但 plainTextParts 仍以 ok = isText && hasText 收尾：对含多个 part 的列表，最后一个 part 的情况才生效，其它 part 的 type 检查被覆盖
+### 258. textPartsAsString 对含未知字段的 text part 的循环里 `isText = false; return false` 提前结束，但 plainTextParts 仍以 ok = isText && hasText 收尾：对含多个 part 的列表，最后一个 part 的情况才生效，其它 part 的 type 检查被覆盖
 
 - 位置：`internal/gateway/chat_text_parts.go:335`、`internal/gateway/chat_text_parts.go:345`、`internal/gateway/chat_text_parts.go:351`
 - 严重度：低 · 置信度：low
@@ -2038,7 +2350,7 @@
 - 影响：n/a
 - 修复方向：n/a
 
-### 226. shapeChatTools 把 MCP/Responses 形状工具的 strict/description 等字段搬入 function 对象，但未删除顶层保留字段（如 type 保留、其余字段如 namespace/execution 留顶层），对严格 Chat 上游（SenseNova 等）仍可能 400
+### 259. shapeChatTools 把 MCP/Responses 形状工具的 strict/description 等字段搬入 function 对象，但未删除顶层保留字段（如 type 保留、其余字段如 namespace/execution 留顶层），对严格 Chat 上游（SenseNova 等）仍可能 400
 
 - 位置：`internal/gateway/chat_tool_shape.go:52`、`internal/gateway/chat_tool_shape.go:71`
 - 严重度：低 · 置信度：low
@@ -2047,7 +2359,7 @@
 - 影响：n/a
 - 修复方向：n/a
 
-### 227. chatTidy.line 里用 json.Marshal 重建 chunk，把上游 SSE 原文里的 < > & 转义成 \u003c 等，破坏逐字节透传并可能改变字符串内容比较
+### 260. chatTidy.line 里用 json.Marshal 重建 chunk，把上游 SSE 原文里的 < > & 转义成 \u003c 等，破坏逐字节透传并可能改变字符串内容比较
 
 - 位置：`internal/gateway/chattidy.go:505`、`internal/gateway/chattidy.go:503`、`internal/gateway/chattidy.go:509`
 - 严重度：低 · 置信度：medium
@@ -2056,7 +2368,7 @@
 - 影响：SSE 字面差异；依赖原始字节或对输出做二次解析（如嵌套 JSON arguments 里有 `<`）的客户端行为可能改变。
 - 修复方向：改用 marshalPlain（SetEscapeHTML(false)）或对未改动的字段原样拼接，保持成员顺序与转义风格。
 
-### 228. toolPairsOut 把消息解码为 map 后原地改写 m["tool_calls"]，joinSplitChatCalls 把后一条 assistant 的 tool_calls 追加进前一条 map 共用底层切片，后续再被 pairToolMessages 复用
+### 261. toolPairsOut 把消息解码为 map 后原地改写 m["tool_calls"]，joinSplitChatCalls 把后一条 assistant 的 tool_calls 追加进前一条 map 共用底层切片，后续再被 pairToolMessages 复用
 
 - 位置：`internal/gateway/chattidy.go:1383`、`internal/gateway/chattidy.go:1564`、`internal/gateway/chattidy.go:1388`
 - 严重度：低 · 置信度：medium
@@ -2065,7 +2377,7 @@
 - 影响：后一条 assistant 的数组型 content 文本在合并时丢失（只有字符串 content/reasoning_content 会被并入）。
 - 修复方向：合并时对数组型 content 也做拼接或转换为文本；或在不可合并时保留后一条消息原样而不是静默丢弃。
 
-### 229. claudeClones 会话表满时随机删一条（map 迭代），而非最旧/UNREF
+### 262. claudeClones 会话表满时随机删一条（map 迭代），而非最旧/UNREF
 
 - 位置：`internal/gateway/claude_clones.go:128`、`internal/gateway/claude_clones.go:129`、`internal/gateway/claude_clones.go:130`、`internal/gateway/claude_clones.go:131`
 - 严重度：低 · 置信度：medium
@@ -2074,7 +2386,7 @@
 - 影响：可能删掉刚刚还在活动会话的 clone 标记，使其后续无 system prompt 的旁路请求（title/commit message）不再被识别为 omp，Routing/使用记录把调用算成 Claude Code。
 - 修复方向：记录写入时间（或维护 FIFO/有序队列），淘汰最旧的一项；至少不要淘汰最近写入者。
 
-### 230. withoutClaudeSeals 对无法解码的 Claude 密封 reasoning item 直接 continue，静默丢弃该条输入
+### 263. withoutClaudeSeals 对无法解码的 Claude 密封 reasoning item 直接 continue，静默丢弃该条输入
 
 - 位置：`internal/gateway/claude_seal.go:77`、`internal/gateway/claude_seal.go:78`、`internal/gateway/claude_seal.go:79`、`internal/gateway/claude_seal.go:80`
 - 严重度：低 · 置信度：medium
@@ -2083,7 +2395,25 @@
 - 影响：该 reasoning item 被静默从 input 中删除，模型丢失历史推理上下文（且无日志）。
 - 修复方向：decodeJSON 失败的分支应 `out = append(out, it)`（原样保留该 item）而不是丢弃。
 
-### 231. unpasted 用 UnixNano 存时间、失去单调时钟：系统时钟回拨会让 12 小时 -p 模式异常延长
+### 264. retire 在 aside 请求下只保护带 tools 的上架会话，仍会删除无工具(one-off)会话的 savedSession
+
+- 位置：`internal/gateway/claude_subscription.go:2743`、`internal/gateway/claude_subscription.go:2744`、`internal/gateway/claude_subscription.go:2851`、`internal/gateway/claude_subscription.go:2847`
+- 严重度：低 · 置信度：medium
+- 现象与证据：retire 对 idle run 用 `!run.asideOf(req)` 保护（2736；asideOf 对 aside 请求只要 run.tools 非空就返回 true，2847-2854），而 shelf 的过滤只是 `!(aside(req) && len(s.tools) > 0)`（2744）：无工具会话（如 shelveOneOff 存下的 one-off 会话，s.tools 为空）在 aside 请求（ToolChoice none 或 no tools 的标题/摘要请求）下仍满足条件被 delete(b.shelf,key)，随后 discard 删除会话文件。
+- 触发：用户无工具请求（title/摘要/分类器）携带与某 shelved 无工具会话相同的 conversationKeys（keys 含 s.conv）；serveClaudeSubscription 的 start 闭包在 unshelve 未命中该会话时调用 retire(owner, req)。
+- 影响：无工具对话的已上架会话（#10046 特意保存来复用缓存前缀的）被 aside 请求当作“对话已换到新 run”淘汰并删文件，下一回合只能整段重写缓存，抵消 #10046 的修复。
+- 修复方向：aside 请求应整体不淘汰 shelf（或同样按“该会话本来就没工具”保护：`!(aside(req) && (len(s.tools) > 0 \|\| true /*无工具会话也属于 aside 对话*/))`），至少不应删除无工具的 one-off 会话；或在 aside(req) 时直接 return。
+
+### 265. readOutput 把任意带 query/results 的 user tool_use_result 当作 Claude Code 的 WebSearch 结果
+
+- 位置：`internal/gateway/claude_subscription.go:6075`、`internal/gateway/claude_subscription.go:6079`、`internal/gateway/claude_subscription.go:6091`、`internal/gateway/claude_subscription.go:6094`
+- 严重度：低 · 置信度：medium
+- 现象与证据：判断只用 `envelope.Type == "user" && json.Unmarshal(envelope.ToolUseResult, &searched) == nil && searched.Query != "" && searched.Results != nil`（6079）并检查 Results 元素里是否有 `content` 数组，没有核对对应 tool_use 的名称是否为 Claude Code 的 WebSearch；随后 emit KSearch 并计入 ownSearches。
+- 触发：客户端工具（MCP/自定义）的返回是 JSON {"query":"...","results":[...]} 形状、且 Claude Code 的 user 行把它放进 tool_use_result（`results` 为 []content 数组或含 content 字段），envelope.Type=="user"。
+- 影响：向客户端伪造一条 WebSearch 卡片事件（KSearch），并把一次普通工具调用计作服务端 web search 用量（Usage.searches），可能影响额度/用量展示。
+- 修复方向：仅在刚结束的 tool_use（或已知 tool_use_result 的 tool_use_id）对应的工具名是 Claude Code 的 WebSearch 时走这条分支（例如对照本消息/前一条 assistant 的 tool_use name，或要求 results 中每项都是 Anthropic 的 web_search_result 形状）。
+
+### 266. unpasted 用 UnixNano 存时间、失去单调时钟：系统时钟回拨会让 12 小时 -p 模式异常延长
 
 - 位置：`internal/gateway/claude_subscription.go:9425`、`internal/gateway/claude_subscription.go:9631`、`internal/gateway/claude_subscription.go:9632`、`internal/gateway/claude_subscription.go:9633`
 - 严重度：低 · 置信度：medium
@@ -2092,7 +2422,7 @@
 - 影响：所有带图片的回合都被强制走 claude -p（计费×2、无交互缓存）远超 12 小时，直到墙钟追上；反之向前跳变会让优化提前失效。
 - 修复方向：用 time.Now() 保存墙钟基准并在进程内另存单调起点（或 time.Since 时以包级 time.Now 的单调读数作起点），不要经 UnixNano 往返。
 
-### 232. processAppOver 在连接上缓存 userNames(as) 结果，用户中途修改设置对该连接不生效
+### 267. processAppOver 在连接上缓存 userNames(as) 结果，用户中途修改设置对该连接不生效
 
 - 位置：`internal/gateway/client_process.go:104`、`internal/gateway/client_process.go:109`
 - 严重度：低 · 置信度：medium
@@ -2101,7 +2431,7 @@
 - 影响：新设置对该连接后续请求不生效，直到连接重建，行为与设置页不一致。
 - 修复方向：让缓存随 settings 变更版本失效，或每次请求都查（只是小 map 查询）。
 
-### 233. withLastField 不校验 body 是合法 JSON 对象就按首尾花括号切片插入字段
+### 268. withLastField 不校验 body 是合法 JSON 对象就按首尾花括号切片插入字段
 
 - 位置：`internal/gateway/cline_pin.go:35`、`internal/gateway/cline_pin.go:44`
 - 严重度：低 · 置信度：low
@@ -2110,7 +2440,7 @@
 - 影响：改写后的 body 非法导致上游 400，或字段错位。
 - 修复方向：先用 jsonCheck/topGet 验证 body 是合法对象，或复用 rewriteTopMember 的成员偏移逻辑再追加。
 
-### 234. codexUpstreamOn 用 redactedHits 包装 w 后，在 200 流式分支写到原 w 或 extra headers 的顺序不当，masking 还原可能不完整
+### 269. codexUpstreamOn 用 redactedHits 包装 w 后，在 200 流式分支写到原 w 或 extra headers 的顺序不当，masking 还原可能不完整
 
 - 位置：`internal/gateway/codex_backend.go:1242`、`internal/gateway/codex_backend.go:1833`、`internal/gateway/codex_backend.go:1855`、`internal/gateway/codex_backend.go:1895`
 - 严重度：低 · 置信度：medium
@@ -2119,7 +2449,7 @@
 - 影响：占位符未被还原（或已被还原但记录成 masked）导致响应中露出掩码文本或隐藏真实内容，统计与实际不一致。
 - 修复方向：确认 redactedHits 返回的 w 在所有路径（包括 hw=newHoldWriter(w) 与 1833 的 header 写入）都使用同一 writer；在 n==0 时用明确的 no-op 而非原 w；测试覆盖 masked 命中 + 200 SSE + overload hold 组合。
 
-### 235. codexUpstreamOn 的 handOn 记录 Time/Millis 以最后一次 try 的 began 为基准，多轮重试后逐次失败行时间归属错位
+### 270. codexUpstreamOn 的 handOn 记录 Time/Millis 以最后一次 try 的 began 为基准，多轮重试后逐次失败行时间归属错位
 
 - 位置：`internal/gateway/codex_backend.go:1482`、`internal/gateway/codex_backend.go:1499`、`internal/gateway/codex_backend.go:1507`、`internal/gateway/codex_backend.go:1957`
 - 严重度：低 · 置信度：medium
@@ -2128,7 +2458,7 @@
 - 影响：Routing 页/Usage 里 handed-on 行的开始时间和批量耗时错位；最终行的 TTFT/耗时归属可能指向错误 try，难以判断慢在哪一次重试。
 - 修复方向：handOn 接收当前 try 的 try.Start（在 askAgain 更新 began 之前记录）；让最终行引用真实 try.Start，逐次重试的 Fallback 与 try 列表一一对应。
 
-### 236. codexCompact 返回本地摘要时不检查 r.Context().Err() 之外还有 late() 与 client.Err() 竞争，边界时可能向已关闭连接写 200
+### 271. codexCompact 返回本地摘要时不检查 r.Context().Err() 之外还有 late() 与 client.Err() 竞争，边界时可能向已关闭连接写 200
 
 - 位置：`internal/gateway/codex_backend.go:4451`、`internal/gateway/codex_backend.go:4592`、`internal/gateway/codex_backend.go:4615`
 - 严重度：低 · 置信度：low
@@ -2137,7 +2467,7 @@
 - 影响：可能为已断开的客户端生成无意义的本地摘要并写出 200（丢弃/浪费），或把失败状态标成成功。
 - 修复方向：在 late() 之后、localSummary 之前先检查 client.Err() != nil 并早退（不生成摘要、不计成功）；把 budget 的取消原因与 client.Err() 分开判断。
 
-### 237. localSummary 丢弃全部 tool call/output 与 reasoning，最近的工具交互不在兜底摘要里
+### 272. localSummary 丢弃全部 tool call/output 与 reasoning，最近的工具交互不在兜底摘要里
 
 - 位置：`internal/gateway/codex_backend.go:4889`、`internal/gateway/codex_backend.go:4903`、`internal/gateway/codex_backend.go:4809`
 - 严重度：低 · 置信度：medium
@@ -2146,7 +2476,7 @@
 - 影响：兜底摘要缺少最近工具调用与结果状态，Codex 恢复后可能重复已完成的编辑/命令或丢失当前进展。
 - 修复方向：把最近的 tool call/output（先截断）纳入摘要，例如 last 为空时取最近 tool output 的文本；或在摘要头部保留最近一条工具结果。
 
-### 238. codexCompact 的 compactFails guard 对 hold 期间的 previousModel 跳过，但又把多个 key 共享于所有模型/对话组合导致跨对话误伤有限
+### 273. codexCompact 的 compactFails guard 对 hold 期间的 previousModel 跳过，但又把多个 key 共享于所有模型/对话组合导致跨对话误伤有限
 
 - 位置：`internal/gateway/codex_compact_guard.go:53`、`internal/gateway/codex_compact_guard.go:61`、`internal/gateway/codex_backend.go:4378`
 - 严重度：低 · 置信度：low
@@ -2155,7 +2485,7 @@
 - 影响：hold 计数把不同模型的失败混在同一 key 维度（实际含 model 所以分开），但对话在换回原模型时仍可能落在旧守卫窗口内，被 400 拒绝。
 - 修复方向：确认 Codex 侧请求的 prompt_cache_key 是否共享；若共享则 key 应加 kind（仅对话本身的 compaction 计数），或在 successful compaction 后尽快清除同对话的旧模型计数。
 
-### 239. imageHeardOf 用 l.Resets.After(now) 判定图像窗口新鲜度，仅带 reset-after-seconds 的 header 会留下零值 Resets 而被永久判过期
+### 274. imageHeardOf 用 l.Resets.After(now) 判定图像窗口新鲜度，仅带 reset-after-seconds 的 header 会留下零值 Resets 而被永久判过期
 
 - 位置：`internal/gateway/codex_image_limits.go:89`、`internal/gateway/codex_image_limits.go:93`、`internal/gateway/codex_limits.go:174`、`internal/gateway/codex_limits.go:186`
 - 严重度：低 · 置信度：medium
@@ -2164,7 +2494,7 @@
 - 影响：该账号的图像窗口被 imageHeardOf 判为已过期/无听闻，图像用量的 UI 与判定丢失刚学到的窗口，可能误判可用或强行重读。
 - 修复方向：imageHeardOf 在 Resets 为零值时按 window_minutes 推出截止（now+window）或用 l.Used 与 window 判断，而不是直接判过期；补无 reset-at 的回归测试。
 
-### 240. codexLimitsTap 以总缓冲 64KiB 判定超时，事件行跨 Read 或超过上限时被丢弃且此后不再解析
+### 275. codexLimitsTap 以总缓冲 64KiB 判定超时，事件行跨 Read 或超过上限时被丢弃且此后不再解析
 
 - 位置：`internal/gateway/codex_limits.go:259`、`internal/gateway/codex_limits.go:280`、`internal/gateway/codex_limits.go:249`
 - 严重度：低 · 置信度：medium
@@ -2173,7 +2503,7 @@
 - 影响：账号限额与 credits 的实时学习被跳过，用量上限/credits 状态更新滞后。
 - 修复方向：按行累积 data: 直到换行再解析，把扫描上限按事件最大长度设置并允许超长 data 行分片累积；区分「已扫描范围」与 done。
 
-### 241. codexSocket 的 codexKeepPut 在 codexKeepMax 超限时选 evict 未保护 evict==nil 时会用零值指针访问
+### 276. codexSocket 的 codexKeepPut 在 codexKeepMax 超限时选 evict 未保护 evict==nil 时会用零值指针访问
 
 - 位置：`internal/gateway/codex_socket_keep.go:218`、`internal/gateway/codex_socket_keep.go:224`、`internal/gateway/codex_socket_keep.go:232`
 - 严重度：低 · 置信度：low
@@ -2182,7 +2512,7 @@
 - 影响：当前逻辑下不会发生 nil 解引用；但该 evict 选取依赖 map 非空（len>max 保证）且没有对 `evict == nil` 的显式保护，若未来条件/并发语义变化则会在 224/232 处 nil 解引用。
 - 修复方向：在 `if evict != nil { delete...; evict.close() }` 处保持 nil 检查，并显式 `if evict == nil { return }` 或省略未排序条目的 used 比较。
 
-### 242. commitJSON 对 JSON 应答只按必需键取值，缺少 message/title/body 时不回退到整体文本，返回空
+### 277. commitJSON 对 JSON 应答只按必需键取值，缺少 message/title/body 时不回退到整体文本，返回空
 
 - 位置：`internal/gateway/codex_titles.go:184`、`internal/gateway/codex_titles.go:169`、`internal/gateway/codex_titles.go:242`
 - 严重度：低 · 置信度：medium
@@ -2191,7 +2521,7 @@
 - 影响：Codex 得到空 commitJSON（no usable text），commit message 生成失败，尽管模型给了可用文本。
 - 修复方向：当 fields 非空但关键键皆空时，回退到原始 t（或 fields 中第一个非空字符串值）作为 message/title；仅当 fields 确有对应字符串才走 JSON 路径。
 
-### 243. predictionJSON 失败（ok=false）时 codexPrediction 丢弃 ok 仍写出 200 {"suggestion":null}，与 check 记为失败不一致
+### 278. predictionJSON 失败（ok=false）时 codexPrediction 丢弃 ok 仍写出 200 {"suggestion":null}，与 check 记为失败不一致
 
 - 位置：`internal/gateway/codex_titles.go:623`、`internal/gateway/codex_titles.go:587`、`internal/gateway/codex_titles.go:720`
 - 严重度：低 · 置信度：medium
@@ -2200,7 +2530,7 @@
 - 影响：用量/路由页记作失败（noPrediction）而客户端收到 200 的 {"suggestion":null}；两处判定不一致，后续调整 predictionJSON 返回形状时可能将非法值写入响应。
 - 修复方向：用 ok 决定是否构造 predictionItem，ok=false 时与 !object 分支一致输出空 out，并让 check 与写出共享同一判定。
 
-### 244. summaryJSON 对键名不在列表的 JSON（如 {"text":...}）返回空并判失败，即使模型给了可用摘要
+### 279. summaryJSON 对键名不在列表的 JSON（如 {"text":...}）返回空并判失败，即使模型给了可用摘要
 
 - 位置：`internal/gateway/codex_titles.go:785`、`internal/gateway/codex_titles.go:764`、`internal/gateway/codex_titles.go:523`
 - 严重度：低 · 置信度：medium
@@ -2209,7 +2539,7 @@
 - 影响：明明有可用摘要却报「summary: no summary in the model's answer」，Codex 线程的活动摘要更新失败。
 - 修复方向：labelled 失败且 t 以 '{' 开头时，回退为取对象中第一个/唯一的非空字符串值作为摘要；或在 JSON 不含已知键时按原文本处理。
 
-### 245. streamTranslated 空回复/loop 重试在重置 kept/stop 时不清空 `relooped` 已发的 enc.keepalive 状态；以及 empty 重试的 before/this 计算（continuation 与 empty 共用）在 empties++ 后未重置 `spoke`/`said`，导致后续第二次 empty 判定用旧的 said 值
+### 280. streamTranslated 空回复/loop 重试在重置 kept/stop 时不清空 `relooped` 已发的 enc.keepalive 状态；以及 empty 重试的 before/this 计算（continuation 与 empty 共用）在 empties++ 后未重置 `spoke`/`said`，导致后续第二次 empty 判定用旧的 said 值
 
 - 位置：`internal/gateway/continuation.go:562`、`internal/gateway/continuation.go:592`、`internal/gateway/continuation.go:856`
 - 严重度：低 · 置信度：low
@@ -2218,16 +2548,16 @@
 - 影响：n/a
 - 修复方向：n/a
 
-### 246. draw_workbuddy / draw_muse 等 eachDrawing 并发分支共享 replySink 的 heardHeaders 但未合并响应头，首个成功分支的 headers 可能为空导致丢失厂商响应头
+### 281. drawMiniMax 的 H3 n 被限制为 10 而 OpenAI 上限 4 无冲突
 
-- 位置：`internal/gateway/draw.go:2571`、`internal/gateway/draw.go:2587`
-- 严重度：低 · 置信度：low
-- 现象与证据：eachDrawing picks `headers = r.headers` when `headers == nil \|\| len(out.Images) == 0 && len(r.out.Images) > 0`. For results that have images in r.out, it assigns headers; but if the first result processed has len(images)==0 and a later one has images, the condition is true and headers is replaced — ok. However for results with zero errors it returns code 200 and `sink.put(headers)`; headers could be nil if all results had no headers (empty map non-nil since initialized `http.Header{}`), so fine. The bug is that `sink.put(headers)` uses a single result's headers, dropping headers of the other concurrent answers (e.g. a provider's rate-limit/request-id from another branch).
-- 触发：n=2 drawing on a vendor answering each in parallel: only one branch's passed reply headers reach the HTTP response, the other branch's headers (e.g. X-Request-Id) are lost.
-- 影响：Minor: reply headers from one of several concurrent image answers are dropped.
-- 修复方向：Merge non-empty header sets from branches in result order, preferring the first that has images.
+- 位置：`internal/gateway/draw_minimax.go:132`
+- 严重度：低 · 置信度：medium
+- 现象与证据：minimaxH3Body 中 `req := map[string]any{"model": model, ... "n": min(max(d.N, 1), 10)}`：d.N 已在 readDrawing 被 clamp 到 ≤4，故这里的 10 是死代码；不是缺陷。
+- 触发：无。
+- 影响：无。
+- 修复方向：—
 
-### 247. settleTier 在 resolution=auto 且 size 为档位（如 2K）时同时丢掉 tier 与 size，按模型默认尺寸绘制
+### 282. settleTier 在 resolution=auto 且 size 为档位（如 2K）时同时丢掉 tier 与 size，按模型默认尺寸绘制
 
 - 位置：`internal/gateway/draw_tier.go:75`、`internal/gateway/draw_tier.go:78`、`internal/gateway/draw.go:704`
 - 严重度：低 · 置信度：medium
@@ -2236,7 +2566,7 @@
 - 影响：Explicit 2K/4K size is silently dropped on chat/Gemini/CodeAssist image paths when resolution is auto; images API relays get literal size "2K" which many reject (expect WxH).
 - 修复方向：Treat resolution=="auto" as 'no override' only for the resolution field: still allow tierOf(d.Size) to set d.Tier when d.Size is a tier, or have shape()/imageSizeOf accept a tier string.
 
-### 248. dshCompactFits 对 group 条目 e.Provider==nil 的防护不完整，allResting 与 compactOut 判定口径不一致
+### 283. dshCompactFits 对 group 条目 e.Provider==nil 的防护不完整，allResting 与 compactOut 判定口径不一致
 
 - 位置：`internal/gateway/dsh_compact.go:133`、`internal/gateway/dsh_compact.go:153`、`internal/gateway/dsh_compact.go:171`、`internal/gateway/dsh_compact.go:98`
 - 严重度：低 · 置信度：low
@@ -2245,7 +2575,7 @@
 - 影响：潜在 panic 只在未来扩展时暴露；后者让 DSH 的 compactOut 结论与 allResting 相反，compaction 被发往已 out 的 provider 而失败，导致切换到更小上下文模型的切换失败。
 - 修复方向：把 e.Provider == nil 的检查放到 Group 分支之外（或统一在 e.Provider==nil 时 continue）；让 compactOut 在 allResting 为 true 时直接 true，并让逐项判断与 allResting 语义一致，补组条目/creditsHeld 单测。
 
-### 249. peakBehind 的 passes 判定把“同模型但 magpie 无法判断计划的 key/按量付费 key”错误阻断，且会把不同模型都当可跳过边界
+### 284. peakBehind 的 passes 判定把“同模型但 magpie 无法判断计划的 key/按量付费 key”错误阻断，且会把不同模型都当可跳过边界
 
 - 位置：`internal/gateway/fallback.go:139-156`、`internal/gateway/peak.go:114`、`internal/gateway/peak.go:119-160`
 - 严重度：低 · 置信度：medium
@@ -2254,7 +2584,7 @@
 - 影响：A 与 B 本应都排到 C 后面（或至少 A 越过 B 与 C），但 `to` 只在经过 C 时才=上 e，循环到 C 时 `offPeak(C)=true` 会把 `to` 设到 C，因此 A 实际会移到 C 后面——等等，验证：j=i+1 (B) passes=true plan=false → to=-1, j=e+1; k=C offPeak true → plan=true → to=idx(C)。所以确实能越过 B 直达 C。真正缺陷是当 B 是 `until[k].IsZero()` 且 `offPeakPlan` 为真也不行：`case offPeak(k)` 先于 `case until[k].IsZero()` 判断，`offPeak(k) = until[k].IsZero() && offPeakPlan(out[j])`，若 `offPeakPlan` 因 `BillingKind` 无法判断返回 false，`until[k].IsZero()` 分支把 passes 置 false，break，即便后面 C 是 off-peak plan 也被阻断。
 - 修复方向：对 `until[k].IsZero()` 且非 off-peak plan 的候选视作“透明”（不阻断，仅不贡献 plan），或将阻塞条件改为仅当 `same[k] != same[i] \|\| (until[k].IsZero() && !offPeakPlan(...))`；同时注释应与实现对齐。
 
-### 250. fallback.go:planPaused 的 `everyAt` 只在出现全局 fallback 时设置，若 p.Fallback 里的条目全部无效/重复被跳过，后续 everyOne 标记会漏掉或错位
+### 285. fallback.go:planPaused 的 `everyAt` 只在出现全局 fallback 时设置，若 p.Fallback 里的条目全部无效/重复被跳过，后续 everyOne 标记会漏掉或错位
 
 - 位置：`internal/gateway/fallback.go:687-726`、`internal/gateway/fallback.go:658`
 - 严重度：低 · 置信度：medium
@@ -2263,7 +2593,7 @@
 - 影响：`onlyEveryOnes` / `everyOne` 分类错误，进而影响路由组优先于全局 fallback 的排序（「围绕该模型建的路由组在 every-provider 的 fallback 之前」）。
 - 修复方向：记录 `everyAt` 时应在遇到 settings.Fallback 第一项的**有效**结果前、且按 `p.Fallback` 的实际条目数对齐（例如先单独处理 p.Fallback 循环，再单独遍历 global），不要依赖 `n == len(p.Fallback)` 的寄存器位置。
 
-### 251. planPaused 对 fallback 的 fallback 组只去重 provider/model，不同 effort/levels 的同一模型被视为重复而被丢弃
+### 286. planPaused 对 fallback 的 fallback 组只去重 provider/model，不同 effort/levels 的同一模型被视为重复而被丢弃
 
 - 位置：`internal/gateway/fallback.go:703-710`、`internal/gateway/fallback.go:683-721`
 - 严重度：低 · 置信度：medium
@@ -2272,7 +2602,7 @@
 - 影响：fallback 组里不同 effort 的同一模型被当作重复而剔除，不再作为独立候选出现，与组内 “同模型不同 effort 是不同成员” 的语义矛盾；用户配置的 fallback 顺序失少一个备选。
 - 修复方向：将 seen 键改为包含 effort/levels/成员路径（复用 `m.ID` 或 `m.Provider.ID+"/"+m.Model+":"+m.Effort+...`），与 `membersFound` 的 key 语义一致。
 
-### 252. standInsOut 在 standInsOut(asides, wAsides, ...) 中对 asides 逐个按 wAsides[i] 访问，两切片不等长时 panic
+### 287. standInsOut 在 standInsOut(asides, wAsides, ...) 中对 asides 逐个按 wAsides[i] 访问，两切片不等长时 panic
 
 - 位置：`internal/gateway/fallback.go:741-755`、`internal/gateway/fallback.go:853`
 - 严重度：低 · 置信度：low
@@ -2281,7 +2611,7 @@
 - 影响：潜在 panic 让整个请求/预览崩溃；即使不 panic，嵌套子组 aside 的 `Via` 也缺外层组 id，Routing 页把 aside 归到错误成员/层级。
 - 修复方向：`standInsOut` 入口检查 `len(order) < len(cs)` 并补零 Weighed（或返回）；子组递归返回后统一在 `planGroupAs` 用 `via` 补齐所有 asides 的 Via。
 
-### 253. planLevel byWeight 的 unit.member 用 `m.Path[depth]`，对嵌套子组两个 model 共享同一子组字符导致 weightedUnits/Round 的 keys 重复（与 12 同根）
+### 288. planLevel byWeight 的 unit.member 用 `m.Path[depth]`，对嵌套子组两个 model 共享同一子组字符导致 weightedUnits/Round 的 keys 重复（与 12 同根）
 
 - 位置：`internal/gateway/fallback.go:1027-1039`、`internal/gateway/fallback.go:985-1000`、`internal/gateway/fallback.go:936-938`
 - 严重度：低 · 置信度：medium
@@ -2290,7 +2620,7 @@
 - 影响：Round 的 key 重复→权重累加错误，组内份额与 Round 的 last 记账失真（同 12）。
 - 修复方向：嵌套子组 unit 的 `member` 应使用其完整的唯一标识（`m.Path[0]` 或子组 id 加 unit 序号），与 `wrrSeat.member` 保持唯一；并在此处对 members 去重。
 
-### 254. restLast 单候选分支把 pl.order[0] 直接按 Rest 写入，但未检查 pl.order 长度；planPaused 在 CapStop 返回空 out/all-capped 时安全，但 planFallbackGroup / planGroupAs 的任何 order 短缺都会 panic
+### 289. restLast 单候选分支把 pl.order[0] 直接按 Rest 写入，但未检查 pl.order 长度；planPaused 在 CapStop 返回空 out/all-capped 时安全，但 planFallbackGroup / planGroupAs 的任何 order 短缺都会 panic
 
 - 位置：`internal/gateway/fallback.go:1655-1661`、`internal/gateway/fallback.go:1693`
 - 严重度：低 · 置信度：low
@@ -2299,7 +2629,7 @@
 - 影响：请求处理 goroutine panic，客户端连接被重置/网关异常；Routing 页预览也崩溃。
 - 修复方向：在 `restLast` 入口补齐/校验 `len(pl.order)==len(out)`（不足时补 `Weighed{}` 并记录错误日志），并把 `pl.order[i]` 改为安全访问。
 
-### 255. probeLeft 以 `r.Until` 而非 `r.asksAt(now)` 选 soonest，可能持续探活 Until 最早但 askAt 已过期/更晚的候选，与 quotaHeld/soonestBack 口径不一致
+### 290. probeLeft 以 `r.Until` 而非 `r.asksAt(now)` 选 soonest，可能持续探活 Until 最早但 askAt 已过期/更晚的候选，与 quotaHeld/soonestBack 口径不一致
 
 - 位置：`internal/gateway/fallback.go:1746-1774`
 - 严重度：低 · 置信度：low
@@ -2308,7 +2638,7 @@
 - 影响：rest 的探活对象与真正最早可恢复者不一致，增加等待（或延迟恢复）。
 - 修复方向：比较 `r.asksAt(now)`（与 quotaHeld/soonestBack/briefLeftOf 一致）。
 
-### 256. decodeJSON 大小写折叠重复字段取第一个，而 encoding/json 视为歧义忽略
+### 291. decodeJSON 大小写折叠重复字段取第一个，而 encoding/json 视为歧义忽略
 
 - 位置：`internal/gateway/fastjson.go:437`、`internal/gateway/fastjson.go:404`
 - 严重度：低 · 置信度：medium
@@ -2317,16 +2647,25 @@
 - 影响：fastjson 填了第一个字段而 json.Unmarshal 两个都留零，违反“dst gets what json.Unmarshal gives it”。
 - 修复方向：在 jsonFieldsOf 里检测仅大小写折叠重复的名字并置 errFastFieldsUnfit 回退 json.Unmarshal；或 field() 命中多个折叠候选时返回 -1 回退。
 
-### 257. serve 错误路径 7812 行 routeUsage 用 call.Usage.Tier 而记录应使用 wentTier，最终 Usage 统计的 tier 不正确
+### 292. etagMatches 用 strings.TrimPrefix(TrimSpace(t), "W/") 但未对空/星号做 trim+大小写无关，且弱标签判断与 If-None-Match 的逗号列表含引号场景可误判
 
-- 位置：`internal/gateway/gateway.go:7808-7825`、`internal/gateway/gateway.go:7837-7838`
+- 位置：`internal/gateway/gateway.go:1742-1749`
+- 严重度：低 · 置信度：medium
+- 现象与证据：etagMatches 对 If-None-Match 按逗号分割后 `strings.TrimPrefix(strings.TrimSpace(t), "W/")` 比较 `t == tag \|\| t == "*"`。HTTP 的弱标签前缀 W/ 区分大小写按 RFC 为固定大写，但反例是此处 TrimSpace 只在 TrimPrefix 之前做一次："W/ "（W/ 后有空格）不会被 TrimPrefix 去掉，错过匹配；另外按逗号简单拆分不处理带引号且含逗号的 ETag（当前 tag 为 hex 引号安全，但通用 helper 语义脆弱）。当前 304 路径另设 Cache-Control: no-store 于 ETag 缓存场景（1732）使 304 语义失效。
+- 触发：共享 Library 客户端发送带空格格式的弱 ETag `If-None-Match: W/ "<tag>"`，或客户端因 no-store 从不缓存但仍带 If-None-Match 时，304/200 行为不符合预期。
+- 影响：误回 200 而非 304（仅性能），或在 no-store 下 304 误导另一 magpie 缓存。
+- 修复方向：TrimPrefix 前后都 TrimSpace（或按 RFC 解析 weak/list），并去掉 304 路径上矛盾的 no-store 或明确语义。
+
+### 293. serve 结束路径 7812 行 routeUsage 把 call.Usage.Tier（已被 servedThere 改写）当 tierSent 传入，Route.Usage 的 TierSent 被记为 served 值
+
+- 位置：`internal/gateway/gateway.go:7808-7815`、`internal/gateway/gateway.go:6205-6215`、`internal/gateway/gateway.go:7881-7883`
 - 严重度：低 · 置信度：high
-- 现象与证据：结束 trace.update 中 `t.Usage = append(t.Usage, routeUsage(call.Provider, model, providerKeyID, call.Usage, wentTier, call.Usage.Tier)...)`：routeUsage 的最后一个参数是 TierServed（实际服务 tier），而第二参数是 TierSent；但在 6214/6275 的 try 构造中，上报给 ledger 的 TierSent 是 wentTier（6208 wentTier=at.tier），route 在 7812 却用 call.Usage.Tier 作为 sent tier 而 call.Usage.Tier 在 7883 的 servedThere defer 中已被改写为实际 served tier；若上游返回的 tier 与发出的不同（如发送 priority 被降级），route 的 TierSent 记录成 served 值，路由页面与 usage 的 tier 列不一致。
-- 触发：网关向 provider 发送与最终 served 不同的 service_tier（如 Codex fast/priority 被上游降为 standard），或供应商回传自定义 tier；届时 Route.Usage 中 tierSent 被记成 served tier。
-- 影响：Routing/Usage 页面显示的 sent tier 与 ledger 的 TierSent 不一致，误导用户对 speed/tier 配置生效情况的判断。
-- 修复方向：7812 行最后一个参数改为 wentTier（并将 to served 用 call.Usage.Tier），与 6208/6214 的 try.Tier 字段保持同一来源。
+- 现象与证据：routeUsage(id, model, keyID, u, tier, served)（trace.go:1404-1418）的 tier 字段是送出的 tier，served 是实际服务 tier。serve 结束时 7812 调 `routeUsage(call.Provider, model, providerKeyID, call.Usage, wentTier, call.Usage.Tier)`：第二参数 wentTier 正确，但 call.Usage.Tier 在每次 attempt 的 defer（7883 `call.Usage.Tier = servedThere(...)`）中已被改写为 served tier。同一 try 在 6214 用 wentTier 记录 try.Tier（sent），二者来源不同；若上游返回与请求不同的 tier（如 priority 被降级），Route.Usage.TierSent 与 ledger 的 TierSent 不一致。
+- 触发：请求发送了与上游实际返回不同的 service_tier（如 Codex fast/priority 被降级为 standard），servedThere 改写 call.Usage.Tier；结束时 trace 的 Route.Usage 以 served 值作为 sent 值记录。
+- 影响：Routing/Usage 页面展示的 sent tier 错误，用户无法判断 tier 配置是否送达上游。
+- 修复方向：7812 行将 server 参数改为 call.Usage.Tier（served），tier 参数保持 wentTier，与 try.Tier（6214）一致。
 
-### 258. PlanGroup 的 weighted share 把已 Rest 的行和已 Held 的行份额算错，Out 中 standIn 行混入 Rows
+### 294. PlanGroup 的 weighted share 把已 Rest 的行和已 Held 的行份额算错，Out 中 standIn 行混入 Rows
 
 - 位置：`internal/gateway/group_plan.go:116-132`、`internal/gateway/group_plan.go:92-97`、`internal/gateway/group_plan.go:67`
 - 严重度：低 · 置信度：medium
@@ -2335,7 +2674,7 @@
 - 影响：Share 百分比对 resting 行给出非零份额（分母不含 resting，分子却存在），或 Paused 成员在 `Rows` 空时被 GUI 当作活跃行显示为可路由。
 - 修复方向：`shareOut` 第二个循环加条件 `!r.IsResting()`/`r.Rest == nil`，并在 `Rows` 时固定输出 `Paused` 行到 `Out` 而 `Rows` 按 `pl.order` 对应，或令 `PlanGroup` 在 `len(live)==0` 时 `Depends="paused"`。
 
-### 259. tally 打开/Seek 失败时返回 counted{size:d.size}（n=0, starts 为空）并被 History 缓存，当日请求数将一直为 0 到文件增长
+### 295. tally 打开/Seek 失败时返回 counted{size:d.size}（n=0, starts 为空）并被 History 缓存，当日请求数将一直为 0 到文件增长
 
 - 位置：`internal/gateway/history.go:545`、`internal/gateway/history.go:542`、`internal/gateway/history.go:496`
 - 严重度：低 · 置信度：medium
@@ -2344,7 +2683,7 @@
 - 影响：That day's HistoryDay reports 0 requests or is omitted, distorting HistoryDay totals and the cut flag until the file changes size.
 - 修复方向：On Open/Seek error return the previous c unchanged (keep its old size) so the next call retries, instead of caching a zero count.
 
-### 260. tally 把尚未写完的末尾半行计入 c.n (tail++)，而 History 路由解析会丢弃半行，单日 Requests 数比返回路由多 1
+### 296. tally 把尚未写完的末尾半行计入 c.n (tail++)，而 History 路由解析会丢弃半行，单日 Requests 数比返回路由多 1
 
 - 位置：`internal/gateway/history.go:578`、`internal/gateway/history.go:461`、`internal/gateway/history.go:498`
 - 严重度：低 · 置信度：medium
@@ -2353,7 +2692,7 @@
 - 影响：HistoryDay.Requests and the cut flag report one more route than routes actually returned (off-by-one) until the next newline arrives.
 - 修复方向：Do not count the tail in c.n: keep c.n=len(c.starts) and let the next tally pass include the completed line when its newline arrives.
 
-### 261. readDayFrom 的 16 MiB bufio.Scanner 忽略 sc.Err()，超长路由行会静默截断当日剩余路由
+### 297. readDayFrom 的 16 MiB bufio.Scanner 忽略 sc.Err()，超长路由行会静默截断当日剩余路由
 
 - 位置：`internal/gateway/history.go:621`、`internal/gateway/history.go:643`
 - 严重度：低 · 置信度：medium
@@ -2362,7 +2701,7 @@
 - 影响：Routing/Context day view and replay omit every route after the long line; HistoryRoute cannot find routes recorded after it, with no error logged.
 - 修复方向：Use eachLine() (already implemented in this file for arbitrarily long lines) or bufio.Reader.ReadBytes as gzRoutes does, and report sc.Err().
 
-### 262. hubWaitTimer 在 asking>0 时丢弃 progress pulse，且 again 重置为完整 wait 而不受 limit 约束，长调用可超出 hubProgressCap
+### 298. hubWaitTimer 在 asking>0 时丢弃 progress pulse，且 again 重置为完整 wait 而不受 limit 约束，长调用可超出 hubProgressCap
 
 - 位置：`internal/gateway/hub_ask.go:142`、`internal/gateway/hub_ask.go:170`、`internal/gateway/hub_ask.go:187`、`internal/gateway/hub_ask.go:193`、`internal/gateway/hub_ask.go:194`、`internal/gateway/hub_ask.go:201`、`internal/gateway/hub_ask.go:208`
 - 严重度：低 · 置信度：medium
@@ -2371,7 +2710,7 @@
 - 影响：单次 hub 调用/连接可被保持远超 10 分钟的 cap，占用连接和请求上下文资源；与注释承诺的 cap 语义不符。
 - 修复方向：again 中改为按 limit 计算剩余：`rem := time.Until(w.limit); if rem <= 0 { cancel; } else { w.t.Reset(min(w.wait, rem)) }`；pulse 在 asking>0 时记录 pending 以便 again 应用。
 
-### 263. hubFind 的 find_tools 结果用 hubSpecOf(t, "") 与 where 空串输出，多个 router 并存时结果不带 [where] 前缀，与 tools/list 的命名不一致
+### 299. hubFind 的 find_tools 结果用 hubSpecOf(t, "") 与 where 空串输出，多个 router 并存时结果不带 [where] 前缀，与 tools/list 的命名不一致
 
 - 位置：`internal/gateway/hub_ondemand.go:635`、`internal/gateway/hub_ondemand.go:641`、`internal/gateway/hub_ondemand.go:658`、`internal/gateway/hub_mcp.go:1104`、`internal/gateway/hub_mcp.go:1053`、`internal/gateway/hub_ondemand.go:266`
 - 严重度：低 · 置信度：medium
@@ -2380,7 +2719,7 @@
 - 影响：find_tools 结果不带 router 归属前缀，模型无法区分两个 router 提供同名工具，可能调用错 router 的工具（OnDemand 场景尤为明显）。
 - 修复方向：在 hubFind 里把调用方传入的 where 传给 hubSpecOf（`hubSpecOf(t, where)`），或至少在输出匹配列表头与每个 spec 的 description 加上 [where] 前缀，与 tools/list 保持一致。
 
-### 264. imageCapWords 只硬编码三家供应商的拒绝措辞，其余厂商的数字上限学不到，多图会话永久被拒
+### 300. imageCapWords 只硬编码三家供应商的拒绝措辞，其余厂商的数字上限学不到，多图会话永久被拒
 
 - 位置：`internal/gateway/image_cap.go:58`、`internal/gateway/image_cap.go:76`
 - 严重度：低 · 置信度：medium
@@ -2389,7 +2728,7 @@
 - 影响：The auto-trim feature silently doesn't work for most vendors; long image conversations remain broken until the user manually compacts.
 - 修复方向：Add generic numeric-cap patterns (e.g. `(?i)at most (\d+) images`, `(\d+) images (?:at most\|max\|maximum)`, `maximum allowed .* is (\d+) images`) and scope the Copilot-only wording to copilotAccount; keep model-specific ones from falsely matching via a sanity range check.
 
-### 265. refitImageCap 在无法裁剪时仍永久学习该 cap，且重学后忽略请求原本的 tier 设定
+### 301. refitImageCap 在无法裁剪时仍永久学习该 cap，且重学后忽略请求原本的 tier 设定
 
 - 位置：`internal/gateway/image_cap.go:262`、`internal/gateway/image_cap.go:263`、`internal/gateway/image_cap.go:269`
 - 严重度：低 · 置信度：medium
@@ -2398,7 +2737,7 @@
 - 影响：A single refusal (or a misparsed numeric match) permanently lowers the model's image cap for later requests even though the refit could not succeed; the model stays degraded until restart.
 - 修复方向：Learn the cap only after withoutImagesOver confirms a refit applies (left>0 && ok); otherwise validate the parsed n against history image count before storing it.
 
-### 266. withoutImageTool 只删 image_gen 命名空间工具，但其它工具仍在时把指向它的 tool_choice 留下，重试请求仍被厂商拒绝
+### 302. withoutImageTool 只删 image_gen 命名空间工具，但其它工具仍在时把指向它的 tool_choice 留下，重试请求仍被厂商拒绝
 
 - 位置：`internal/gateway/image_tool.go:54`、`internal/gateway/image_tool.go:58`、`internal/gateway/image_tool.go:82`
 - 严重度：低 · 置信度：medium
@@ -2407,7 +2746,7 @@
 - 影响：The retry 'without the image tool' fails again at the vendor and the plain chat breaks (#949 regression for pinned tool_choice).
 - 修复方向：When the kept tools are non-empty, also drop/rewrite a tool_choice that names the removed namespace (set to "auto" or clear it if it references image_gen); for allowed_tools lists remove the image_gen entry.
 
-### 267. revokeIssuedKey 把所有 access.RevokeIssued 错误都回 404，掩盖存储故障
+### 303. revokeIssuedKey 把所有 access.RevokeIssued 错误都回 404，掩盖存储故障
 
 - 位置：`internal/gateway/issue_keys.go:128`、`internal/gateway/issue_keys.go:129`
 - 严重度：低 · 置信度：medium
@@ -2416,7 +2755,7 @@
 - 影响：脚本以为 key 不存在（404）而不是存储故障，误判并可能重试其它 key。
 - 修复方向：区分错误类型：仅不存在返回 404，其它返回 500。
 
-### 268. loadNoticesLocked 在读取文件前就标记 loaded[path]=true，启动时一次读取失败便永不再加载已保存的限流提示
+### 304. loadNoticesLocked 在读取文件前就标记 loaded[path]=true，启动时一次读取失败便永不再加载已保存的限流提示
 
 - 位置：`internal/gateway/limit_notice.go:217`、`internal/gateway/limit_notice.go:225`
 - 严重度：低 · 置信度：medium
@@ -2425,7 +2764,7 @@
 - 影响：Limit notices saved before the restart (rate-limit/quota rows on account/key rows) are silently lost for this process, contradicting the "a restart keeps them too" behavior.
 - 修复方向：Only set loaded[path]=true after os.ReadFile and json.Unmarshal succeed (or after a permanent parse error), not before reading.
 
-### 269. mediaRetrieval.transcription 的 mediaUse 在 response_format 为 text/srt/vtt 时永远空，且 verbose_json 的 duration 与 usage.seconds 冲突时优先 usage 字段
+### 305. mediaRetrieval.transcription 的 mediaUse 在 response_format 为 text/srt/vtt 时永远空，且 verbose_json 的 duration 与 usage.seconds 冲突时优先 usage 字段
 
 - 位置：`internal/gateway/media_cost.go:58`、`internal/gateway/media_cost.go:73`、`internal/gateway/media_cost.go:77`
 - 严重度：低 · 置信度：medium
@@ -2434,7 +2773,7 @@
 - 影响：Own cost and usage media accounting records 0 seconds for such calls (underpricing / logging 0 duration).
 - 修复方向：Prefer the non-zero positive value: check `*res.Usage.Seconds > 0` before choosing it over Duration.
 
-### 270. native_compaction.checkpointFor 在同一秒内重写 compactions.json（modtime 不变）时不会重新读文件，可能漏记新写入的 checkpoint
+### 306. native_compaction.checkpointFor 在同一秒内重写 compactions.json（modtime 不变）时不会重新读文件，可能漏记新写入的 checkpoint
 
 - 位置：`internal/gateway/native_compaction.go:275`、`internal/gateway/native_compaction.go:263`、`internal/gateway/native_compaction.go:379`
 - 严重度：低 · 置信度：low
@@ -2443,7 +2782,7 @@
 - 影响：某个由其他进程写入的 checkpoint writer 记录读不到，后续带该密封 compaction 的请求可能被发往不能读取它的账号或错误拒绝。
 - 修复方向：除 mtime 外比较文件大小/内容摘要，或对同一 modtime 读取一次；或改用文件锁/单写者约定并在 mtime 相等时也按需重读。
 
-### 271. compactionWatch 只看 codex.rate_limits 外的 SSE 事件与 JSON body，但 SSE 跨行 data 或 trailers 形式的 output 可能漏记 writer
+### 307. compactionWatch 只看 codex.rate_limits 外的 SSE 事件与 JSON body，但 SSE 跨行 data 或 trailers 形式的 output 可能漏记 writer
 
 - 位置：`internal/gateway/native_compaction.go:607`、`internal/gateway/native_compaction.go:626`、`internal/gateway/native_compaction.go:632`、`internal/gateway/gateway.go:4868`
 - 严重度：低 · 置信度：medium
@@ -2452,7 +2791,7 @@
 - 影响：该 compaction 的加密条目没有写入 wroteCheckpoint，后续请求无法找到它的 writer（checkpointReaders/checkpointOf 返回空），可能被发往无法读取它的账号或被拒。
 - 修复方向：按 SSE 事件块（空行分隔）累积所有 data: 行再解析 JSON；对加密内容的转义形式也尝试用 json.Unmarshal 取值；超过 max 时改用流式 JSON 扫描而非整体丢弃。
 
-### 272. opencode_models：OpenCodeModel 过滤依赖 keyListed 返回的 may 集合，但 list 已由 OpenCodeModels 按 agent 目录预生成，两者目录来源不一致（openCodeModels 用 agent 默认 "opencode" 或 a，而 provider.CatalogFor(agent) 与 OpenCodeModels 的 client/api 参数可能得到不同集合），导致过滤掉本应列出的模型
+### 308. opencode_models：OpenCodeModel 过滤依赖 keyListed 返回的 may 集合，但 list 已由 OpenCodeModels 按 agent 目录预生成，两者目录来源不一致（openCodeModels 用 agent 默认 "opencode" 或 a，而 provider.CatalogFor(agent) 与 OpenCodeModels 的 client/api 参数可能得到不同集合），导致过滤掉本应列出的模型
 
 - 位置：`internal/gateway/opencode_models.go:45`、`internal/gateway/opencode_models.go:50`、`internal/gateway/opencode_models.go:54`、`internal/gateway/opencode_models.go:56`、`internal/gateway/opencode_models.go:60`、`internal/gateway/opencode_models.go:61`
 - 严重度：低 · 置信度：low
@@ -2461,7 +2800,7 @@
 - 影响：OpenCode 插件的模型列表被错误过滤为空或缺少模型，用户在 OpenCode 中选不到 magpie 模型。
 - 修复方向：让 OpenCodeModels 同时返回它用于生成 list 的 agent/目录信息，或对 list 不做 CatalogFor 二次过滤而直接用 OpenCodeModels 已按 key/agent 过滤后的结果（或规范化 agent 键一致）。
 
-### 273. openrouterUpstream 用 gjson Exists() 判断 provider 字段，provider:null 被视为不存在并追加重复的 provider 成员
+### 309. openrouterUpstream 用 gjson Exists() 判断 provider 字段，provider:null 被视为不存在并追加重复的 provider 成员
 
 - 位置：`internal/gateway/openrouter_upstream.go:31`、`internal/gateway/cline_pin.go:34`
 - 严重度：低 · 置信度：medium
@@ -2470,7 +2809,7 @@
 - 影响：Duplicate JSON key in the upstreamed request; strict parsers reject duplicated members or take the first value (ignoring the upstream pin).
 - 修复方向：Check presence rather than Exists: e.g. use topMember/topGet and treat a raw `null` member as present (`r := topGet(body,"provider"); if r.Type == gjson.Null && r.Raw != ""`), or test the raw body for the member name.
 
-### 274. withoutPassthrough 整体删除路径用 json.Marshal 重编码整个 item，破坏其余字节
+### 310. withoutPassthrough 整体删除路径用 json.Marshal 重编码整个 item，破坏其余字节
 
 - 位置：`internal/gateway/passthrough_refused.go:100`、`internal/gateway/passthrough_refused.go:127`
 - 严重度：低 · 置信度：medium
@@ -2479,7 +2818,7 @@
 - 影响：重试体与客户端原字节不一致：prompt cache 前缀被改写、含 < 的文本被转义（对端可能重新分词）。
 - 修复方向：whole 分支也按字节切：定位 passthrough 成员 span 后只删这一段（复用 eachMemberAt/placedIn 偏移逻辑）。
 
-### 275. peakBehind 的 `inPeak` 判定只看顶层成员（unit(i)==""），顶层全 off-peak 而子组内成员在 peak 时整个函数提前 return，嵌套子组内的峰值成员未被后移
+### 311. peakBehind 的 `inPeak` 判定只看顶层成员（unit(i)==""），顶层全 off-peak 而子组内成员在 peak 时整个函数提前 return，嵌套子组内的峰值成员未被后移
 
 - 位置：`internal/gateway/fallback.go:98-104`、`internal/gateway/fallback.go:122-125`、`internal/gateway/peak.go:82-104`
 - 严重度：低 · 置信度：low
@@ -2488,7 +2827,7 @@
 - 影响：子组 B 内的峰值账户仍按普通顺序被优先选中（多倍计费），嵌套峰值重排失效；只有顶层组的 peak 才生效。
 - 修复方向：在 `peakBehind` 中把 `unit(i)` 的基准改为相对 sub 的起点（如传 sub 自己的 Via 或比较 `Via[depth]` 是否为当前组的标识），并令 `inPeak` 包含当前组所有成员的 `until[i]`（在子组递归调用时应以 sub 的 `order` 视为 `Via[depth]` 为 sub.ID）。
 
-### 276. withNoteResponses 未把 Responses input 数组中的纯字符串用户项当作 person 消息，开发者说明被插到用户消息之后而非之前
+### 312. withNoteResponses 未把 Responses input 数组中的纯字符串用户项当作 person 消息，开发者说明被插到用户消息之后而非之前
 
 - 位置：`internal/gateway/placeholder_note.go:220`、`internal/gateway/placeholder_note.go:225`
 - 严重度：低 · 置信度：high
@@ -2497,7 +2836,16 @@
 - 影响：The injected developer instruction follows the user message instead of preceding it; models that treat the latest message as user content may ignore or misread it.
 - 修复方向：Treat a gjson String item as a user message: `if items[i].Type == gjson.String \|\| isSystemRole(items[i]) \|\| items[i].Get("role").String() == "user"` so dev is inserted before first.Index.
 
-### 277. refLoopsBroken 的 10000 次循环上限到期后静默返回已部分修改的 schema（changed=true），剩余 $ref 环仍被 Vertex 拒绝
+### 313. reasonedSave 的 reasoned.from 在锁外使用，且在 reasonedLoad 未跑过时写相对路径 .magpie-tmp
+
+- 位置：`internal/gateway/reasoning_included.go:111`、`internal/gateway/reasoning_included.go:119`、`internal/gateway/reasoning_included.go:122`、`internal/gateway/reasoning_included.go:129`
+- 严重度：低 · 置信度：low
+- 现象与证据：reasonedSave 在 reasoned.Lock 下取 `path := reasoned.from` 后解锁，再用 path 做 MkdirAll/WriteFile/Rename（119-135）；reasoned.from 只在 reasonedLoad 里由 reasonedPath() 赋值。若某条路径（例如测试或将来直接调 reasonedHeard 前未 Load……实际 reasonedHeard 会 Load）——更实际的问题是 locked 读取后 path 被并发 reasonedLoad 改到新 HOME 时旧路径继续写；且 reasonedSave 写 `tmp := target + ".magpie-tmp"` 固定临时名，与其它并发写者（不同 process/同进程早先的 reasonedSave 已由 write 锁序列化）共享。
+- 触发：运行中 HOME/XDG 配置目录变化（例如测试换 HOME 或进程环境变化）恰与一次 reasonedSave 并行。
+- 影响：reasoning-included.json 可能写到旧/错误路径，或 reasoned.from 为空时在相对当前工作目录生成 .magpie-tmp 并 rename 失败/写错位置。
+- 修复方向：在 reasoned.Lock 内把 path 连同快照一起取出；若 reasoned.from=="" 先调用 reasonedLoad()（并保留 unread 判断）；tmp 名带随机后缀避免冲突。
+
+### 314. refLoopsBroken 的 10000 次循环上限到期后静默返回已部分修改的 schema（changed=true），剩余 $ref 环仍被 Vertex 拒绝
 
 - 位置：`internal/gateway/ref_loops.go:416`、`internal/gateway/ref_loops.go:421`
 - 严重度：低 · 置信度：medium
@@ -2506,7 +2854,7 @@
 - 影响：The returned schema is re-encoded (whitespace/escapes changed, changed=true) yet still violates Vertex's ref-loop rule, so the request is refused 400 after the work.
 - 修复方向：When the iteration bound is exhausted return (schema, false) as the w.out() branch does, so the original schema goes through unchanged and refWork can account for the remaining loops.
 
-### 278. relayStatus 在 req.Stream 且 head 为空或只含 KStart/KUsage 时返回 fail 并写错误；但 head 含 KError 时已 break 在 31-33 行返回 fail，而 fail 里 abort() 后 writeError 未返回 200 语义正确，真正缺陷是流式错误路径返回 200 且不再写 SSE 终止事件
+### 315. relayStatus 在 req.Stream 且 head 为空或只含 KStart/KUsage 时返回 fail 并写错误；但 head 含 KError 时已 break 在 31-33 行返回 fail，而 fail 里 abort() 后 writeError 未返回 200 语义正确，真正缺陷是流式错误路径返回 200 且不再写 SSE 终止事件
 
 - 位置：`internal/gateway/relay_status.go:39`、`internal/gateway/relay_status.go:42`、`internal/gateway/relay_status.go:50`、`internal/gateway/relay_status.go:60`、`internal/gateway/relay_status.go:61`、`internal/gateway/relay_status.go:62`
 - 严重度：低 · 置信度：low
@@ -2515,7 +2863,7 @@
 - 影响：客户端可能把本应作为完整错误事件处理的 SSE 流判为意外截断；部分 agent 重试逻辑会额外重发请求。
 - 修复方向：在 see 收到 KError 后，先写终止帧（encoder 的 finish 或 [DONE]）再返回 200/failed；或在 failed!="" 分支调用 enc.finish() 后再 abort。
 
-### 279. responsesDecoder 对 reasoning_summary_part.added 只在 d.thought 为真时发 "\n\n"；而 reasoning_text.delta（raw reasoning，不进 summary）也走 KThink 分支，导致 reasoning_text 的分隔符逻辑错位
+### 316. responsesDecoder 对 reasoning_summary_part.added 只在 d.thought 为真时发 "\n\n"；而 reasoning_text.delta（raw reasoning，不进 summary）也走 KThink 分支，导致 reasoning_text 的分隔符逻辑错位
 
 - 位置：`internal/gateway/responses.go:2351`、`internal/gateway/responses.go:2360`、`internal/gateway/responses.go:2362`
 - 严重度：低 · 置信度：low
@@ -2524,7 +2872,7 @@
 - 影响：n/a
 - 修复方向：n/a
 
-### 280. responsesDecoder 在 response.completed/incomplete 的 stop 推导里，只看自定义类型，忽略 encrypted reasoning-only 结束的 incomplete；更确切：对 incomplete 且有 function_call 时 stop 被设 length 覆盖
+### 317. responsesDecoder 在 response.completed/incomplete 的 stop 推导里，只看自定义类型，忽略 encrypted reasoning-only 结束的 incomplete；更确切：对 incomplete 且有 function_call 时 stop 被设 length 覆盖
 
 - 位置：`internal/gateway/responses.go:2489`、`internal/gateway/responses.go:2494`、`internal/gateway/responses.go:2499`
 - 严重度：低 · 置信度：low
@@ -2533,7 +2881,7 @@
 - 影响：n/a
 - 修复方向：n/a
 
-### 281. responsesEncoder KError 在 heldMsg 非空时 send 会继续把 response.failed 放进 e.held，随后 release("") 才写出；但 failed 的 fields map 被 send 修改 type/sequence_number 后仍保留在 held，release 时被 write 再写一次（重复 type/sequence_number 正常，但 failed 事件在 response.failed 之后又被 release 顺序影响？）
+### 318. responsesEncoder KError 在 heldMsg 非空时 send 会继续把 response.failed 放进 e.held，随后 release("") 才写出；但 failed 的 fields map 被 send 修改 type/sequence_number 后仍保留在 held，release 时被 write 再写一次（重复 type/sequence_number 正常，但 failed 事件在 response.failed 之后又被 release 顺序影响？）
 
 - 位置：`internal/gateway/responses.go:2675`、`internal/gateway/responses.go:2998`、`internal/gateway/responses.go:3003`
 - 严重度：低 · 置信度：low
@@ -2542,7 +2890,7 @@
 - 影响：n/a
 - 修复方向：n/a
 
-### 282. responsesEncoder.finish 对 res.Usage.searches 的补发 web_search_call 只依据计数差，d.searches 在 KSearch 时 +1，但如果 KSearch 被 phase 或 textcall 等其他路径丢弃/合并，计数不匹配导致凭空生成无 query 的 web_search_call
+### 319. responsesEncoder.finish 对 res.Usage.searches 的补发 web_search_call 只依据计数差，d.searches 在 KSearch 时 +1，但如果 KSearch 被 phase 或 textcall 等其他路径丢弃/合并，计数不匹配导致凭空生成无 query 的 web_search_call
 
 - 位置：`internal/gateway/responses.go:3058`、`internal/gateway/responses.go:3093`、`internal/gateway/responses.go:2963`
 - 严重度：低 · 置信度：medium
@@ -2551,7 +2899,7 @@
 - 影响：客户端收到没有 query/sources 的空 web_search_call 项，搜索结果卡片失真或统计偏差。
 - 修复方向：补发的 web_search_call 不带或带占位 action；或者不按计数差生成空项。
 
-### 283. responses_ws.go turn() 在 previous_response_id 命中缓存时 `held, input = prior, append(prior[:len(prior):len(prior)], fresh...)`——这是对的，但 warmup（generate:false）分支 `rs.keep(id, held, fresh, nil)` 把 held（上一轮历史）与 fresh 又拼一次，造成同一对话在 keep 中被重复截断（socketKeep=2）后，warmup 占用一个 keep 槽把真正需要 continuation 的上一轮挤掉
+### 320. responses_ws.go turn() 在 previous_response_id 命中缓存时 `held, input = prior, append(prior[:len(prior):len(prior)], fresh...)`——这是对的，但 warmup（generate:false）分支 `rs.keep(id, held, fresh, nil)` 把 held（上一轮历史）与 fresh 又拼一次，造成同一对话在 keep 中被重复截断（socketKeep=2）后，warmup 占用一个 keep 槽把真正需要 continuation 的上一轮挤掉
 
 - 位置：`internal/gateway/responses_ws.go:82`、`internal/gateway/responses_ws.go:447`、`internal/gateway/responses_ws.go:541`
 - 严重度：低 · 置信度：low
@@ -2560,7 +2908,7 @@
 - 影响：n/a
 - 修复方向：n/a
 
-### 284. responses_ws.go socketTurnWriter.finish 在非流式整包错误（status>=300 且 body 非 error 对象）时 sendHTTPError 把整段 body（可能含上游内网信息）塞进 error.message；且 when write 超过 socketErrMax 时截断 body 可能切在 UTF-8 中间导致替换字符
+### 321. responses_ws.go socketTurnWriter.finish 在非流式整包错误（status>=300 且 body 非 error 对象）时 sendHTTPError 把整段 body（可能含上游内网信息）塞进 error.message；且 when write 超过 socketErrMax 时截断 body 可能切在 UTF-8 中间导致替换字符
 
 - 位置：`internal/gateway/responses_ws.go:781`、`internal/gateway/responses_ws.go:998`、`internal/gateway/responses_ws.go:1000`
 - 严重度：低 · 置信度：low
@@ -2569,7 +2917,7 @@
 - 影响：n/a
 - 修复方向：n/a
 
-### 285. usageSniffer.dataWhole 在一行“括号闭合但非合法 JSON”的 data 行后置 bad=true，到空行前后续事件都不再解析
+### 322. usageSniffer.dataWhole 在一行“括号闭合但非合法 JSON”的 data 行后置 bad=true，到空行前后续事件都不再解析
 
 - 位置：`internal/gateway/sniff.go:176`、`internal/gateway/sniff.go:233`
 - 严重度：低 · 置信度：low
@@ -2578,7 +2926,16 @@
 - 影响：Usage, Served model, Stop reason and error events after the bad line are not parsed for the rest of the stream (Usage stays empty/cut, failedNamed can be missed), causing wrong token accounting and rest decisions.
 - 修复方向：On a bad line in first=false mode call flushEvent() (parse what was collected) and reset s.end instead of keeping a sticky bad flag, or treat the line as an event boundary.
 
-### 286. speechUsage 只扫描尾部 16KB 且按行反向找第一个含 "usage" 的行：最后一行若是别的 JSON（如 chunk 事件）则漏判
+### 323. copyAnswer 的 tail 缓冲处理在 buf 大于剩余空间时可能截错；实际缺陷是 speechUsage 只在最后一行找 usage 且 tail 仅 16KB 且用 TrimPrefix 后 TrimSpace
+
+- 位置：`internal/gateway/speech.go:128`、`internal/gateway/speech.go:129`、`internal/gateway/speech.go:130`、`internal/gateway/speech.go:151`
+- 严重度：低 · 置信度：medium
+- 现象与证据：`tail = append(tail, buf[:n]...)`（128）后 `if len(tail) > speechTail { tail = append(tail[:0], tail[len(tail)-speechTail:]...) }`（130）。`append(tail[:0], tail[len(tail)-speechTail:]...)` 是重叠切片复制：`append` 会把源区间复制到 dst 但 src 与 dst 的底层数组重叠且 src 起始下标 < len(dst)? 这里是 dst=tail[:0] 从 index 0 写，src=tail[len-16384:] 从靠后写，重叠方向是向前移动（src 下标 > dst 下标）——安全（类似 copy 语义，Go 的 append 对同一底层数组的 copy 是 memmove 语义），所以这里实际没问题。但 `speechUsage` 只解最后一行，若 SSE 中 usage 的 `speech.audio.done` 后紧跟 `data: [DONE]` 或空行，会先跳过不含 "usage" 的行继续向前找，能处理。真正缺陷：`l = bytes.TrimSpace(bytes.TrimPrefix(l, []byte("data:")))` 对 `data: {...}` 可行；但若 data 行以 `data:{"type":"speech.audio.done",...,"usage":...}` 无空格也 TrimPrefix 成功。没有找到实质缺陷。
+- 触发：—
+- 影响：—
+- 修复方向：—
+
+### 324. speechUsage 只扫描尾部 16KB 且按行反向找第一个含 "usage" 的行：最后一行若是别的 JSON（如 chunk 事件）则漏判
 
 - 位置：`internal/gateway/speech.go:112`、`internal/gateway/speech.go:147`、`internal/gateway/speech.go:152`
 - 严重度：低 · 置信度：low
@@ -2587,7 +2944,25 @@
 - 影响：TTS usage tokens (and media price by audio tokens) lost for large final events.
 - 修复方向：Track usage incrementally as lines complete in the stream, or parse the last complete line without relying on a byte-window prefix.
 
-### 287. readSSEAlive 的 flush 在 lines==0 时丢弃事件，只有 event: 行没有 data 行的 SSE 事件不会回调 fn
+### 325. speech_codex 的 codexAudioFormat 对未知 audio/* 直接拒绝但未映射 audio/x-m4a 等，且 /transcribe 的 language 仅原样传未校验语言
+
+- 位置：`internal/gateway/speech_codex.go:63`、`internal/gateway/speech_codex.go:102`
+- 严重度：低 · 置信度：low
+- 现象与证据：`switch mt { ... }` 已列出 wav/mpeg/mp4/webm/ogg 变体；`if strings.HasPrefix(mt, "audio/") { return "", "", false }`（63）意味着 `audio/x-m4a`（在上面的列表里有 `"audio/x-m4a"` 吗？有：`case "audio/mp4", "audio/m4a", "audio/x-m4a"`），但 `audio/x-wav` 有，`audio/wave` 有，`audio/mpeg3`/`audio/mp3`（mp3 有）。没大问题。但若 Content-Type 是 `audio/mp4; codecs=...` 会先 ParseMediaType 得到 audio/mp4 正常。这不算缺陷。
+- 触发：—
+- 影响：—
+- 修复方向：—
+
+### 326. dashScopeSpeech 的 rate 计算把 OpenAI speed=1.0 写成 rate=1 正确，但 weight 未处理… 实质：dashScopeTranscription 忽略 prompt/response_format 边界
+
+- 位置：`internal/gateway/speech_dashscope.go:244`、`internal/gateway/speech_dashscope.go:241`、`internal/gateway/speech_dashscope.go:251`
+- 严重度：低 · 置信度：medium
+- 现象与证据：dashScopeTranscription 里 `kind` 默认 `"wav"`（switch case "", "wave": kind="wav"），随后 `if !strings.HasPrefix(mt, "audio/") { mt = "audio/" + kind }`（241-243），但**并没有用 mt 覆盖 kind**：如果上传文件是 `audio/mpeg` 且文件名为 `blob`（没有扩展名，浏览器 MediaRecorder 常见文件名），`kind` 保持 ""→ 在 switch 里 `""` 已被归到 wav，`mt` 为 `audio/mpeg`，于是 data URI 是 `data:audio/mpeg;...` 但 `params.format` 被设为 `"wav"`（244），DashScope 会按 wav 解码 mp3 字节导致识别乱码/失败。反过来如果 `name="foo.mp3"` 而 Content-Type 是 `application/octet-stream`，kind="mp3"、mt 会被设成 `audio/mp3`，`params.format="mp3"` 正确。同样 `"mpeg","mpga"→"mp3"`、`"ogg","oga"→"opus"` 逻辑正确；但**没有 m4a/mp4** 分支（kind 原样保留）。
+- 触发：multipart 上传一个没有扩展名（或扩展名与 Content-Type 不一致）的 mp3 到 qwen-audio ASR 模型；例如浏览器上传 `file` 且 filename 为空/无后缀、Content-Type=audio/mpeg。
+- 影响：DashScope 收到 `parameters.format="wav"` 但数据实际为 mp3，转写失败或乱码；用户只看到空文本或怪结果。
+- 修复方向：当 kind 为空而 mt 有 `audio/<sub>` 时，应从 mt 推导 kind（与 xiaomi/volc 一致）：`sub := strings.TrimPrefix(mt,"audio/")`；映射 mpeg/mp3→mp3、ogg→opus、m4a/mp4→mp4 等，或反过来统一以 kind 为准构造 mt，确保二者一致。
+
+### 327. readSSEAlive 的 flush 在 lines==0 时丢弃事件，只有 event: 行没有 data 行的 SSE 事件不会回调 fn
 
 - 位置：`internal/gateway/sse.go:38`、`internal/gateway/sse.go:53`
 - 严重度：低 · 置信度：medium
@@ -2596,7 +2971,7 @@
 - 影响：The named event is lost; callers tracking event names (end-of-stream detection via fn's event argument) never see it.
 - 修复方向：Treat a non-empty event as a field too: if event != "" call fn(event, "") on the blank line even when lines==0.
 
-### 288. readSSEAlive 在 Scanner 因 ErrTooLong/读错误中止后仍调用 flush，把未以空行终结的半截事件当作完整事件交给 fn
+### 328. readSSEAlive 在 Scanner 因 ErrTooLong/读错误中止后仍调用 flush，把未以空行终结的半截事件当作完整事件交给 fn
 
 - 位置：`internal/gateway/sse.go:74`、`internal/gateway/sse.go:33`
 - 严重度：低 · 置信度：medium
@@ -2605,7 +2980,7 @@
 - 影响：Callers receive a malformed/partial event through the normal callback (decoders may misparse or count partial usage); the scanner error is only returned afterwards.
 - 修复方向：Check sc.Err() before flushing pending data: call flush() only for clean EOF, not when Scan stopped with an error.
 
-### 289. stepsignals shellRetrieval 把未加引号的 '#' 一律当写入/重定向
+### 329. stepsignals shellRetrieval 把未加引号的 '#' 一律当写入/重定向
 
 - 位置：`internal/gateway/stepsignals.go:495`
 - 严重度：低 · 置信度：medium
@@ -2614,7 +2989,7 @@
 - 影响：本是只读检索的调用被判为非检索，missingFile/retrieval 豁免失效，更易被误判为失败/停滞。
 - 修复方向：按 shell 词法只在词首（前一字符是空白/分隔符）把 '#' 当注释，其余位置不置 bad。
 
-### 290. stepsignals shellWords 只跳过 env 的 -x 选项本身，不跳过其取值，env -u/-C 后命令识别错位
+### 330. stepsignals shellWords 只跳过 env 的 -x 选项本身，不跳过其取值，env -u/-C 后命令识别错位
 
 - 位置：`internal/gateway/stepsignals.go:692-702`、`internal/gateway/stepsignals.go:704-711`
 - 严重度：低 · 置信度：medium
@@ -2623,7 +2998,7 @@
 - 影响：写入/编辑被归为 effectOther（不增加 Written、score 不降），或 runsProgram 漏检；stepsOf 的停滞/升级判断与 retrieval 豁免失真。
 - 修复方向：shellWords 对 env 的带值选项（-u/--unset、-C/--chdir、-S/--split-string 等）一并跳过其值，或直接复用 wrapperArgs("env", ...)。
 
-### 291. stepsignals 把任何含小写 i 的 perl 选项当作 -i 原地编辑
+### 331. stepsignals 把任何含小写 i 的 perl 选项当作 -i 原地编辑
 
 - 位置：`internal/gateway/stepsignals.go:751`
 - 严重度：低 · 置信度：medium
@@ -2632,7 +3007,7 @@
 - 影响：effectOf 误判 effectEdit 使 made++、Written>0 且 score 被拉低，settled()/stuck() 的升级判断被误导。
 - 修复方向：正确解析短选项簇：仅 -i、-pi、-i.bak 等编辑形态（选项以 -i 开头）才算，而不是 Contains("i")。
 
-### 292. firstToken.see 在任何单次写入超过 firstMost (8 MiB) 时在解析前直接 off，缓冲型中继的 TTFT/首字/流式速度全部丢失
+### 332. firstToken.see 在任何单次写入超过 firstMost (8 MiB) 时在解析前直接 off，缓冲型中继的 TTFT/首字/流式速度全部丢失
 
 - 位置：`internal/gateway/ttft.go:98`、`internal/gateway/ttft.go:113`
 - 严重度：低 · 置信度：medium
@@ -2641,7 +3016,7 @@
 - 影响：TTFT, FirstText, FirstReasoning, Flow and live speed estimation are all zero for that reply, so the Routing/Usage pages report no time-to-first-token and no decode speed although the stream was timed.
 - 修复方向：Do not discard the whole write when crossing firstMost: stop parsing only after the current event/write is processed (parse events up to the limit or keep f.read as a soft stop for later writes), as Phase 2 already does with p = p[end:].
 
-### 293. videoObject 对 cancelled/expired 的 failed 错误码在 Codex/Ark 等来源被空 code 覆盖，状态从 vendor 原值被改写
+### 333. videoObject 对 cancelled/expired 的 failed 错误码在 Codex/Ark 等来源被空 code 覆盖，状态从 vendor 原值被改写
 
 - 位置：`internal/gateway/video.go:949`、`internal/gateway/video.go:953`、`internal/gateway/video.go:958`
 - 严重度：低 · 置信度：low
@@ -2650,7 +3025,7 @@
 - 影响：Minor contract inconsistency: empty error.code returned to OpenAI SDK clients.
 - 修复方向：Omit the code field or default to "failed" when no code is known; only contribute st.Error.Code if non-empty.
 
-### 294. videosGet 对 filmsOpenAI 的 videoHolds.answered 在报错/403 路径不调用，且对非 OpenAI 路径永不清理 hold，导致 403 后仍被 429 封锁
+### 334. videosGet 对 filmsOpenAI 的 videoHolds.answered 在报错/403 路径不调用，且对非 OpenAI 路径永不清理 hold，导致 403 后仍被 429 封锁
 
 - 位置：`internal/gateway/video.go:1650`、`internal/gateway/video.go:1657`、`internal/gateway/video.go:1671`、`internal/gateway/video.go:1627`
 - 严重度：低 · 置信度：low
@@ -2659,7 +3034,16 @@
 - 影响：Wrong status/message ordering: key-model refusals are masked by busy 429s.
 - 修复方向：Check videoModelHeld before returning the busy hold, or accept it as minor; clear hold on answered.
 
-### 295. weekStore.add 假设样本按时间单调递增、用 `< since` 从头裁剪，时钟回拨或乱序写入时旧样本不被裁掉且 week() 返回乱序
+### 335. video_minimax 的 minimaxRatio 对自定义 resolution/ratio 处理：ratio 只支持字符串 Extra（form 下为 string 也会被当 size）实际忽略 form ratio 的大小写规范，且 Minimax body 对非法 model 的 limits 回退
+
+- 位置：`internal/gateway/video_minimax.go:105`、`internal/gateway/video_minimax.go:107`、`internal/gateway/video_minimax.go:135`
+- 严重度：低 · 置信度：medium
+- 现象与证据：`lim, ok := minimaxVideoLimits[model]; if !ok { lim = minimaxVideoLimits["MiniMax-H3"] }`（105-108）。带 `f.Extra["ratio"]` 时 `minimaxRatio` 用 `size` = ratio 值（`strings.TrimSpace(r)`），`strings.Cut(size, ":")` 转成 `axb` 再 `aspectAmong(size, minimaxVideoRatios)` 返回规范化比例——如 `"adaptive"` 正确。但若用户通过 multipart 表单发 `resolution=480P`，`minimaxResolution` 只取 `f.Extra["resolution"].(string)`，在 form 下它确实是 string（readFilming 将 m.Value 存为 string），OK。但 `minimaxVideoBody` 对 form 下的 `seconds` 不解析（f.Seconds 已在 readFilming 归一化），OK。对于 `size` 是 `"1280x720"` 正常。对 `f.Extra["extra"]` 在 form 下是 JSON 字符串而非 map，`.(map[string]any)` 断言失败 -> form 的 prompt_expansion_mode 静默丢失（video.go:149，仅在 JSON body 下生效）。
+- 触发：multipart 表单提交 `extra={"prompt_expansion_mode":"..."}` 给 MiniMax-H3-Max 视频。
+- 影响：表单方式提交的 MiniMax 扩展字段被丢掉，H3 Max 的 prompt_expansion_mode 不生效。
+- 修复方向：在 video_minimax.go:149 前对 `f.Form` 用 `formValue("extra", v, nil)` 把 JSON 字符串转为 map 再断言；同样检查其他厂商对 form Extra 的转换是否齐全。
+
+### 336. weekStore.add 假设样本按时间单调递增、用 `< since` 从头裁剪，时钟回拨或乱序写入时旧样本不被裁掉且 week() 返回乱序
 
 - 位置：`internal/gateway/weekstore.go:86-97`、`internal/gateway/weekstore.go:131-143`
 - 严重度：低 · 置信度：low
@@ -2668,7 +3052,7 @@
 - 影响：旧样本不被按时淘汰、weekStore 文件膨胀到 storeKeep 上限；依赖 oldest-first 顺序的调用方得到错序数据。
 - 修复方向：add 时按 `at` 有序插入（`slices.BinarySearchFunc`），或每次 add 先整体过滤 `at >= since && at <= now` 再排序截断；week 也按 at 排序返回。
 
-### 296. anthropicWholeEvents 把 input 为 JSON null 的 tool_use 块当作字符串 "null" 放进 input_json_delta，客户端解析成 null 而非空对象
+### 337. anthropicWholeEvents 把 input 为 JSON null 的 tool_use 块当作字符串 "null" 放进 input_json_delta，客户端解析成 null 而非空对象
 
 - 位置：`internal/gateway/whole_stream.go:331`、`internal/gateway/whole_stream.go:337`
 - 严重度：低 · 置信度：medium
@@ -2677,7 +3061,7 @@
 - 影响：Clients that build tool_use.input by JSON-decoding partial_json get null rather than an object and may fail validation or panic.
 - 修复方向：Treat null like missing: `if len(input)==0 \|\| bytes.Equal(bytes.TrimSpace(input), []byte("null")) { input = raw(obj{}) }`.
 
-### 297. account_added.addedIDs 用 slices.Sorted(map keys) 排序与注释“in their keys' order”不符，导致模型列表顺序不确定/与用户设置顺序不一致
+### 338. account_added.addedIDs 用 slices.Sorted(map keys) 排序与注释“in their keys' order”不符，导致模型列表顺序不确定/与用户设置顺序不一致
 
 - 位置：`internal/provider/account_added.go:46`、`internal/provider/account_added.go:48`、`internal/provider/account_added.go:50`
 - 严重度：低 · 置信度：medium
@@ -2686,7 +3070,7 @@
 - 影响：列出的自定义模型顺序与用户配置/添加顺序不一致（按 key 字典序，例如 sk-10 在 sk-2 前），文档/测试若依赖顺序会不稳定；属轻微契约/UX 问题。
 - 修复方向：按 keys 的配置顺序（p.KeyList 或 p.AccountRefs 的顺序）遍历 p.AccountAdded，或在注释中改为字典序并排序确定。
 
-### 298. withAccountNames 对 From!="" 的卡片跳过 own alias 但 withKeyNames 对 Key 卡修改，别名/Shown 组合不一致
+### 339. withAccountNames 对 From!="" 的卡片跳过 own alias 但 withKeyNames 对 Key 卡修改，别名/Shown 组合不一致
 
 - 位置：`internal/provider/account_names.go:239`、`internal/provider/account_names.go:241`、`internal/provider/account_names.go:257`
 - 严重度：低 · 置信度：low
@@ -2695,7 +3079,7 @@
 - 影响：key 卡片显示成账户的别名/被标记为用户的 Named 名称，Seat/计划名被覆盖，卡片命名错误；区分账户与 key 卡的行为不一致。
 - 修复方向：对 `q.Key != ""` 的卡跳过 AccountNameOf（只对真正账户卡 q.Key=="" 应用），或先用原始 User 查账户名再替换 key 名。
 
-### 299. account_seats.seatMatch 在任一窗口 reset 不相等时立刻返回 -1，忽略其它匹配窗口（多重窗口部分相等误判）
+### 340. account_seats.seatMatch 在任一窗口 reset 不相等时立刻返回 -1，忽略其它匹配窗口（多重窗口部分相等误判）
 
 - 位置：`internal/provider/account_seats.go:74`、`internal/provider/account_seats.go:80`、`internal/provider/account_seats.go:81`
 - 严重度：低 · 置信度：medium
@@ -2704,7 +3088,7 @@
 - 影响：同一 seat 被判定为不同（-1），memo 被删，key plan 卡片重新显示为独立卡片，GLM seat 重复计入两张卡/允许量被重复计算（回归 #90/#953 的问题）。
 - 修复方向：只有存在共同可比窗口且都不一致（或所有可比窗口都不一致）才返回 -1；部分可比窗口缺失/只匹配其一应返回 0（unknown）以推迟判定；比较时允许容差。
 
-### 300. newAPIFieldsRead 在 readBalanceParts 失败时不回滚，编辑器/CLI 的字段提示显示一个从未成功读到的 path
+### 341. newAPIFieldsRead 在 readBalanceParts 失败时不回滚，编辑器/CLI 的字段提示显示一个从未成功读到的 path
 
 - 位置：`internal/provider/balance.go:2040-2048`、`internal/provider/balance.go:239-247`
 - 严重度：低 · 置信度：medium
@@ -2713,7 +3097,7 @@
 - 影响：The editor's 'Use' copies a field that errors on save; the CLI prints a balance field that fails.
 - 修复方向：Move `newAPIFieldsRead.Store` after `readBalanceParts` succeeds and Delete it on read failure.
 
-### 301. balanceReadLimits.clear 在旧 429 冷却未到期时直接返回，额度耗尽响应不会清除冷却并继续误报 429
+### 342. balanceReadLimits.clear 在旧 429 冷却未到期时直接返回，额度耗尽响应不会清除冷却并继续误报 429
 
 - 位置：`internal/provider/balance_rate_limit.go:156-162`、`internal/provider/balance_rate_limit.go:185-195`
 - 严重度：低 · 置信度：low
@@ -2721,8 +3105,18 @@
 - 触发：同一 Balance URL 先收到一次 429（设置 retries[id].until），冷却内再次探测时上游返回“insufficient balance/余额不足”正文；clear 因 until>now 提前返回，旧冷却保留；随后任意余额读取在 take() 第一行的 cooldownError(raw) 被拒绝。
 - 影响：余额耗尽本应立即呈现为“余额不足”，却被当作 429 暂停读取最长 15 分钟（balanceRetryMax），刷新按钮也报 429，卡片保留旧读数。
 - 修复方向：clear 应无条件 `delete(l.retries, id)` 并像 rateLimited 一样 close 该 origin 的 changed 通道后重建，让排队中的 take 立即重试。
+- 修复提交：`a4e5edff3`
 
-### 302. codex_resets firstWhere 的 nil-expiry 比较优先级与注释/行为不一致：永不过期 credit 被选中当唯一
+### 343. CodexNativeWindow 返回 Full window 提升后的 w 却带回旧的 most=0，Codex 端 max_context_window 不随提升更新
+
+- 位置：`internal/provider/codex_models.go:984`、`internal/provider/codex_models.go:1010`、`internal/provider/codex_models.go:1011`
+- 严重度：低 · 置信度：medium
+- 现象与证据：`n, most, ok, typed := 0, 0, false, false` 初始 most=0；仅在 restore 分支（987-1000 行）从 live 列表给 most/max 赋值。Full window 分支 `if w := capped.Capped(backendMost); w > backendWindow { return w, most, true }` 直接把 most 返回（0 或 restore 的旧值），而不把 w 写进 most；调用方 codex_backend.go:2994 `if n, most, ok := window(slug, int(base), int(top)); ok { codexcat.Window(o, n, most) }` 用 most 写 max_context_window，于是 Full window 提升后的模型 max_context_window 仍为 0 或旧值。
+- 触发：用户在 Codex 设置里开启 Full window（settings.FullWindowChosen("codex")），且用户没为模型设过 Contexts 且当前 app-server 列表不是 restore，backendWindow>0 且 backendMost 大于它。
+- 影响：Codex 得到的模型上下文上限被写成 n（提升后的 w），max_context_window 却为 0/旧值；Codex 自己或再次读取缓存时用不到提升后的最大值，`/v1/models` 与 Codex app 中上下文窗口不一致（可能让 Codex 再次把它压回低窗口）。
+- 修复方向：Full window 分支返回 `return w, max(most, w), true`（或把 backendMost 已被 capped 后的 w 写进 most）。
+
+### 344. codex_resets firstWhere 的 nil-expiry 比较优先级与注释/行为不一致：永不过期 credit 被选中当唯一
 
 - 位置：`internal/provider/codex_resets.go:137`、`internal/provider/codex_resets.go:146`、`internal/provider/codex_resets.go:155`
 - 严重度：低 · 置信度：medium
@@ -2731,7 +3125,7 @@
 - 影响：可自动花的重置卡被当作永不过期而按 ResetDays 规则拒绝花费；卡片工具提示显示的到期时间也丢失（Until=最后 valid/nil）。
 - 修复方向：把解析失败视为 untilUnread（未知）而不是“永不过期”；返回 `(t *time.Time, known bool)` 并在排序时把 unknown 与 nil 区分；调整 firstWhere 判空的优先级加括号。
 
-### 303. googleDecisionID 先去 models/ 前缀再去空白、DecideModelSent 前缀大小写敏感，与 internal 判定不一致
+### 345. googleDecisionID 先去 models/ 前缀再去空白、DecideModelSent 前缀大小写敏感，与 internal 判定不一致
 
 - 位置：`internal/provider/decide.go:61-69`、`internal/provider/decide.go:185-188`
 - 严重度：低 · 置信度：medium
@@ -2740,7 +3134,7 @@
 - 影响：同一 id 在不同判断点被当成决策模型/普通模型两种，路由与列表行为不一致（例如被识别为决策模型却带着 models/ 前缀发送）。
 - 修复方向：改为先 `strings.TrimSpace(model)` 再 TrimPrefix；两边统一使用大小写不敏感的前缀剥离（如先 strings.ToLower 再 CutPrefix，保留原大小写部分）。
 
-### 304. decide.go DecideModelURL 在 ViaCloudflare 时对 Clef 的 URL 拼接与 DecideURL 的 /ai/run 路径依赖字符串判断
+### 346. decide.go DecideModelURL 在 ViaCloudflare 时对 Clef 的 URL 拼接与 DecideURL 的 /ai/run 路径依赖字符串判断
 
 - 位置：`internal/provider/decide.go:990-998`、`internal/provider/decide.go:1062-1068`、`internal/provider/decide.go:758-759`、`internal/provider/decide.go:1076-1089`
 - 严重度：低 · 置信度：medium
@@ -2749,7 +3143,7 @@
 - 影响：POST 到重复拼接的路径（…/ai/run/accounts/…/ai/run）返回 404，Cloudflare 决策模型不可用。
 - 修复方向：DecideURL 的 ViaCloudflare 分支在发现 base 已以 `/ai/run` 结尾时原样返回（并仅把 `/accounts/<id>` 解析出来用于其它用途），DecideModelURL 再按需拼接 `/<model>`。
 
-### 305. devin Declared 的 aliases/tiers 冲突覆盖：devinDeclared 先写 family 值和 tiers 再被 variants 覆盖，顺序受 map 迭代影响？实际按切片顺序
+### 347. devin Declared 的 aliases/tiers 冲突覆盖：devinDeclared 先写 family 值和 tiers 再被 variants 覆盖，顺序受 map 迭代影响？实际按切片顺序
 
 - 位置：`internal/provider/devin.go:305`、`internal/provider/devin.go:313`、`internal/provider/devin.go:299`
 - 严重度：低 · 置信度：low
@@ -2758,7 +3152,7 @@
 - 影响：withDevinContexts 会把错误的 context/output 写到模型上（例如把某模型的窗口套用到另一 model），影响归档/摘要门限与输出上限。
 - 修复方向：保留优先顺序（variants 自身值 > family 生成 > 默认），只在 out 中缺失时写入，或按 owner family 显式隔离 key 空间。
 
-### 306. devinCollapse 丢弃 `keep` 列表中已不存在于 variants 的 variant 时直接使用零值 Model（Name/Context 空）
+### 348. devinCollapse 丢弃 `keep` 列表中已不存在于 variants 的 variant 时直接使用零值 Model（Name/Context 空）
 
 - 位置：`internal/provider/devin.go:992`、`internal/provider/devin.go:994`、`internal/provider/devin.go:997`
 - 严重度：低 · 置信度：medium
@@ -2767,7 +3161,7 @@
 - 影响：保留的已下架 variant 出现在列表里但 Context/Output 可能仅靠 models.dev 猜测（或 0），image 能力 false，导致上下文门限/图片路由错误。
 - 修复方向：保留时兜底填 Context/Output/ImageInput（从同 family 的 window()/reply()/images() 取或从未知标记），或对已不存在的 keep id 不列入列表。
 
-### 307. grokShaped 未对 top-level `tool_choice` 为 string "none" + forPlugin=false 之外的 string/object 不同处理，且保留了 `tools` 中 name 为空/type 缺失项的 dirty
+### 349. grokShaped 未对 top-level `tool_choice` 为 string "none" + forPlugin=false 之外的 string/object 不同处理，且保留了 `tools` 中 name 为空/type 缺失项的 dirty
 
 - 位置：`internal/provider/grok.go:210`、`internal/provider/grok.go:216`、`internal/provider/grok.go:232`
 - 严重度：低 · 置信度：low
@@ -2776,7 +3170,7 @@
 - 影响：name 为空的 function 发到 Grok 后端报参数校验错；非 forPlugin 路径删 tool_choice 时不会删除其引用的 allowed_tools 名称，可能只是丢失约束。
 - 修复方向：删除 name 为空的 function 工具（或跳过并 dirty）；对 tool_choice object 的 allowed_tools 内嵌 tool 名也走 grokFlat/校验。
 
-### 308. grokShaped 对 tools 中 function 的 parameters 调用 objectRoot，但不把变更结果 dirty 于嵌套分支缺失，且 objectRoot 对 allOf/anyOf 的处理可返回 true 但丢失描述字段
+### 350. grokShaped 对 tools 中 function 的 parameters 调用 objectRoot，但不把变更结果 dirty 于嵌套分支缺失，且 objectRoot 对 allOf/anyOf 的处理可返回 true 但丢失描述字段
 
 - 位置：`internal/provider/grok.go:228`、`internal/provider/grok.go:373`、`internal/provider/grok.go:371`
 - 严重度：低 · 置信度：low
@@ -2785,7 +3179,7 @@
 - 影响：缺 parameters 的 function 工具不会被修正（Grok 后端要求 object root 时报错）；anyOf/oneOf 合并后丢掉 additionalProperties/枚举约束，使模型可传参超出原 schema。
 - 修复方向：对 parameters==nil 时合成 `{"type":"object","properties":{}}` 并 dirty；合并分支时保留其它关键字或在冲突时选择保守子集。
 
-### 309. grokAgentMessage 在 content 为空数组/只有空文本时仍按原样返回，改为 message 时丢弃其它字段且未 clone parts
+### 351. grokAgentMessage 在 content 为空数组/只有空文本时仍按原样返回，改为 message 时丢弃其它字段且未 clone parts
 
 - 位置：`internal/provider/grok.go:323`、`internal/provider/grok.go:325`、`internal/provider/grok.go:327`
 - 严重度：低 · 置信度：low
@@ -2794,7 +3188,7 @@
 - 影响：返回给 Grok 的 message 缺少 Codex 期望的 id，或共享切片被后续修改；若上游严格校验 item 字段可 422。
 - 修复方向：构造新 map 时保留 id 等必要字段（或显式说明丢弃），content 显式 clones；对 header 为空的情况也可复用但先 `slices.Clone(parts)`。
 
-### 310. ObjectRoot 对 anyOf/oneOf 的 common required 使用 `kept := common[:0]` 复用底层数组，且无分支时把非 object schema 强制变为 object
+### 352. ObjectRoot 对 anyOf/oneOf 的 common required 使用 `kept := common[:0]` 复用底层数组，且无分支时把非 object schema 强制变为 object
 
 - 位置：`internal/provider/grok.go:470`、`internal/provider/grok.go:437`、`internal/provider/grok.go:497`
 - 严重度：低 · 置信度：low
@@ -2803,7 +3197,7 @@
 - 影响：松散化/错误化参数校验：原字符串 union 被改成 object，模型/后端校验行为改变；若全部分支 $ref 解析失败则 schema 退化为空 object，可能让模型输出错误 args。
 - 修复方向：只有 branches 非空且确实合并了 object 分支时才改写；若分支均为非 object，保留原 `type`/union（或仅在 `type` 非 object 且无 union 时保守处理）。
 
-### 311. importapps.go readCCSwitch / readAlma / CCSwitchSkillOrigin 的 rows.Next() 循环结束后不检查 rows.Err()，读取中途出错时静默返回截断条目
+### 353. importapps.go readCCSwitch / readAlma / CCSwitchSkillOrigin 的 rows.Next() 循环结束后不检查 rows.Err()，读取中途出错时静默返回截断条目
 
 - 位置：`internal/provider/importapps.go:630-638`、`internal/provider/importapps.go:928-984`、`internal/provider/importapps.go:1038-1046`
 - 严重度：低 · 置信度：medium
@@ -2812,7 +3206,7 @@
 - 影响：Missing providers in the import picker with no error shown; users believe all were imported.
 - 修复方向：After the loop check `if err := rows.Err(); err != nil { return nil, err }` and surface Scan errors instead of skipping.
 
-### 312. RemoteMagpie/other 额度卡时区与 Settings Location 混用导致自定义月度重置窗口偏移
+### 354. RemoteMagpie/other 额度卡时区与 Settings Location 混用导致自定义月度重置窗口偏移
 
 - 位置：`internal/provider/key_spend.go:127`、`internal/provider/key_spend.go:129`、`internal/provider/key_spend.go:139`
 - 严重度：低 · 置信度：low
@@ -2821,7 +3215,7 @@
 - 影响：返回的绝对时间正确，但调用方用 home 时区展示；不算错误。
 - 修复方向：无需。
 
-### 313. withNewlyListed 对订阅账户：缺失 Released 的未选模型被判为 partial，阻断新增模型自动加入
+### 355. withNewlyListed 对订阅账户：缺失 Released 的未选模型被判为 partial，阻断新增模型自动加入
 
 - 位置：`internal/provider/models.go:2403-2450`
 - 严重度：低 · 置信度：medium
@@ -2830,7 +3224,7 @@
 - 影响：厂商新发布的模型不会自动出现在该 provider 的 picks 中（与注释“a model released after it is the new one”相反），用户需手动勾选。
 - 修复方向：把 `m.Released == ""` 的未选模型视作“已知即可”（不置 partial）或与 newest 比较时把空 Released 视为新；只有 `Released != "" && m.Released <= newest` 才算 partial。
 
-### 314. listedAtZero / zeroPrice 忽略 CacheWrite1h 与阶梯价格，$0 但有 1h 缓存写价或分档价的模型被当成免费
+### 356. listedAtZero / zeroPrice 忽略 CacheWrite1h 与阶梯价格，$0 但有 1h 缓存写价或分档价的模型被当成免费
 
 - 位置：`internal/provider/models.go:2589-2594`、`internal/provider/models.go:2756-2767`、`internal/provider/models.go:2296-2301`、`internal/provider/models.go:2645-2664`
 - 严重度：低 · 置信度：medium
@@ -2839,7 +3233,7 @@
 - 影响：FreeExpiring/FreeCheapest 路由把它当作免费额度提前消耗（“免费优先”实际产生费用）；Pickers/编辑器打 FREE 标记误导用户。
 - 修复方向：listedAtZero 复用 zeroPrice 的全字段判定（含 CacheWrite1h 与所有 Tiers）；zeroPrice 的 Tiers 循环补上 `t.CacheWrite1h != 0`。
 
-### 315. plugin_accounts 的 PluginAccountUser 绕过 Logins() 的 account-discovery 判断与 held 缓存，读旧列表/在关闭发现时仍返回账号
+### 357. plugin_accounts 的 PluginAccountUser 绕过 Logins() 的 account-discovery 判断与 held 缓存，读旧列表/在关闭发现时仍返回账号
 
 - 位置：`internal/provider/plugin_accounts.go:442`、`internal/provider/plugin_accounts.go:443`、`internal/usage/plugin_outside.go:195`、`internal/usage/plugin_calls.go:21`
 - 严重度：低 · 置信度：medium
@@ -2848,7 +3242,7 @@
 - 影响：路由 trace 与请求日志的账号名显示为空或旧名（请求归属到错误账号/丢失归属），关闭账户发现时仍返回账号名。
 - 修复方向：改用 `Logins("plugin:"+id)` 并按 `l.Home == key` 匹配，或加 loginsMu 读取并接受大小写差异。
 
-### 316. withStreamedArgs 对 functionCallingConfig 含重复键的 JSON 计算 len(fc.Map()) 可能漏/多逗号，插入后 JSON 非法
+### 358. withStreamedArgs 对 functionCallingConfig 含重复键的 JSON 计算 len(fc.Map()) 可能漏/多逗号，插入后 JSON 非法
 
 - 位置：`internal/provider/plugins.go:922`、`internal/provider/plugins.go:926`、`internal/provider/plugins.go:930`
 - 严重度：低 · 置信度：low
@@ -2857,7 +3251,7 @@
 - 影响：拼接出非法 JSON，上游返回 400 或请求被拒绝。
 - 修复方向：不依赖 fc.Map() 是否为空：检查 `fc.Raw` 去空白后是否等于 `{}` 再决定是否加逗号。
 
-### 317. pluginsOff 对 -plugin 后缀 ID 同时输出去后缀别名，可能误关插件内其它正常 provider 的模型刷新
+### 359. pluginsOff 对 -plugin 后缀 ID 同时输出去后缀别名，可能误关插件内其它正常 provider 的模型刷新
 
 - 位置：`internal/provider/plugins.go:1364`、`internal/provider/plugins.go:1365`、`internal/plugin/host.js:3262`
 - 严重度：低 · 置信度：low
@@ -2866,7 +3260,7 @@
 - 影响：未关闭的 `foo` provider 从此不再刷新模型列表，停留在旧模型集合，用户无法获取新模型/变更。
 - 修复方向：只加入 `p.ID`，不要盲目加入去后缀别名；若需兼容内置 id 映射，用插件实际 provider 列表核对映射是否一一对应。
 
-### 318. pluginsignin_paste.go readQueryPorts / openPastedCallback 只识别 http 回调地址，https loopback 的 redirect_uri（及用户粘贴的 https 地址）无法完成粘贴回调
+### 360. pluginsignin_paste.go readQueryPorts / openPastedCallback 只识别 http 回调地址，https loopback 的 redirect_uri（及用户粘贴的 https 地址）无法完成粘贴回调
 
 - 位置：`internal/provider/pluginsignin_paste.go:70-91`、`internal/provider/pluginsignin_paste.go:109-120`
 - 严重度：低 · 置信度：low
@@ -2875,7 +3269,7 @@
 - 影响：Paste-callback sign-in for remote/Docker users fails even though the plugin is listening on that loopback port.
 - 修复方向：Accept https loopback addresses in readQueryPorts (collect the port) and in openPastedCallback (dial the loopback plugin on plain http for that port, or accept https if the plugin serves TLS).
 
-### 319. Provider.order MirrorOrder/PutBackOrder 与 Provider 副本排序，顺序镜像时不校验 kept 与空 order 的边界
+### 361. Provider.order MirrorOrder/PutBackOrder 与 Provider 副本排序，顺序镜像时不校验 kept 与空 order 的边界
 
 - 位置：`internal/provider/provider_order.go:111`、`internal/provider/provider_order.go:134`、`internal/provider/provider_order.go:147`
 - 严重度：低 · 置信度：low
@@ -2884,7 +3278,7 @@
 - 影响：行为符合注释设计。
 - 修复方向：无需。
 
-### 320. UpdateRemotes 用 settings.LoadChecked 报错直接 return，不提示远程更新（符合设计），但 goroutine 捕获 p 循环变量在 Go 1.26 下安全
+### 362. UpdateRemotes 用 settings.LoadChecked 报错直接 return，不提示远程更新（符合设计），但 goroutine 捕获 p 循环变量在 Go 1.26 下安全
 
 - 位置：`internal/provider/remote_update.go:160`、`internal/provider/remote_update.go:175`
 - 严重度：低 · 置信度：medium
@@ -2893,7 +3287,7 @@
 - 影响：远程 magpie 长期不更新且本地无日志/提示说明原因，排障困难。
 - 修复方向：err != nil 时 log 出 settings读取失败原因（非仅 return），或区分 NoAutoUpdate 与 read error。
 
-### 321. heard 回读项写入 all 时未记入 c.seen，随后首次真实读数漏掉续期/eased/credits 通知
+### 363. heard 回读项写入 all 时未记入 c.seen，随后首次真实读数漏掉续期/eased/credits 通知
 
 - 位置：`internal/provider/routing.go:1342-1355`、`internal/provider/routing.go:1325-1340`、`internal/provider/routing.go:1367-1380`
 - 严重度：低 · 置信度：medium
@@ -2902,7 +3296,7 @@
 - 影响：下挂的 OnRenewed/OnEased/OnStarted 钩子漏通知一次（如等待续期的模型/请求不提前恢复、credits 购买事件漏报）。
 - 修复方向：在 1353 写入 all 的同时 `c.seen[key] = reading{h.a, now}`（或在下一次读数发现来自 heard 时补一次比较），记录 heard 的来源与时间供 renewedFrom 判断。
 
-### 322. dueSignIns 的 Usable 时间戳在 gone 时被清空，账号反复可用→gone 时永远不收敛到 settle，后续真实失效不再提示
+### 364. dueSignIns 的 Usable 时间戳在 gone 时被清空，账号反复可用→gone 时永远不收敛到 settle，后续真实失效不再提示
 
 - 位置：`internal/provider/signin_alert.go:279-292`
 - 严重度：低 · 置信度：medium
@@ -2911,7 +3305,7 @@
 - 影响：用户收不到后续真实的 sign-in 失效通知。
 - 修复方向：gone 再次出现时保留 m.Usable 的原时间戳（不要置 nil），或在连续 usable 达到 signInSettles 时直接删除标记；不要在 gone 时清空 Usable。
 
-### 323. chatgptUntil 在首个 token 解析失败或时间已过期时直接返回 nil，不再检查后续 token（access token 可能持有更新的有效期）
+### 365. chatgptUntil 在首个 token 解析失败或时间已过期时直接返回 nil，不再检查后续 token（access token 可能持有更新的有效期）
 
 - 位置：`internal/provider/subscription_usage.go:1469-1482`、`internal/provider/chatgpt_api.go:125`
 - 严重度：低 · 置信度：medium
@@ -2922,7 +3316,7 @@
 
 ## 资源与泄漏
 
-### 324. artifactUpload 在读完整个 20 MiB 请求体后才检查每分钟 60 次的上传限流，超限上传仍先消耗内存与带宽
+### 366. artifactUpload 在读完整个 20 MiB 请求体后才检查每分钟 60 次的上传限流，超限上传仍先消耗内存与带宽
 
 - 位置：`internal/gateway/artifacts_assets.go:67`、`internal/gateway/artifacts_assets.go:69`、`internal/gateway/artifacts_assets.go:74`、`internal/gateway/artifacts_assets.go:83`、`internal/gateway/artifacts_assets.go:87`、`internal/artifact/assets.go:39`
 - 严重度：中 · 置信度：high
@@ -2931,7 +3325,7 @@
 - 影响：超限请求仍先被完整读入内存（最多 20 MiB/次），限流开始拒绝时资源已被消耗；大量超限上传可造成内存/带宽放大，削弱限流保护效果。
 - 修复方向：把限流检查移到读取 body 之前（在 artifactAPIOpen 成功后、io.ReadAll 前先 artifactUploads.allow(a.ID)），并可先检查 Content-Length 上限；同法调整 dictation/sample 的限流顺序。
 
-### 325. launch 失败时 run.timer 未停止、segment 未关闭，run 被 pin 住 30 分钟
+### 367. launch 失败时 run.timer 未停止、segment 未关闭，run 被 pin 住 30 分钟
 
 - 位置：`internal/gateway/claude_subscription.go:1581`、`internal/gateway/claude_subscription.go:1583`、`internal/gateway/claude_subscription.go:1595`、`internal/gateway/claude_subscription.go:1598`、`internal/gateway/claude_subscription.go:1600`
 - 严重度：中 · 置信度：medium
@@ -2940,7 +3334,7 @@
 - 影响：每次启动失败泄漏一个 30 分钟定时器和一条未关闭的 segment channel 及 run 结构；重复失败可大量累积；若后续有 emit 到该 segment 还会阻塞（无读者）。
 - 修复方向：错误分支里 `run.timer.Stop()` 并调用 run.finish()（或 abort），确保 timer 停止、segment 关闭、run.closed 置位后再 removeRun。
 
-### 326. mcpCall 对重复 ToolCallID 直接覆盖 pending waiter，旧的 HTTP 回调协程卡死且结果只给最后等待者
+### 368. mcpCall 对重复 ToolCallID 直接覆盖 pending waiter，旧的 HTTP 回调协程卡死且结果只给最后等待者
 
 - 位置：`internal/gateway/claude_subscription.go:8174`、`internal/gateway/claude_subscription.go:8182`、`internal/gateway/claude_subscription.go:8186`、`internal/gateway/claude_subscription.go:8197`
 - 严重度：中 · 置信度：medium
@@ -2949,7 +3343,7 @@
 - 影响：旧回调 handler 协程永久泄漏（直到客户端断开其请求上下文），占用连接与 goroutine；结果只回给其中一个 waiter，另一个调用方拿不到结果或超时。
 - 修复方向：在加锁下检测 run.pending 已有同 id 时先应答/关闭旧 waiter（或返回错误/复用同一 waiter 一起广播），并在 b.calls 覆盖前后保持一致。
 
-### 327. codexLists 缓存 key 含 Authorization 明文，map 无过期清理与容量上限，长期进程内存持续增长
+### 369. codexLists 缓存 key 含 Authorization 明文，map 无过期清理与容量上限，长期进程内存持续增长
 
 - 位置：`internal/gateway/codex_backend.go:2747`、`internal/gateway/codex_backend.go:2767`、`internal/gateway/codex_backend.go:2782`、`internal/gateway/codex_backend.go:2824`、`internal/gateway/codex_backend.go:2854`
 - 严重度：中 · 置信度：high
@@ -2958,7 +3352,7 @@
 - 影响：内存随登录/版本组合线性增长（每项最高 16 MiB + 明文 Bearer token 作 map key），长期进程内存泄漏并让凭证留在常驻内存。
 - 修复方向：key 改为账号 ID 或 token 哈希与 query 的组合；给 codexLists.at 增加 TTL（按 codexListFor 的倍数）与最大条目数，过期时删除 body；不要把 Authorization 原文存进 map key。
 
-### 328. fitAll 的 fitBudget 只按像素估算，triangleResize 额外分配 float32 中间图与 RGBA 目标，实际峰值约为预算 2-3 倍
+### 370. fitAll 的 fitBudget 只按像素估算，triangleResize 额外分配 float32 中间图与 RGBA 目标，实际峰值约为预算 2-3 倍
 
 - 位置：`internal/gateway/codex_images.go:197`、`internal/gateway/codex_images.go:357`、`internal/gateway/codex_images.go:582`、`internal/gateway/codex_images.go:599`
 - 严重度：中 · 置信度：medium
@@ -2967,7 +3361,25 @@
 - 影响：实际堆峰值可超过 1GB，多会话并发处理截图时系统可能 OOM-kill（与 fitBudget 的设计目的相反）。
 - 修复方向：triangleResize 改为按行/分块降采样避免整幅 float32 mid 分配，或在 imageHolds 中计入 mid/dst 的 16B+/px 开销再与 fitBudget 比较（或降低 fitBudget）。
 
-### 329. history.counts 从不删除已移除或已压缩改名日文件的条目，进程生命周期内以每日 starts 切片持续增长内存
+### 371. FetchImage 用 time.AfterFunc 重置 stall 定时器但每次 Read 前才 Reset，Read 阻塞时不重置（本该触发），读完后再 Reset 存在竞态
+
+- 位置：`internal/gateway/draw.go:2217`、`internal/gateway/draw.go:2247`
+- 严重度：中 · 置信度：medium
+- 现象与证据：`stall := time.AfterFunc(ImageStall, func(){ stop(errImageStalled) })`（2217），循环体 `for { stall.Reset(ImageStall); n, err := res.Body.Read(chunk) ... }`（2246-2248）。`time.Timer.Reset` 在 timer 已经触发（fired）后不会“取消”已调的 `stop`；更重要的是在 `Read` 返回后到下一轮 `Reset` 之间存在窗口，若 timer 恰好在此触发，`stop(errImageStalled)` 已调用，后续 `Reset` 也无法挽救该 context。更关键的是：`Reset` 放在 `Read` 之前却在第一次返回后立刻再 Reset——若上一次 Read 返回 `n>0, err=nil` 但读取耗时接近 ImageStall，计时器可能刚好触发并 cancel ctx，下一轮 `Read` 就失败被误报 stalled。标准做法是用 `time.NewTimer` 与 `select`，或在 timer 回调里不直接 cancel 而是记录/重置；这里 `AfterFunc` + 循环内 `Reset` 的竞态会让慢速但持续的下载在边界时刻被误杀（虽然理论上 reset 会把新的到期时间设好，但若旧 timer 已触发，ctx 已经 cancel cause，之后 Reset 返回 false 且无效）。
+- 触发：一次正常但接近 ImageStall（默认 60s）才返回一块数据的下载（如慢速 4K 图/大图），或 Go 运行时定时器与 Read 返回时序竞争。
+- 影响：慢但仍在动的合法图片下载被误判 `nothing came for ...`，随机失败（dependent on scheduler timing），用户拿不到已付费生成的图片。
+- 修复方向：改为在单个读 goroutine 用 `time.NewTimer` + `select`，或每次成功读到字节后 `if !stall.Stop() { drain }` 再 `Reset`，并在 ctx 已取消后检查 `context.Cause` 区分；最简单是使用 `timer.Reset` 前 stop 并且只有当 `ctx.Err()==nil` 时才继续。
+
+### 372. countOn 在 err!=nil 且 res!=nil 的 forward 返回路径未关闭 res.Body，计数请求下连接体泄漏
+
+- 位置：`internal/gateway/gateway.go:3124-3160`
+- 严重度：中 · 置信度：medium
+- 现象与证据：countOn 循环内 `res, err := s.forward(...)`（3124）。err != nil 分支（3128-3136）只在 r.Context().Err()==nil 时 restAfter 并 continue/写错，未检查/关闭可能非 nil 的 res.Body（http.Client 在重定向被拒等场景可返回 res+nil err 的常见约定被关闭的是 body）；而成功分支 3155 的 `defer res.Body.Close()` 位于 for 内但在 return 前（当前单次成功即 return，影响较小），真正泄漏在 err!=nil 分支。forward 内部（gateway.go:8274）多处 return res, err 时 res 已由 RoundTrip 生成但调用方的 err 分支未 Close。
+- 触发：provider 返回可携带响应的错误（如 CheckRedirect 拒绝跨域跳转 provider.KeepsCredentials 返回 err 且 res 可能非 nil；或 forward 内 dsRetryGone 等返回 res,err），countOn 3128 直接 continue 或写错返回，res.Body 泄漏；被丢弃连接占用 Transport 连接池。
+- 影响：高频 count_tokens 下泄漏连接/goroutine，最终请求超时或池耗尽。
+- 修复方向：在 err != nil 分支先 `if res != nil && res.Body != nil { res.Body.Close() }`；循环内 defer 改为在成功立即用前显式 Close。
+
+### 373. history.counts 从不删除已移除或已压缩改名日文件的条目，进程生命周期内以每日 starts 切片持续增长内存
 
 - 位置：`internal/gateway/history.go:458`、`internal/gateway/history.go:446`、`internal/gateway/history.go:198`
 - 严重度：中 · 置信度：high
@@ -2976,7 +3388,7 @@
 - 影响：Unbounded heap growth over weeks (8 bytes per line per day ever written, e.g. 1-2M lines/day -> tens of MB/day accumulated), GC pressure, eventual OOM on a long-running gateway.
 - 修复方向：Delete history.counts[path] when pruneHistory removes a file and when gzipFile renames path to .gz; also drop keys not present in historyFiles() during History().
 
-### 330. hub_ask 的 hubMet 容量满时用 map 随机迭代删除任意会话，活跃会话的能力声明可被新 initialize 洪水逐出
+### 374. hub_ask 的 hubMet 容量满时用 map 随机迭代删除任意会话，活跃会话的能力声明可被新 initialize 洪水逐出
 
 - 位置：`internal/gateway/hub_ask.go:86`、`internal/gateway/hub_ask.go:91`、`internal/gateway/hub_ask.go:94`、`internal/gateway/hub_ask.go:96`、`internal/gateway/hub_ask.go:97`、`internal/gateway/hub_ask.go:102`
 - 严重度：中 · 置信度：medium
@@ -2985,7 +3397,7 @@
 - 影响：活跃会话的 elicitation 能力被静默逐出，MCP 服务器的 elicit 请求被拒或走错分支，长任务卡住/失败；日志级别映射同样可被逐出。
 - 修复方向：为 hubAsks/hubLevels 使用带时间戳的 LRU（或 TTL），容量满时只淘汰最旧/已过期条目，并避免 Go map 随机删；被逐出的会话应能重新声明或默认保留其声明直到会话结束。
 
-### 331. bareErrorReader 对以 { 开头但尚无换行的行无限期持有并按 2 倍扩容，bareLimit 对 b.in 不生效
+### 375. bareErrorReader 对以 { 开头但尚无换行的行无限期持有并按 2 倍扩容，bareLimit 对 b.in 不生效
 
 - 位置：`internal/gateway/sse_bare.go:88`、`internal/gateway/sse_bare.go:178`、`internal/gateway/sse_bare.go:27`
 - 严重度：中 · 置信度：medium
@@ -2994,7 +3406,16 @@
 - 影响：Memory grows to twice the line length before EOF; a very large response line can OOM the gateway or cause heavy GC.
 - 修复方向：Apply bareLimit to b.in too: when b.bare==nil and len(b.in) > bareLimit with no newline, pass it through (set b.mid=true / b.pass(b.in)) as judge already does for non-mayBeBare lines.
 
-### 332. startCopilotSignIn 轮询没有总超时上限：authorization_pending/slow_down 分支不计数也不检查过期，goroutine 会跑到外部超时或更久
+### 376. transcribe 的 forModel 在需要重写时丢失原 multipart 尾随 CRLF/epilogue 与 part 的 Content-Transfer-Encoding 等，且 CreatePart 不保留原 Content-Length；更明确问题是 file 部件被整块读入内存无上限
+
+- 位置：`internal/gateway/transcribe.go:131`、`internal/gateway/transcribe.go:118`
+- 严重度：中 · 置信度：medium
+- 现象与证据：`audioForm.file()` 对名为 file 的 part 执行 `v, err := io.ReadAll(p)`（transcribe.go:131）无任何大小限制；请求体本身最多可到 `defaultBodyLimit = 512<<20`（request_bounds.go:31），转写路由在 `s.requestBody(w, r, provider.Chat)` 之后已整块读入 `body`（transcribe.go:30-35）。然后： - 对于走 nativeAt 的 vendor（DashScope/Volcengine/Xiaomi/Codex），`a.file()` 再次 `io.ReadAll(p)` 复制整段音频； - DashScope/xiaomi 还会 base64 整个音频到内存，DashScope body `json.Marshal` 再翻倍；Volcengine ASR 把整个文件整段分片发送，gzip 每片均分配。 这在 512MB 上限下可让单请求常驻内存超过 1.5GB（body + ReadAll + base64 string + json body），且与 Codex body 的多 GB 内存预算不一致。
+- 触发：向 /v1/audio/transcriptions 上传一个接近 500MB 的音频文件（或声明 Content-Length 小的压缩体解码到大）并指向 DashScope/Xiaomi/Codex 转写模型。
+- 影响：单请求峰值内存可超 2GB，触发 OOM/进程被杀或严重 GC 停顿，属于资源耗尽 DoS。
+- 修复方向：对 audio 的读取设置显式上限（如 25MB/100MB 与各家 ASR 文档一致），超出即 413；在 `a.file()` 里用 `io.LimitReader` + 检查溢出并返回明确错误；避免第二次全量复制（流式构建或复用已读 body）。
+
+### 377. startCopilotSignIn 轮询没有总超时上限：authorization_pending/slow_down 分支不计数也不检查过期，goroutine 会跑到外部超时或更久
 
 - 位置：`internal/provider/copilot_signin.go:89-166`
 - 严重度：中 · 置信度：medium
@@ -3003,7 +3424,7 @@
 - 影响：后台持续轮询 GitHub 数分钟（或若 flow 未由 StartSignInWith 包装超时则 goroutine 泄漏）；slow_down 可使 interval 增长到很大，之后的轮询迟到。
 - 修复方向：按 dc.ExpiresIn 计算并检查总截止时间（或使用独立 ctx 超时）在所有分支统一退出；为 slow_down 的总等待设上限，并在超时时 finish failed。
 
-### 333. readAllowances 对关闭账户发现/已停用的 agent 把 c.at 存成零时间，每次 Allowances 调用都会再起一个后台读 goroutine
+### 378. readAllowances 对关闭账户发现/已停用的 agent 把 c.at 存成零时间，每次 Allowances 调用都会再起一个后台读 goroutine
 
 - 位置：`internal/provider/routing.go:1257-1268`、`internal/provider/routing.go:1362`、`internal/provider/login_usage.go:240-244`、`internal/gateway/routing.go:3710-3715`
 - 严重度：中 · 置信度：medium
@@ -3012,7 +3433,7 @@
 - 影响：每个请求新增一次后台 goroutine 与 usedCache 加锁/清理，形成无谓的 goroutine 与 CPU 抖动；ReadUsageNow 还会因 at 为零而重试 3 轮。
 - 修复方向：early-return 路径也记录“刚尝试过”的时间（如 loginUsageOf 返回 asked 而非零值，或 readAllowances 在 `readAt.IsZero()` 时把 at 设为 time.Now() 并只在错误时保留 lastAllowances），使一分钟节流生效。
 
-### 334. askClassifierIn 并发跑 intent 与 effort 两次分类；若意图调用失败而 effort 成功，仍整体返回错误并丢弃 effort，符合设计但 effort 调用被白花
+### 379. askClassifierIn 并发跑 intent 与 effort 两次分类；若意图调用失败而 effort 成功，仍整体返回错误并丢弃 effort，符合设计但 effort 调用被白花
 
 - 位置：`internal/gateway/classify.go:833`、`internal/gateway/classify.go:855`、`internal/gateway/classify.go:858`
 - 严重度：低 · 置信度：medium
@@ -3021,7 +3442,7 @@
 - 影响：Double classifier spend on intent failures; no functional loss.
 - 修复方向：Ask intent first, then effort only when intent succeeded (or keep effort result and only suppress intent).
 
-### 335. b.untrusted 只增不删：每个被拒信任的“账号目录+工作目录”组合常驻内存
+### 380. b.untrusted 只增不删：每个被拒信任的“账号目录+工作目录”组合常驻内存
 
 - 位置：`internal/gateway/claude_subscription.go:107`、`internal/gateway/claude_subscription.go:137`、`internal/gateway/claude_subscription.go:1138`
 - 严重度：低 · 置信度：medium
@@ -3030,7 +3451,7 @@
 - 影响：sync.Map 条目随不同 (configDir, dir) 组合单调增长，永不释放（每条含目录字符串），长期运行内存泄漏。
 - 修复方向：使用带上限的有序 LRU/带过期重建的 map（在 passedOver/写入时顺手清理过期项或超限淘汰最旧）。
 
-### 336. nameCache.of 超 256 地址时 clear 整表，已学到的名字全丢并留下失去映射的旧 goroutine
+### 381. nameCache.of 超 256 地址时 clear 整表，已学到的名字全丢并留下失去映射的旧 goroutine
 
 - 位置：`internal/gateway/client_name.go:105-109`、`internal/gateway/client_name.go:117-125`
 - 严重度：低 · 置信度：medium
@@ -3039,7 +3460,7 @@
 - 影响：每次超限整表清空，所有已解析的名字失效并引发新一轮 DNS 查询风暴，每次 lookup 最长阻塞 3s。
 - 修复方向：改为淘汰最旧/最少使用条目（LRU）而不是 clear 整表，并把 c.max 提高或与 RTT 结合；清表时先删除旧条目的外观。
 
-### 337. mdnsName 收到不匹配的 UDP 应答后继续阻塞读直到 ctx 超时，无读次数上限
+### 382. mdnsName 收到不匹配的 UDP 应答后继续阻塞读直到 ctx 超时，无读次数上限
 
 - 位置：`internal/gateway/client_name.go:186`、`internal/gateway/client_name.go:189`
 - 严重度：低 · 置信度：medium
@@ -3048,7 +3469,7 @@
 - 影响：名称解析被拖到超时（最多 3s），miss 后 10 分钟才重试。
 - 修复方向：限制读取包数与总字节，收到不含目标 PTR 的应答立即重发或返回，避免拖满超时。
 
-### 338. codexDeltaIgnored 的记录只在有 new deltaIgnored 事件时才清理过期键，codexNoDelta 长期残留
+### 383. codexDeltaIgnored 的记录只在有 new deltaIgnored 事件时才清理过期键，codexNoDelta 长期残留
 
 - 位置：`internal/gateway/codex_socket.go:119`、`internal/gateway/codex_socket.go:124`、`internal/gateway/codex_socket.go:136`
 - 严重度：低 · 置信度：medium
@@ -3057,7 +3478,7 @@
 - 影响：codexNoDelta/codexTooBig/codexShun map 中残留过期条目，长期进程内存缓慢增长（直到下次事件或重启）。
 - 修复方向：在 overSocket 入口或周期性维护里扫描清理三个 map 的过期项；或在 map 超过阈值时统一清理。
 
-### 339. codexSocketBody.Close 在 done 之前关闭 socket 时没从 codexKeepPool 移除，若 k 已在池中可留下关闭的 socket
+### 384. codexSocketBody.Close 在 done 之前关闭 socket 时没从 codexKeepPool 移除，若 k 已在池中可留下关闭的 socket
 
 - 位置：`internal/gateway/codex_socket.go:1005`、`internal/gateway/codex_socket.go:957`、`internal/gateway/codex_socket.go:969`
 - 严重度：低 · 置信度：medium
@@ -3066,7 +3487,7 @@
 - 影响：当前由于仅 completed 路径 Put 风险较低；但 Codex 中途取消/重连后若同 key 仍有一段时间，下一次 turn 拿到已关闭 socket 而不是新开，造成一次失败重试( errCodexSocketAgain)。
 - 修复方向：Close 里在 b.k != nil 时先 codexKeepDrop(b.k) 再 b.k.close()（幂等），确保任何关闭路径都先从池中移除。
 
-### 340. copilotOpaqueTap 达 8MiB 后永久停读整段，丢失大回复的 reasoning_opaque 且无日志
+### 385. copilotOpaqueTap 达 8MiB 后永久停读整段，丢失大回复的 reasoning_opaque 且无日志
 
 - 位置：`internal/gateway/copilot_opaque.go:278`
 - 严重度：低 · 置信度：medium
@@ -3074,8 +3495,9 @@
 - 触发：Copilot Chat 非流式回复超过 8MiB（长工具调用/长上下文）。
 - 影响：该次回复的 reasoning_opaque 不落盘，下一轮工具调用看不到此前推理。
 - 修复方向：用流式 JSON 提取器边读边取 reasoning_opaque/tool_calls id，而不是到达阈值后整段放弃；至少记录降级日志。
+- 修复提交：`a3f2aea02`
 
-### 341. restingUntil 的 `m`/`note` 只在少数路径删除，`restOf` 读过期不清理，长期运行下 map 随历史 restKey 无界增长
+### 386. restingUntil 的 `m`/`note` 只在少数路径删除，`restOf` 读过期不清理，长期运行下 map 随历史 restKey 无界增长
 
 - 位置：`internal/gateway/fallback.go:2068-2091`、`internal/gateway/fallback.go:2106-2116`、`internal/gateway/fallback.go:2188-2200`
 - 严重度：低 · 置信度：medium
@@ -3084,34 +3506,25 @@
 - 影响：`restingUntil.m/note` 与 `askedResting`/`renewAsked` 内存占用随历史 key 单调增长；`restOf` 每次加锁遍历无容量上限。属于长期内存泄漏（低危）。
 - 修复方向：在 `restOf` 发现过期时（在锁内）顺手 `delete` 该 id（或周期性 prune），并给 `renewAsked`/`askedResting` 加容量上限 + 时间淘汰。
 
-### 342. failedLog.last map 达到 256 时只清理过期的，若全未过期仍继续写入导致无界增长
+### 387. failedLog.last 超 256 时只清理过期条目且清理后仍新增，唯一错误键可使其无界增长
 
-- 位置：`internal/gateway/gateway.go:997-1009`
+- 位置：`internal/gateway/gateway.go:977-1017`
 - 严重度：低 · 置信度：high
-- 现象与证据：failedLog.last 在 `len(failedLog.last) >= 256` 时遍历删除 `now.Sub(v.at) >= v.every` 的条目；若 256 条全是 key 各自不同的失败且都在 1 分钟/1 小时内再次出现（例如大量用户/模型/错误文本组合），删除后可能仍无空位，随后 1009 行 `failedLog.last[key] = failedSeen{...}` 仍然新增。**没有在清理失败后拒绝新增或按最旧驱逐**，因此上限只是名义上的；任意模型/用户错误文本组合可把这个全局 map 顶到任意大（是 key 的 `Agent\|Provider\|Model\|Status\|said` 拼接，`said` 截断300字符）。
-- 触发：网关被多个不同模型/错误文本的请求触发失败（攻击者可用不同 model 名制造无限不同 key），在一分钟内每条都超过 256 后每次都新增，map 无限增长。
-- 影响：长时间运行内存持续增长；每个条目最多 ~300 字节错误串，可被滥用。
-- 修复方向：清理后仍达到上限时按最旧驱逐一条（或直接不记/整表重置），用 LRU/固定容量的结构替代 map 遍历。
+- 现象与证据：failedCallLine 在 `len(failedLog.last) >= 256` 时遍历删除 `now.Sub(v.at) >= v.every` 的条目（1002-1008）；若 256+ 条都未满 every（如一分钟内大量不同 Agent\|Provider\|Model\|Status\|Error 组合），循环删不掉，1015-1017 仍 `failedLog.last[key] = failedSeen{...}` 插入。key 含 `said`（截断到 300 runes），model/错误文本由请求/上游控制；上限名存实亡。
+- 触发：短时间内大量不同模型/错误文本失败（每分钟 >256 新 key），或攻击者构造不同 model 字段触发 refused/失败日志，每条都未过期且持续新增。
+- 影响：长跑网关内存持续增长；每条 ~300B+key 字符串。
+- 修复方向：清理后若仍 >=256，则强制淘汰最旧/容量满时整表清空或 LRU；为 map 设定硬上限。
 
-### 343. quotaCardsRefresh 的 remoteRefreshes map 无界且不清理，长跑进程下持续增长
+### 388. remoteRefreshes 包级 map 无容量上限/过期清理，由请求参数 provider|user 直接作 key
 
 - 位置：`internal/gateway/gateway.go:1788-1791`、`internal/gateway/gateway.go:1823-1829`
 - 严重度：低 · 置信度：high
-- 现象与证据：remoteRefreshes 是包级 `map[string]time.Time`，key 为 `id + "\|" + strings.ToLower(user)`（1823 行），由请求 query 的 ?provider=&user= 直接决定；本机或共享网关 key 调用 quotaCardsRefresh 即可插入任意 key，且只在 1825/1827 写、从无过期清理或容量上限（对比 lan_reach.go 有 256 clear 和 speed.go speedMost 4096）。
-- 触发：有权限访问 /v1/magpie/quotas/refresh（本机或共享 key）的程序循环传入不同的 provider/user 组合，map 永久增长。
-- 影响：内存持续增长（每条 ~几十字节+字符串），长跑服务器或恶意调用可造成泄漏。
-- 修复方向：设置上限（如 512 条，满时清空过期或整表），在写前按 remoteRefreshGap 清理久未使用的条目。
+- 现象与证据：`var remoteRefreshes = struct{sync.Mutex; at map[string]time.Time}{at: ...}`，key := `id + "\|" + strings.ToLower(user)` 来自 quotaCardsRefresh 的 ?provider=&user=（1823）。每次请求写入 at[key]=time.Now()，整个文件无任何删除/上限/清理（对比 lan_reach.go:167 有 256 clear，speed.go 有 speedMost=4096）。
+- 触发：有权限访问 /v1/magpie/quotas/refresh 的本机程序或共享 key 循环传入不同 provider/user 组合（甚至任意字符串），map 项永久累积。
+- 影响：长期运行内存泄漏；恶意/异常客户端可放大。
+- 修复方向：与其它缓存一致加硬上限并在达到时 clear 或因 remoteRefreshGap 过期清理。
 
-### 344. countOn 循环内 defer res.Body.Close() 叠加在 for 中，多候选 token 计数时前序响应体直到函数返回才关闭
-
-- 位置：`internal/gateway/gateway.go:3115-3160`
-- 严重度：低 · 置信度：low
-- 现象与证据：countOn 在 for i, c := range counts 循环里发送上游 count_tokens（3124 forward）；成功路径 3155 `defer res.Body.Close()` 后 3159 io.Copy 读完即 return。但若前面某轮 res.StatusCode>=400，代码 3140 `res.Body.Close()` 已显式关；仅成功轮有 defer 且在 return 前执行—单看正常。但注意 3128 err != nil 分支 continue 前若 res 非 nil（forward err==nil&&status>=400 由 3138 处理关；若 err!=nil 同时 res 非 nil 的 transport 返回值未关）。更关键：defer 写在 for 内不会立即执行，若未来出现 3155 之后不 return 的路径将累积；当前直接 return。实际泄漏点在 3208: forward 返回 res 且 err==nil 但 3141 unsupportedCount break 后再 3162 writeJSON(200, estimate) 返回，res.Body 已于 3140 关闭（是）。检查 3138 的 `if res.StatusCode >= 400 { b,...; res.Body.Close()` 有关闭。然而 err != nil 且 res != nil（Go http.Client 可在重定向失败等同时返回非 nil res + err）在 3128-3136 路径未 Close，属泄漏。
-- 触发：provider 返回重定向错误等导致 forward 返回 res!=nil 且 err!=nil（如 CheckRedirect 拦截 KeepsCredentials 拒绝跨域跳转），countOn 3128 进入 err!=nil 分支直接 continue/写错返回，res.Body 未关闭。
-- 影响：连接槽位与响应体未释放，重复 count_tokens 请求下连接池耗尽/goroutine 泄漏。
-- 修复方向：在 forward 返回后立即对 res!=nil 统一 defer 或显式 Close（在 err!=nil 分支也关 res.Body），并把循环内 defer 改为立即 Close。
-
-### 345. sigTidy native 的 8MB 缓冲上限判断放在 t.by 检查之外且只在非 SSE 生效；SSE 单行事件无上限，>8MB 的整包回复还会丢失签名归属记录
+### 389. sigTidy native 的 8MB 缓冲上限判断放在 t.by 检查之外且只在非 SSE 生效；SSE 单行事件无上限，>8MB 的整包回复还会丢失签名归属记录
 
 - 位置：`internal/gateway/gemini_signature.go:440`、`internal/gateway/gemini_signature.go:443`、`internal/gateway/gemini_signature.go:447`、`internal/gateway/gemini_signature.go:471`
 - 严重度：低 · 置信度：medium
@@ -3120,7 +3533,7 @@
 - 影响：SSE 路径内存上限失效；整包 >8MB 时签名归属丢失（后续 foreignSignature 判定退化，只能靠 400 重试兜底）。
 - 修复方向：把长度检查同时覆盖 sse 与非 sse（超限时丢弃该行/该缓冲的签名扫描而非保留），并且仅在 t.by != "" 时才记录/清理 t.by。
 
-### 346. lacks 记忆表清理只在 >=1024 且只删过期项，活跃条目可让 map 无限增长并每次全表扫
+### 390. lacks 记忆表清理只在 >=1024 且只删过期项，活跃条目可让 map 无限增长并每次全表扫
 
 - 位置：`internal/gateway/lacks.go:42`、`internal/gateway/lacks.go:49`
 - 严重度：低 · 置信度：medium
@@ -3129,7 +3542,7 @@
 - 影响：lacking.m 无上界增长、锁内 O(n) 扫描随时间劣化且不会回落到 1024 以下。
 - 修复方向：清理后若仍 >= 上限则淘汰最旧条目（LRU 或删最小时间戳），保证表大小有硬上界。
 
-### 347. relayCheck 的 CheckRelay 合成请求以内部 CheckAgent 令牌经 Handler 全流程执行，不经过 gateway key 限制且污染 Usage 账本（11 条 CheckAgent 记录）
+### 391. relayCheck 的 CheckRelay 合成请求以内部 CheckAgent 令牌经 Handler 全流程执行，不经过 gateway key 限制且污染 Usage 账本（11 条 CheckAgent 记录）
 
 - 位置：`internal/gateway/relay_check.go:138`、`internal/gateway/relay_check.go:161`、`internal/gateway/relay_check.go:232`、`internal/gateway/relay_check.go:233`、`internal/gateway/relay_check.go:236`、`internal/gateway/relay_check.go:242`
 - 严重度：低 · 置信度：low
@@ -3138,16 +3551,16 @@
 - 影响：Usage 页/统计出现非用户主动发起的 CheckAgent 请求与 token 消耗；若按账本汇总每日花费，会额外计入检查开销；这些请求也不受用户设置的并发限制约束。
 - 修复方向：在 CheckRelay 的上下文中标记“探测/检查”类请求，使 appendUsage/计费跳过或将它们归到单独类别；或检查是否应受 key 并发限制（至少标注来源 CheckAgent 并在 Usage 过滤掉）。
 
-### 348. speed.noteSpeed 在 map 满 4096 时只清理过期条目且清理后仍继续插入，无淘汰时 map 仍可超过上限
+### 392. noteSpeed 的 speed map 超过 4096 时仅删过期条目，全新鲜时仍插入无强淘汰
 
 - 位置：`internal/gateway/speed.go:61-83`
 - 严重度：低 · 置信度：high
-- 现象与证据：75-81 行：当 `!had && len(speeds.m) >= speedMost` 时只删除 `now.Sub(o.at) > speedStale`（1小时）的条目；若 map 中 4096 条都很新（1 小时内被不同 restID 调过），循环删不掉任何条目，随后 82 行仍 `speeds.m[id] = r` 插入，len 持续超 4096，无强淘汰。restID 是 provider/account/model 组合；高基数场景（多账号+多模型或恶意制造）可无限超过 speedMost。
-- 触发：短时间内处理 >4096 个不同 restID 的成功带 TTFT 响应（如多模型大池/群组），所有条目 at 均在 1 小时内，每次新增都无法删旧导致 map 越界增长。
-- 影响：内存持续增长（每个记录 ~几十字节+key 字符串），与声明的 speedMost 上限不符。
-- 修复方向：清理后仍 >= speedMost 时强制淘汰最旧 at 的条目（或整表清空/重置），保证 map 大小有硬上界。
+- 现象与证据：75-81 行：`if _, had := speeds.m[id]; !had && len(speeds.m) >= speedMost { for k,o := range speeds.m { if now.Sub(o.at) > speedStale { delete(...) } } }`；若 4096 个 restID 都在 1 小时内被调过，无条目删除，随后 82 行 `speeds.m[id] = r` 照常新增，map 可无限超速。
+- 触发：多账号/多模型或频繁变化的 restID 使 1 小时内超过 4096 个不同键（如大池/多 agent 并发），每次新增无旧条目可删。
+- 影响：内存超出声明的上界并持续增长。
+- 修复方向：清理后若 len 仍 >= speedMost，随机/按最旧 at 淘汰条目（或整表清空），保证硬上限。
 
-### 349. videoHolds.held 对从未记录或已过期的 hold 不清 map，busy 只按 asked 过期且不重置 times，长时间运行内存缓慢增长
+### 393. videoHolds.held 对从未记录或已过期的 hold 不清 map，busy 只按 asked 过期且不重置 times，长时间运行内存缓慢增长
 
 - 位置：`internal/gateway/video_busy.go:62`、`internal/gateway/video_busy.go:75`、`internal/gateway/video_busy.go:82`
 - 严重度：低 · 置信度：medium
@@ -3156,7 +3569,7 @@
 - 影响：Small unbounded memory growth keyed by caller-chosen video ids (each video id is attacker-controllable via /v1/videos creation) and unexpectedly long Retry-After after a single transient 429.
 - 修复方向：Prune h.m in held()/answered() too (or bound map size), and reset times when a non-busy answer is seen.
 
-### 350. copilot gitHubForm 用无超时的 http.DefaultClient，连接被中间代理挂起时设备轮询 goroutine 永久阻塞
+### 394. copilot gitHubForm 用无超时的 http.DefaultClient，连接被中间代理挂起时设备轮询 goroutine 永久阻塞
 
 - 位置：`internal/provider/copilot_signin.go:40-57`、`internal/provider/copilot_signin.go:106-107`
 - 严重度：低 · 置信度：medium
@@ -3165,7 +3578,7 @@
 - 影响：设备登录轮询卡死不报错，用户一直看到等待中；后台 goroutine 悬挂。
 - 修复方向：给 gitHubForm 的请求使用带 Timeout 的 client（或每次调用加 context.WithTimeout），使挂起连接计入 misses/超时。
 
-### 351. cfAccounts 以 Decide+Key 明文为键无限缓存，轮换/删除 key 后旧密钥字符串永久留在内存
+### 395. cfAccounts 以 Decide+Key 明文为键无限缓存，轮换/删除 key 后旧密钥字符串永久留在内存
 
 - 位置：`internal/provider/decide.go:1091-1095`、`internal/provider/decide.go:1102-1108`、`internal/provider/decide.go:1140-1144`
 - 严重度：低 · 置信度：medium
@@ -3174,7 +3587,7 @@
 - 影响：进程生命周期内 cfAccounts 无界增长，并且已弃用的 API key 明文长期驻留内存（可被 heap dump/内存查看取得）。
 - 修复方向：按 provider ID（而非 Key 明文）缓存并在 Key 变更/Settings 变化时失效，或给条目加 TTL/上限；键用哈希（如 sha256(Key)）而非明文。
 
-### 352. mistral_signin.go 完成的 Vibe 登录流只在被轮询读取时才从 mistralFlows 删除；用户放弃轮询后明文 api_key 在进程内存中永久驻留
+### 396. mistral_signin.go 完成的 Vibe 登录流只在被轮询读取时才从 mistralFlows 删除；用户放弃轮询后明文 api_key 在进程内存中永久驻留
 
 - 位置：`internal/provider/mistral_signin.go:169-182`、`internal/provider/mistral_signin.go:189-200`
 - 严重度：低 · 置信度：low
@@ -3183,7 +3596,7 @@
 - 影响：The plaintext Vibe API key remains in process memory for the life of the server; repeated abandoned sign-ins accumulate entries and keys.
 - 修复方向：Delete finished flows after a short TTL (or when the goroutine finishes and no poll arrives within N seconds), and clear f.key on timeout; keep the once-read semantics.
 
-### 353. signin.go 登录超时 goroutine 的 time.After 定时器在登录提前完成时不停止（10 分钟+installTimeout），每次登录泄漏一个定时器
+### 397. signin.go 登录超时 goroutine 的 time.After 定时器在登录提前完成时不停止（10 分钟+installTimeout），每次登录泄漏一个定时器
 
 - 位置：`internal/provider/signin.go:287-293`
 - 严重度：低 · 置信度：high
@@ -3192,7 +3605,7 @@
 - 影响：Small timer/memory retention; audit/resource leak.
 - 修复方向：Use time.NewTimer(timeout) with defer timer.Stop() and select on timer.C; do the same for the grace/claudePaste timers.
 
-### 354. signInFlow 已完成的登录流从不从全局 signIns.m 删除（只被同 agent 的新登录替换），map 随使用无限增长
+### 398. signInFlow 已完成的登录流从不从全局 signIns.m 删除（只被同 agent 的新登录替换），map 随使用无限增长
 
 - 位置：`internal/provider/signin.go:295-304`、`internal/provider/signin.go:488-496`
 - 严重度：低 · 置信度：medium
@@ -3203,16 +3616,7 @@
 
 ## 性能
 
-### 355. hanakoSame 对 models 为空时 nil 与空数组 DeepEqual 判异，Sync 反复重写 OpenHanako 配置
-
-- 位置：`internal/agent/hanako.go:316`、`internal/agent/hanako.go:323`、`internal/agent/hanako.go:325`、`internal/agent/hanako.go:330`
-- 严重度：中 · 置信度：low
-- 现象与证据：hanakoSame 把 want 序列化再反序列化到 map[string]any，`w["models"]` 为 `[]any`；cur 的 models 当来自 plugin 文件空列表时为 `[]any(nil)`（json.Unmarshal 到 `[]any` 的空数组得到非 nil 空切片？实际 json.Unmarshal(`[]`, &l) 对 []any 设为 len 0 非 nil）。代码只对 `k == "models" && len(l) == 0` 检查 `c.([]any)` len==0 后 continue；但 `c` 可能是 `nil` 接口（cur 没 models 键）——`len(nil)` 对 []any 的 type assertion 得到 nil 后 len 0，continue。真正判异在 `w["api_key"]`：当 sealed=false 时 w 包含 api_key 且 want.APIKey 来自 agentKey；而 cur 来自 hanakoCurrent 的 `o` map 解包后 cur["api_key"] 若为加密值或缺失，DeepEqual 不一致，每次 Sync 都重写插件/目录（每次写盘还会触发 mtime 变化）。
-- 触发：OpenHanako 目录里的 magpie provider 由 OpenHanako 写入且没有 api_key 字段（或 key 被加密/替换），magpie 每次 Sync 比较都会判异并重写。
-- 影响：轮询/Sync 反复触发文件重写、OpenHanako 重载模型，增加磁盘与 API 开销。
-- 修复方向：按 sealed 状态与 key 是否可比较处理（sealed 已删除 api_key；对未 sealed 时若 cur 无 api_key 应写入一次后保持），并统一 models nil/空切片归一化（两方都用 len==0 比较）。
-
-### 356. match 对任何未命中的工具结果请求都空等 20×25ms=500ms 才放弃
+### 399. match 对任何未命中的工具结果请求都空等 20×25ms=500ms 才放弃
 
 - 位置：`internal/gateway/claude_subscription.go:7386`、`internal/gateway/claude_subscription.go:7414`、`internal/gateway/claude_subscription.go:7415`
 - 严重度：中 · 置信度：medium
@@ -3221,7 +3625,7 @@
 - 影响：每个这类请求（工具结果在新式 Claude Code 会话里很常见）白白多 500ms 延迟；重试/并发高时拖慢整条链路。
 - 修复方向：只有确有可能即将登记的候选 run（例如存在尚未 park/仍在等待的 run 且其 shown/tools 可能匹配）才延迟重试；否则第一轮失败即返回 why，或对等待设上限并提前退出。
 
-### 357. saveRoute 持有全局 history.mu 时同步执行 pruneHistory/gzipFile，百 MB 级日文件压缩期间阻塞 Routing/Usage 历史读取
+### 400. saveRoute 持有全局 history.mu 时同步执行 pruneHistory/gzipFile，百 MB 级日文件压缩期间阻塞 Routing/Usage 历史读取
 
 - 位置：`internal/gateway/history.go:168`、`internal/gateway/history.go:175`、`internal/gateway/history.go:198`、`internal/gateway/history.go:214`
 - 严重度：中 · 置信度：medium
@@ -3230,7 +3634,7 @@
 - 影响：History(), DayTallies() and recent-requests replay stall for the whole gzip duration (seconds to tens of seconds on large days), appearing as hung pages and long trace polling stalls.
 - 修复方向：Run pruneHistory outside history.mu (snapshot files under lock, release, gzip/prune, then re-lock to update cache state), or move pruning to a background loop.
 
-### 358. classify 结果缓存键包含 prev.Thumb（整张缩略图 base64）~几万字符拼进 sha256 和 map key 计算，同一图片重复请求每轮重新 hash 大字符串
+### 401. classify 结果缓存键包含 prev.Thumb（整张缩略图 base64）~几万字符拼进 sha256 和 map key 计算，同一图片重复请求每轮重新 hash 大字符串
 
 - 位置：`internal/gateway/classify.go:236`、`internal/gateway/classify.go:237`
 - 严重度：低 · 置信度：low
@@ -3239,7 +3643,7 @@
 - 影响：Small CPU cost per turn; low.
 - 修复方向：Hash prev.Thumb (already a sha of bytes) once or use the thumb's source hash instead of the full data URL in the key.
 
-### 359. codexAudio 按 bodyHas 后整份 Decode input，长对话含一个 input_audio 就全量解析重建，且 audio_url 形式的输入不被规范化
+### 402. codexAudio 按 bodyHas 后整份 Decode input，长对话含一个 input_audio 就全量解析重建，且 audio_url 形式的输入不被规范化
 
 - 位置：`internal/gateway/codex_audio.go:32`、`internal/gateway/codex_audio.go:36`、`internal/gateway/codex_audio.go:51`
 - 严重度：低 · 置信度：medium
@@ -3248,7 +3652,7 @@
 - 影响：每轮多一次全量 JSON 解析与重建（CPU/内存尖峰）；audio_url 形式输入可能被后端拒绝或静默忽略。
 - 修复方向：采用与 callItemIDs 相同的 in-place 检测，只在确需改写时才 Decode；对已有 audio_url 但缺 format 的输入补全或明确保留。
 
-### 360. codexImageRefit 对 GIF 不走尺寸已满足的早退，小 GIF 也会被解码并重编码为 PNG 占缓存
+### 403. codexImageRefit 对 GIF 不走尺寸已满足的早退，小 GIF 也会被解码并重编码为 PNG 占缓存
 
 - 位置：`internal/gateway/codex_images.go:535`、`internal/gateway/codex_images.go:557`
 - 严重度：低 · 置信度：medium
@@ -3257,7 +3661,7 @@
 - 影响：无谓的 CPU/内存开销与小 GIF→大 PNG 的膨胀，挤占 fittedBudget 并使其他图片被淘汰。
 - 修复方向：对 GIF 先判断 `l.fit(cfg.Width,cfg.Height)` 已满足时返回 fitEntry{} 保留原图，仅在超限时才转 PNG。
 
-### 361. freeTidy.write 每次读入都把剩余缓冲整段复制到新切片，长 SSE 事件被分多次读取时退化为 O(n²)
+### 404. freeTidy.write 每次读入都把剩余缓冲整段复制到新切片，长 SSE 事件被分多次读取时退化为 O(n²)
 
 - 位置：`internal/gateway/gemini_free_objects.go:402`、`internal/gateway/gemini_free_objects.go:420`
 - 严重度：低 · 置信度：high
@@ -3266,7 +3670,7 @@
 - 影响：1MB 的参数事件按 1KB 分片约产生 500MB 的拷贝与分配，增加延迟和 GC 压力。
 - 修复方向：像 chatTidy 那样保留已消费前缀偏移、只复制尾部：`t.buf = append(t.buf[:0], t.buf[i+1:]...)`；或仅在 cap 不够/尾部相对很小时才重分配。
 
-### 362. heic/webp converted() 每次调用都新建 goroutine 并阻塞在 heicSlots=1 通道上；超时返回后转换仍占槽位 30s+，并发请求排队
+### 405. heic/webp converted() 每次调用都新建 goroutine 并阻塞在 heicSlots=1 通道上；超时返回后转换仍占槽位 30s+，并发请求排队
 
 - 位置：`internal/gateway/heic.go:184`、`internal/gateway/heic.go:185`、`internal/gateway/heic.go:199`
 - 严重度：低 · 置信度：medium
@@ -3275,7 +3679,7 @@
 - 影响：CPU/memory spikes and slow requests; timed-out conversions still write to cache later (persisting work for a request that already gave up), and goroutines pile up under concurrency.
 - 修复方向：Bound total in-flight conversions (return immediately when no slot is free, or share one future per hash via singleflight) and cancel queued work when the caller has timed out.
 
-### 363. key 页面每次请求对 Today/Week/Month 各跑一遍完整 QueryPageContext
+### 406. key 页面每次请求对 Today/Week/Month 各跑一遍完整 QueryPageContext
 
 - 位置：`internal/gateway/key_page.go:83`、`internal/gateway/key_page.go:84`
 - 严重度：低 · 置信度：medium
@@ -3284,16 +3688,16 @@
 - 影响：一次页面请求触发三份完整账本聚合（30 天那份最重），大账本下响应延迟明显。
 - 修复方向：提供只返回 Sum 与 By["model"] 的轻量查询或合并为一次，跳过 Series/ChartBy/AgentModels 等计算。
 
-### 364. listenOnceFreed 在持有 lnMu 的情况下同步 sleep 轮询 2 秒，阻塞所有配置重载与并发 Relisten
+### 407. Relisten 的 listenOnceFreed 在持有 lnMu 时同步 sleep 轮询至 2 秒，阻塞 Addr()/Serve 循环/保存地址跟随
 
-- 位置：`internal/gateway/lan.go:563-702`
+- 位置：`internal/gateway/lan.go:563-702`、`internal/gateway/gateway.go:1313-1315`
 - 严重度：低 · 置信度：medium
-- 现象与证据：Relisten 全程持 `s.lnMu.Lock()`；当端口相同需要先关旧 socket 再 bind 时调用 listenOnceFreed，循环 `time.Sleep(wait)` 最长 deadline=closedSocketFor(2s)（691-701）。期间任何需要 lnMu 的路由（Addr()、serve loop 的 1313 行、followSaveAddr 的 81 行等）全部阻塞 2 秒；且 sleep 在运行时的 timer 唤醒下仍占锁。
-- 触发：settings.json 的 LAN/端口变化触发 Relisten 且刚关闭的端口暂时被占用（Windows 上 TIME_WAIT 或子进程继承了 socket 描述符，注释已说明真实存在）：每次 Relisten 最多锁住 lnMu 2 秒。
-- 影响：期间 / v1/info 等其他读取 lnMu 的调用、watch 循环、Addr() 全部被阻塞，可能造成请求延迟尖峰或并发设置修改被卡死。
-- 修复方向：在 bind 重试前释放 lnMu（或改用重试 goroutine 异步执行），只在成功写入 s.ln 时短暂持锁；至少把 sleep 改为非阻塞定时重试并避免持锁等待。
+- 现象与证据：Relisten 全程持 `s.lnMu.Lock()`（565），同端口需要先关旧 socket 再 bind 时调用 listenOnceFreed；其循环 `time.Sleep(wait)` 最长 deadline=closedSocketFor(2s)（691-701）。期间所有需 lnMu 的调用（Addr()、Serve 循环 1313、followSavedAddr:81、listen 等）被阻塞最长 2 秒，且 sleep 在运行中的 timer 下仍持锁。
+- 触发：设置 LAN/端口变化（或另一 magpie 改 settings）触发 Relisten 且刚关闭的端口短时间内被占用（Windows 子进程继承 socket 句柄、TIME_WAIT 等，注释记录了真实场景）。
+- 影响：所有需要 lnMu 的请求/地址读取被阻塞，产生延迟尖峰，设置并发修改被卡住。
+- 修复方向：避免持 lnMu 做 sleep 重试：在短临界区内释放旧 listener 并解锁，以非阻塞重试循环再重新加锁绑定成功者。
 
-### 365. snipsOf 对每个命中去 sent 里做全量 strings.Index，最坏 O(hits x SentMax)
+### 408. snipsOf 对每个命中去 sent 里做全量 strings.Index，最坏 O(hits x SentMax)
 
 - 位置：`internal/gateway/masked.go:210`
 - 严重度：低 · 置信度：medium
@@ -3302,7 +3706,7 @@
 - 影响：masking 结束后额外 O(hits x len(sent)) CPU 开销。
 - 修复方向：先一次扫描建立 placeholder 首次位置索引，或复用 snipWith 已有 snip 缓存。
 
-### 366. maxoutput 系列查询每个 try 反复线性扫描 provider.Served() 目录
+### 409. maxoutput 系列查询每个 try 反复线性扫描 provider.Served() 目录
 
 - 位置：`internal/gateway/maxoutput.go:22`、`internal/gateway/maxoutput.go:39`、`internal/gateway/maxoutput.go:57`、`internal/gateway/maxoutput.go:222`
 - 严重度：低 · 置信度：medium
@@ -3311,7 +3715,7 @@
 - 影响：热路径上每 try 多次 O(目录大小) 线性查找，带来 CPU 与缓存抖动。
 - 修复方向：按 Served() 快照构建一次 map[providerID/model]*Entry（或一次遍历同时算所需值），按目录代次复用。
 
-### 367. RecentRequests 在 scope=all 时若最新一天已超过 replayMax，仍继续对剩余最多 6 天调用 History(day) 白解析并持锁
+### 410. RecentRequests 在 scope=all 时若最新一天已超过 replayMax，仍继续对剩余最多 6 天调用 History(day) 白解析并持锁
 
 - 位置：`internal/gateway/replay.go:120`、`internal/gateway/replay.go:123`
 - 严重度：低 · 置信度：high
@@ -3320,7 +3724,7 @@
 - 影响：Each replay needlessly parses up to 6 extra days (~12k route JSON objects) while holding history.mu, slowing the replay endpoint and blocking history writes/reads.
 - 修复方向：Include len(all) in the break condition (e.g. break when len(all) >= replayMax when group=="" or len(own) >= replayMax), not only around the append.
 
-### 368. reviewedTurns 每次 noteReviewed 都持全局锁全表扫描
+### 411. reviewedTurns 每次 noteReviewed 都持全局锁全表扫描
 
 - 位置：`internal/gateway/review.go:152`、`internal/gateway/review.go:149`
 - 严重度：低 · 置信度：medium
@@ -3329,7 +3733,7 @@
 - 影响：全局互斥锁被 O(n) 操作长时间持有，并发评审时抬高尾延迟。
 - 修复方向：改为 ticker 定时清扫，或按时间有序/分桶清理，避免每次调用全表遍历。
 
-### 369. titleReplyDigest 把整段回复 body 先转 string 再读，多一次全量拷贝
+### 412. titleReplyDigest 把整段回复 body 先转 string 再读，多一次全量拷贝
 
 - 位置：`internal/gateway/title_link.go:678`
 - 严重度：低 · 置信度：medium
@@ -3338,7 +3742,7 @@
 - 影响：每次标题归属判定多一次 O(len) 拷贝与分配。
 - 修复方向：用 []byte 版 readSSE（或 bytes.NewReader + 行切割），避免 string 转换。
 
-### 370. grokShaped 的 tools=[] 且 tool_choice 为 null 时仍 dirty 删除 tool_choice，导致整包重新序列化
+### 413. grokShaped 的 tools=[] 且 tool_choice 为 null 时仍 dirty 删除 tool_choice，导致整包重新序列化
 
 - 位置：`internal/provider/grok.go:247`、`internal/provider/grok.go:249`、`internal/provider/grok.go:272`
 - 严重度：低 · 置信度：medium
@@ -3347,7 +3751,7 @@
 - 影响：对大请求增加一次整包 JSON 反序列化+重新序列化（数百 MB 图片场景下内存与耗时显著）；并且 json.Marshal 默认 EscapeHTML 会把文本内容中的 `<`, `>`, `&` 改写为 \uXXXX，改变用户内容字节。
 - 修复方向：仅在 tool_choice 存在且不为 null/非空 string 时删除；重编码使用 `enc.SetEscapeHTML(false)`（如 codex_names.go:86），或在未实际修改时返回原 body。
 
-### 371. models.go resolveRef 对 group/<id> 未命中组条目时再调用 Catalog() 无意义地复制整张目录，条目仍不可能命中
+### 414. models.go resolveRef 对 group/<id> 未命中组条目时再调用 Catalog() 无意义地复制整张目录，条目仍不可能命中
 
 - 位置：`internal/provider/models.go:4913-4939`、`internal/provider/models.go:4864-4878`
 - 严重度：低 · 置信度：medium
@@ -3356,7 +3760,7 @@
 - 影响：每次未命中都构造一份完整 Catalog()，造成不必要的内存分配与 CPU（注释本身提到“drift poll 每 15s 一次”）。
 - 修复方向：删除该 Catalog() 回退（groupEntries 已覆盖可见组），或改为在 groupEntries + 已缓存的 providerEntries 中查找，不复制整张目录。
 
-### 372. AnyPluginPassesThrough 忽略插件的启用/登录状态，装过 Passthrough 插件后每个请求都整 body 克隆一份
+### 415. AnyPluginPassesThrough 忽略插件的启用/登录状态，装过 Passthrough 插件后每个请求都整 body 克隆一份
 
 - 位置：`internal/provider/plugins.go:213`、`internal/provider/plugins.go:212`、`internal/gateway/plugin_as_sent.go:54`
 - 严重度：低 · 置信度：medium
@@ -3365,7 +3769,7 @@
 - 影响：每个请求多一次整 body 堆分配与拷贝，内存峰值与 GC 压力增加（大请求场景可达数十 MB/请求）。
 - 修复方向：AnyPluginPassesThrough 按当前实际生效的 provider 过滤（排除 Off 与无登录账号），或把克隆延迟到确认目标插件 Passthrough 后再克隆。
 
-### 373. remote_key_limits.RemoteKeyFull 逐 key 串行请求且不缓存/不复用，多 key remote 每次调用放大请求；且未校验 remote 是否 trivially 返回 full
+### 416. remote_key_limits.RemoteKeyFull 逐 key 串行请求且不缓存/不复用，多 key remote 每次调用放大请求；且未校验 remote 是否 trivially 返回 full
 
 - 位置：`internal/provider/remote_key_limits.go:317`、`internal/provider/remote_key_limits.go:325`
 - 严重度：低 · 置信度：medium
@@ -3374,7 +3778,7 @@
 - 影响：首次添加 remote 时串行请求所有 key，延迟线性增长；远端不可达时每 key 8s 超时串行拖延，用户界面卡住或超时。
 - 修复方向：与 remoteKeyCards 一样并发/走缓存/一次聚合；或只请求第一个 key 判断 full 后在后续按缓存刷新。
 
-### 374. signInStates 对每个 claude 的 provider 账户重复遍历全部 sharedLogins 解析凭据，多个 claude provider 时 O(n²) 重复
+### 417. signInStates 对每个 claude 的 provider 账户重复遍历全部 sharedLogins 解析凭据，多个 claude provider 时 O(n²) 重复
 
 - 位置：`internal/provider/signin_alert.go:194-233`
 - 严重度：低 · 置信度：medium
@@ -3385,7 +3789,7 @@
 
 ## 跨平台与兼容
 
-### 375. OpenRouter 上游列表请求不走 Provider.Via，代理与证书设置失效
+### 418. OpenRouter 上游列表请求不走 Provider.Via，代理与证书设置失效
 
 - 位置：`internal/provider/openrouter_upstream.go:176`
 - 严重度：高 · 置信度：high
@@ -3394,7 +3798,7 @@
 - 影响：请求走系统直连（或全局默认）而不是该 provider 的代理/证书设置，Upstream 列表加载失败/超时，用户无法为 OpenRouter 模型选择上游。
 - 修复方向：在构造请求前 `ctx = p.Via(ctx)`。
 
-### 376. StepFun 与智谱团队配额请求绕过 Provider.Via，代理/自定义证书配置不生效
+### 419. StepFun 与智谱团队配额请求绕过 Provider.Via，代理/自定义证书配置不生效
 
 - 位置：`internal/provider/stepfun_plan.go:413`、`internal/provider/stepfun_plan.go:878`、`internal/provider/zhipu_team_found.go:185`、`internal/provider/planquota.go:1307`
 - 严重度：高 · 置信度：high
@@ -3403,7 +3807,7 @@
 - 影响：额度请求不经企业代理、TLS 校验失败或连接被拒，额度卡一直报网络/证书错误或超时，而同一 provider 的普通聊天请求经代理正常；内网/代理环境额度永远读不到。
 - 修复方向：在这些入口最初令 `ctx = p.Via(ctx)`（stepfunCall 需要由带 p 的调用方传入；zhipuKeyTeamsAt/zhipuKeyTeamAt 由带 p 的调用链传入），之后用该 ctx 发请求。
 
-### 377. codex takeTables/putThreadTables 未按 at.spell 保护，Sync 在 WSL 的 Codex home 上通过 \\wsl.localhost 打开 sqlite state 库
+### 420. codex takeTables/putThreadTables 未按 at.spell 保护，Sync 在 WSL 的 Codex home 上通过 \\wsl.localhost 打开 sqlite state 库
 
 - 位置：`internal/agent/codex.go:1137`、`internal/agent/codex.go:1188`、`internal/agent/codex.go:1192`、`internal/agent/codex.go:1076`、`internal/agent/codex.go:1096`、`internal/agent/codex.go:1702`、`internal/sessions/codex_provider.go:140`
 - 严重度：中 · 置信度：medium
@@ -3412,7 +3816,34 @@
 - 影响：Windows sqlite driver 经 9P 网络文件系统访问/锁 WSL 中 Codex 的 WAL state 数据库，查询失败、busy 超时或可能损坏 WSL 的 Codex 线程状态；WSL 内的 Codex 会话列表/线程 retag 受影响，日志刷错误。
 - 修复方向：takeTables/putThreadTables/ccSwitchTables/tidyTables 入口都加 `if at.spell != nil { return nil }`（与 bringBack/bringOver 一致），跳过 WSL distro 的 sqlite 与 config 操作；对 WSL 的 config.toml 只走已有的 wslCodex 路径。
 
-### 378. callbackBaseURL 对 IPv6 通配监听地址 [::]:port 解析错误，callback URL 仍是 [::] 而非 127.0.0.1
+### 421. cursorgrok.go 的 cursorSwitchActive 在 CURSOR_CONFIG_DIR 未设时只查 XDG_CONFIG_HOME 一次，随后又总加 ~/.cursor，但 CURSOR_CONFIG_DIR 存在时只查那一个目录，会漏掉 ~/.cursor 的 grok-switch.json
+
+- 位置：`internal/agent/cursorgrok.go:34`、`internal/agent/cursorgrok.go:36`、`internal/agent/cursorgrok.go:41`、`internal/agent/cursorgrok.go:47`
+- 严重度：中 · 置信度：medium
+- 现象与证据：cursorConfigDirs 的注释（cursorgrok.go:30-33）说“~/.cursor too, as a magpie started from the desktop may not have the shell's variables”。但当 CURSOR_CONFIG_DIR 非空时（36-37），函数只 append d 然后追加 ~/.cursor（41）——看起来 OK；可当 CURSOR_CONFIG_DIR 非空时，XDG_CONFIG_HOME/cursor 未被加入；若用户同时设 CURSOR_CONFIG_DIR 与之前的 XDG 配置，会漏查 XDG。其次 cursorSwitchActive 只对 `r.Provider == "cursor-cli" && r.State == "active"` 返回 true，但若用户同时有 ~/.cursor/grok-switch.json（旧 active）与 CURSOR_CONFIG_DIR 新的 "cursor"（已切回），遍历顺序先 CURSOR_CONFIG_DIR 命中 active 就返回 true，实际当前配置已不是 grok，造成误判（grok/cursor 双行消失或出现）。
+- 触发：用户从 cursor-cli 切回 `cursor-agent update --channel cursor`：Cursor CLI 在 ~/.cursor/grok-switch.json 写 state=cursor（或删除文件），但残留一个旧目录（CURSOR_CONFIG_DIR或XDG）里的 active 文件。
+- 影响：cursorOnGrok 返回 false/true 与真实状态相反：可能隐藏 Cursor CLI 行（误认为仍在 Grok）或把已切回 Grok 的 Cursor CLI 当成两个不同 agent，模型写进错误文件。
+- 修复方向：cursorSwitchActive 应以“优先级最高、且实际生效”的配置目录为唯一来源（CURSOR_CONFIG_DIR > XDG_CONFIG_HOME/cursor > ~/.cursor），只读第一个存在的 grok-switch.json 而不是所有目录的 OR；或遍历时若遇到 state>!=active 立即返回 false。
+
+### 422. kimiStatusField 在 Windows 上生成的命令不转义 `"`，cursorgrok/statusline 路径含引号时破坏 cmd.exe 命令行
+
+- 位置：`internal/agent/kimi_statusline.go:38`、`internal/agent/kimi_statusline.go:42`、`internal/agent/claude_statusline.go:47`、`internal/agent/kimi_statusline.go:59`
+- 严重度：中 · 置信度：medium
+- 现象与证据：kimiStatusCommand 在 Windows 上直接 `"` + strings.ReplaceAll(exe, `\`, "/") + `" statusline`（kimi_statusline.go:42），只把反斜杠换成斜杠，没有处理路径中的双引号。程序路径来自 update.Program()（claudeStatusExe），在 Windows 上用户目录/安装目录可以合法包含 `"`（Windows 路径允许引号以外的字符，但引号在路径中非法，实际风险低）。更实际的问题是：`claudeStatusOurs(cmd)` 随后用 `shellWord` 解析（claude_statusline.go:56-77），shellWord 在双引号内遇到 `$`/反引号返回 false，而 kimiStatusCommand 产出的命令里若路径含 `$` 会被误判为不是 magpie 的。另外 claudeStatusCommand（非 Windows）用 POSIX 单引号处理，kimi 在 Windows 用双引号正是为了 cmd；cmd.exe 下 `"` 是唯一转义方式，且 `%` 变量展开未转义。
+- 触发：Windows 用户把 magpie 装在含 `%`（如 `C:/Users/100%/magpie/magpie.exe`）或含 `$` 的目录，然后开启 Kimi Code 的 status line。
+- 影响：cmd.exe 把路径里的 `%...%` 当环境变量展开，命令跑不起来或跑到错误程序；`claudeStatusOurs` 可能把合法命令判为非 magpie 的（当路径含 `$`），导致不显示为开启或 off 时拒绝删除。
+- 修复方向：Windows 下对 `%` 用 `%%` 转义（cmd.exe 规则），并把含 `$` 的场景在 claudeStatusOurs 里按系统区分；或改为把命令写成调用一个无空格/特殊字符的稳定包装脚本。
+
+### 423. Kiro Crew 测试脚本把 "user" 值塞进 config.local.json——离群值：实际代码路径里 `kiroCrewFinds` 在 Windows 上用 / 拼出 Unix 路径拼接
+
+- 位置：`internal/agent/kirocrew.go:248`、`internal/agent/kirocrew.go:253`、`internal/agent/kirocrew.go:264`、`internal/agent/kirocrew.go:276`
+- 严重度：中 · 置信度：medium
+- 现象与证据：kiroCrewFinds 在 Windows 上把 `filepath.Join(home, ".local", "bin")`、`filepath.Join(mise, "shims")`、`filepath.Join(home, ".volta", "bin")` 等 Unix 目录拼进 dirs（kirocrew.go:248-258）；这些目录在 Windows 下没有意义，但更大的问题是 `or("FNM_DIR", ".local/share/fnm")` 及 `filepath.Join(home, "Library", "Application Support", "fnm", ...)`（kirocrew.go:279-280）在 Windows 也被无条件 Glob，会对用户目录下大量不存在的路径反复做 Glob（每 node 版本目录一次）。该函数在每次 Agent 列表/Notice/Options（kirocrew.go:488、518、581）都被调用。
+- 触发：Windows 用户打开 Agents 页或悬停 Kiro Crew 行（Notice/Options 每次轮询都会调用 kiroCrewFinds）。
+- 影响：每次轮询对每个 harness 执行 5 个 Glob 与十几次 stat，包含必不存在的 Unix 路径和 macOS Library 路径；KiRo Crew 行频繁刷新时产生大量无谓文件系统调用（在慢网络盘/被杀毒扫描的 Windows 上明显卡顿）。
+- 修复方向：按 kiroCrewOS 分流：Windows 只保留 ~/.local/bin、%APPDATA%/npm、mise shims（MISE_DATA_DIR）、Volta、Bun；把 /opt/homebrew/bin、/usr/local/bin、Library/Application Support/fnm、.local/share/mise 等移到非 Windows 分支。
+
+### 424. callbackBaseURL 对 IPv6 通配监听地址 [::]:port 解析错误，callback URL 仍是 [::] 而非 127.0.0.1
 
 - 位置：`internal/gateway/claude_subscription.go:1072`、`internal/gateway/claude_subscription.go:1074`、`internal/gateway/claude_subscription.go:1078`、`internal/gateway/claude_subscription.go:1081`
 - 严重度：中 · 置信度：medium
@@ -3421,7 +3852,7 @@
 - 影响：MCP helper 的直连 HTTP 客户端（tuitools/mcp.go 使用直连 Transport）向 `[::]` 未指定地址 POST；在未指定 IPv6 地址不可连接的系统/网络栈上每次工具调用失败（工具结果回不来），Claude 订阅的 MCP 完全不可用。
 - 修复方向：改用 net.SplitHostPort 解析（保留方括号语义），用 netip 判断 ip.IsUnspecified() 后替换为 127.0.0.1；或直接判断 strings.HasPrefix(a, "[::]:") 并拼 http://127.0.0.1:+port。
 
-### 379. codex_daemon 的 isManagedDaemon/isCodexClient 对含空格的 codex 可执行路径处理与 splitExe 不一致
+### 425. codex_daemon 的 isManagedDaemon/isCodexClient 对含空格的 codex 可执行路径处理与 splitExe 不一致
 
 - 位置：`internal/provider/codex_daemon.go:75`、`internal/provider/codex_daemon.go:77`、`internal/provider/codex_daemon.go:570`
 - 严重度：中 · 置信度：medium
@@ -3430,7 +3861,7 @@
 - 影响：`isManagedDaemon` 可能漏判真实 managed daemon（findCodexDaemon/daemonPIDs/CodexPIDs/leftDaemon 都依赖），导致切换账号后不提示 stale daemon、CodexPIDs 漏列进程（退出时 relay 提前结束）；或误判其它进程为 daemon 导致错误重启/停止。
 - 修复方向：先调用 splitExe(args) 取 exe/rest 再对 rest 做 strings.Fields，并对子命令按位置匹配（args[0]=="app-server" 在 exe 之后），且 `--managed-daemon` 只检查子命令后的 flag 而非全串 Contains。
 
-### 380. TakesVolcAccessKey 与 volcPlanOf 只认 volces.com，BytePlus Ark 的 bytepluses.com 被漏掉
+### 426. TakesVolcAccessKey 与 volcPlanOf 只认 volces.com，BytePlus Ark 的 bytepluses.com 被漏掉
 
 - 位置：`internal/provider/volcengine_usage.go:51`、`internal/provider/volcengine_usage.go:67`、`internal/provider/ark_flex.go:48`、`internal/provider/key_access_key.go:36`、`internal/provider/key_allowance.go:101`
 - 严重度：中 · 置信度：high
@@ -3439,7 +3870,7 @@
 - 影响：Volcengine Coding/Agent Plan 额度卡不出现、key 自带 access key 无法配置/不生效、routing 不按额度窗口限制该 provider；与 arkHost 支持 BytePlus 不一致。
 - 修复方向：让 TakesVolcAccessKey 和 volcPlanOf 复用 arkHost 的 host 判定（同时接受 `.volces.com` 与 `.bytepluses.com`）；volcRegion 仍按 labels[1] 取区域。
 
-### 381. codexDrawsWhereSet 的 native 分支与非 native 分支对带 provider 前缀的模型名处理不一致，且 native 绕过图片体量适配
+### 427. codexDrawsWhereSet 的 native 分支与非 native 分支对带 provider 前缀的模型名处理不一致，且 native 绕过图片体量适配
 
 - 位置：`internal/gateway/codex_images_route.go:54`、`internal/gateway/codex_images_route.go:63`、`internal/gateway/codex_images.go:43`
 - 严重度：低 · 置信度：low
@@ -3448,7 +3879,7 @@
 - 影响：原生 API 收到带前缀的模型名而 404/模型无效；同一设置下 native 与非 native 两条路径行为不一致，且 native 路径绕过 codex 的请求体图片适配与账户池调度。
 - 修复方向：两条分支统一使用去前缀后的模型名，并在 s.native 前确认 drawingModel 已解析；native 路径对图片请求体也套用与 s.images 相同的体量/缩放处理，补单测。
 
-### 382. imageMCPDrawn 对 vendor 返回的图片 URL 用 PublicClient（仅公网）下载，本地/内网 vendor 的图片恒失败
+### 428. imageMCPDrawn 对 vendor 返回的图片 URL 用 PublicClient（仅公网）下载，本地/内网 vendor 的图片恒失败
 
 - 位置：`internal/gateway/image_mcp.go:416`、`internal/gateway/image_mcp.go:418`、`internal/gateway/draw.go:959`
 - 严重度：低 · 置信度：medium
@@ -3457,7 +3888,7 @@
 - 影响：Image MCP cannot return inline images for local/private providers' URL answers, unlike /v1/images/generations which fetches them via vendorClient; the tool returns an error hint instead of the image.
 - 修复方向：Pass the provider's vendorClient (or p) into imageMCPDrawn and use FetchImage(..., vendorClient(p), d.URL) as draw.go does, keeping the public-only guard only for URLs not from the vendor.
 
-### 383. trimOldest 比较器把 int64 秒差强转 int，32 位平台/大差值下溢出破坏排序
+### 429. trimOldest 比较器把 int64 秒差强转 int，32 位平台/大差值下溢出破坏排序
 
 - 位置：`internal/gateway/reasoning_included.go:139`、`internal/gateway/reasoning_included.go:143`、`internal/gateway/reasoning_included.go:144`、`internal/gateway/reasoning_included.go:145`
 - 严重度：低 · 置信度：medium
@@ -3466,7 +3897,7 @@
 - 影响：reasoning-included.json 保留/淘汰错条目（把最近的 model/thread 状态丢掉），重启后首个 Codex 回合的 X-Reasoning-Included 判断错误、上下文被重复计数。
 - 修复方向：改用 `cmp.Compare(at(m[a]), at(m[b]))`（或按“旧在前”比较），不做减法/不转 int。
 
-### 384. selfSecret 只靠 os.Link 原子落盘，不支持硬链接的文件系统上永远拿不到 secret
+### 430. selfSecret 只靠 os.Link 原子落盘，不支持硬链接的文件系统上永远拿不到 secret
 
 - 位置：`internal/gateway/selfproof.go:76`、`internal/gateway/selfproof.go:79`
 - 严重度：低 · 置信度：medium
@@ -3475,7 +3906,7 @@
 - 影响：self proof 始终为空，跨进程“这是本机 magpie 吗”的探测一直失败。
 - 修复方向：os.Link 返回不支持/权限错误（非 EEXIST）时回退到 O_EXCL 创建或 rename 落盘。
 
-### 385. codexDaemonEnv 对代理变量大小写敏感去重，可能同时保留两套代理/PATH 重复
+### 431. codexDaemonEnv 对代理变量大小写敏感去重，可能同时保留两套代理/PATH 重复
 
 - 位置：`internal/provider/codex_daemon.go:427`、`internal/provider/codex_daemon.go:441`、`internal/provider/codex_daemon.go:446`
 - 严重度：低 · 置信度：medium
@@ -3484,7 +3915,7 @@
 - 影响：传给 codex daemon 的环境含相互冲突的代理/NO_PROXY 与重复 PATH，不同库按不同大小写优先级选择而导致代理走错或不走；PATH 重复可能命中错误二进制。
 - 修复方向：按 `strings.ToUpper(k)` 统一判断 daemonProxyVars 和 PATH；去重后按规范顺序输出单个变量。
 
-### 386. grokCandidates 对 Windows PATH 项未去引号/清理，带引号路径项被跳过或形成无效候选
+### 432. grokCandidates 对 Windows PATH 项未去引号/清理，带引号路径项被跳过或形成无效候选
 
 - 位置：`internal/provider/grok.go:77`、`internal/provider/grok.go:80`、`internal/provider/grok.go:97`
 - 严重度：低 · 置信度：medium
@@ -3493,7 +3924,7 @@
 - 影响：GrokExecutable 找不到已安装的 CLI（返回 ""），导致 `devin/grok` 安装/登录/模型列表相关功能失败。
 - 修复方向：在 add 里先 `dir = strings.Trim(strings.TrimSpace(dir), "\"")`，再用 filepath.Clean/IsAbs；对 Windows 也接受 `filepath.VolumeName(dir) != ""`。
 
-### 387. kiroLimits.plan() 用 w[:1] 取首字节大写，多字节 UTF-8 订阅标题会被切坏
+### 433. kiroLimits.plan() 用 w[:1] 取首字节大写，多字节 UTF-8 订阅标题会被切坏
 
 - 位置：`internal/provider/kiro.go:664`、`internal/provider/kiro.go:663`
 - 严重度：低 · 置信度：medium
@@ -3502,7 +3933,7 @@
 - 影响：plan 字段显示乱码，并且作为 plan 字符串参与 plan 比较/记录时不一致。
 - 修复方向：按 rune 处理：`r, size := utf8.DecodeRuneInString(w); words[i] = strings.ToUpper(string(r)) + w[size:]`。
 
-### 388. kiroAdoptLegacy 用 os.Rename 跨卷迁移旧 token，EXDEV 失败后静默放弃并每 5 分钟重试
+### 434. kiroAdoptLegacy 用 os.Rename 跨卷迁移旧 token，EXDEV 失败后静默放弃并每 5 分钟重试
 
 - 位置：`internal/provider/kiro_accounts.go:89`、`internal/provider/kiro_accounts.go:90`、`internal/provider/kiro_accounts.go:96`
 - 严重度：低 · 置信度：medium
@@ -3511,7 +3942,7 @@
 - 影响：旧 Kiro 账号永远无法被采纳进 kiroLogins，账号列表与用量里消失且无提示；每 5 分钟重复失败一次。
 - 修复方向：用读旧文件→写新 home→删旧文件（复制+删除）处理 EXDEV，或先试 Rename 失败时回退 copy；失败时保留旧文件不变。
 
-### 389. readMiniMaxPlan 对非 ASCII model_name 用 name[:1] 取首字节并 ToUpper，产生非法 UTF-8 窗口名
+### 435. readMiniMaxPlan 对非 ASCII model_name 用 name[:1] 取首字节并 ToUpper，产生非法 UTF-8 窗口名
 
 - 位置：`internal/provider/planquota.go:590-633`
 - 严重度：低 · 置信度：high
@@ -3522,7 +3953,7 @@
 
 ## 接口与契约
 
-### 390. 原生视频/语音/转写/检索请求体未按 provider.UpstreamName 改写模型名，ModelWires 上游名在这些路由（及 WorkBuddy 绘图）被忽略
+### 436. 原生视频/语音/转写/检索请求体未按 provider.UpstreamName 改写模型名，ModelWires 上游名在这些路由（及 WorkBuddy 绘图）被忽略
 
 - 位置：`internal/gateway/video.go:1488`、`internal/gateway/video.go:1490`、`internal/gateway/video.go:1496`、`internal/gateway/video.go:1502`、`internal/gateway/video.go:1511`、`internal/gateway/video_minimax.go:135`、`internal/gateway/video_dashscope.go:121`、`internal/gateway/video_workbuddy.go:309`、`internal/gateway/draw_muse.go:38`、`internal/gateway/draw_workbuddy.go:233`、`internal/gateway/speech_dashscope.go:114`、`internal/gateway/speech_xiaomi.go:104`、`internal/gateway/speech_gemini.go:166`、`internal/gateway/speech.go:89`、`internal/gateway/transcribe.go:155`、`internal/gateway/embeddings.go:316`
 - 严重度：高 · 置信度：high
@@ -3531,7 +3962,7 @@
 - 影响：Users' configured upstream model names are silently ignored for videos, speech, transcription, retrieval and WorkBuddy image drawing, causing model-not-found failures on providers whose real model ids differ from magpie's listed id; behaviour is inconsistent across media routes.
 - 修复方向：Apply provider.UpstreamName(p, model) where these native bodies set the model field (pass `sent` into minimaxVideoBody/dashScopeVideoBody/wbVideoBody/grokVideoBody/wbImageBody/etc.), and rewrite the model in speech/transcription/retrieval forModel outputs as rewriteModel does for draw/chat.
 
-### 391. mcpReconnectAsked 在 Reconnect 失败时仍返回 HTTP 200 且 reconnected:true，调用方需额外解析 error 字段才知失败
+### 437. mcpReconnectAsked 在 Reconnect 失败时仍返回 HTTP 200 且 reconnected:true，调用方需额外解析 error 字段才知失败
 
 - 位置：`internal/gateway/hub_reconnect.go:62`、`internal/gateway/hub_reconnect.go:67`、`internal/gateway/hub_reconnect.go:68`、`internal/gateway/hub_reconnect.go:71`、`internal/gateway/hub_reconnect.go:99`、`internal/gateway/hub_reconnect.go:103`
 - 严重度：中 · 置信度：high
@@ -3540,7 +3971,7 @@
 - 影响：HTTP 200 + reconnected:true 让只检查状态码的调用者以为重连成功；错误只在 body.error 中，契约含糊，可能被静默忽略。
 - 修复方向：Reconnect 失败时返回非 2xx（如 502/500）并附带 error 对象，或把 reconnected 设为 false；同时让 OwnerReconnect 的 200 解析保持兼容。
 
-### 392. decisions_wire 对 null/非对象 state 处理遗漏并将空 text 作为 input_text 发送
+### 438. decisions_wire 对 null/非对象 state 处理遗漏并将空 text 作为 input_text 发送
 
 - 位置：`internal/provider/decisions_wire.go:38`、`internal/provider/decisions_wire.go:45`、`internal/provider/decisions_wire.go:58`
 - 严重度：中 · 置信度：medium
@@ -3549,7 +3980,7 @@
 - 影响：null state 被发送为空 input_text 给模型，模型基于空输入作答而不是拒绝；非对象数组 state 被作为复杂 content 列表发送，可能被 OpenAI Decisions 拒绝或行为错误。
 - 修复方向：在 state 为 null 时返回明确错误；对数组/标量处理时明确设置 text 或统一构造 content；为 null/数组/标量补测试。
 
-### 393. MemberAccount 把含 '/' 的 account 段判为无效，导致 Remote magpie 账号（ID 形如 remote/provider/id）无法作为路由组成员账号
+### 439. MemberAccount 把含 '/' 的 account 段判为无效，导致 Remote magpie 账号（ID 形如 remote/provider/id）无法作为路由组成员账号
 
 - 位置：`internal/provider/groupaccount.go:43`、`internal/provider/remote_accounts.go:178`、`internal/provider/remote_accounts.go:199`
 - 严重度：中 · 置信度：medium
@@ -3558,7 +3989,7 @@
 - 影响：该成员永远匹配不到账号/被 checkMemberAccounts 拒绝或整个 `#...` 被当模型 ID（模型名错误，路由失败），用户设置的账号固定对 Remote 账号完全失效。
 - 修复方向：MemberAccount 不应因 acct 含 `/` 就判无效；按 `#` 后整段作为 account（只排除空与纯空白），或在 ResolveAccount 对 Remote 账号返回不含 `/` 的编码并在解析处对称解码。
 
-### 394. SignInState.Again 从不被设置：以已存在账号重新登录 / 粘贴回调完成时总是报告 added 而非 updated
+### 440. SignInState.Again 从不被设置：以已存在账号重新登录 / 粘贴回调完成时总是报告 added 而非 updated
 
 - 位置：`internal/provider/signin.go:86-88`、`internal/provider/signin_pasted.go:108-112`、`internal/cli/accounts_cli.go:761`
 - 严重度：中 · 置信度：high
@@ -3569,7 +4000,7 @@
 
 ## 界面与交互
 
-### 395. Deciders() 的条目 Name 对自建/设为 decide 的模型为空，产生“ · Provider”式空名
+### 441. Deciders() 的条目 Name 对自建/设为 decide 的模型为空，产生“ · Provider”式空名
 
 - 位置：`internal/provider/decide.go:1233-1234`、`internal/provider/decide.go:374-387`、`internal/provider/modelprefs.go:559-571`、`internal/provider/modelprefs.go:1047-1058`、`internal/tui/routing.go:283-287`
 - 严重度：低 · 置信度：medium
