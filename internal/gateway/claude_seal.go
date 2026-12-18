@@ -76,6 +76,7 @@ func withoutClaudeSeals(body []byte) []byte {
 		}
 		var m map[string]json.RawMessage
 		if decodeJSON(it, &m) != nil {
+			out = append(out, it) // can't strip: keep the item as it came
 			continue
 		}
 		delete(m, "encrypted_content")
