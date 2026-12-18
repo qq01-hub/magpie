@@ -72,8 +72,8 @@ func TestClaudeSaidResetSpanWithoutKeywords(t *testing.T) {
 	if !ok || !got.Equal(time.Date(2026, 12, 18, 17, 0, 0, 0, time.UTC)) {
 		t.Fatalf("5pm reset = %v %v", got, ok)
 	}
-	got, ok = claudeSaidResetAt("You've hit your weekly limit · resets Dec 25 at 5pm (UTC)", now)
-	if !ok || !got.Equal(time.Date(2026, 12, 25, 17, 0, 0, 0, time.UTC)) {
+	got, ok = claudeSaidResetAt("You've hit your weekly limit · resets Dec 24 at 5pm (UTC)", now)
+	if !ok || !got.Equal(time.Date(2026, 12, 24, 17, 0, 0, 0, time.UTC)) {
 		t.Fatalf("weekly reset = %v %v", got, ok)
 	}
 }
