@@ -1321,16 +1321,16 @@ func (s *Server) codexUpstreamOn(w http.ResponseWriter, r *http.Request, rest st
 	var refusal []byte // what OpenAI said, of a request it turned away
 	// Non-turn endpoints have no live route or token sniffer, but a failure
 	// still belongs in Usage Requests and Recent calls (#7547).
-	end := func(status int, msg string, tokens, out int) {
+	recordEnd := func(status int, msg string, tokens, out int) {
 		if status < 400 {
 			return
 		}
-		call := Call{Time: start, From: provider.Responses, To: provider.Responses, Model: modelOf(body),
+		call := Call{Route: routeOf(tr), Time: start, From: provider.Responses, To: provider.Responses, Model: modelOf(body),
 			Provider: "openai", Agent: callerOf(r).agent, Kind: kind, Status: status,
 			Millis: time.Since(start).Milliseconds(), Error: msg, headers: headerLogOf(r.Context())}
 		s.record(call)
 		servedProvider, servedAccount := codexServed(base, r.Header, on)
-		rec := usage.Record{Time: start, Agent: call.Agent, Provider: servedProvider, Host: provider.HostOf(base),
+		rec := usage.Record{RouteID: routeOf(tr), Time: start, Agent: call.Agent, Provider: servedProvider, Host: provider.HostOf(base),
 			ProviderAccount: servedAccount, Model: call.Model, Requested: call.Model, Millis: call.Millis,
 			Masking: maskingMs(r.Context(), 0), Status: status, Session: sessionOf(r.Header), NativeSession: nativeSessionOf(r.Header),
 			Kind: kind, Endpoint: r.URL.Path}
@@ -1347,6 +1347,10 @@ func (s *Server) codexUpstreamOn(w http.ResponseWriter, r *http.Request, rest st
 	var sentPrompt *Prompt // what the body was made of, read at end (upParts)
 	var tools *toolScan    // whether the reply calls a tool, for a turn's end
 	var live *liveRow      // the reply counted as it reaches Codex (live.go)
+	end := func(status int, msg string, tokens, out int) {
+		recordEnd(status, msg, tokens, out)
+	}
+	finalEnd := end
 	if rest != "/responses" {
 		// no route of its own (a compaction, a memory): recorded alone
 		noteMasked(r, "chat", maskedHits, sentOf(maskedHits, body), 0, "openai", modelOf(body))
@@ -1398,7 +1402,7 @@ func (s *Server) codexUpstreamOn(w http.ResponseWriter, r *http.Request, rest st
 		live = liveBegin(inflightOf(r.Context()), model, provider.Responses)
 		live.routed("openai", model)
 		promptRead := s.inspectPrompt(tr, provider.Responses, body, body, sentWhole)
-		end = func(status int, msg string, tokens, out int) {
+		endTrace := func(status int, msg string, tokens, out int) {
 			ms := time.Since(start).Milliseconds()
 			ttft, text := first.ms()
 			replyDigest := ""
@@ -1451,6 +1455,14 @@ func (s *Server) codexUpstreamOn(w http.ResponseWriter, r *http.Request, rest st
 				try.Served, try.Swapped = served, swapped(model, served)
 				t.Served, t.Swapped = try.Served, try.Swapped
 			})
+		}
+		end = func(status int, msg string, tokens, out int) {
+			endTrace(status, msg, tokens, out)
+			recordEnd(status, msg, tokens, out)
+		}
+		// final path records call and usage itself; keep it trace-only
+		finalEnd = func(status int, msg string, tokens, out int) {
+			endTrace(status, msg, tokens, out)
 		}
 	}
 	autoReset := false    // a Codex reset looked at, once
@@ -1753,11 +1765,6 @@ func (s *Server) codexUpstreamOn(w http.ResponseWriter, r *http.Request, rest st
 			msg, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 			refusal = msg
 			writeError(w, provider.Responses, res.StatusCode, codexKeyRefused(msg))
-			if tr != nil {
-				s.record(Call{Route: routeOf(tr), Time: start, From: provider.Responses, To: provider.Responses, Model: modelOf(body),
-					Provider: "openai", Agent: callerOf(r).agent, Status: res.StatusCode,
-					Millis: time.Since(start).Milliseconds(), Error: res.Status, headers: headerLogOf(r.Context())})
-			}
 			said := res.Status
 			if tr == nil {
 				said = provider.APIError(msg, res.Status)
@@ -1808,11 +1815,6 @@ func (s *Server) codexUpstreamOn(w http.ResponseWriter, r *http.Request, rest st
 				// as its markup: said where the turn, or the compaction
 				// (outrageous_piglet on Discord), went
 				failWith(res.StatusCode, said)
-				if tr != nil {
-					s.record(Call{Route: routeOf(tr), Time: start, From: provider.Responses, To: provider.Responses, Model: modelOf(body),
-						Provider: "openai", Agent: callerOf(r).agent, Kind: callKind(r.Header), Status: res.StatusCode,
-						Millis: time.Since(start).Milliseconds(), Error: said, headers: headerLogOf(r.Context())})
-				}
 				end(res.StatusCode, said, 0, 0)
 				return
 			}
@@ -2000,7 +2002,7 @@ func (s *Server) codexUpstreamOn(w http.ResponseWriter, r *http.Request, rest st
 		log.Print(line)
 	}
 	live.finish(call.Status >= 400, uu.Output)
-	end(call.Status, call.Error, uu.Input+uu.Output+uu.CacheRead+uu.CacheWrite, uu.Output)
+	finalEnd(call.Status, call.Error, uu.Input+uu.Output+uu.CacheRead+uu.CacheWrite, uu.Output)
 	call.Route = tr.ID
 	call.Masked = s.trace.maskedOf(tr)
 	s.record(call)
