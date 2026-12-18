@@ -45,7 +45,9 @@ import (
 	"io/fs"
 	"log"
 	"maps"
+	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path"
@@ -1071,14 +1073,27 @@ func (c claudeCLI) exe() (string, error) {
 
 func callbackBaseURL() string {
 	a := Addr()
-	host, port, ok := strings.Cut(a, ":")
-	if !ok {
+	host, port, err := net.SplitHostPort(a)
+	if err != nil {
+		// no port, or a bare host: the address as it is
+		if strings.HasPrefix(a, "[") && strings.HasSuffix(a, "]") {
+			a = a[1 : len(a)-1]
+		}
+		if a == "" || a == "0.0.0.0" || a == "::" {
+			a = "127.0.0.1"
+		}
+		if ip, err := netip.ParseAddr(a); err == nil && ip.IsUnspecified() {
+			a = "127.0.0.1"
+		}
 		return "http://" + a
 	}
-	if host == "" || host == "0.0.0.0" || host == "::" || host == "[::]" {
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		host = "127.0.0.1"
+	} else if ip, err := netip.ParseAddr(host); err == nil && ip.IsUnspecified() {
+		// [::] comes split with its brackets off
 		host = "127.0.0.1"
 	}
-	return "http://" + host + ":" + port
+	return "http://" + net.JoinHostPort(host, port)
 }
 
 // claudeMCPPath is where the Claude subscription bridge's MCP helper hands
@@ -1313,12 +1328,14 @@ func (b *subscriptionBridge) startRun(ctx context.Context, req *Request, model, 
 			from = nil
 		}
 	}
-	if from != nil && from == req.branch && !from.tui && wantTUI(req) {
-		// a branch of a -p run's session, made before the interactive
-		// mode was turned on: -p's prompt isn't the interactive mode's,
+	if from != nil && !from.tui && !from.unpasted && wantTUI(req) {
+		// a -p run's session (a branch's, or one the shelf kept) with the
+		// interactive mode on: -p's prompt isn't the interactive mode's,
 		// so the cache has nothing of it; a new interactive Claude Code
-		// is told the whole conversation, never a -p run
-		log.Printf("claude: a branch of a claude -p run's session goes to a new interactive Claude Code, told the whole conversation")
+		// is told the whole conversation, never a -p run. A -p run started
+		// for a message the interactive mode didn't take (unpasted) is -p
+		// again before this (startRun), and a branch of one is too.
+		log.Printf("claude: a claude -p run's session goes to a new interactive Claude Code, told the whole conversation")
 		from, req.branch = nil, nil
 	}
 	if from != nil && (from.cut != "" || len(from.cutCalls) > 0) {
@@ -1596,8 +1613,11 @@ func (b *subscriptionBridge) startRun(ctx context.Context, req *Request, model, 
 	launched = err == nil
 	_, _ = stdoutW.Close(), stderrW.Close() // Claude Code has its own
 	if err != nil {
+		// finish stops the run's timer, closes its segment and takes it out
+		// of the bridge's runs (a launch that never started left the
+		// 30-minute timer and an unread segment behind)
 		_, _ = stdout.Close(), stderr.Close()
-		b.removeRun(run)
+		run.finish()
 		return nil, nil, err
 	}
 	go func() {
@@ -2740,10 +2760,17 @@ func (b *subscriptionBridge) retire(owner string, req *Request) {
 		}
 	}
 	var gone []*savedSession
-	for key, s := range b.shelf {
-		if s.owner == owner && s.conv != "" && slices.Contains(keys, s.conv) && !(aside(req) && len(s.tools) > 0) {
-			delete(b.shelf, key)
-			gone = append(gone, s)
+	if !aside(req) {
+		// an aside (no tools, or tool_choice none) doesn't retire a shelf's
+		// saved session, tools or not: a conversation whose client offers
+		// no tools is shelved as a one-off ask too (#10046), and its title
+		// or summary request must not let it go (asideOf is a live run's
+		// rule, where a run told no tools had none to protect)
+		for key, s := range b.shelf {
+			if s.owner == owner && s.conv != "" && slices.Contains(keys, s.conv) {
+				delete(b.shelf, key)
+				gone = append(gone, s)
+			}
 		}
 	}
 	b.mu.Unlock()
@@ -3259,7 +3286,8 @@ func (b *subscriptionBridge) shelve(run *subscriptionRun, oneOff bool) {
 		return
 	}
 	key := run.idleKey
-	s := &savedSession{session: sid, sessions: sessions, owner: run.owned(), conv: run.convKey, key: key, behind: run.behindKey, loose: run.loose, tools: tools, at: run.idleAt, cachePrefix: run.cachePrefix, appended: run.appended, lean: run.lean, oneOff: oneOff}
+	kept := run.keepsPrint()
+	s := &savedSession{session: sid, sessions: sessions, owner: run.owned(), conv: run.convKey, key: key, behind: run.behindKey, loose: run.loose, tools: tools, at: run.idleAt, cachePrefix: run.cachePrefix, appended: run.appended, lean: run.lean, tui: run.tui, oneOff: oneOff, unpasted: kept}
 	s.lines, s.lineSeq = run.keptLines()
 	if run.tui {
 		s.behindLine, s.behindMsg = run.behindLine, run.behindMsg
@@ -3291,6 +3319,7 @@ func (b *subscriptionBridge) shelveStopped(run *subscriptionRun, at time.Time, p
 	conv, backKey, backLine, backMsg := run.convKey, run.backKey, run.backLine, run.backMsg
 	told, started := run.told, run.started
 	tui, appended, lean, prefix := run.tui, run.appended, run.lean, run.cachePrefix
+	unpasted := run.keepsPrint()
 	tools := maps.Clone(run.tools)
 	lines, seq := newestLines(run.lines, linesMost), run.lineSeq
 	run.mu.Unlock()
@@ -3303,7 +3332,7 @@ func (b *subscriptionBridge) shelveStopped(run *subscriptionRun, at time.Time, p
 	}
 	s := &savedSession{session: sid, sessions: sessions, owner: run.owned(), conv: conv, key: key,
 		backKey: backKey, backLine: backLine, backMsg: backMsg, told: told, started: started,
-		tools: tools, at: at, tui: tui, appended: appended, cachePrefix: prefix, lean: lean}
+		tools: tools, at: at, tui: tui, appended: appended, cachePrefix: prefix, lean: lean, unpasted: unpasted}
 	s.lines, s.lineSeq = lines, seq
 	b.shelf[key] = s
 	run.mu.Lock()
@@ -3313,16 +3342,22 @@ func (b *subscriptionBridge) shelveStopped(run *subscriptionRun, at time.Time, p
 }
 
 // shelfTimer lets s go from the shelf once it has waited as long as it
-// may (expires), b.mu held or not.
+// may (expires), b.mu held or not. Only an entry still on the shelf is
+// discarded: one a request has taken (unshelve) is its run's now, and a
+// callback that was waiting on b.mu as it was taken must leave its file
+// alone.
 func (b *subscriptionBridge) shelfTimer(s *savedSession) {
 	key := s.key
 	s.timer = time.AfterFunc(max(time.Until(s.expires()), 0), func() {
 		b.mu.Lock()
-		if b.shelf[key] == s {
+		mine := b.shelf[key] == s
+		if mine {
 			delete(b.shelf, key)
 		}
 		b.mu.Unlock()
-		s.discard()
+		if mine {
+			s.discard()
+		}
 	})
 }
 
@@ -3422,7 +3457,9 @@ func (b *subscriptionBridge) unshelve(req *Request, owner string) *savedSession 
 	if s == nil {
 		return nil
 	}
-	s.timer.Stop()
+	if s.timer != nil {
+		s.timer.Stop()
+	}
 	if s.written != nil {
 		// a one-off's run is still writing its reply's line (#10125)
 		<-s.written
@@ -3668,7 +3705,7 @@ func (b *subscriptionBridge) branch(req *Request, owner string) (*savedSession, 
 			break
 		}
 		lines, _ := s.savedLines()
-		at, _, said, _ := find(lines)
+		at, _, said, unread := find(lines)
 		s.mu.Lock()
 		taken, sid := s.gone, s.session // taken: its run has its calls, and is one of runs
 		s.mu.Unlock()
@@ -3676,14 +3713,14 @@ func (b *subscriptionBridge) branch(req *Request, owner string) (*savedSession, 
 			continue
 		}
 		switch {
-		case s.lean != req.leanPrompt || !s.tui && wantTUI(req):
+		case s.lean != req.leanPrompt || !s.tui && !s.unpasted && wantTUI(req):
 			why = "the saved session is of another mode"
 		case said != told:
 			why = "the conversation before the reply isn't the one the saved session's run answered"
 		default:
 			// the shelf keeps the session for its next turn: the branch
 			// is a copy, cut at the call's line, as of a live run
-			found = &savedSession{session: sid, sessions: slices.Clone(s.sessions), owner: owner, at: time.Now(), since: msgs[i:], cut: at, cutBefore: pending, tui: s.tui, appended: s.appended, cachePrefix: s.cachePrefix, gone: true}
+			found = &savedSession{session: sid, sessions: slices.Clone(s.sessions), owner: owner, at: time.Now(), since: msgs[i:], cut: at, cutCalls: unread, cutBefore: pending, tui: s.tui, appended: s.appended, cachePrefix: s.cachePrefix, gone: true, unpasted: s.unpasted}
 			foundShelved = s
 		}
 	}
@@ -3801,12 +3838,13 @@ func (b *subscriptionBridge) retryBranch(req *Request, owner string) *savedSessi
 		backKey, backLine, backMsg := s.backKey, s.backLine, s.backMsg
 		started, told := s.started, s.told
 		tui, appended, lean, prefix := s.tui, s.appended, s.lean, s.cachePrefix
+		unpasted := s.unpasted
 		s.mu.Unlock()
 		if started.IsZero() {
 			started = s.at
 		}
 		if gone || sid == "" || conv == "" || !slices.Contains(keys, conv) || backLine == "" && backMsg == "" || len(sessions) == 0 ||
-			told != want || lean != req.leanPrompt || !tui && wantTUI(req) {
+			told != want || lean != req.leanPrompt || !tui && !unpasted && wantTUI(req) {
 			continue
 		}
 		if found != nil && !started.After(at) {
@@ -3821,7 +3859,7 @@ func (b *subscriptionBridge) retryBranch(req *Request, owner string) *savedSessi
 			found.discard()
 		}
 		key, since := turnFrom(req, owner, backKey)
-		found, at = &savedSession{session: cut, sessions: sessions, owner: owner, key: key, at: time.Now(), since: since, tui: tui, appended: appended, cachePrefix: prefix}, started
+		found, at = &savedSession{session: cut, sessions: sessions, owner: owner, key: key, at: time.Now(), since: since, tui: tui, appended: appended, cachePrefix: prefix, unpasted: unpasted}, started
 		foundEnded, foundShelved = nil, s
 	}
 	if found == nil {
