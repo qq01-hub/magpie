@@ -110,9 +110,28 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) {
 	r2 := r.Clone(r.Context())
 	r2.URL.Path, r2.URL.RawPath = rest, ""
 	// the app's own handlers answer a key in the request as they would a
-	// page's; none of the headers are theirs to see
-	for _, h := range []string{"Authorization", "X-Api-Key", "X-Goog-Api-Key"} {
-		r2.Header.Del(h)
-	}
+	// page's; none of the headers are theirs to see, so keep only what a
+	// management call carries (the body's type, what it accepts, and the
+	// conditional/language fields).
+	r2.Header = adminHeaders(r.Header)
 	(*hp).ServeHTTP(w, r2)
+}
+
+// adminHeaders keeps from a management API request only the headers the
+// app's handlers may need: the content and accept types, content length
+// and language, and the conditionals a GET may carry. Credentials the
+// caller holds for something else (Cookie, Proxy-Authorization,
+// x-auth-token and the like) never reach the handler.
+func adminHeaders(in http.Header) http.Header {
+	out := http.Header{}
+	for _, h := range []string{
+		"Content-Type", "Accept", "Accept-Language", "Accept-Encoding",
+		"Content-Length", "Content-Encoding", "Range",
+		"If-None-Match", "If-Modified-Since", "If-Match", "If-Unmodified-Since",
+	} {
+		if v := in.Values(h); len(v) > 0 {
+			out[h] = append([]string(nil), v...)
+		}
+	}
+	return out
 }

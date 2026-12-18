@@ -404,6 +404,12 @@ func jsonFieldsOf(t reflect.Type) *fastFields {
 		if slices.Contains(f.names, string(name)) {
 			f.err = errFastFieldsUnfit // encoding/json picks one, or neither
 		}
+		for _, prev := range f.names {
+			if prev != string(name) && bytes.EqualFold([]byte(prev), name) {
+				f.err = errFastFieldsUnfit // case-folded ambiguity: encoding/json drops both
+				break
+			}
+		}
 		f.names = append(f.names, string(name))
 		f.index = append(f.index, i)
 	}

@@ -105,8 +105,13 @@ const reviewMost = 100_000
 // on the strong member.
 var reviewedTurns = struct {
 	sync.Mutex
-	m map[string]reviewedTurn
+	m       map[string]reviewedTurn
+	sweptAt time.Time
 }{m: map[string]reviewedTurn{}}
+
+// reviewedSweepEvery is how often noteReviewed sweeps the expired turns
+// from reviewedTurns: each call used to scan the whole map under the lock.
+const reviewedSweepEvery = time.Minute
 
 type reviewedTurn struct {
 	turn int
@@ -149,9 +154,12 @@ func reviewedOf(key string, turn int, open string, now time.Time) reviewedTurn {
 func noteReviewed(key string, turn int, open, what string, redo bool, now time.Time) {
 	reviewedTurns.Lock()
 	defer reviewedTurns.Unlock()
-	for k, t := range reviewedTurns.m {
-		if now.Sub(t.at) > reviewedLife {
-			delete(reviewedTurns.m, k)
+	if now.Sub(reviewedTurns.sweptAt) >= reviewedSweepEvery {
+		reviewedTurns.sweptAt = now
+		for k, t := range reviewedTurns.m {
+			if now.Sub(t.at) > reviewedLife {
+				delete(reviewedTurns.m, k)
+			}
 		}
 	}
 	t, ok := reviewedTurns.m[key]

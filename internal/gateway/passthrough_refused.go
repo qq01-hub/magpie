@@ -1,7 +1,6 @@
 package gateway
 
 import (
-	"encoding/json"
 	"strings"
 	"sync/atomic"
 
@@ -92,13 +91,12 @@ func withoutPassthroughIf(body []byte, drop func(field string) bool) ([]byte, bo
 			return true
 		}
 		if whole {
-			var m map[string]json.RawMessage
-			if json.Unmarshal([]byte(item.Raw), &m) != nil {
-				return true
-			}
-			delete(m, passthroughKey)
-			nb, err := json.Marshal(m)
-			if err != nil {
+			// cut the passthrough member out of the item by its bytes
+			// (withoutTopMember), leaving every other member's bytes as
+			// written: re-encoding the whole item would sort keys and
+			// escape < > & and change the prompt cache prefix.
+			nb := withoutTopMember([]byte(item.Raw), passthroughKey)
+			if len(nb) == len(item.Raw) {
 				return true
 			}
 			cuts = append(cuts, cut{item.Index, item.Index + len(item.Raw), nb})

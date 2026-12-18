@@ -491,8 +491,15 @@ func shellRetrieval(command string, depth int) bool {
 		return false
 	}
 	bad := false
-	quotedRunes(command, func(_ int, c, quote rune) {
-		if quote != '\'' && (c == '$' || c == '`') || quote == 0 && strings.ContainsRune("<>(){}#", c) {
+	quotedRunes(command, func(i int, c, quote rune) {
+		if quote != '\'' && (c == '$' || c == '`') || quote == 0 && strings.ContainsRune("<>(){}", c) {
+			bad = true
+			return
+		}
+		// '#' starts a comment only at the beginning of a word, after
+		// whitespace or a shell separator; inside a word (a URL fragment,
+		// a grep pattern) it is an ordinary character
+		if quote == 0 && c == '#' && (i == 0 || isShellWordBreak(command[i-1])) {
 			bad = true
 		}
 	})
@@ -514,6 +521,13 @@ func shellRetrieval(command string, depth int) bool {
 
 func shortFlag(word string, flags string) bool {
 	return strings.HasPrefix(word, "-") && !strings.HasPrefix(word, "--") && strings.ContainsAny(word, flags)
+}
+
+// isShellWordBreak reports whether b, the byte before a '#' in a command
+// line, ends a shell word so the '#' begins a comment (POSIX 2.3): a blank,
+// newline or one of the operators that separate words.
+func isShellWordBreak(b byte) bool {
+	return b == ' ' || b == '\t' || b == '\n' || strings.IndexByte(";&|<>()", b) >= 0
 }
 
 func skipOptions(args []string, takesValue []string) []string {
@@ -690,15 +704,44 @@ func gitRetrieval(args []string) bool {
 func shellWords(segment string) []string {
 	w := strings.Fields(segment)
 	if len(w) > 0 && w[0] == "env" {
-		w = w[1:]
-		for len(w) > 0 && strings.HasPrefix(w[0], "-") {
-			w = w[1:]
-		}
+		// env's options that take a value (-u NAME, -C DIR, -S STRING)
+		// skip their value too, or it would be read as the program
+		w = skipOptions(w[1:], []string{"-u", "--unset", "-C", "--chdir", "-S", "--split-string"})
 	}
 	for len(w) > 0 && strings.Contains(w[0], "=") && !strings.HasPrefix(w[0], "=") {
 		w = w[1:]
 	}
 	return w
+}
+
+// perlEdits reports whether perl's options ask it to edit files in place:
+// only -i (alone, or the -i of a cluster like -pi or -i.bak). A -Ilib or
+// -Mlib option's value is not scanned for an i, nor what -e's script says.
+func perlEdits(args []string) bool {
+	for i := 0; i < len(args); i++ {
+		o := args[i]
+		if o == "--" || !strings.HasPrefix(o, "-") || o == "-" {
+			break
+		}
+		if strings.HasPrefix(o, "--") {
+			continue
+		}
+		for j := 1; j < len(o); j++ {
+			switch o[j] {
+			case 'i':
+				return true
+			case 'e', 'E':
+				if j+1 == len(o) {
+					i++ // the script is the next argument
+				}
+				j = len(o)
+			case 'I', 'M', 'm', 'F', 'd', 'D', 'C', '0':
+				// the rest of the cluster is this option's value
+				j = len(o)
+			}
+		}
+	}
+	return false
 }
 
 func runsProgram(command, program string) bool {
@@ -744,13 +787,8 @@ func shellEdit(command string) bool {
 		case "mv", "rm":
 			return true
 		case "perl":
-			for _, o := range args {
-				if !strings.HasPrefix(o, "-") {
-					break
-				}
-				if strings.Contains(strings.TrimLeft(o, "-"), "i") {
-					return true
-				}
+			if perlEdits(args) {
+				return true
 			}
 		case "git":
 			if first == "apply" || first == "am" || first == "restore" {

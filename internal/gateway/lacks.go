@@ -29,6 +29,11 @@ var lacking struct {
 // lacksKeep is how long an account is remembered to lack a model.
 const lacksKeep = 24 * time.Hour
 
+// lacksMost bounds lacking.m: a fresh entry evicts the oldest once the map
+// is at this size, so an account with nothing expired can't grow it without
+// bound.
+const lacksMost = 1024
+
 // noteLacks remembers c's account lacks c's model.
 func noteLacks(c candidate, now time.Time) {
 	if c.model == "" {
@@ -39,12 +44,24 @@ func noteLacks(c candidate, now time.Time) {
 	if lacking.m == nil {
 		lacking.m = map[string]time.Time{}
 	}
-	if len(lacking.m) >= 1024 {
+	if len(lacking.m) >= lacksMost {
 		for k, at := range lacking.m {
 			if now.Sub(at) >= lacksKeep {
 				delete(lacking.m, k)
 			}
 		}
+	}
+	for len(lacking.m) >= lacksMost {
+		oldest, at := "", time.Time{}
+		for k, v := range lacking.m {
+			if oldest == "" || v.Before(at) {
+				oldest, at = k, v
+			}
+		}
+		if oldest == "" {
+			break
+		}
+		delete(lacking.m, oldest)
 	}
 	lacking.m[c.restID()] = now
 }

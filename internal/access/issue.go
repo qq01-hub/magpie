@@ -192,7 +192,7 @@ func RevokeIssued(id, by string) error {
 	}
 	i := slices.IndexFunc(keys, func(k Key) bool { return k.ID == id })
 	if i < 0 || keys[i].Expires.IsZero() || (by != "" && keys[i].Issuer != by) {
-		return errors.New("Key not found")
+		return ErrNoKey
 	}
 	return save(slices.Delete(keys, i, i+1))
 }

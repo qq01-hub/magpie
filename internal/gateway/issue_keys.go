@@ -126,7 +126,11 @@ func (s *Server) revokeIssuedKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := access.RevokeIssued(r.PathValue("id"), by); err != nil {
-		writeError(w, provider.Chat, http.StatusNotFound, "no key issued here has the id "+strconv.Quote(r.PathValue("id")))
+		if errors.Is(err, access.ErrNoKey) {
+			writeError(w, provider.Chat, http.StatusNotFound, "no key issued here has the id "+strconv.Quote(r.PathValue("id")))
+			return
+		}
+		writeError(w, provider.Chat, http.StatusInternalServerError, "the gateway keys couldn't be saved: "+err.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"revoked": r.PathValue("id")})
