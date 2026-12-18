@@ -1,6 +1,6 @@
 # Magpie R16
 
-深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交修复（当前已修复 124 项，其余分支持续合入）。
+深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交修复（当前已修复 128 项，其余分支持续合入）。
 
 按类别：逻辑与协议正确性 276、数据丢失与持久化 37、资源与泄漏 33、安全 26、并发与竞态 26、性能 19、跨平台与兼容 18、接口与契约 5、界面与交互 1。按严重度：中 216、低 186、高 39。
 
@@ -401,6 +401,7 @@
 - 触发：macOS 上用户把保存的 ChatGPT 账号设为 Access-only，Codex keychain 尚未授权（系统弹窗等待）或存在多个 CODEX_HOME（网络盘/杀毒扫描慢）。
 - 影响：gateway 在数秒至 10 秒+内无法读写 logins.json；所有需要刷新/切换签名的请求排队超时，其它 magpie 进程可能等锁超时后绕过锁写入。
 - 修复方向：先在锁外读取 liveLogin/codexHeldIn 的快照（仅取 savedTokenMu），loginsMu 只包住 readLogins→比较→writeLogins 的最小临界区。
+- 修复提交：`4b4b217fa`
 
 ### 43. codex_app_server：endCodexAppServer 与 CodexAppDesk() 都在 codexApp.Lock() 临界区内执行，阻塞 GUI 的 CodexAppBack/Stuck 读
 
@@ -1954,7 +1955,7 @@
 - 触发：用户把一个 access-only 过期的 ChatGPT 账号用新导出的 auth.json 同名重新导入，导入/合并路径未清 Lapsed（或保留了相同文案）。
 - 影响：刚导入的新访问令牌仍被报“access token has expired… import it again”，账号一直不可用，用户反复导入无效。
 - 修复方向：用独立字段（如 AccessOnlyLapsedToken 存被拒时的 token 指纹/哈希）代替人类可读文案作哨兵，导入/写入新 Auth 时清空该字段。
-- 修复提交：`2ba29216b`
+- 修复提交：`4b4b217fa`
 
 ### 208. codex_app_crash：snag 清理条件在旧 snagPids 已退出或为空时立刻清掉 snag，错误页提示提前消失
 
@@ -1964,6 +1965,7 @@
 - 触发：Codex app 显示 fatal_error_broadcasted 错误页且自动重启失败（snag=true）。随后 app 退出/被用户关闭，或旧 app-server 被结束而新 app-server 还没起来，下一轮 codexAppStep 列出 pids=[]。
 - 影响：Agents 行的“请重启 Codex app”提示（CodexAppSnagged）在 app 实际未恢复时就消失，用户看到错误页却没有任何指引。
 - 修复方向：把清理条件改为“成功列出且至少存在一个不在 snagPids 中的新 app-server”：`err == nil && slices.ContainsFunc(pids, func(p int) bool { return !slices.Contains(snagPids, p) })`。
+- 修复提交：`4b4b217fa`
 
 ### 209. Codex app 卡住标志 c.stuck 只在路由变化时清零，用户按提示手工重启 app 后仍长期显示“请退出重开”
 
@@ -1973,6 +1975,7 @@
 - 触发：一次自动重启 app-server 失败（如权限不足/进程不响应），stuck=true；用户按 Agents 行提示退出并重开 Codex app，app-server 正常启动，但之后无账号切换或路由变化。
 - 影响：CodexAppStuck() 长期为 true，GUI（api.go:5286）一直展示“Codex app 卡住”的提示与 Restart 按钮，即使用户已完成手动恢复；直到下一次账号切换才消失。
 - 修复方向：codexAppStep 每次列出 pids 后，若旧 stale 进程都已不在（或出现非 stale 的新 app-server），同时清掉 c.stuck 与 c.stale。
+- 修复提交：`4b4b217fa`
 
 ### 210. codexAppDeskStep 在 takeover/back 期间直接推进 c.desk，该次模型列表命名在 takeover 结束后永不触发重启
 
@@ -1982,6 +1985,7 @@
 - 触发：magpie 接管已用尽账号（out=true）期间，magpie 的模型列表被命名/更新（CodexAppDesk 返回新时间）；随后额度重置或用户关闭 Takeover，进入正常（takeover=false, c.back==nil）循环，但 c.desk 已等于该时间。
 - 影响：Codex app 的模型选择器停留在 takeover 前的旧列表，缺少新命名的模型，直到用户手动 Restart Codex app 或下一次列表命名产生新时间。
 - 修复方向：takeover/back 期间只记录 pendingDesk（不推进 c.desk），在 `!takeover && c.back == nil` 时若 pendingDesk 非零则按它正常处理 stale 与结束。
+- 修复提交：`4b4b217fa`
 
 ### 211. codex_app_server：sessionTurnOpen 反向分块读取时若 task_started 行头落在上一块外（>16KB 行），sessionLineTime 失败被当作“运行中的 turn”使 app-server 永不重启
 
