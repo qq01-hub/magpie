@@ -1,6 +1,6 @@
 # Magpie R16
 
-深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交修复（当前已修复 149 项，其余分支持续合入）。
+深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交修复（当前已修复 175 项，其余分支持续合入）。
 
 按类别：逻辑与协议正确性 276、数据丢失与持久化 37、资源与泄漏 33、安全 26、并发与竞态 26、性能 19、跨平台与兼容 18、接口与契约 5、界面与交互 1。按严重度：中 216、低 186、高 39。
 
@@ -167,6 +167,7 @@
 - 触发：While a user is mid-sign-in (Codex port 1455 or Gemini/SIWC loopback), a malicious local web page or program requests /cancel or /auth/callback?error=access_denied&error_description=fake.
 - 影响：The sign-in is canceled/fails with attacker-chosen text shown on the sign-in card, and a completed vendor consent is discarded.
 - 修复方向：Require the matching state parameter on the error branch and require a per-flow token or POST for /cancel; ignore error callbacks whose state is wrong.
+- 修复提交：`9dc0f80ff`
 
 ### 18. looksLikeAddress/signInEndState 只认带 "://" 的地址，scheme-less 的回调地址（localhost:1455/auth/callback?code=…）会被当作 refresh token 发给厂商
 
@@ -176,6 +177,7 @@
 - 触发：用户在 Docker/远程 magpie 的 Import 框里粘贴从浏览器地址栏复制、但缺省 `http://` 的 callback 地址（localhost:1455/auth/callback?code=...&state=...）。
 - 影响：OAuth 授权码/回调地址被当作 refresh token 发送到 OpenAI 的 token 端点；既泄漏一次性授权码给厂商，也得到无意义的 invalid_grant 失败而不是完成 sign-in。
 - 修复方向：让 looksLikeAddress 识别 scheme-less host:port/路径（如含 "/auth/callback"、"?code="、"localhost:"/"127.0.0.1:" 前缀），或让 signInEndState 在 url.Parse 前补 `http://` 再判断 host/port；parseLoginImport 中同时检查 strings.Contains(line, "?code=") 与 contains ":" + "/"。
+- 修复提交：`9dc0f80ff`
 
 ### 19. admin 管理 API 去掉三个鉴权头后，其它凭据头（Cookie、Proxy-Authorization 等）仍透传给 GUI 处理函数
 
@@ -251,6 +253,7 @@
 - 触发：A program/agent invoking `magpie https://...` (the binary is the CLI) with a leftover or attacker-chosen MAGPIE_OPENED_URL pointing at a user file; or a stale env var leaks from claude auth login's child into a later invocation.
 - 影响：An unintended file (any path the user can write) is overwritten by a URL string.
 - 修复方向：Verify f is inside claudeDirsRoot() (the temp sign-in dir), that the target doesn't already exist, and clear the env var after use.
+- 修复提交：`9dc0f80ff`
 
 ## 并发与竞态
 
@@ -453,6 +456,7 @@
 - 触发：同一 agent 两个 sign-in 交叠：一个 sign-in 正在 finish()（写入 s.st），另一个线程调用 StartSignInWith/StartPluginSignInWith 持 signIns 锁遍历并读取 o.st.Agent；或旧 sign-in finish 路径中的 ShowAccount 慢时新 sign-in 被全局锁阻塞。
 - 影响：数据竞争（-race 下 CI 红）；全局 signIns 锁在文件 IO 期间被占用导致所有登录操作卡顿；极端情况下旧 sign-in 的 finish 被重复触发/阻塞。
 - 修复方向：遍历时先在 signIns 锁内收集要取消的 (id, *signInFlow) 快照并删除，解锁后再逐个调用 finish；读取 Agent 时在 o.mu 下取（或另存不可变的 agent 字段）。
+- 修复提交：`9dc0f80ff`
 
 ### 48. artifactSampleQueue.enter 在返回 ctx.Err 时 ok=true（第三个返回值），调用方只看 err 但 ok 的语义混淆；且 sampleSlots 的 run channel 容量 2 与 waiting 计数在异常退出时可能不匹配
 
@@ -737,6 +741,7 @@
 - 触发：Two Codex accounts' /codex/models answers arrive close together (see the code's own comment at line 435-436: 'Two writes in one tick share an mtime'), or the gateway and GUI both sync prompts while a Codex turn is being assembled by another process.
 - 影响：A model's instructions silently disappear from codex-prompts.json (later overwritten with an older map), and a request may fall back to bundled/official instructions or a parse failure.
 - 修复方向：Guard the read-merge-write with a file lock and write through a temp file + rename (writePrivate/steady.WriteFile) as logins.json does; drop the cache after rename.
+- 修复提交：`9dc0f80ff`
 
 ### 78. groupdraft 的 draftOf 丢失 Group 的高级字段（EffortMaps/Caps/Off 等），Smart edit 保存可能清空原组设置
 
@@ -755,6 +760,7 @@
 - 触发：User rotates a Baidu Qianfan key via ReplaceKey (GUI key replacement) while the qianfan storage write fails (file in use / read-only on Windows); ReplaceKey returns an error but the provider's key field is already updated.
 - 影响：The provider's key is new while the qianfan sign-in state still points at the old key, breaking the Qianfan Token Plan card; the caller sees an error and cannot retry cleanly.
 - 修复方向：Do the qianfan move before Save, or roll back the provider key on failure (both writes in one flow, restoring on error).
+- 修复提交：`9dc0f80ff`
 
 ### 80. removeKiroHome 仅检查 Rel 不以 ".." 开头，会删除 kiro 目录下任意子目录
 
@@ -773,6 +779,7 @@
 - 触发：logins.json 里同一 Claude/Codex 账号出现两条记录（历史遗留或同一账号重新登录产生），parseLogins→dedupeLogins 合并时较新记录缺字段，旧记录整条丢弃。
 - 影响：账号的稳定 ID、Project、refused/lapsed 状态、Held 标记等丢失，影响网关 key 引用、配额与限制。
 - 修复方向：合并时逐字段取合理值：ID/Project/Home/Plan/AuthPlan/Renewed/Lapsed 等取非零（或取较新记录的值再以旧记录非零补缺），不要整条丢弃旧记录。
+- 修复提交：`9dc0f80ff`
 
 ### 82. switchSavedLogin 先把替换账号 upsert/写盘（包括把它的 On/Paused/OffUntil 改成目标的配置），之后凭证写入失败时不回滚，账号在离线状态被错改
 
@@ -782,6 +789,7 @@
 - 触发：live=A（On=true），目标 B（On=false 或 OffUntil 有值）；用户切换 A→B；writeLogins 成功后 saveCodexLogin（keychain 拒绝/不可写）或 putClaudeLogin（.claude.json/settings.json 写失败或权限问题）失败。
 - 影响：切换失败后 A 的 On/Paused/OffUntil 被改成 B 的配置（例如 A 被置 Off 或 OffUntil 覆盖），网关路由会跳过原本在用的账号；用户看到的状态与实际凭证不一致。
 - 修复方向：先完成本地凭证写入再写 logins.json；或者在写盘前保存旧 ls，失败时用旧状态回滚。不要在校验/写入凭证前修改 live 的 On/Paused/OffUntil。
+- 修复提交：`9dc0f80ff`
 
 ### 83. migrate.move 失败时 putBack 忽略了 built-in 在移动期间被删除/重新登录的判断，可能恢复已被移除账号
 
@@ -2028,6 +2036,7 @@
 - 触发：owner 身份有 project A（folder /work），另一个身份有 project B（同一 folder /work），并在 B 下有 pinned threads/thread-project-assignments 等；union 里 B 被映射到 A（as[B]=A，不增加 added）。sharedGlobals 因而提前返回，这些关联不 graft 到 A，也不会为 owner 写入对应 globals。
 - 影响：同一目录在不同身份下 id 不同的项目，其关联（thread 归属、排序、pinned 等）不会共享给 owner/其他身份；用户切换账号后看到项目但缺少 thread 关联/排序。
 - 修复方向：将 `if len(removed) == 0 && added == 0 { return g, false, nil }` 改为同时检查是否有 `as` 中映射到不同 id 的条目（例如 `grafted := false; for id,to := range as { if id != to { grafted = true } }; if len(removed)==0 && added==0 && !grafted { return g, false, nil }`），或在 `as` 非空时继续执行 graft 逻辑。
+- 修复提交：`9dc0f80ff`
 
 ### 215. NextLogin 在所有 spare 读数都 stale 时仍返回 stale 账户进行切换，可能切到早已耗尽的账户
 
@@ -2100,6 +2109,7 @@
 - 触发：A relay provider already in magpie has Chat+Anthropic endpoints; the user imports another CC Switch entry (api=anthropic, same host, different key) and picks 'add as key' (KeyOf mode).
 - 影响：Requests routed to the newly joined key via Chat/Responses protocol fail at the relay (Anthropic-only key); routing repeatedly rests it.
 - 修复方向：Derive a Protocol from the endpoint kind the imported entry declared (Anthropic/Responses/Gemini) and pass it to AddKey; leave empty only when the entry declared Chat.
+- 修复提交：`9dc0f80ff`
 
 ### 223. importapps.go ImportFromApps 忽略 AppImport.Off（Alma 里被停用的条目），用户选入后默认以启用状态加入 magpie
 
@@ -2109,6 +2119,7 @@
 - 触发：A user who turns off an Alma provider and then picks it in the import dialog (or imports it explicitly); magpie adds and enables it.
 - 影响：A provider the user had disabled in Alma immediately becomes active in magpie.
 - 修复方向：When it.Off != "", set p.Off = true (or ask in the picker); reflect the flag on Save.
+- 修复提交：`9dc0f80ff`
 
 ### 224. importapps.go merge() 只按首个 URL 的 host 判断或 sameProvider 合并；同一 key 但各协议 host 不同的两条条目会被错误合并并静默丢掉第二条的端点
 
@@ -2118,6 +2129,7 @@
 - 触发：CC Switch has two entries with the same API key: one for Claude Code (Anthropic endpoint on anthropic.relayA) and one for Codex (Chat/Responses endpoint on relayA), where h already filled that protocol slot from a different host; or two entries sharing a key on a relay serving chat and anthropic on different hosts.
 - 影响：A merged provider loses one endpoint silently; requests for that protocol go to the wrong host or fail, and the picker shows one merged entry.
 - 修复方向：In merge, require sameProvider OR equal hosts AND only merge when the non-empty protocol URLs agree; if it.Provider has a protocol URL differing from h's, return it as a separate entry.
+- 修复提交：`9dc0f80ff`
 
 ### 225. readKiroFile 忽略 ExpiresAt 解析错误并把缺 clientID 的 IdC 账号误判为 social
 
@@ -2145,6 +2157,7 @@
 - 触发：任意一个 list 为 nil 的 agent 在 PluginServes(id) 返回 false 时进入该分支（例如 migration 状态不是 plugin 或测试/裁剪构建下 movers 未注册），loginsNow 调用 nil 函数 panic。
 - 影响：进程在 Logins("") 时 panic 崩溃。
 - 修复方向：对 b.list == nil 的条目跳过或保护：`if b.list != nil { side = append(side, b.list()...) }`；或把这些 id 的判断改为直接检查 BuiltinRetired。
+- 修复提交：`9dc0f80ff`
 
 ### 228. loginsNow 对正在使用的 Codex 账号忽略 l.Lapsed 且不检查 AccessOnly 过期，过期账号仍显示可用
 
@@ -2154,6 +2167,7 @@
 - 触发：Codex 当前签名在账号 A（liveLogin 返回 A）；A 的 refresh 已被拒绝写了 Lapsed，或 A 是 access-only 且 access token 过期。Logins("codex") 返回 A.Active=true 且 A.Lapsed 为空。
 - 影响：Providers 页/面板把已失效的当前账号显示为正常；用户看不到需要重新登录的提示，请求失败时难以定位。
 - 修复方向：using 分支同样合并 l.Lapsed（Lapsed 非空时保留）并对 l.AccessOnly 调用 accessOnlyExpired/accessOnlyLapse；将两种分支的 lapsed 计算抽成公共函数。
+- 修复提交：`9dc0f80ff`
 
 ### 229. ServedPricesAt 以常量键缓存并把 at 闭包进结果，滑动/时段价格窗口在一分钟内不生效
 
@@ -2258,6 +2272,7 @@
 - 触发：A user turns off a Copilot/Google/ChatGPT-API/plugin account (On=false, not first) and later clicks Switch/Use on it; saved.First becomes true but saved.On remains false.
 - 影响：The UI's own state and API JSON show the chosen active account as turned off; a subsequent switch leaves it off without warning, so the user expects it to be 'on'.
 - 修复方向：In switchSideLogin set `saved[j].On = true` for j == i (turning the chosen account on), as keys.go UseKey does.
+- 修复提交：`9dc0f80ff`
 
 ### 240. login_import 导入 Codex 时 codexLogin 用 id_token 的 chatgpt_account_id 覆盖文件里的 account_id，workspace 可能落到错误账号
 
@@ -2267,6 +2282,7 @@
 - 触发：导入一个 account_id 与 id_token 内 chatgpt_account_id 不同的 Codex auth.json（用户在 Codex App 里切过 workspace 后导出），例如文件 account_id=B 而 id_token claim=A。
 - 影响：导入的账号被记到错误 workspace，后续请求打到别的 workspace，卡片/限流归属错乱。
 - 修复方向：codexLogin 优先采用显式传入的非空 accountID，仅在其为空时回退到 id_token claim。
+- 修复提交：`9dc0f80ff`
 
 ### 241. AskUsage 在后台刷新进行中调用时不触发新读取，SubscriptionUsage 仍等待旧 pending 并返回早于本次请求的读数
 
@@ -2285,6 +2301,7 @@
 - 触发：While Claude Code's /usage runs (a few seconds), a concurrent request through the gateway receives a rate_limit_event with a newer 5h/week window or overage status and calls NoteClaudeLimits; then claudeWindows overwrites the entry with the older pre-read `heard`.
 - 影响：The newer header reading is lost; routing/Usage page shows the older window/status until the next event, and withHeardClaude's heardSeq ordering is reset (the overwritten entry loses heardSeq).
 - 修复方向：Re-read c.m[key] under the lock before the write and merge: keep a newer heard/heardSeq/statuses when e.heardSeq < current.heardSeq (as the error path does).
+- 修复提交：`9dc0f80ff`
 
 ### 243. apprestart.go 的 runsScript 对带空格的 Windows exe 路径前缀匹配用 EqualFold(cmd[:len(exe)+2], `"`+exe+`"`)，但实际进程命令行首段可能不是带引号的完整路径（cmd 第一个词为 exe 而无引号、或 exe 为 c:\... 大小写），匹配失败后会回退到整 cmd 中任意 .js 后缀判断
 
@@ -3307,6 +3324,7 @@
 - 触发：Alma's chat_threads.db or CC Switch's cc-switch.db is being written by the app (busy) or has an I/O error partway through the providers query; the picker lists a truncated set with no error, and importing misses entries.
 - 影响：Missing providers in the import picker with no error shown; users believe all were imported.
 - 修复方向：After the loop check `if err := rows.Err(); err != nil { return nil, err }` and surface Scan errors instead of skipping.
+- 修复提交：`9dc0f80ff`
 
 ### 354. RemoteMagpie/other 额度卡时区与 Settings Location 混用导致自定义月度重置窗口偏移
 
@@ -3408,6 +3426,7 @@
 - 触发：账号每隔 <30 分钟出现一次 usable 读数（例如刷新偶尔成功/状态抖动），每次都被当作 settled 前的一次可用并重置 Usable，标记永不 delete。
 - 影响：用户收不到后续真实的 sign-in 失效通知。
 - 修复方向：gone 再次出现时保留 m.Usable 的原时间戳（不要置 nil），或在连续 usable 达到 signInSettles 时直接删除标记；不要在 gone 时清空 Usable。
+- 修复提交：`9dc0f80ff`
 
 ### 365. chatgptUntil 在首个 token 解析失败或时间已过期时直接返回 nil，不再检查后续 token（access token 可能持有更新的有效期）
 
@@ -3417,6 +3436,7 @@
 - 触发：A Codex/ChatGPT API account whose id_token holds an old chatgpt_subscription_active_until (or a malformed date) while the access token holds a current one; the card loses its 'paid until' date until the next refresh writes a new id_token.
 - 影响：The subscription card loses the paid-until date even though a valid claim exists in the other token.
 - 修复方向：On parse error or past time, continue to the next token; return nil only when no token names a valid future time.
+- 修复提交：`9dc0f80ff`
 
 ## 资源与泄漏
 
@@ -3532,6 +3552,7 @@
 - 触发：用户打开 Copilot 设备登录页后不输入 user_code；GitHub 在设备码过期前一直返回 authorization_pending（或连续 slow_down）。
 - 影响：后台持续轮询 GitHub 数分钟（或若 flow 未由 StartSignInWith 包装超时则 goroutine 泄漏）；slow_down 可使 interval 增长到很大，之后的轮询迟到。
 - 修复方向：按 dc.ExpiresIn 计算并检查总截止时间（或使用独立 ctx 超时）在所有分支统一退出；为 slow_down 的总等待设上限，并在超时时 finish failed。
+- 修复提交：`9dc0f80ff`
 
 ### 378. readAllowances 对关闭账户发现/已停用的 agent 把 c.at 存成零时间，每次 Allowances 调用都会再起一个后台读 goroutine
 
@@ -3721,6 +3742,7 @@
 - 触发：Repeated sign-ins (each completing in seconds) leave 10-minute timers; replacing an agent's sign-in in a loop piles them up.
 - 影响：Small timer/memory retention; audit/resource leak.
 - 修复方向：Use time.NewTimer(timeout) with defer timer.Stop() and select on timer.C; do the same for the grace/claudePaste timers.
+- 修复提交：`9dc0f80ff`
 
 ### 398. signInFlow 已完成的登录流从不从全局 signIns.m 删除（只被同 agent 的新登录替换），map 随使用无限增长
 
@@ -3730,6 +3752,7 @@
 - 触发：A long-running gateway or user who signs in to many accounts over days (including failed attempts, each kept until another sign-in of the same agent replaces it).
 - 影响：Unbounded (small per-entry) memory growth and stale SignInStatus responses after completion.
 - 修复方向：Delete the map entry in finish() after recording the state (or keep a bounded LRU of terminal states).
+- 修复提交：`9dc0f80ff`
 
 ## 性能
 
@@ -3910,6 +3933,7 @@
 - 触发：Accounts() 返回多个 agent==claude 的 Provider（built-in 和 plugin-served 并存），每次 WatchSignIns 或 SignInAlertsAt 调用都会为每个 claude provider 重扫全部 sharedLogins。
 - 影响：每 2 分钟一次检查中重复解析凭据，账户多时有额外开销（注释已提到一次 look 很贵）。
 - 修复方向：把 ends 的构造移到 Accounts 循环外并只做一次（用 sync.Once 或在循环前构建 map）。
+- 修复提交：`9dc0f80ff`
 
 ## 跨平台与兼容
 
@@ -4081,6 +4105,7 @@
 - 触发：MiniMax /v1/token_plan/remains 返回 model_name 为中文或其他非 ASCII 名称（非 general 的 bucket）。
 - 影响：卡片上的窗口名显示为乱码（破坏 UTF-8 字节），用户无法识别是哪个 bucket。
 - 修复方向：按 rune 取首字符：`r := []rune(name); r[0] = unicode.ToUpper(r[0]); label := string(r)`，再拼接 label + " · " + w.Name。
+- 修复提交：`9dc0f80ff`
 
 ## 接口与契约
 
@@ -4130,6 +4155,7 @@
 - 触发：对一个已列出的账号执行 sign in again（例如 ChatGPT API 的 siwcDone、插件 sign-in、或 Codex 重新登录）并经由粘贴回调（PastedSignIns）完成时，finishPastedSignIn 永远看到 st.Again=false，返回 Status=added。
 - 影响：重复登录已有账号在粘贴导入和 CLI 输出里被错误显示为 added/新增，而非 renewed/updated；CLI 中 st.Again 分支永远走不到。
 - 修复方向：在 addLogin/addSideLoginNamed 或各 signInFlow 的 finish 处检测是否已存在该账号并设置 s.st.Again = true（或在 addLoginAs 返回 existed 标志传递到 SignInState.Again）。
+- 修复提交：`9dc0f80ff`
 
 ## 界面与交互
 
