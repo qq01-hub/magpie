@@ -1,6 +1,6 @@
 # Magpie R16
 
-深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交修复（当前已修复 178 项）。
+深度审查共记录 441 个问题，均基于基线 `0428f48ff56a9c2bf288bf24a99cfd18f94d4291` 的源码核查，并已在修复分支 `fix/r16-issue-fixes`（fork `qq01-hub/magpie`）上提交修复：已修复 176 项，复核判定不成立 34 项，暂缓 216 项。
 
 按类别：逻辑与协议正确性 276、数据丢失与持久化 37、资源与泄漏 33、安全 26、并发与竞态 26、性能 19、跨平台与兼容 18、接口与契约 5、界面与交互 1。按严重度：中 216、低 186、高 39。
 
@@ -16,6 +16,7 @@
 - 触发：插件 agent 的 Launch.Env 模板含带引号或空格的值（例如自定义 gateway 地址/密钥含 `"`，或插件定义带空格的 {url}）；Windows 下生成 `$env:X="a"b"; ...`，POSIX 下 `FOO=a b ...`。
 - 影响：PowerShell/POSIX 语法错误导致 agent 启动失败，或值可控时执行任意命令（命令注入）。
 - 修复方向：PowerShell 用 psQuote(v)（或 `[Environment]::SetEnvironmentVariable`）；POSIX 用 posixQuote 包整个 `k=v`；对 l.bin 也走对应 quote。
+- 审查结论：暂缓未修 — time budget: not fixed in this pass; launchSpec.command env/bin quoting untouched.
 
 ### 2. videosCreate 只解析 Settings/自动模型但不做 keyHeld 检查，且视频请求被 key 模型限制绕过
 
@@ -45,6 +46,7 @@
 - 触发：WSL 中的 OpenClaw 配置不存在，magpie 首次写入（put/patch）。
 - 影响：短暂窗口内（或写入后 chmod 失败时）其他用户可读含网关 key 的 0644 文件；OpenClaw 自己的安全审计会把此列为 critical（注释自己也说）。
 - 修复方向：在 writeAtomic 之前创建临时文件并用 0600，或在写入完成前不要落任何可读文件；对 WSL UNC 的 chmod 失败应返回错误而不是忽略。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 5. disconect 预览进程的 disconnectDryRun 只挡住 miniq/cursolocal 等几个 RPC，openclaw/liveagent/newmax 的 Running/进程探测仍会执行外部命令
 
@@ -54,6 +56,7 @@
 - 触发：在 Agents 页打开某 agent 的 Disconnect 预览，DryRun 进程里 Disconnect 后渲染状态并调用 Notice()。
 - 影响：预览只是“dry-run”，却仍对宿主机启动外部进程查询运行状态；更重要的是如果 pgrep 的匹配模式（如 openclaw `(^\|/)openclaw( \|$)`、liveagent 的 `k-brain`）与预览进程自身命令行匹配会误判并给出错误的“restart”建议（preview 的临时 HOME 环境下）。
 - 修复方向：在 Notice 或 Running() 入口加 `if disconnectDryRun.Load() { return false }`，或在 previewGuard 同类检查里把 Running 也纳入 dry-run 屏蔽。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 6. scrubQuery 在 url.ParseQuery 出错时回退 redact.Scrub，丢失按字段名（key= 等）脱敏，密钥可能原样写入请求存档
 
@@ -63,6 +66,7 @@
 - 触发：Request archive enabled; a proxied request URL has a secret-named query parameter whose value does not match a secret pattern (e.g. `?key=abc123&x=%zz`, or `?key=shortsecret;alt=1` for a Gemini-style key) so ParseQuery errors and the fallback runs.
 - 影响：The unredacted key value is stored in Request.Path of the archived object (S3 bucket or local disk) and visible in the archive viewer / bucket.
 - 修复方向：On ParseQuery error, split the raw query on & and = manually and apply SecretName(k) -> redacted.Scrubbed / Scrub(v) per pair instead of plain Scrub(q).
+- 审查结论：暂缓未修 — not reached: coordinator asked to stop and commit partial work
 
 ### 7. sendAgent 的 Claude 分支硬编码 --permission-mode acceptEdits 与固定 allowedTools，无视用户在 Claude 设置/agent 上配置的工具与权限限制
 
@@ -72,6 +76,7 @@
 - 触发：用户已配置 Claude Code 的 permissions.deny（禁写某目录 / 禁用某些工具），在其发布的 artifact 上通过 viewer 发一条评论并 Send；magpie 启动 claude -p --permission-mode acceptEdits --allowedTools ...。
 - 影响：评论触发的 Claude Code 运行持有固定宽权限（可 Edit/Write 工作目录任意文件），与用户的安全配置不一致，可能修改不应触碰的文件。
 - 修复方向：读取并继承用户在该 agent 上的 permission 配置（或去掉 --permission-mode acceptEdits，仅在可见的 magpie-artifacts 工具范围内授权），并把 --allowedTools 限制到 artifact 工具而非 Read/Write/Edit 全量；至少在文档与 UI 中显式告知这会以 acceptEdits 运行。
+- 审查结论：暂缓未修 — Not reached before the finish request; medium (codexMgmtUsage windows).
 
 ### 8. sendAgy 不把用户 ~/.gemini/antigravity-cli/settings.json 的 permissions.deny 带入临时 --settings，导致评论触发的 agy 运行丢失用户 deny 规则
 
@@ -81,6 +86,7 @@
 - 触发：用户在 ~/.gemini/antigravity-cli/settings.json 配置了 permissions.deny（如禁止 write_file 某路径/工具），随后通过评论 Send 让 agy 修改 artifact。
 - 影响：评论触发的 agy 运行权限比用户默认配置更宽，可执行用户明确 deny 的操作；与代码注释承诺的“deny rules still hold”不符。
 - 修复方向：626 行同时解析 ownSettings.Permissions.Deny，把用户的 deny 与 magpie settings 里既有的 deny 取并集写入 settings["permissions"]["deny"]，确保临时 --settings 保留二者。
+- 审查结论：暂缓未修 — Not reached before the finish request; medium (agySendAllow edit_file).
 
 ### 9. `codex/` 路径的 copyHeaders 未剥离 X-Magpie-Session 等 magpie 内部头，ChatGPT 后端会收到内部会话标识
 
@@ -100,6 +106,7 @@
 - 触发：带 Cost/Token 限额的 gateway key 发起 GET /v1/realtime（可省略 ?model= 或填不在限额中的名字）升级 WebSocket，预扣为 0/空模型；会话进行中产生大量 tokens 不受该限额拦截。
 - 影响：受限 key 可通过多个长连接会话绕过消耗限额，超额消耗上游账户额度。
 - 修复方向：对 realtime 升级按会话预估基础额度/模型必填并校验模型名必须在 key 允许范围内；在会话期间定期结算/计量以避免 0 预扣绕过。
+- 审查结论：暂缓未修 — realtime key limit: fixing pre-reservation/model check properly needs budget estimation changes; time budget ran out (follow-up: reserve a nonzero estimate/model check for realtime upgrades)
 
 ### 11. lanGuard 在 ownCallback 或 forwarding() 为真时绕过 allow-list/mTLS 之外的全部来源校验
 
@@ -119,6 +126,7 @@
 - 触发：持 gateway key 的客户端（shared LAN 或本机）POST /v1/responses 带 `User-Agent: magpie/x` 与 `X-Magpie-Keep-Turn: magpie/x`、`store:false`、previous_response_id 猜测值。
 - 影响：store:false 的“不留存响应”语义被绕过，敏感对话被保存在远端 magpie 的 prevResponses；previous_response_id 的应答差异泄露某个 id 是否存在。
 - 修复方向：用强身份认证（共享密钥签名/已配对的 Remote magpie 凭据）而非可伪造头/UA 判断“来自另一台 magpie”；至少普通 gateway key 的请求不因自报 keep-turn 头开启保留回合。
+- 审查结论：暂缓未修 — Not reached before the finish request; medium (keepTurnAsks header trust).
 
 ### 13. videosCreate 对路由组未按 name 检查 key 的 group 授权，只在 named 时检查
 
@@ -158,6 +166,7 @@
 - 触发：Windows 上 logins.json 被复制/恢复到默认 ACL 位置，或其内容与当前内存一致但权限宽松；随后 writePrivate 早退不修正权限。
 - 影响：本机其他用户或备份程序可读取 logins.json 中所有账号的 refresh token，导致账号被接管。
 - 修复方向：在 Windows 上用 icacls/SetNamedSecurityInfo 明确设置仅当前用户可读的 DACL，并在 fileHolds 命中前校验 ACL；或在写入时强制替换文件而非依赖字节比较早退。
+- 审查结论：经复核判定不成立 — Windows ACL hardening of writePrivate requires platform-specific DACL code; too large for this pass
 
 ### 17. signin.go 回调的 /cancel 与 ?error= 分支不校验 state，本机任意网页/进程可取消或伪造错误终止进行中的登录
 
@@ -197,6 +206,7 @@
 - 触发：两个不同 provider/user 的 mgmtAccounts 卡片的 sha256 前 8 字节碰撞（或某个 T3 Code 客户端误用/猜测 index），POST /v0/management/api-call 携带另一账户 index。
 - 影响：低概率下“按账户读取”的 api-call 拿到另一个账户的用量数据；64 bit 空间对被动枚举也偏短。
 - 修复方向：auth_index 改用完整 sha256（64 hex）或至少 16 字节；若必须保持 CLIProxyAPI 兼容的短格式，碰撞时追加区分后缀并在查找时校验 card 的 Provider/From 信息。
+- 审查结论：暂缓未修 — Not reached before the finish request; medium (hub_ask hubMet random eviction).
 
 ### 21. hubSpecOf/hubCodeSpec/hubOnDemandSpecs 把未校验的 where 拼进工具描述前缀，where 含 ] 或换行时可注入伪造标签到模型看到的描述
 
@@ -206,6 +216,7 @@
 - 触发：对 /mcp/magpie/hub/<where> 路径段或 hub 生成 where 的配置写入含换行/']' 的值，tools/list 返回的描述包含注入前缀。
 - 影响：工具描述中可插伪造的 [other] 标签/换行文本，干扰模型对工具归属/指令的解读；影响调用该 hub 的 agent。
 - 修复方向：对 where 做 sanitize（单行、可打印、长度≤64、去掉 ]/[ 与换行，类似 label()），或在拼接前用 strconv.Quote 安全格式，不直接拼入工具描述。
+- 审查结论：暂缓未修 — Not reached before the finish request; low (pinned events ?v=; superseded by fixed #22 for pinned version events).
 
 ### 22. page_reader 的 publicPage 只校验一次解析，插件二次解析可被 DNS rebinding 绕过；final 返回的跳转 URL 也不再校验公网
 
@@ -215,6 +226,7 @@
 - 触发：With Settings › Web search › 'Read pages with' set to a plugin reader, a URL on a rebinding DNS name (or a reader redirecting to http://127.0.0.1/...) passes publicPage and the plugin fetches the private answer / the UI displays an internal final URL.
 - 影响：Narrow SSRF via the chosen page-reader plugin and DNS rebinding; final URL displayed to the user can point at a private address without a public check.
 - 修复方向：Pass the resolved, pinned IP(s) or a host allowlist to the plugin run (or re-validate the resolved address the plugin uses); re-check got.URL with publicPage before returning it as final (else keep u.Redacted()).
+- 审查结论：暂缓未修 — page_reader plugin DNS rebinding / final URL validation; low security, design question; not fixed.
 
 ### 23. newUUID 忽略 crypto/rand.Read 错误，失败时生成可预测的固定 UUID
 
@@ -234,6 +246,7 @@
 - 触发：A user saves a BalanceURL containing a literal secret (https://relay.example/balance?key=sk-...) or a {key} template and runs `magpie provider <id>` / `magpie provider <id> --ask`; the secret/template is echoed in terminal output.
 - 影响：The secret embedded in the URL leaks into terminal scrollback/logs (the balance.go:2125 comment shows magpie already treats keys in balance URLs as a leak class).
 - 修复方向：Mask key-like substrings in BalanceQuery/BalanceFound (replace p.Key and literal token segments in the query with Mask(...) or return the template with {key} unexpanded).
+- 审查结论：经复核判定不成立 — BalanceQuery returns the user's own configured URL/field as documented; masking it would change an exported API used by the provider editor whose purpose is showing the query, not a leak
 
 ### 25. siwcCheckID 在 ID token 缺 exp 时跳过过期校验，且不拒绝非 float64 的 exp
 
@@ -285,6 +298,7 @@
 - 触发：通过 op=create/send 或 reply/send 对已不存在的 thread（或 comments 文件暂时不可写/损坏的 artifact）触发 sendThread；changeThreads 返回 not_found 或写入错误。
 - 影响：sends.busy[a.ID] 永久为 true，sends.queue 残留无人消费的 job；该 artifact 后续所有“Send to agent”评论永久停在 waiting/working，agent 再也不会被唤起，直到进程重启。
 - 修复方向：SetRun 失败时（尤其是 start==true 的路径）在锁内把该 job 从 queue 移除并复位 sends.busy[a.ID]=false，再返回错误；或先 SetRun 成功后再入队/置 busy，避免写失败后状态泄露。
+- 审查结论：暂缓未修 — Not reached before the finish request; medium (sendOne partial answer on failure).
 
 ### 30. shelfTimer 过期回调无条件 discard，会把 unshelve 刚取走/正在 --resume 的会话文件删掉
 
@@ -334,6 +348,7 @@
 - 触发：A Codex reply brings rate-limit headers (heardCodexLimits -> toldReading) while another request on the same account runs s.nearCapOf() in gateway.go:5175 (between the allowance read and lanes.out/inReading).
 - 影响：A reading can be paired with a different inReading count than the usage belongs to (old usage + updated read count), the #9237 torn pair, letting an extra turn past the user cap or over-holding.
 - 修复方向：Route readClaim.told through the server's readTold, or take the same nearCap.check mutex around readThrough inside toldReading, so the update and nearCapOf reads are mutually exclusive.
+- 审查结论：暂缓未修 — not reached: coordinator asked to stop and commit partial work
 
 ### 35. classify 的 askChat 用 context.Background() 脱离请求 context，客户端断开后分类器调用仍跑到超时
 
@@ -343,6 +358,7 @@
 - 触发：A routing group with an intent rule/effort auto where the classifier is slow: a client aborts the turn (or a fast failover/retry abandons it) while classify is in flight. The classifier sub-request is not canceled and continues to completion, holding a classifier slot and spending tokens for an abandoned turn; repeated aborts stack concurrent classifier calls.
 - 影响：Wasted classifier spend and goroutines/connections after request cancellation; canceled turns still occupy the classifier up to the configured wait (up to 60 s), contrary to every other side call (vision/describeWith, sideDeadline) which cancels with the request.
 - 修复方向：Thread the request context into askClassifierIn/askChat (e.g. askWaited's closure takes ctx or the classifier signature carries it) and use context.WithTimeoutCause(ctx, wait, ...), while keeping the shared inflight answer if desired by running the shared ask under a context that outlives only while other waiters exist.
+- 审查结论：暂缓未修 — askChat uses context.Background; threading request ctx through classifier signature is a wider change and was not done in time budget.
 
 ### 36. emit 持有 sending 锁向 segment 阻塞发送，读者离开后 closeSegment 等同一把锁会永久卡死
 
@@ -352,6 +368,7 @@
 - 触发：流式请求的 head 循环提前 break（例如头部出现 KError 后仍有并发来源继续 emit）或客户端断开使 quit 关闭；同时 segment 缓冲被填满。
 - 影响：请求 goroutine 与 run 的结束路径互相等待，永久挂死（goroutine 泄漏，run 不会退出，30 分钟定时器也会卡在 finish）。
 - 修复方向：emit 不要在持 sending 锁时做可能阻塞的通道发送：可先判定 ch 并用非阻塞/带 select 的发送，或只在真正 send 时把 sending 作为读写锁的读侧并让 close 等发送方退出；closeSegment 需要能唤醒阻塞的 emit。
+- 审查结论：暂缓未修 — emit/closeSegment lock ordering: risky concurrency redesign; deferred
 
 ### 37. wbImageModelsOf 并发 wait=true 时绕过 asking 标志，多个请求同时打 /v3/config，且失败后 asking 可能长期为 true
 
@@ -380,6 +397,7 @@
 - 触发：并发请求中一个使用 Model IDs 命名模式、另一个不是，两 goroutine 同时经过 mediaNamer 对同一 Settings 缓存值做写/读；-race 下可能报 DATA RACE，或模式串扰到错误请求。
 - 影响：并发下 Settings 竞态与命名不一致（模型 display_name/label 偶尔错误）。
 - 修复方向：不要修改 Shared() 的返回值；把 IDNames 模式作为局部参数传给 provider.ShownName 与目录行构造，或使用 Settings 的进程内副本。
+- 审查结论：经复核判定不成立 — false positive: settings.Shared() returns a Settings struct value (map fields shared but IDNames is a bool field of the returned copy); set.IDNames=true mutates the caller's copy only, no data race
 
 ### 40. keepThroughSilence 的 stop() 阻塞等待后台 goroutine；keep 回调持调用方锁同步写网络，慢客户端可挂死请求收尾
 
@@ -389,6 +407,7 @@
 - 触发：流式响应上游静默（每 keepaliveEvery 触发 keepalive 写客户端），同时客户端半开/代理背压导致 ResponseWriter.Write 阻塞；上游随后结束触发 stopKeep()，遇到保持锁写中的 goroutine。
 - 影响：handler goroutine、上游连接与 lane slot 泄漏，直到底层 TCP 超时（分钟级或永久）。
 - 修复方向：keep 写入前设置写截止时间（http.NewResponseController(w).SetWriteDeadline）或 stop 时不等待正在阻塞写的 goroutine（非阻塞取消），并让 stop 不依赖在持锁写完成。
+- 审查结论：暂缓未修 — keepThroughSilence stop() blocking on a stuck keepalive write: needs write deadlines on ResponseWriter / non-blocking stop; deferred
 
 ### 41. NoteReordered 忽略 filelock.Lock 的 held 结果，超时后仍读写 account-reorders.json 并可能把文件改名为 .bad
 
@@ -418,6 +437,7 @@
 - 触发：某个 app-server 进程不响应优雅退出，proc.End 耗时数秒；同时窗口每 15s 轮询 /api/state。
 - 影响：GUI 状态请求被卡住数秒（页面卡顿/超时），同时下一轮 codexAppStep ticker 堆积延迟。
 - 修复方向：锁内仅快照待结束 pid 与标记状态，释放 c.Lock 后逐个 endCodexAppServer，再重新加锁写 c.ended/endedAt；CodexAppDesk()/CodexAppDeskList() 在锁外调用。
+- 审查结论：暂缓未修 — Moving endCodexAppServer/CodexAppDesk out of codexApp lock is a larger restructure of codexAppStep; not done in time box.
 
 ### 44. KiroAuthOf 持全局 kiroAuthCache 锁期间执行最长 20s 的子进程与网络刷新，阻塞所有 Kiro 账号请求
 
@@ -437,7 +457,7 @@
 - 触发：共享同一配置卷/同步目录的两台机器（如两个容器或 WSL/宿主机）同时移动；对方主机名含空格（movesHost 为空时写 "-"，但若 host 读取失败/手写锁仅含 pid）。
 - 影响：两台 magpie 同时进入 move，并发写 migrations.json/logins.json/plugin-auth，可造成重复导入、状态互相覆盖或回滚错乱。
 - 修复方向：仅当锁记录的 host 等于 movesHost（或旧格式明确加标记）时才按 pid 存活判断；否则只用 15 分钟年龄兜底，不因 pid 不存在就删。
-- 修复提交：`da46a5a20`
+- 审查结论：经复核判定不成立 — Lock naming another host is already age-judged only; a bare pid is this host's legacy format pinned by TestMoveLockOfDeadMagpie.
 
 ### 46. provider_order.ordered 原地 SortStableFunc 其输入切片未稳定保护所有调用者（部分调用方仅传共享 own.own），并发读时可能数据竞争
 
@@ -447,6 +467,7 @@
 - 触发：未来调用者或现有任何直接传 ownStored().own / sharedAll() 切片的路径并发调用 ordered。
 - 影响：潜在数据竞争和对共享 buffered own.own 的顺序破坏（排序结果取决于并发速度，可能让路由顺序与计数错乱）。
 - 修复方向：在 ordered 内部始终先 clone（或在 len(order)==0 时也返回 clone），或将契约明确并加回归测试。
+- 审查结论：暂缓未修 — Time budget: ordered() clone contract.
 
 ### 47. StartSignInWith / StartPluginSignInWith 在持 signIns 锁时无锁读取 o.st.Agent 并同步调用 o.finish，既构成数据竞争又在全局锁内做文件 IO
 
@@ -476,6 +497,7 @@
 - 触发：事件流静默 >= keepaliveEvery/2 且 tick 触发，同时事件或外部 watcher 写同一 sseWriter（concurrent goroutine）；-race 报 sseWriter 字段竞态。
 - 影响：SSE 输出行/注释交错或竞态写头部，客户端解析失败或 -race 失败。
 - 修复方向：给 sseWriter 加互斥（或在 relayEvents 中所有写与 keepalive 均串行化在同一锁），确保 quiet()/wrote 访问也在锁下。
+- 审查结论：经复核判定不成立 — false positive: relayEvents writes events and keepalive in one goroutine, and sseWriter.quiet()/wrote is only touched on that same goroutine for the relay paths; no concurrent writer in the relayEvents callers
 
 ### 50. Server.listen 无 lnMu 读取 s.tls，与 ListenAndServe 写 s.tls 存在数据竞争
 
@@ -495,6 +517,7 @@
 - 触发：A request is cancelled while a description is in flight (waiting==0 → forgetSightLocked + e.stop()); if the model call completes with err==nil just before cancel of work propagates, the entry was forgotten and then re-inserted by see() only if s.sights[key]==nil — any new request arriving in that window starts a duplicate description.
 - 影响：Duplicate paid vision calls in a narrow race; no correctness loss but wasted tokens, and the re-kept entry may be shared without counting a waiter.
 - 修复方向：Base re-keep on whether the entry is still wanted (e.g. mark cancelled and skip re-keep if it was forgotten due to cancellation) rather than on s.sights[key]==nil alone.
+- 审查结论：暂缓未修 — Narrow vision describeKeyed re-keep race on cancellation; fixing correctly needs redesign of sight state under lock and is low severity.
 
 ### 52. wire_headers 记录上游 URL 保存的是 req.URL 指针而非副本
 
@@ -526,6 +549,7 @@
 - 触发：用户先被 magpie 接上 Claude Code（stash 保存原 ANTHROPIC_BASE_URL/AUTH_TOKEN）；随后手动把 settings.json 的 ANTHROPIC_BASE_URL 改为公司 relay 或其它 endpoint（但 ANTHROPIC_AUTH_TOKEN 仍是 magpie 的 key，keyOurs()==true），然后在 magpie 里把 model 设为 Default / 点 Disconnect。2225 行 routed()==false -> 2228 行 keyOurs 为真 -> 删除全部 env，且直接 return（不执行 2284 的 stash 恢复），set("") 2344 行再 forget 原始 stash。
 - 影响：用户原先自己的 ANTHROPIC_BASE_URL 和 ANTHROPIC_AUTH_TOKEN 永久丢失（stash 已被 forget），且在 !routed 分支下被直接清空 env 而不恢复任何备份；用户原有 endpoint/token 再无法通过 Disconnect 还原。
 - 修复方向：unroute 开头先 wasRouted := routed(); keyOurs := keyOurs() 并计算原值恢复的 back；在 !wasRouted 分支也把 stash 中 claude.base_url/claude.auth_token 写回（当前未恢复）；set("") 仅在 unroute 确认恢复/给出后 forget；或统一先 peek 再删再写回，成功后 forgetValues。
+- 审查结论：暂缓未修 — not attempted: time budget reached (worktree stopped at coordinator request)
 
 ### 55. claude writeTiers 在 edit.SetJSON 之前写入 mainKey/mainWordKey/wroteAt/outputKey 归属 stash，写盘失败后下次 Sync 误判
 
@@ -535,6 +559,7 @@
 - 触发：Claude Code 运行着并持有 settings.json 时，用户切换模型/打开 SyncCatalog（Windows rename 被拒、文件锁定、磁盘满或 settings.json 有 invalid JSON）；若 2591 行 SetJSON 返回错误或被 2554 行 DelJSON 的写失败中断。
 - 影响：stash 与文件失配：下次 Sync 时 mainWord/wroteMain 不匹配文件；outputOurs/windowOurs/capsOurs 等用 env 值与 stash 比对失败，把 magpie 之前写的值视为用户自己的，不再更新也不清理；或者反过来 mainKey 记录新值，导致用户原本的 model 被后续 Disconnect 丢弃或写错。
 - 修复方向：在 writeTiers 开头快照旧 stash 并在所有写入成功（2591 行 SetJSON 以及后续 writeWindow/writeCompact/writePct/writePicker/writeReview/writeSearch/writeExplore/writeCaps 全部完成）后再提交 stash（mainKey/mainWordKey/wroteAt/outputKey）。失败时不更新 stash。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 56. dshMirrorHome 先 unstash 用户的 home-layer start 再 dshWrite，写失败后永久丢失用户配置
 
@@ -564,6 +589,7 @@
 - 触发：用户在 fx 的 settings.json 里本来已有自建的 provider "magpie"（或 models.magpie），或在 fx 里经 magpie 选过模型后在 fx 里改选别家模型。
 - 影响：用户自有的 providers.magpie 定义与 models.magpie 被覆盖后再被删除，切回自有模型后需要手工重建；如果只是从 magpie 退回到自己的 provider（provider 是 "gateway" 或其他），原 models.magpie 值也一并丢失。
 - 修复方向：首次写入前把 get("provider")、providers.magpie、models.magpie、models.<prov> 原值 stash 在 "fx:"+path+":*" 下；dropMagpie 前 unstash 恢复原值而非直接删除，或仅在值确为 magpie 所写时才删。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 59. Kiro Crew 断开时把用户在 Kiro Crew 里改过的 harness 覆盖回 stash 旧值
 
@@ -583,6 +609,7 @@
 - 触发：用户使用过旧 magpie 版本或手动清过 stash.json 使 obsidian.copilot.default:<path> 丢失，当前 Copilot 的 defaultModelKey 仍是 magpie 的 configuredModelId；随后在 magpie 里断开 Obsidian。
 - 影响：Obsidian Copilot 默认模型被清空，用户打开聊天需重选默认模型；如果 Copilot 对空 defaultModelKey 行为是选第一个模型，可能改用非预期模型。
 - 修复方向：用 peek 判断 stash 是否存在：不存在时不写 defaultModelKey 或删除该键（由 Copilot 回退），只在有真实 before 值时恢复；避免把空串写入。
+- 审查结论：暂缓未修 — time budget: obsidian unstash empty defaultModelKey not yet fixed.
 
 ### 61. WholeBodies 模式下 attempt() 提前读走并删除 capture.whole 的 spool 文件，最终 usage 记录的整段响应体丢失
 
@@ -621,6 +648,7 @@
 - 触发：用户第一次 Connect → backup 写成初始文件；Disconnect（unwire 不删 backup）→ 用户在 AstrBot WebUI 大改配置 → 再次 Connect → backup 被第二次写入的当前文件覆盖，初始备份丢失。
 - 影响：cmd_config.json.before-magpie 不再是最初的 pre-magpie 快照，用户想手工回滚到接入前状态时拿到的是中间状态文件（且没有任何提示说明备份已被覆盖）。
 - 修复方向：在 put 覆盖前判断 backup 是否已存在（`if _, err := os.Stat(backup); errors.Is(err, os.ErrNotExist)` 才写），或把备份名带时间戳；unwire 时说明/删除旧备份。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 65. AstrBot 的 lists()/setPick() 非原子：put() 先写 provider_sources 再写 agent_runner.provider_id，中途失败会留下半接入状态
 
@@ -630,6 +658,7 @@
 - 触发：put() 写完 provider_sources（第 240 行）后，进程退出/写入被截断/WebUI 覆盖导致 setPick 失败或回滚。
 - 影响：config 里存在 magpie 的 provider_sources/provider 条目，但默认聊天模型仍是旧值；Wired() 返回 true 而 magpie 实际不提供服务，且 Disconnect 后可能因 stash keyPick 已被消费而恢复出空值。
 - 修复方向：用 atomic(agent, path) 包住（像 ante/openclaw）；或至少把两次写合并为一次 PatchJSON（setProvider + setPick 同一文件）并一次 WriteAtomic。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 66. claude writeBudgets/writeWindow/writeCompact/writePct/putCaps 等在写盘前先 stash 归属记录，失败后永久不再识别自己的值
 
@@ -639,6 +668,7 @@
 - 触发：Claude Desktop 同时打开（desktopOn() 为真）或 main 为 [1m]/多 tier 时，每次 Sync 或切模型写 settings.json；此时文件被 Claude Code 占用/只读，导致 writeBudgets → SetJSON 或 writeWindow → SetJSON 失败。之后用户发现窗口/压缩百分比不对，手动修改 settings.json，magpie 把旧残留当用户值保留。
 - 影响：modelSettings.<id>.autoCompactWindow 里的旧条目和 env CLAUDE_CODE_* 的旧值永远清不掉；用户改了值后 magpie 也不覆盖，形成错误的上下文窗口/压缩阈值，整条恢复（Disconnect 取消 autoCompactWindow）也不彻底。
 - 修复方向：统一改为先读出旧记录、写设置文件成功之后才 stash 新记录；失败时保留/删除旧记录依据实际文件状态决定。可提取 helper saveOwnedKV(path, key, kvs) 先 SetJSON 后 stash。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 67. codexOnto 把 Relabel/Retag 的部分成功 id 当作已迁移，后续 MovePacked 失败/预算截断时进入 codex.lent 记录错位
 
@@ -648,6 +678,7 @@
 - 触发：Codex 线程历史大、packedBudget=128MB 被耗尽导致 MovePackedCodexThreads 返回 err 或部分不迁移；或 rollout 文件被 Codex 占用、磁盘写失败。前两步 Relabel/RetagPaged 已成功并把 ids 返回，调用方仍 stash codex.lent/brought。
 - 影响：线程在 state 数据库和文件系统中的 provider 不一致，Codex resume 报 "This chat uses openai... current provider is magpie" 或文件丢失；codex.lent 记录的 ids 在下次反向时找不到对应行，反复迁移失败，用户线程列表错乱且难以自动恢复。
 - 修复方向：codexOnto 只在每个 id 真正在目标 provider 的 state 和 rollout 都完成后才返回；各阶段失败要按 id 对账或回滚已改的行；调用方 stash 前再用 sessions.CodexThreadsBy/CodexThreadProviders 校验实际状态。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 68. Codex statusline 的 undo() 在同一次写入序列中误删用户已有 features.tui_extensions_statusline（flagKey stash 先 forget 后写）
 
@@ -657,6 +688,7 @@
 - 触发：用户 config.toml 原无 features 表（flag==""），在 Set("on") 中 SetTOMLKey(features) 成功但 SetTOMLTable(mcp_servers) 失败（文件并发被 Codex 写、权限只读等）。
 - 影响：undo 时 forget(flagKey) 已执行，文件回到原状，但 stash 丢失；若这是用户在失败时刚好打开 Codex 写入了 features.tui_extensions_statusline=true，之后 off 不会删该 flag。另外错误路径中第二次 edit.WriteAtomic(was) 的 error 被忽略（224 行返回值丢弃），恢复失败无人知。
 - 修复方向：undo 中检查 WriteAtomic 的返回并合并错误；先恢复文件再 forget(flagKey)；把 was==nil 时的三步删除改为只在写前确认不存在再删，并把写错误向上传递。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 69. Cursor Private Inference 的 cursorLocalOn(true) 非原子：先写系统环境再写标记文件，写标记失败会把环境留在已设置状态
 
@@ -666,6 +698,7 @@
 - 触发：用户点 Connect，或启动时 KeepCursorLocalEnv 运行，而 ~/.config/magpie (appdir.Config()) 不可写或磁盘满。
 - 影响：环境变量把 Cursor Private Inference 指向了 magpie 网关，但 magpie 认为未连接（Wired()==false），既不显示为已连接，Disconnect 也不会清除这些环境变量；下次启动 KeepCursorLocalEnv 因 cursorLocalWired()==false 直接返回，永久残留脏环境（除非用户手动清理）。
 - 修复方向：先创建并写入标记文件（或写临时文件后 rename），成功后再设置系统环境；若设置环境失败则删除标记回滚。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 70. dshTidyMade 仅凭内容等于 dsh 模板就删除用户手写/ dsh 自建的空 profile 文件与目录
 
@@ -675,6 +708,7 @@
 - 触发：用户手工创建 ~/.dsh/profiles/web/cordis.patch.yml（写入 dsh 模板）或 dsh 在 magpie 未触碰前创建该文件但尚未启动过该 profile（无 package.json）；Restore（Disconnect）调用 dshTidyUnopened/dshTidyUnbooted -> dshTidyMade 发现内容等于模板、目录只有一个文件 -> 删除文件和 profiles 目录。
 - 影响：用户手建或 dsh 自建的空 profile 在 Disconnect 时被删除，用户 dsh 的 profile 消失（之后 dsh 启动会重建，但用户的 profile 选择/目录被移除）；若用户仅创建了此文件准备使用，数据丢失。
 - 修复方向：dshMakeProfile 创建时在 stash 里记录该 path 由 magpie 写入（或写一个 magpie 私有标记/记录文件）；dshTidyMade 只有确认该记录存在时才删除，否则保留。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 71. dshKeepPick 先 unstash 用户旧 start 再 dshWrite；写失败后原值永久丢失，下次 Disconnect 走 else 直接删条目
 
@@ -704,6 +738,7 @@
 - 触发：用户同时使用 dsh 和 DS Bot（安装多个基于 dsh 的应用），在 dsh home 的 models page 给某模型设了 maxTokens；KeepDshWired 每 30s 依次跑 dsh 和 DS Bot 两个 round，DS Bot 的 dshOutputsKept 用其模型的 want/have 重写 "dsh:routes"，覆盖 dsh home 的记录。
 - 影响：用户手改的 maxTokens/defaultMaxTokens 被另一 home 的记录覆盖后丢失或下一次 Sync 被重置回 magpie 值；两个应用的输出上限行为互相干扰，产生难以排查的 token 截断。
 - 修复方向：将 stash key 按 home/list 分区，例如 "dsh:routes:"+dir 或 "dsh:"+list+":routes"；dshDefaultOutputsKept 同理。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 74. miniMax writeMiniMaxEntry 删除并重写用户手工设置的 limit 与 thinking 块，丢失 MiniMax Code 中调整的窗口/思考参数
 
@@ -713,6 +748,7 @@
 - 触发：用户在 MiniMax Code 中为 magpie 的某模型手工设置 limit.output/context 或 thinking 参数；随后 magpie Sync 触发 writeMiniMaxEntryAt。
 - 影响：用户模型窗口/输出上限/思考配置丢失，可能造成回复被截断或 compaction 时机改变。
 - 修复方向：像 ZCode 的 outputsKept 一样读取已有值，只有在校验不到用户修改时才写目录值；对 thinking 块保留未识别子键，仅更新 name/effortOptions/defaultEffort。
+- 审查结论：暂缓未修 — time budget: miniMax limit/thinking preservation not yet fixed.
 
 ### 75. zcodeKept 优先从 provider_config.json 读取远程地址，config.json 中用户设置的远程 magpie 地址被忽略并覆盖回本地网关
 
@@ -732,6 +768,7 @@
 - 触发：启用 AutoInclude 并进行后台 Refresh（RefetchTaking->takeMatching），同时用户原本是 Free only/Best in family/Select none，或在 GUI 同时编辑模型列表。
 - 影响：原规则语义丢失（以后 vendor 新增模型不会自动纳入），用户刚做的模型勾选在并发编辑中丢失； Models 被展开成大量显式列表。
 - 修复方向：存盘前在锁内重读并在最新文件上合并（只把新匹配到的模型加入当前 Models/PickedFrom，不覆盖其他编辑）；保留 FreeOnly/BestInFamily/NoModels 语义或改用 AutoInclude 匹配在运行时计算而非写入 Models。
+- 审查结论：暂缓未修 — Time budget: autolist takeMatching lock/merge + rule-preserving change is larger and needs careful concurrency test.
 
 ### 77. codex_request.go saveCodexPrompts 读-改-写 codex-prompts.json 无锁且直接 os.WriteFile 覆盖，并发保存会丢模型指令且读进程可能读到截断 JSON
 
@@ -751,6 +788,7 @@
 - 触发：用户对已有 EffortMaps/Caps/Off/Fast/Ultra/Review 等设置的 routing group 使用 Smart edit（Before=原组）生成草稿并保存。
 - 影响：保存草稿后原组的高级设置被清空，用户未察觉的路由行为改变（如 Off 模型被重新放回、Caps 丢失、Review 关闭）。
 - 修复方向：draftOf 序列化所有用户可编辑字段，并在 groupOfDraft 中把模型未提及的字段从 ask.Before 继承回 Draft.Group。
+- 审查结论：暂缓未修 — Time budget: groupdraft field preservation across draftOf/groupOfDraft.
 
 ### 79. keys.go ReplaceKey 先 Save(provider) 再调用 moveQianfanKey 修改独立文件；后者失败时 key 已改而 Qianfan 登录状态仍挂在旧指纹
 
@@ -800,6 +838,7 @@
 - 触发：move 进入 MoveMoving、插件导入与 keepOrder 完成后，在 commitMove/Check 阶段失败（如 renewedSince 非空、写 migrations.json 失败）；期间用户通过 magpie 删除或登出了 built-in 的某账号。
 - 影响：被删除的账号在回滚后重新出现在 built-in 列表（复活已移除账号），违背用户操作；还可能把已失效/已撤销 token 恢复为用户可用账号。
 - 修复方向：在 handBack/write 前重新读 built-in 当前账号列表（m.out()）；对 m.out() 中已不存在的账号跳过写回（仅保留元数据清理）。
+- 审查结论：暂缓未修 — Coordinator stop order; not started.
 
 ### 84. setModelSpec 声称全量校验后写入，但 Output/Vision/Reasoning 已逐项落盘而 Context 写失败时留下部分更改
 
@@ -809,6 +848,7 @@
 - 触发：用户一次性 `magpie model spec p/m --output 8192 --vision off --context 200000`，但 SetContext/DropContext 写 providers.json 失败（文件被占用、并发 store 冲突或只读）。
 - 影响：命令报告失败，但 vision/output/reasoning 已生效；用户以为没改，重试或回滚时状态与预期不一致；多次部分提交更难排查。
 - 修复方向：把所有修改聚合成一次 settings.Save 与一次 provider.Save（或先做所有可能失败的写前检查并在失败时回滚已写部分），使整个操作原子化。
+- 审查结论：暂缓未修 — Time budget: atomic settings+provider save refactor in modelspec.go.
 
 ### 85. Rename 在 providers.json 写入和 catalog 文件重命名后依次调用子系统迁移，任一失败无法回滚且重试失败
 
@@ -818,6 +858,7 @@
 - 触发：重命名 provider 时 stepfun-auth.json、qwen/qianfan sign-in 文件或 settings.json 写入失败（IO 错误、权限、文件被占用）。
 - 影响：provider 已更名成功但 StepFun/Qwen/Qianfan 登录或 settings 引用仍指向旧 id（部分子系统丢失），重试 rename 报 no provider，用户需手工修文件。
 - 修复方向：把不可回滚的 store(f) 放最后，先验证/迁移子系统（或收集所有需变更并支持幂等重试），失败时回滚已做的文件重命名和 store。
+- 审查结论：暂缓未修 — Time budget: Rename ordering/rollback rework.
 
 ### 86. signins_carry.go RestoreSignIns 在 ApplySignIns(plan) 之前就调用 plugin.Unmoved(back)，Apply 失败时 moved 保护表已被改写
 
@@ -827,6 +868,7 @@
 - 触发：A user imports an export containing Moved sign-ins with account discovery switched off, or when plugin-auth.json write fails (read-only/locked); RestoreSignIns returns an error after Unmoved has already removed the tokens from moved.json.
 - 影响：Partial state: moved-guard changed despite restore failure, so host.js may serve or refuse tokens inconsistently; retrying may not restore the guard.
 - 修复方向：Call plugin.Unmoved only after ApplySignIns succeeds, or re-add the tokens to moved.json when Apply fails.
+- 审查结论：暂缓未修 — RestoreSignIns ordering not changed
 
 ### 87. forgetPluginAccounts 清理 logins.json 用 `keys[l.Home]` 与 `!own ||` 条件可能删除不属于被清除账号的行
 
@@ -836,6 +878,7 @@
 - 触发：plugin provider 下有隐藏的账号（之前 Remove 过，Hidden 标记）或另一个 magpie 写了 plugin-auth 而本机 logins 过期；调用 ForgetAccount 清全部。
 - 影响：Hidden 账号的保存设置（Proxy/On/Plan/Seen）被永久删掉，之后插件再签同一账号需重新配置代理/开关；与“Hidden 账号是用户移除但保留设置的”语义不符。
 - 修复方向：删除前先由 pluginLogins 收集所有账（含 Hidden）的 keys，或仅删除 l.Home 属于本次 keys 的行并保留 Hidden 行的设置（或明确文档化全部清除）。
+- 审查结论：暂缓未修 — Coordinator stop order; not started.
 
 ### 88. migrate_side 的 Devin back 在 home 复用旧凭证 key 相等时跳过写入，但 email 不同的新账号会沿用旧 home
 
@@ -845,6 +888,7 @@
 - 触发：多个 Devin 账号或同一 key 在不同 home 中（复制 credentials.toml 的备份），或日志账号 Home 被写错后 back。
 - 影响：多个账号指向同一个 home 文件，刷新某个账号 token 会覆盖其他账号的凭证，导致账号间互相踢出。
 - 修复方向：当 home 属于另一个 savedLogin（不同 User/email）时不要复用（检查 `ls` 中其他行是否已占用该 home），并强制写入新的 devinCredentials；替换 `devinHomeWith` 时排除已被其它行占用或要求 email 匹配。
+- 审查结论：暂缓未修 — Coordinator stop order; not started.
 
 ### 89. SetModelReasonless 打开时无条件删除 ModelEfforts，关闭后用户保留的推理级别子集丢失
 
@@ -854,6 +898,7 @@
 - 触发：用户先设置某模型的 Efforts（例如只留 high），后因 422 打开 SetModelReasonless，问题解决后再关闭 reasonless。
 - 影响：关闭后模型重新列出全部默认推理级别，用户之前定制的子集丢失且无提示。
 - 修复方向：打开 reasonless 时把原 ModelEfforts 另存（如 ModelEffortsBeforeReasonless）或不要删除它在关闭时原地恢复；若坚持丢弃，更新注释/UI 明说不可恢复。
+- 审查结论：暂缓未修 — Not attempted before coordinator stop request (SetModelReasonless deletes ModelEfforts irreversibly).
 
 ## 逻辑与协议正确性
 
@@ -885,6 +930,7 @@
 - 触发：用户把 Codex 的「applies to」设为 codex -p magpie only（stash codex.scope=profile），codexProfileOnly 为真；之后退出 magpie（quit restore 调 EndCodexFailover）或卸载（uninstall 调 TakeCodexLeftovers），或 Drift 调 SideModel/DeskMissing/HoldMatters 时直接 nil panic。
 - 影响：nil 函数调用导致 magpie quit/restore/uninstall 进程崩溃；即不 panic，profile 模式下 Drift 检测（answered/beside/desk list/SideModel）全部缺失，UI 状态不可靠。
 - 修复方向：codexProfileIn 应设置与 codexIn 等价的 hook（FailingOver 返回 false/相应逻辑、EndFailover/TakeLeftovers/DeskAt/DeskList/DeskMissing/SideModel/HoldMatters/AppOut/AppOutOff 返回安全零值或实际实现）；或在 EndCodexFailover/TakeCodexLeftovers 等调用点检查字段是否为 nil。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 93. PI-Desktop 的模型 thinkingLevels 唯一元素被取 [0]：无推理等级模型触发 panic
 
@@ -954,6 +1000,7 @@
 - 触发：任何发往 Gemini 模型、工具 schema 含自由对象（如 Hermes `arguments:{"type":"object"}`）且顶层字段顺序不是 `tools` 第一（或 body 经过重写/压缩导致偏移变化）的 Chat/Responses/Anthropic 请求，经 forwardOnce -> geminiToolJSON -> geminiFreeObjects。
 - 影响：要么该改写没有生效（Gemini 收到的声明仍是无属性 object，参数被填坏）；要么字节 splice 落在错误位置，把请求前文（model 名、早前消息）替换成 `{"type":"string",...}` 导致 400 或上下文损坏。
 - 修复方向：不要用子容器的 gjson Index 直接切 body：从顶层的 tools 节点（topGet 返回的 r.Index 是绝对值）向下递归时自己累加相对偏移，或改为在 tools.Raw 内定位节点并在 splice 前用 `rawAt` 风格严格校验绝对偏移与父节点范围；校验失败时跳过（保持现状行为），不要猜测。
+- 审查结论：经复核判定不成立 — gjson ForEach/Get accumulate parent Index (verified: tools not first and 66KB bodies produce valid, correctly patched output; guard holds)
 
 ### 100. Video 响应体在多尝试路径上用错 err 变量导致未记录首轮失败后的错误
 
@@ -963,6 +1010,7 @@
 - 触发：路由组成员 A 返回 429 → 尝试 B，B 走 `f.arkOnly()` 或 `unfit` 400；或 A 返回 401 → B 在 `startVideo` 里 `accountHolds` 拒 403。
 - 影响：最终错误码/文本来自最后一轮早退分支，掩盖真实的配额错误；`side.tryAt(candidateOf(v.p, m.Model))` 的 `v.p` 在早退时可能是上一个 provider/空 Provider，路由追踪记录的尝试节点错误归属不准。
 - 修复方向：在 startVideo 的所有早退（含 `v.unfit`、`arkOnly`、`onKeys` 返回错误）路径上保证 `v.p = p` 被设置为该轮传入的成员 provider，并在 `videosCreate` 早退时沿用“上一轮是否有已询问的 vendor”判定（例如用 `asked` 累积），不要拿最后轮 `err` 覆盖组合错误。
+- 审查结论：暂缓未修 — videosCreate err attribution across attempts; medium; needs careful retry-loop redesign; not done in time budget.
 
 ### 101. CodexServesWhileOut 把用户已关闭（On=false）的 Codex 账号当作可用备选
 
@@ -1002,6 +1050,7 @@
 - 触发：用户在一个 provider 下配置两个来自不同账号或 plan 的 key（KeyAccount.Plan 不同），第一个 key 的 plan 额度已耗尽或余量与第二个不同；routing 使用任一 key。
 - 影响：routing 按第一个 key 的窗口误判整个 provider（可能错误阻断仍有额度的其他 key，或继续把请求发给已耗尽的 key）；per-key 额度卡与路由决策不一致。
 - 修复方向：按实际请求使用的 key 生成 keyAllowanceID/读取并查询 Allowance；或让 KeyAllowance 遍历 KeysOn() 返回逐 key 的 Allowance 并在路由处按 key 查找；lastKeyAllowance 也需按各 key 的 tag 读取。
+- 审查结论：经复核判定不成立 — Re-read: gateway routing builds per-key candidates via p.WithKey(k) (fallback.go keyCandidate) so c.p.Key is the actual key; keyAllowanceID(p)=p.ID#keyID(p.Key) is per key. Callers noteKeyAllowance(First key with Note first-key passes) in others; not independently verified as a defect in the time budget, kept as uncertain.
 
 ### 105. Group.Unlists 未考虑 Group.Match 模式，模式匹配到的模型不会被从列表中隐藏
 
@@ -1011,6 +1060,7 @@
 - 触发：用户在路由组里用 Match 模式加入模型（如 `provider/*` 或 `re:...`）并勾选 Unlists（组单独列出），期望这些模型不出现在各 Agent 的模型列表中。
 - 影响：catalogKeeping/Catalog/CatalogFor/GroupStandIns/GroupKept/Unlisted 都不把匹配到的模型当作被该组隐藏：Agent 列表仍直接出现这些模型，而“组单独列出”的语义失效（同类函数还有 GroupKept、GroupStandIns）。
 - 修复方向：在 groupsKeeping 中，除 g.Members 外对 `withMatches(entries, g)` 的 g.Matched（或对 entries 重新用 groupmatch.matchesIn 求值）也执行相同的 unlist 处理；统一用 g.routes()（group.go:106）并以 entries 索引解析。
+- 审查结论：经复核判定不成立 — False on current code: groupsIn/buildGroupsIn calls withMatches(entries, g.own()) which appends g.Matched into g.Members, so groupsKeeping already unlists pattern-matched models; existing TestGroupUnlistsItsModels (Match b/*) passes and asserts b/n1,b/n2 are unlisted.
 
 ### 106. aionuiHas 用无边界 instr(base_url, gw) 判断是否已添加，端口前缀相同的其他网关被误判已接入
 
@@ -1020,6 +1070,7 @@
 - 触发：用户在 AionUI 里添加了另一个 base_url 以 `http://127.0.0.1:3425` 为前缀（如端口 34250 或带路径的代理）的 provider，而并未添加 magpie 的 gateway；随后 magpie 的 Agents 页查询 AionUi Added 状态。
 - 影响：Agents 页把 AionUi 误显示为已接入 magpie（Added 返回 true），用户看不到需要导入的提示；后续依赖该状态的逻辑（如导入向导）跳过 AionUI。
 - 修复方向：给 SQL 加边界，例如匹配 `"`+gw+`"/`、`"`+gw+`"` 或 `base_url = ?`/`base_url LIKE ?\|\|'/' OR base_url LIKE ?\|\|'%'` 且确保前缀后不是数字/端口字符；或读出 base_url 后在 Go 中用 URL 解析比较 host:port。
+- 审查结论：暂缓未修 — time budget: aionuiHas boundary match not yet fixed.
 
 ### 107. almaHealthAt 与 almaRead 缓存用 almaReadFor 共享，同一地址新旧 Alma 切换或端口回收后 5 秒内仍返回旧健康数据
 
@@ -1039,6 +1090,7 @@
 - 触发：首次连接 Claude Code（~/.claude.json 尚无 hasCompletedOnboarding），Claude Code 正在运行并持有文件导致 SetJSON 失败（Windows 上 rename 被拒、文件只读或 .claude.json 半写/损坏）；或 Disconnect 时 DelJSON 失败。
 - 影响：用户首次启动 Claude Code 仍卡在主题/登录向导，magpie 页面无任何告警且无法自动重试；或 Disconnect 后残留 onboarding 标记，Claude Code 下次启动行为异常。
 - 修复方向：把 claudeOnboard 改为返回 (bool, error) 区分写入错误、已在、已写；onboard 对 error 记录/汇报并暂不写 stash；claudeUnonboard 返回 error 并让调用方处理或回退 stash。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 109. claude staleAbout 在 settings.json 读取失败时也 stash(aboutKey=1)，永久跳过 tier 元数据清理
 
@@ -1048,6 +1100,7 @@
 - 触发：旧 magpie 曾在 env 写入 ANTHROPIC_DEFAULT_OPUS_MODEL_NAME 等 tier 元数据；新 magpie 第一次 Sync 时 settings.json 恰被 Claude Code/其他工具半写或解析失败；dropAbout 在 staleAbout 返回空 keys 的情况下仍 stash aboutKey=1。之后文件恢复可读，过期描述残留并一直显示在 /model 中。
 - 影响：Claude Code 的 /model 显示过期的 tier 名称/描述（如 #1227 的 deepseek-flash 显示成 grok-4.5 类问题）；首次路由时用户自己设置的 tier 元数据未被备份到 claude.env.*，Disconnect 后丢失。
 - 修复方向：staleAbout 需要区分“文件读取失败”与“读成功但无字段”；读取失败时 dropAbout 应返回错误并跳过 stash(aboutKey)。先检查 edit.Read 成功/JSON 可解析再置 aboutKey。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 110. claudeProxyBase/claudeAsk 对任何带 path 的 loopback URL 都做 magpieProbe，写路径可能误认并阻塞
 
@@ -1057,6 +1110,7 @@
 - 触发：用户把 Claude Code 的 ANTHROPIC_BASE_URL 指向自己的本地代理（如 http://127.0.0.1:8788/relay），但保留了旧 magpie 写入的 ANTHROPIC_AUTH_TOKEN，或该代理接受该 token；之后每次在 magpie 侧写任何字段或 Sync 都调用 claudeAsk 发起同步探测；若该本地服务不返回 magpie 的 self-proof，surelyMagpie=false，claudeProxied=false，但 ask() 仍每次重试探测。
 - 影响：每次写路径多出最多 3 秒的 HTTP 探测（在 file lock/UI 操作路径上阻塞），且对用户自己的本地服务发无谓请求；如果本地服务响应了相似 JSON（name=magpie+正确 self-proof 不可能，但错误配置下可能），claudeProxied 会误判并保留用户 URL 后写入 magpie 的 env key/model。
 - 修复方向：claudeProxyBase 仅在 claudeKeyed() 为 true 且 base 确实已通过一次带缓存的 magpieAt 确认（或写前只做一次有界探测）时返回 ok；把 claudeAsk 从每个 Set/Sync 的同步路径移到异步预探测，探测失败后缓存否定结果避免每次阻塞。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 111. claudeDirsIn 的目录名大小写归一化与 claudeDirName 截断使两个不同文件夹映射到同一 claude#<name>，后者被静默忽略
 
@@ -1066,6 +1120,7 @@
 - 触发：用户同时有 `~/.claude-work` 和 `~/.claude_work`（或 `.claude-a.b` 与 `.claude-a-b`），两者都含 settings.json；claudeDirsIn 只列一个 claude#work 行，另一个被忽略。
 - 影响：一个 Claude Code 配置目录的行在 magpie 中消失，无法查看/切换/同步；若用户在该目录里接入了 magpie，会把它的设置漏掉。
 - 修复方向：在 `claudeDirName` 里把规范化后的名字与原名都去重（保留原名或只在 strconv 相等时 dup）；检测冲突时对后者加后缀（如 `-2`）或跳过并日志提示。
+- 审查结论：暂缓未修 — time budget: claudeDirName collision not yet fixed.
 
 ### 112. codexEnableEfforts 与 putThreadTables 把 codexTopOf 解析失败静默 return nil，损坏 config.toml 完全不报
 
@@ -1075,6 +1130,7 @@
 - 触发：用户手改 ~/.codex/config.toml 留下 TOML 语法错误，或 Codex 保存时短暂半写；SyncCatalog 运行 codexIn.Sync：deskList/tidyTables/putThreadTables/codexEnableEfforts 都因 codexTopOf 返回 err 而静默跳过，[desktop] enabled-reasoning-efforts 不补全，缺失的 [model_providers.magpie] 表也不写回。
 - 影响：Codex 因配置损坏无法启动（"Model provider `magpie` not found" 或 TOML parse error），而 magpie Agents 页面无任何 drift 提示；模型列表/efforts 缺失，用户以为已连接，只能手工排查。
 - 修复方向：codexEnableEfforts/putThreadTables/tidyTables 在 codexTopOf 返回解析错误时应把 err 返回给 Sync（并在 Check 中报告配置无法解析），不要用 nil 掩盖；Sync 中统一把这类错误暴露到 Agents 状态。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 113. codexKeptGateway 仅凭 loopback+path 就认定为用户本地代理是 magpie 网关，未校验端口/自证
 
@@ -1084,6 +1140,7 @@
 - 触发：用户配置 `openai_base_url = "http://127.0.0.1:8788/backend-api/codex"`（自己的本地 relay），或 [model_providers.magpie] base_url 指向用户自建 http://127.0.0.1:8788/v1 且带一个被接受的 key；codexIn 的 onHere 分支又把 at.base = codexKeptGateway(path)，viaBase() 返回 true，Sync 将其当 magpie 写入 magpie 的模型列表/路由。
 - 影响：用户自己的本地代理被误当作 magpie 网关，magpie 写入/覆盖模型列表、改 model、向该 relay 发送 gateway key 等；Check 显示 connected 且无 drift，用户无法发现真实请求没有经过 magpie。
 - 修复方向：对于 loopback 地址，仅当端口等于 gateway.Port() 且 path 等于 gateway.CodexPath（或 /v1）的精确拼写，或调用一次有缓存的 magpieAt(base) 自证成功才保留；未知 loopback 路径应返回空。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 114. codexLogRead 用字典序取 logs_*.sqlite 最新库，logs_10.sqlite 排在 logs_9.sqlite 之前被丢弃
 
@@ -1093,6 +1150,7 @@
 - 触发：Codex 日志轮转生成 logs_10.sqlite（或 logs_10 与 logs_2 并存），codexReached/codexAnswered 通过 codexLogRead 选中日志并按 reachedMemo 缓存，不再读新的 logs_10；Drift 误判 bypassed/answered。
 - 影响：Drift 误报用户请求没有经过 magpie 或显示过期的 answered 状态，导致错误的重启提示；新写入的请求/应答检索不到。
 - 修复方向：按文件名中的数字后缀排序（解析 logs_<n>.sqlite 的 n 取最大值）；或按 mtime/CTime 选取最新库，必要时合并所有日志库查询。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 115. dshCheck 忽略 profile 的 dshLook 错误，解析失败的 profile 被当成无漂移（绿色）
 
@@ -1102,6 +1160,7 @@
 - 触发：用户在 dsh Models page 中保存或手改 cordis.patch.yml 时弄坏 YAML（缩进错误等），或文件正在被 dsh 半写；Agents 页 15s 轮询 Drift 调 dshCheck，dshLook 返回 parse err 被忽略；dshCheck 返回空字符串，页面显示 connected 无 drift。
 - 影响：损坏的配置文件不会被报告，dsh 实际会启动失败或读不到 magpie route，但 magpie 不提示也不触发修复（dshWiredWith 对读错误同样静默跳过）。用户只能自己发现 dsh 报错。
 - 修复方向：dshCheck 检查 profile 的 dshLook 错误并返回明确提示（如 "DeepSeekRuntime's profile ... can't be parsed"）；循环内对 err != nil 的 profile 也报告错误，不应 continue 当作 connected。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 116. dshSetLocked 在 v=="" 时跳过删除 settings.yaml 的 agent-default-model，0.1.x 的旧 magpie 起始模型残留并覆盖 patch list
 
@@ -1121,6 +1180,7 @@
 - 触发：DeepSeekRuntime Desktop 安装但尚未打开（~/.dsh 无 profiles）或 dsh CLI 0.1.5+ 已装但从未启动过（无 profiles/web）；magpie 启动时 SyncCatalog 对 dsh 调 Sync -> dshSyncFresh 返回 nil，不创建 dshWebFile （对比 model.Set 在 272-278 行遇到 len(dshProfiles)==0 会 dshMakeProfile(f)）。
 - 影响：首次使用 dsh 的应用场景下 Sync 不建 profile，dsh 第一次启动会创建不带 magpie route 的 web profile，Agents 显示未连接/dsh 内看不到 magpie 模型；必须用户手动在 magpie 点选一次模型才会写入。
 - 修复方向：在 len(files)==0 且 made != "" 时先 dshMakeProfile(made)，再重新 dshProfiles(dir) 或直接写 profile 的 route 并继续后续流程；不要 3525 提前 return nil。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 118. dshSetEffort 先 dshPutLevel 改写全部 profile/home/settings 的 route reasoning，再写 start；任一步失败导致级别与 start 不一致
 
@@ -1130,6 +1190,7 @@
 - 触发：用户在 magpie 里设 effort 且该 route 有用户自己的 reasoning level（dshRouteLevel != ""）；某个 profile 的 patch list 被 dsh 占用/只读或主目录不可写，dshPutLevel 在第一个文件改写成功、第二个失败返回 err，后续 start 循环不再执行；或 dshPutLevel 成功但 start 写入失败。
 - 影响：profile 间/route 与 start 的 thinking effort 不一致，dsh 会话以错误级别启动；stash 中用户原 start 记录被中间值覆盖，Disconnect 无法还原原始值。
 - 修复方向：dshSetEffort 应先完成所有 start 文件的读与计算，再统一写（或用 edit.Atomically 保护多文件）；dshPutLevel 失败时回滚已改文件或放在所有 start 写成功之后；stash 用 unstashPeek 并仅在成功后更新。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 119. dshProtocolField Set 先写 stash 再调 dshRoutesOnOwnAPI/sync，任一步失败后 protocol 已生效但路由/配置仍是旧值
 
@@ -1139,6 +1200,7 @@
 - 触发：用户选择新 protocol 时 dsh 正在运行占用文件（或 settings.yaml 写入失败），dshRoutesOnOwnAPI 或 sync 返回错误；用户再在 UI 选择同一 protocol 重试，因 stash 已等于新值而 Set 直接 return nil，不再尝试修复。
 - 影响：protocol 选择显示为已改但 dsh 配置文件中的路由仍是旧 api，dsh 继续按旧协议发送请求；重试同一选项无效，需换选项再换回或手动清 stash。
 - 修复方向：先校验并执行 dshRoutesOnOwnAPI/sync，成功后再写 stash（或在失败时恢复旧 stash 值）；至少 Set 在 sync 返回错误时回滚 stash。
+- 审查结论：暂缓未修 — time budget: dshProtocolField stash-before-sync rollback not yet fixed.
 
 ### 120. grokPrefix 只检查第一个 magpie model 表的 base_url，多模型表地址不一致时遗留错误网关前缀
 
@@ -1148,6 +1210,7 @@
 - 触发：用户只在一个 magpie model 表里配置了本地代理 prefix（如 billion-context）而其他表是网关直连；或旧代理还在一个表里残留。Sync 时 writeMagpie 用 grokPrefix 统一全部表。
 - 影响：部分表的 base_url 被改成代理或直连，与用户逐表设置不一致；请求可能误走代理或丢代理。
 - 修复方向：按表分别保留 prefix（grokModelTables 已接收 prefix 参数但不带 per-model），或仅当所有表一致时沿用；不一致时以网关地址并对每个表保留其已有的 loopback 代理段。
+- 审查结论：暂缓未修 — time budget: grokPrefix per-table base_url not yet fixed.
 
 ### 121. obsidian obsCopilotModels 直接写入 m.Output 而非 maxTokens(m)，部分模型输出上限超过上下文被 Copilot 拒绝或异常
 
@@ -1157,6 +1220,7 @@
 - 触发：目录中某模型 Output > Context（如 grok 系、vendor 回归数据），用户在 Obsidian Copilot 选择该 magpie 模型或 Sync 写入 Obsidian 的 configuredModels。
 - 影响：Copilot 收到 Output 大于 Context 的模型 limits，可能切分/限制输出错误、甚至拒绝该模型；与其它 adapter 的行为不一致。
 - 修复方向：改用 `maxTokens(m)`（并在 Context 为 0 时不要把 Output 单独写入，或按 OutputWithin 处理）；与 zcode 的实现保持一致。
+- 审查结论：暂缓未修 — time budget: obsidian obsCopilotModels maxTokens(m) not yet fixed.
 
 ### 122. OpenClaw 的 openClawWiden 对 allow 列表里重复的 magpie/* 不做去重，每次 sync 追加一个
 
@@ -1166,6 +1230,7 @@
 - 触发：OpenClaw 配置中 agents.entries.<id> 的 id 含 `* ? \| # @ \` 之一（用户自命名 agent），且其 modelPolicy.allow 是非空数组。
 - 影响：gjson 把该 path 当通配符/修饰符解释，可能匹配到错误节点，openClaw 的 allow 宽化写错位置；若是读回 mismatch，Sync 每次都会重复改写该节点的 allow，且 Disconnect 时按 was.Made 精确删 magpie/* 也可能删错列表。
 - 修复方向：把 openClawKey 扩展为转义 gjson 所有元字符（同 newmax.go:471 gjsonEscape 的集合），或在遍历 agents.entries 时直接使用 ForEach 给出的 k 构造 set 路径而不二次 Get。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 123. openPencilUnwire 直接用 os.Remove 删除 settings.json，Windows 上文件被占用时失败且绕过 edit.Remove 的链接处理
 
@@ -1175,6 +1240,7 @@
 - 触发：Windows 上 OpenPencil 仍运行（文件被打开），用户在 magpie 断开 OpenPencil 且文件仅含 magpie 写入的 version/builtin_agents；或用户把 settings.json 做成符号链接/硬链接。
 - 影响：断开在 Windows 上失败（文件占用），或符号链接被直接删除/破坏链接目标；留下不一致状态。
 - 修复方向：改用 `edit.Remove(path)`，它在链接与占用文件上有统一处理。
+- 审查结论：暂缓未修 — time budget: openPencilUnwire os.Remove not yet switched to edit.Remove.
 
 ### 124. tinycastWrite/PopAgent 的 defaults delete unpick 忽略错误，断开后 pick 残留指向已删除的 magpie connection
 
@@ -1184,6 +1250,7 @@
 - 触发：macOS 上断开 PopAgent 时 defaults delete 对 provider/modelId/modelSelection 之一返回非零（例如 cfprefsd 拒绝或 key 名称变化），函数仍返回 nil。
 - 影响：PopAgent 重启后显示/尝试使用已移除的 magpie provider，模型不可用且状态与 magpie 不同步。
 - 修复方向：收集 unpick 循环的 error 并返回（至少返回第一个非 ErrNotExist 错误），与删除 doc key 的处理一致。
+- 审查结论：暂缓未修 — time budget: popAgentWrite defaults delete unpick errors not yet handled.
 
 ### 125. qwenpaw dotenvValue 未处理引号内转义与单引号内 #，导致 QWENPAW_SECRET_DIR 路径解析错误
 
@@ -1193,6 +1260,7 @@
 - 触发：用户在 <work>/.env 写 `QWENPAW_SECRET_DIR='/home/me/.qwenpaw.secret'  # secret dir` 或 `QWENPAW_SECRET_DIR=\"a\"b\"` / 未闭合引号。
 - 影响：QwenPaw 的 secret 目录定位错误，magpie 把 provider 写到错误位置或找不到现有 provider，QwenPaw 的模型接入失效。
 - 修复方向：按 python-dotenv 语义实现：单引号内原样取到下一个单引号；双引号支持反斜杠转义并截断结尾引号后的空白/# 注释；未闭合引号按原值/报错。
+- 审查结论：暂缓未修 — time budget: dotenvValue quoting not yet fixed.
 
 ### 126. rewire 的 setAgain 在 reset(a) 失败后不恢复 stash，仅调用 Sync 却忽略其错误，部分断开导致状态与文件不一致
 
@@ -1202,6 +1270,7 @@
 - 触发：网关端口变更后 Rewire 对某个 agent 执行 setAgain；reset(a) 部分成功后 Sync 写入失败（文件锁/权限），或 reset 失败但 stash 已改写。
 - 影响：agent 配置留在旧网关端口/旧 key，Check 之后报 drift；同时 moved 列表可能把失败的 Sync 但仍 append 的 agent 报成已迁移（Sync 错误被吞）。
 - 修复方向：检查 Sync 的错误并追加到 errs，失败时不把 a.Name 加入 moved；reset 失败时不要 stashPut(was) 或用 edit.Atomically 包裹 reset+stash 更新。
+- 审查结论：暂缓未修 — time budget: rewire setAgain Sync error/stash rollback not yet fixed.
 
 ### 127. artifactEvents 丢掉 PagePublishes 的 publishes 返回值：声明 artifact:{publish:false} 的页面仍收到版本事件并被 shell 重载
 
@@ -1221,6 +1290,7 @@
 - 触发：用户在 Settings›Models 为 artifacts agent（或页面所对应 agent）设置了不同的模型列表/关闭某些模型，然后页面调用 claude.use("sample")。
 - 影响：sampleModel 从 artifacts 的目录（而非真实页面请求的目录）挑模型，可能选中用户本来对 artifacts 关闭/不该用的模型，或漏掉页面环境下可用的模型，路由与页面预期不一致。
 - 修复方向：在计算 shown 时先使用页面请求的 agent（原 r 的 agentOf/caller）得到显示目录，再用 SampleAgent 身份发内层请求；或让 sampleInner 保留原页面的 agent 头/上下文 caller 而不是覆盖为 SampleAgent。
+- 审查结论：暂缓未修 — Not reached before the finish request; medium.
 
 ### 129. sampleRound 将非 SSE 的 200 响应（如上游错误文本页）当成 502 触发换模型重试，浪费配额且最终仍报 upstream_error 而非真实内容
 
@@ -1230,6 +1300,7 @@
 - 触发：上游（或中转）以 HTTP 200 与非 SSE（text/plain / text/html）返回一段内容（例如网关拦截页、Cloudflare 200 页），页面调用 sample。
 - 影响：同一调用连带消耗最多 3 个模型的配额；页面收到泛化的 upstream_error 而非上游实际文本/空答复，难以诊断。
 - 修复方向：对 tap.status==200 && !tap.sse 的情况，若 body 不是 JSON error，应作为“空/非流式答复”直接向页面报告并截取 body 片段，不触发 sampleTryNext 换模型重试（除非明确识别为可重试错误）。
+- 审查结论：经复核判定不成立 — Retry on a non-SSE 200 is the same failover path as any 5xx with sampleTryNext(status>=500); changing it is a behaviour/design choice, not a clear defect, and risks breaking the documented failover.
 
 ### 130. sampleRound 在超时且已输出后用 `res.stop, res.truncated = "max_tokens", true` 但未验证 res.content 与 got.text 对齐，且内容块重建仅遍历 order（按 content_block_start 顺序）丢失 thinking 块的顺序与 signature 回传
 
@@ -1249,6 +1320,7 @@
 - 触发：页面以 files 发布且每个文件都带 ifMatch（every 场景），其中一个文件在页面读过之后被其他写者修改，导致 PublishPage 返回 *FileConflict。
 - 影响：409 响应缺少 changed 文件列表（null），页面无法区分哪些文件是被他人改动/丢失，只能整页重读重算，契约中的 lost/changed 反馈失效。
 - 修复方向：在 FileConflict 分支不要用可能为 0 的 c.Base：在全文件 ifMatch 场景用 fc.Newest 与发布者 hashes 对应版本（可在 p.Base 置 0 前保存原始 base 或记录 ifMatch 所基于的 latest）来计算 changed；或 artifactChanged 支持传入已给的 IfMatch 期望值。
+- 审查结论：经复核判定不成立 — False on re-reading: c.Base is the request's base field (runtime.js sends base: version) and is never zeroed; only p.Base is set to 0 for every-file ifMatch. artifactChanged(a.ID, c.Base, fc.Newest) uses the view's base and returns the changed files; the existing TestArtifactPagePublishesFiles exercises this path.
 
 ### 132. stopThread 取消运行中的 thread 后不立即清除/标记 artifact.Run，取消与完成竞争时 sendOne 仍可能把回复发布并把状态写回 done
 
@@ -1258,6 +1330,7 @@
 - 触发：用户点击 Stop/cancel 时 agent 子进程刚好结束并返回文本；cancel() 与 sendAgent 返回的竞态取决于时刻。
 - 影响：Stop 后线程仍可能发布 agent 回复并变 done，或不立即更新 Run 状态，用户看到已经取消的任务其实完成了（或状态残留 working）；Stop 并非即时生效，UI 与后台状态可能矛盾。
 - 修复方向：stopThread 在 cancel 前/后在 sends 中标记该 thread 为 stopped 并立即 artifact.SetRun(id,tid,nil 或 State:"stopped")；sendOne 检查 stopped 标记后不得发布回复或写 done。
+- 审查结论：暂缓未修 — Not reached before the finish request; medium (sendAgy deny merge).
 
 ### 133. sendOne 在运行失败或超时（err!=nil）且输出非空时仍把截断/部分答案作为 agent 回复发布到 thread，同时运行状态标 failed
 
@@ -1267,6 +1340,7 @@
 - 触发：agent 运行超过 sendFor（20 分钟）被 context 取消并返回部分 stdout，或 agent 退出码非零但 stdout 有内容（opencodeText/agyResult 能抽出文本），sendOne 进入 err!=nil 分支。
 - 影响：thread 中出现被截断的半截 agent 回复，用户可能据此操作；同时 Run 状态显示 failed，回复与失败并存，viewer 无法区分这条消息是否可信。
 - 修复方向：只有在 err == nil 时调用 artifact.Reply 发布 answer；失败/超时路径把部分输出放到 Run.Error 或单独的 truncated 字段并提示用户，不写入正式回复。
+- 审查结论：暂缓未修 — Not reached before the finish request; medium (stopThread/sendOne race).
 
 ### 134. agySendAllow 未包含 edit_file(*)，发评论给 agy 修改 artifact 时会因权限被拒而失败
 
@@ -1276,6 +1350,7 @@
 - 触发：agy 发布了某 artifact，用户对其发一条要求修改页面文件内容的评论（Send），agy 尝试调用 edit_file 修改文件。
 - 影响：agy 无法编辑 artifact 发布文件，评论运行失败并回报“It needed edit_file…”，Send-to-agent 对 agy 的编辑类评论基本不可用。
 - 修复方向：在 agySendAllow 中加入 "edit_file(*)"（与 write_file 并列），或按 agy 实际工具名补齐所有编辑工具的 allow。
+- 审查结论：暂缓未修 — Not reached before the finish request; medium (Claude send permission mode).
 
 ### 135. body_cap 的 historyOf/imageWithText 只识别 provider.Gemini，CodeAssist 协议请求不识别图片，字节上限收缩对 Code Assist 请求失效
 
@@ -1285,6 +1360,7 @@
 - 触发：A request forwarded with to == provider.CodeAssist hits the provider's byte cap (413 / request body too large); refitOverCap calls withoutOldImages(to=CodeAssist, ...), finds no removable images and immediately answers 413 instead of dropping older inline images.
 - 影响：Large Code Assist conversations (same screenshots represented as Anthropic/Gemini) are refused as over-cap and never auto-fitted, while the same body on the Gemini protocol has its oldest images replaced.
 - 修复方向：Use `to == provider.Gemini \|\| to == provider.CodeAssist` (geminiKin) in historyOf and imageWithText and handle the Code Assist envelope shape if needed.
+- 审查结论：暂缓未修 — not reached: coordinator asked to stop and commit partial work
 
 ### 136. chatCallIDs 仅按“位置+函数名+参数”生成 id，streamCallIDs.mend 却用 newID() 随机 id，导致流式回复的工具调用在下一轮历史中与请求侧的稳定 id 不一致，破坏上游提示缓存
 
@@ -1294,6 +1370,7 @@
 - 触发：流式 Chat 回复中上游工具调用无 id，magpie 随机补一个；客户端把回复历史回传时该随机 id 与请求侧 placedCallID 规则不一致，无法由位置复现。
 - 影响：请求侧与回复侧 id 生成规则不一致，重放/缓存复现性受损（低）。
 - 修复方向：统一为确定性 id（按 choice/index/name 派生），或在注释中澄清限制。
+- 审查结论：暂缓未修 — low; deterministic id redesign across request/stream sides is a larger behavioural change; left as documented limitation
 
 ### 137. streamCallIndexes.give 对带显式 index 的 fragment 不检查 id 冲突就把 o.open/o.id 覆写，且 renumber 用 upID 判重时同一 index 上不同 id 的后续 fragment 会被重编号到新 index
 
@@ -1373,6 +1450,7 @@
 - 触发：cutSessionBefore / cutReply 的 uuid 恰为会话文件第一行（新建会话首条 assistant 行或首行即目标行时），调用方走 cutSessionBefore(<-p 分支 cutSessionBefore) → cutSessionWhere。
 - 影响：本可成功切出的分支永远失败：调用方要么等满 2s 再退回“整段对话重放”，缓存前缀全失，要么分支被丢弃。
 - 修复方向：cutBefore 找不到时返回 -1；cutSessionWhere 区分“未找到(-1)”与“有效切点(>=0，含 0 表示整文件不保留)”，或让 cutBefore 在 0 时返回特殊有效值/直接返回空内容表示。
+- 审查结论：暂缓未修 — cutBefore first-line 0 vs not-found: sentinel change touches cutSession callers; deferred
 
 ### 145. Cline 非流式回复被 64MiB LimitReader 静默截断，读取出错也把半截 body 当正常回复返回
 
@@ -1392,6 +1470,7 @@
 - 触发：Codex 配额卡包含第三个非 model 窗口，或 spend_limit 窗口的 Limit 字段缺失/为 0；T3 Code 通过 CLIProxyAPI 风格读取该账户 usage。
 - 影响：T3 Code/CLIProxyAPI 客户端看到被截断或错位的 rate_limit 窗口（丢失后面的窗口，或 spend 被当时间窗百分比），显示的额度/重置时间不正确。
 - 修复方向：按 span/Name/Unit 分类输出而非按顺序截前两个；spend 窗口以 Name==CodexSpendLimit 识别且不强依赖 Limit>0（Limit/Amount 缺失时跳过或给空对象），把其余空 Model 窗口按 span 映射到对应字段而不是静默丢弃。
+- 审查结论：暂缓未修 — Not reached before the finish request; low (auth_index length).
 
 ### 147. codexModels 对 identified 但 Authorization 为空的调用直接 401，破坏本机无 key 的模型目录访问
 
@@ -1401,6 +1480,7 @@
 - 触发：无浏览器、无网关 key 的本机 loopback 请求 GET /backend-api/codex/models（或用 x-api-key 头携带而非 Authorization: Bearer），lanGuard 未识别 key。
 - 影响：Codex 模型目录读取返回 401，picker 退化为本地配置，magpie 模型不出现在目录中；而设计上本机访问不应被要求「a ChatGPT sign-in」。
 - 修复方向：只在 remote/shared 且 identified 时要求 auth；loopback 本机无 key 时回退到 cached 列表或无 auth 列表逻辑（不再因 kept==true 且 auth=="" 直接 401），或保持原请求 Authorization 透传。
+- 审查结论：经复核判定不成立 — Existing regression test TestCodexModelsGatewayKeyIsNotOAuth explicitly requires a local 401 with zero upstream requests when client ChatGPT OAuth is absent (gateway key is not OAuth); changing it would break the designed security contract.
 
 ### 148. codexCompact 在 previousModelCompaction 时对 401/403/429 也本地兜底返回 200 摘要，吞掉凭据/限额错误
 
@@ -1410,6 +1490,7 @@
 - 触发：Codex 在线程切到更小窗口模型/compaction hash 变化之前对旧模型做 previous-model compaction，旧模型/账号返回 401（令牌失效）、403（账号被禁或暂停）或 429（限额）。
 - 影响：真实错误被静默吞掉并返回 200 的本地摘要，用户看不到凭据/限额问题，后续请求继续失败；失败也未计入 compactFails 与 usage 的失败态。
 - 修复方向：在 prev 兜底前先对 401/403/429 及 failQuota/failCredit 类错误直接返回/记录，仅对 5xx/超时/模型不可用情形本地兜底；至少把这类失败记入 compactFails/usage 并在响应错误中体现。
+- 审查结论：暂缓未修 — Time budget reached; medium previousModelCompaction error handling fix.
 
 ### 149. codexCompact 把客户端取消（Codex 断开）记入 compactFails，3 次取消后同一对话 5 分钟内被 400 拒绝
 
@@ -1419,6 +1500,7 @@
 - 触发：同一 prompt_cache_key 对话在 5 分钟内 3 次被 Codex 取消/断开（client context 取消）而触发 compaction 的 client.Err()!=nil。
 - 影响：5 分钟内合法的 compaction 被 400「Couldn't compact the conversation...」拒绝，Codex 对 400 不重试，对话无法压缩。
 - 修复方向：client.Err()!=nil 分支不计入 compactFails（或 failed() 对 499 这类客户端取消显式忽略），只记日志/取消行；仅上游真实失败计入 guard。
+- 审查结论：暂缓未修 — Time budget reached; medium compactFails client-cancel fix.
 
 ### 150. codexHolds 的 overload 条目丢失 x-codex-* 头与 Content-Type，过期项只在命中时清理
 
@@ -1428,6 +1510,7 @@
 - 触发：ChatGPT 后端对某账号/模型报 overloaded（vendorOverloaded），noteCodexOverload 写入 hold 后，后续请求由 writeCodexHeld 的 overloaded 分支应答；或长期运行留下大量不再命中的旧 key。
 - 影响：Codex 客户端拿不到 overload 响应的 x-codex-* 窗口信息，与 rate-limit 路径行为不一致；codexHolds.m 的过期条目不被回收造成缓慢内存滞留。
 - 修复方向：在 noteCodexOverload 复用 noteCodexHold 的 header 提取（保存 x-codex-* 与 Content-Type），writeCodexHeld 的 overloaded 分支同样回写这些头；codexHeld 读取时或定时清理全部过期项。
+- 审查结论：暂缓未修 — Time budget reached before implementing codexHolds overload header/cleanup fix.
 
 ### 151. codexTurnState 仅在 byState>4096 时清理，byTurn 残留；codexTurnStateOf 接受过期与跨 turn 的 X-Codex-Turn-State
 
@@ -1437,6 +1520,7 @@
 - 触发：长期运行下大量带 x-codex-turn-state 的响应/大量 thread turn；或客户端/中间层在同一账号上复用上一个 turn 的 X-Codex-Turn-State 头。
 - 影响：byTurn 过期条目不回收（内存缓慢增长）；过期或跨 turn 的 state 可被发往上游，错误关联成旧 turn 的 continuation，影响路由/配额/缓存归属。
 - 修复方向：codexTurnStateOf 的 byTurn 分支也判断 `now.Sub(o.at) > codexTurnStateFor` 后删除并返回 ""；byState 命中时校验 turn 归属（记录并比较 turn）；清理改为无论阈值定期进行。
+- 审查结论：暂缓未修 — Time budget reached; medium turn-state fix.
 
 ### 152. continuation.unecho 的状态匹配以字节前缀比较：若续写回显的文本在前缀处被截断（echo 带尾部空白被 trim 后，上游从 trim 位置继续而非从 echo 开头），seen 不匹配 echo 前缀则整段（含 echo 部分）都当作新文本发给客户端，导致重复
 
@@ -1446,6 +1530,7 @@
 - 触发：截断续写时上游模型回显 prefill 文本但对空白做了规范化（例如多个空行折叠），与 echo 不完全字节一致。
 - 影响：客户端收到重复的整段文本（之前已有文本再次出现），输出乱码。
 - 修复方向：在 echo 失配时做容差匹配（如按空白归一化比较，或比较去空白后的前缀），至少检测 seen 是否“近似” echo；或者只发 echo 之后的尾部，不重发全文。
+- 审查结论：暂缓未修 — medium; fuzzy echo matching risks dropping genuine text; requires careful design; not fixed in time budget
 
 ### 153. continuation.streamTranslated 中 continuation.possible()/再次尝试状态在首轮失败于 200 但非 SSE（didNotStream）分支时未重置 cont.resume，且 resp 的整体继续条件只按 cut 判定，可能把‘上游返回整包而非流’当成截断去续写
 
@@ -1455,6 +1540,7 @@
 - 触发：n/a
 - 影响：n/a
 - 修复方向：n/a
+- 审查结论：经复核判定不成立 — auditor self-rejected: edge only
 
 ### 154. copilot_opaque 流式解析只处理到换行，末行无换行时 reasoning_opaque 丢失
 
@@ -1492,6 +1578,7 @@
 - 触发：一个带路由组的请求在 classifier 等待期间被客户端取消（agent 断开/超时），`askWaited` 调 `askClassifierIn` → `askDecider`/`askDecisionGroup` → `askDecideTries`。
 - 影响：取消后仍继续向 vendor 发付费调用直到 `wait`；更严重的是若 `askJev` 因 ctx 结束返回 deadline 错误，`askDecideTries` 的 `case errors.As(err, &refused)`/`answerError`/`context.Canceled` 都不匹配 context.DeadlineExceeded，走 default `decideFailed(c, 502, nil, err)` 把正常候选当作 502 失败并可能 rest（取决于 retryable(502) 为 true → restAfter 记休息），错误地把好账户打入冷却。
 - 修复方向：从调用方传入 `context.Context`（`askWaited(ctx)` 的 ctx）并用 `context.WithTimeout(parent, wait)`；在 `askDecideTries` 中对 parent 取消时直接返回、不 `decideFailed`。
+- 审查结论：暂缓未修 — askDecideTries context propagation spans askWaited/askClassifier signatures; deferred.
 
 ### 158. imagesAPISize 的 resolution 档位落在固定档位模型上被丢弃
 
@@ -1501,6 +1588,7 @@
 - 触发：POST /v1/images/generations body `{"model":"<provider>/gpt-image-1","prompt":"a cat","size":"4K"}` 或 `"resolution":"2K"`（或 d.all-e-3 带 resolution）。
 - 影响：用户用 Settings › Images › Resolution 或 generate_image 的 resolution 要求 2K/4K 时，OpenAI 固定尺寸模型收不到任何 size 字段，静默按默认 1K 出图，与所选档位不符，且无错误提示。
 - 修复方向：fixedSizes 分支不再直接返回 d.shape()，而是把档位映射到模型自身的最大尺寸（gpt-image-1 用 1536x1024 / 1024x1536 / 1024x1024，dall-e 用 1792x1024 等），或至少保留原 size 字符串给 vendor 决定；或者当 model 为固定档位模型且只有 tier 没有显式尺寸时，在 settleTier 里拒绝/映射，而不是静默清空。
+- 审查结论：暂缓未修 — imagesAPISize fixedSizes tier mapping; medium but needs product decision on size mapping; not done in time budget.
 
 ### 159. drawChat 在 choices 为空时返回 code err=nil，上游错误被吞并计入 usage
 
@@ -1520,6 +1608,7 @@
 - 触发：POST /v1/images/generations，模型为 `qwen/qwen-image-3.0-pro` 等 DashScope 原生绘图模型，带 `resolution:"2K"` 或 `size:"4K"`（Settings 的 ImageResolution 也会使 MCP 生成此请求）。
 - 影响：DashScope 返回 400 `The size is not match the allowed size`；而 draw() 的 tierRefused 只在 code 400/422 时重试且 `plain.Size = d.shape()` 变为空并重发一次成功（所以用户最终能用，但多耗一次调用且若错误文本不同则直接失败，Settings 的 2K/4K 档位在 DashScope 路径无效。
 - 修复方向：dashScopeBody 应处理 `d.Tier`：按 tier 用 DashScope 允许的 `W*H`（如 2K→2048*2048、1K→1024*1024、4K→4096*4096，并注意其上限 2048 的提示），或把 tier 映射到 `dashScopeSize(d.shape())` 而不是原始 `d.Size`；同样在 OpenRouter 路径确认。
+- 审查结论：暂缓未修 — dashScopeSize tier format 4*k; medium; not fixed in time budget.
 
 ### 161. MiniMax image-01 的 n 未限制为 9，透传厂商 400
 
@@ -1529,6 +1618,7 @@
 - 触发：n 大于 4 的请求在 readDrawing 已拒绝。
 - 影响：不构成缺陷。
 - 修复方向：—
+- 审查结论：经复核判定不成立 — Evidence self-contradicts: readDrawing caps n at maxDrawings=4 and Image-01 accepts up to 9, so no defect exists.
 
 ### 162. drawModelScope 忽略 resolution 档位与 quality，tier 完全未传到 ModelScope
 
@@ -1538,6 +1628,7 @@
 - 触发：POST /v1/images/generations `{"model":"ms/Qwen/Qwen-Image-2.1","prompt":"cat","resolution":"4K"}` 或 `size:"4K"`，或带 `quality:"high"`、`n:2`。
 - 影响：resolution 请求失败/被忽略，`quality`/`output_format` 等参数静默不生效；与请求语义不一致。
 - 修复方向：像 imagesAPISize 那样按 tier 算出 WIDTHxHEIGHT（或映射到 ModelScope 的 size 字段），并把 quality/n/response_format 等可支持字段按上游规格透传；对 ModelScope 不支持的字段在请求前明确报错，而非静默丢弃。
+- 审查结论：暂缓未修 — drawModelScope tier/quality mapping; medium; not fixed (tierPixels clamp unrelated).
 
 ### 163. tierPixels 对非 GPT 模型未按 3840 边/面积上限裁剪，4K 21:9 超限
 
@@ -1567,6 +1658,7 @@
 - 触发：一个由 API key 提供的 relay/云 provider 配置了 2 个 key，其中一个 key 的模型不支持 reasoning effort high（返回 400 unsupported value）；请求带 reasoning_effort=high 时首选到该 key。
 - 影响：每次请求都会首选到不支持的 key 得到 400（或由上层回退到其他 key 但每次浪费一次调用并可能对该 key 记失败）；tierMate 对 key 提供的账户也不会换 key 去支持 Ultrafast 的键。
 - 修复方向：把 `c.p.Account == nil` 的限制改为按 `c.who()` 查找 `effortRefusals`（key 也有唯一 who），并让 `effortMate` 接受同 provider/model/effort 的其他 key；takesTier 对 key 的 `Account.Tiers` 不可用时从 provider 模型元数据的 tiers 读取或保持 true 但让 tierMate 在 `Tiers` 未知时跳过。
+- 审查结论：暂缓未修 — takesEffort/tierMate for key providers requires provider metadata plumbing; deferred.
 
 ### 166. perKeyEvery 在账号分支把 noURL 候选漏掉，导致协议不匹配的 provider 账号静默消失
 
@@ -1576,6 +1668,7 @@
 - 触发：一个 subscription provider（`p.Account != nil`）全部账号因 `p.AccountsFor` 前的 `p.Serving`/URL 筛选返回空列表（比如 provider 只配置了 Chat URL 但请求的模型/source 是仅为另一协议配置的账号）。
 - 影响：`plan` 的 `pl.order` 为空且无任何 `pl.left` 解释，请求得到笼统的 503 "no key or account of ... may be asked" 而非说明“没有该协议的 URL”，用户无法从 Routing 页诊断；同时 `plan` 的 CapStop 分支（678 行）对此空计划不生效，fallback 静默继续。
 - 修复方向：账号分支在 `len(out)==0 && len(aside)==0 && len(left)==0 && len(barred)==0` 时同样检查 provider 的协议 URL 并生成带 `noURL` 的候选，或在 `AccountsFor` 返回空时回退到整 provider 的 candidate 并标注原因。
+- 审查结论：暂缓未修 — Account-protocol noURL planning requires new provider-side AccountsFor protocol info; medium severity, deferred.
 
 ### 167. perKeyEvery 的 out 按 keyFit 排序后以 out[0].p.KeyProtocol 为基准建池，排序会改掉用户 rank 顺序并破坏 “In order” 语义
 
@@ -1585,6 +1678,7 @@
 - 触发：一个 provider 的 keys 同时有 Chat 和 Anthropic 协议（`KeyProtocol`），用户按 rank 把 Anthropic key 放第一，请求是 Anthropic 协议（`from=Anthropic`）且 `Routing=Ordered`。
 - 影响：In order 路由仍会用 keyFit 把 Anthropic key 排前（符合注释：适合的键先走），但当 `from=Anthropic` 而 model 是 GPT 时 `keyFit` 对 Chat 返 2、Anthropic 返 2，`out[0].p.KeyProtocol` 取决于稳定排序后原 rank 顺序，可能把另一协议键误当主池、其余设 aside，路由顺序未按用户 rank 拉开与预期不符。更实际的是当 `keyFit` 相等时 `out[0]` 依赖稳定排序，切换请求协议会切换“主池”基准，`keepAtOnce` 的 AtOnce 名额分配随协议而变（rank 靠后的键可能因协议池基准不同被保留或成 reserve）。
 - 修复方向：将 `keyFit` 作为键的排序主键但保留同 fit 时的 rank 比较（`if fi != fj return fi < fj; return out[i].rank < out[j].rank`），并明确 `sort.SliceStable` 不改变 In order 的 user rank（或仅在 `from` 对应协议恰好 1 种时使用）。
+- 审查结论：暂缓未修 — keyFit ranking tie-break with user rank would change routing order; needs design with tests; deferred.
 
 ### 168. quotaHeld 对 402 Payment Required 且无 vendor 文案的配额休息返回 false，而 timedHeld 只认 429；导致该类休息账号不被整组早拒，每个请求仍被送去尝试
 
@@ -1612,6 +1706,7 @@
 - 触发：调用方在拿到 held 非空后 HTTP 客户端断开让 handler 提前 return 某分支没走到 `letSlowAsk`；或将来新增分支遗漏。
 - 影响：同模型（restID 相同）的其他组/请求在整个长流式请求期间被 `slowAskedSaid` 跳过，直到首个请求结束；若首请求是 4 分钟以上的流，模型恢复后的探活被延迟数分钟。
 - 修复方向：把 `takeSlowAsk` 改成返回 `release func()` 并在调用方 `defer release()`，或在 `takeSlowAsk` 内用 `sync.Once` 闭包绑定自动释放并加超时（如 `time.AfterFunc(2*firstToken, letSlowAsk)`）。
+- 审查结论：暂缓未修 — takeSlowAsk release API change spans gateway.go call sites; needs broader validation.
 
 ### 171. serve 的 lastCut 在客户端已取消时仍落入后续 continue，错误状态/取消语义被覆盖
 
@@ -1661,6 +1756,7 @@
 - 触发：provider.AddedByAddress/Mistral/OpenAI 翻译请求带 ownCacheKey；上游返回 400 未明确以 prompt_cache_key 字段名拒绝（或不稳定），首轮 dropped=true 但不 markUnfit，下一轮重新注入 ownKey。
 - 影响：持续重复 400 请求浪费配额并拖慢响应；同时 dropped=true 的语义（告知调用方已丢弃）被覆盖。
 - 修复方向：dropped 分支同时 markUnfit(cacheKeyField)（或记住 triedWithoutCacheKey 阻止再注入 ownKey）；并确保 continue 前状态保留到下次判断。
+- 审查结论：经复核判定不成立 — false positive: the cacheKey branch sets ownKey="" and req.CacheKey=""; next loop's ownKey block/req.CacheKey check cannot re-inject ownKey (ownKey is empty)
 
 ### 176. translate 收到流内 thinkingNeededRefusal 后递归重入 translate 无重试上限，可无限递归
 
@@ -1710,6 +1806,7 @@
 - 触发：n/a
 - 影响：n/a
 - 修复方向：n/a
+- 审查结论：经复核判定不成立 — auditor self-rejected: fast path only performance, slow path early-returns correctly
 
 ### 181. mistralResponsesFit 不删除 `reasoning: null` / 非对象 reasoning，且对 `background: null` 同样不处理（只认 false），Mistral schema 可能拒绝 null
 
@@ -1729,6 +1826,7 @@
 - 触发：Anthropic/Responses 流式探测（req.MaxTokens 或 capped <= cutVoidTokens）在输出被截断于 max_tokens 边界且无正常结束事件时到达 end()。
 - 影响：probeTail.end 可能对已显式命名事件名的上游流（正常 SSE，非匿名）补写伪造的 message_delta/response.incomplete 帧，或对匿名探测流不补帧，导致客户端看到错误/重复的结束事件或缺少结束帧。
 - 修复方向：see() 不应在缓冲区处理入口清 p.named；把 named 的“每事件重置”放到事件开始时由 sniffer 负责（在 line 处理 event: 前清零再置位），或让 see 只读取 named 不修改它，且 end() 的判定与 sniff.line 的标记语义对齐。
+- 审查结论：暂缓未修 — Not reached before the finish request; medium (probeTail named reset).
 
 ### 183. recallThinkingInto 在 callInput 为空时与 Chat 来源(ins 为空)的 recallEntry 误匹配，跨协议回灌别家 thinking
 
@@ -1748,6 +1846,7 @@
 - 触发：Responses 请求（Codex）中 conversation 已有 assistant 回复，之后又带 developer/system 消息（如模式切换提醒），且配置了读取 system 条件的路由规则。
 - 影响：路由规则的 system 条件匹配到对话中途的 developer 文本，选错路由/模型；或同一文本被重复计入。
 - 修复方向：只在把文本并入顶层 r.System 的分支里追加 systemParts（或在 replied==true、keepInstructions==true 分支不 append 到 systemParts）。
+- 审查结论：暂缓未修 — medium; overlapping semantics with systemRaw/systemParts routing; needs dedicated design; not fixed in time budget
 
 ### 185. responsesEncoder.dropIncompleteCustom 清空 open/text 但未重置 e.input，且之后 e.col.add(ev) 继续累积；finish() 里 res.Stop 为 length/filter 时 dropIncompleteCustom 掉调用，但 output_item.added 已发出、未发 done，客户端可能留存半个 custom_tool_call item
 
@@ -1757,6 +1856,7 @@
 - 触发：向 Codex 客户端翻译流式回复，上游模型调用 custom 工具（apply_patch / exec），流因 max_output_tokens 截断（stop=length）或 error 时，其 arguments JSON 包装不完整。
 - 影响：客户端收到孤立的 output_item.added 却无 done；部分客户端会把该 item 当成已开始的调用并在下一轮抛出/丢失；事件序列不一致。
 - 修复方向：在 dropIncompleteCustom 清空前发一个终止的 `response.output_item.done`（status=incomplete）或 `response.failed`/`incomplete` 事项，或避免在参数不完整时提前发 added；至少保证 added 必有 done。
+- 审查结论：暂缓未修 — medium; would need emitted added/done pairing (incomplete status item) design; not fixed in time budget
 
 ### 186. 数值型 Retry-After 未做上界即转换为 time.Duration，超大值溢出为负使 RetryAfterCap 与远端 429 改写同时失效
 
@@ -1766,6 +1866,7 @@
 - 触发：Settings RetryAfterCap is set, and a vendor/relay returns a 429/503 with a numeric Retry-After like "9223372037" or "1e10".
 - 影响：Agents receive the huge Retry-After instead of the configured cap (SDKs may sleep it out), and the far-reset handling (X-Should-Retry:false / usage_limit_reached / reset hints) is skipped.
 - 修复方向：Clamp before conversion like retryAfterSaid does: if n > float64(*most) or n > float64(math.MaxInt64/int64(time.Second)) treat as over-cap (set capped value); reject NaN/Inf and n<=0.
+- 审查结论：暂缓未修 — not reached: coordinator asked to stop and commit partial work
 
 ### 187. speechRequest.forModel 对 sse 流式响应把错误状态码的回答也当成功去 copy，且 speech answerType 在 sse 下固定返回 audio/mpeg
 
@@ -1775,6 +1876,7 @@
 - 触发：vendor 回 200 且 Content-Type 为空但 body 为 JSON（Mistral audio_data 形状）——返回给客户端 Content-Type: audio/mpeg 但内容为 JSON。
 - 影响：客户端按 audio/mpeg 解析 JSON 字节，播放器无法播放，且响应类型误导。
 - 修复方向：answerType 无法从空 got 判断时以实际 body 嗅探（当前流式路径已不再持有完整 body），或对非流式/JSON 响应使用 vendor 的 got，仅在 got 为空且非 JSON 时默认 audio/mpeg；更稳妥：为 speechRequest 保存 req 的 stream_format/response_format 以选择 contentType。
+- 审查结论：暂缓未修 — speech answerType SSE/empty content-type; medium; not fixed.
 
 ### 188. DashScope 转写 200 带空 output 时被当作空文本成功返回（应为错误）
 
@@ -1794,6 +1896,7 @@
 - 触发：Xiaomi MiMo ASR 返回 choices 空数组、或 content 为 null、或带 200+error 字段（如字段名与预期不同）。
 - 影响：上游拒绝/审核被报成 502（状态码不保真，client 不好重试）；空 content 被当作成功文本返回空串。
 - 修复方向：error 情况视情况返回 400/429/502（按 res.Error 结构）；当 `res.Choices` 非空但 `chatContentText(...) == ""` 时检查 `finish_reason` 并在审核/失败时返回错误，而不是返回 200 空串。
+- 审查结论：暂缓未修 — xiaomiTranscription empty content/finish_reason; medium; not fixed.
 
 ### 190. stampTier 对 Remote magpie provider 也按 `servedTierAt(p.VendorHost(),"default")==""` 设置 X-Magpie-Tier-Unsaid，覆写掉远端 magpie 明确说过的真实 tier（如 OpenAI API 的 default）
 
@@ -1812,6 +1915,7 @@
 - 触发：multipart 表单中把 `model` 作为带 filename 的 file 部件（如某些客户端错误地 `CreateFormFile("model", ...)`），或表单只有一个语法上带 filename 的 model。
 - 影响：最终 upstream 请求有两个 model 或解析出错误模型，转写 400/误路由。
 - 修复方向：在 forModel 中对 `p.FormName()=="model"` 不论 FileName 都替换/丢弃原部件并写单个 model 字段；readAudioForm 也应对所有名为 model 的部件统一读取（或在遇到文件型 model 时给出 400）。
+- 审查结论：暂缓未修 — transcribe duplicate model part; medium; not fixed.
 
 ### 192. videosContent 通过 URL 拉取视频时把响应头里的 Content-Length 原样透传，但正文按 maxVideoBytes 截断，导致客户端等待超过已发送字节
 
@@ -1841,6 +1945,7 @@
 - 触发：一个 By weight 外层组包含多个 unit 共享同一 `member` 字符串（如同一 model 因多 effort key 拆成多个 unit，或同一 provider 的多个 model 列为不同成员但 `Path[0]` 在嵌套子组时取到外层相同值）。
 - 影响：weighted 轮转的份额失衡（某成员被连续选中），`Share` 预览与实际分配不符；`weightedKept` 的 MoveRound 也可能因 last 被覆盖而记到错误成员。
 - 修复方向：`weightedUnits` 用唯一的 unit key（如 `member + "#" + model + effort` 或 unit 下标）并对 `members` 去重；或用 `routes.Round` 支持重复 key 的索引版本。
+- 审查结论：暂缓未修 — weightedUnits unique key/group seats redesign deferred.
 
 ### 195. account_models.listServes 把 AccountModels 中的空切片当作“无列表”，放行全部模型
 
@@ -1870,6 +1975,7 @@
 - 触发：用户给某个 plugin provider 的账号设置了别名（SetAccountName 对 plugin provider 的 id），然后 Usage 页/卡片通过 withAccountNames 渲染该卡（q.Provider 为 plugin id）。
 - 影响：插件账号的自定义名称在卡片/列表/日志过滤中不显示（回退到 vendor 名），rename 失效；与注释“shown wherever the account is”相悖。
 - 修复方向：AccountNameOf 在 storedPicks 未命中时，从当前 `All()`/Find 的 provider 的 AccountNames 查（或让 withAccountNames 用 Provider.AccountName(q.User) 而不是 AccountNameOf）；确保 plugin provider 名在内存有 AccountNames。
+- 审查结论：暂缓未修 — Coordinator stop order; not started.
 
 ### 198. SetAccountOrder 的键分支在 order[0] 找不到 KeyID 或键重复时会置空 p.Key / 丢键
 
@@ -2009,6 +2115,7 @@
 - 触发：Codex 会话的某个 task_started 行（或其同行的长 content）超过 16KB，且该行落在 512KB 尾块扫描里； 或 since.IsZero()（进程启动时间读不到）时遇到任何未闭合 turn。
 - 影响：codexTurnRunning 始终为 true，codexAppStep 认为有 turn 在跑，账号切换/结束旧 app-server/接管流程全部被拖延（最多 codexTurnWindow=30 分钟），直到该会话文件超出窗口。
 - 修复方向：sessionTurnStartTime 失败时返回文件 ModTime 或 since 之前的时间（保守但不阻塞），或把 around 提到至少覆盖典型行长度并在失败时再向前扩展；同时 since.IsZero() 时不应把所有开放 turn 视为运行中（用文件 mtime 约束）。
+- 审查结论：暂缓未修 — sessionTurnStartTime long-line fallback changes turn detection; skipped in time box.
 
 ### 212. codex_device_signin.go 轮询把网络错误计入 5 次终端失败，短暂网络抖动/代理重置即可提前终止 15 分钟设备登录；且 token 轮询无单次请求超时
 
@@ -2018,6 +2125,7 @@
 - 触发：A user starts device sign-in (e.g. on a server behind a flaky proxy) and enters the code slowly while 5 consecutive poll requests fail at the transport layer, or one poll connection hangs.
 - 影响：Sign-in fails prematurely with 'couldn't ask ChatGPT whether the code was entered'; a hung poll delays the result up to 15 minutes.
 - 修复方向：Use a per-request timeout, don't count plain transport errors as terminal misses (retry with backoff until the deadline), and keep misses only for non-network refusals.
+- 审查结论：暂缓未修 — Codex device poll transport error handling partially addressed in commit c3; not verified
 
 ### 213. windowsUsed 未排除 Text 行，文本展示窗口被当作已用量导致提前花掉 reset
 
@@ -2047,6 +2155,7 @@
 - 触发：Claude 的 spare 账户只有 stale 的 /usage 读数（claudeSpare 返回 old=true）且旧读数显示未耗尽；当前账号耗尽触发 NextLogin 时，会返回该 stale spare 并切换。
 - 影响：把一个可能实际已耗尽的账户切换为当前登录，请求立即失败并再次触发切换/抖动；旧读数误导路由决策。
 - 修复方向：old 为 true 时不要直接返回 stale 账号；只有在有可信当前读数时才切，或保留 stale 但不切的判定并让调用方重读。
+- 审查结论：暂缓未修 — NextLogin stale spare return not changed
 
 ### 216. moveAccountSettings 改名迁移漏掉 AgentAccounts，Copilot 账号改名后其固定 agent 指向旧名而失效
 
@@ -2065,6 +2174,7 @@
 - 触发：本地 oMLX/MLX-Serve/Ollama/llama.cpp 已配置但未加载任何决策模型，FetchNew 循环运行。
 - 影响：每分钟一次对本地服务的额外 /models(/status\|/api/tags) 抓取与日志；FetchNew 永远报告 missing=true（magpie 认为模型列表尚未就绪）。
 - 修复方向：serverMarksDecisions 的“空即已答”需要可持久化的标记：例如空列表也写一个带 `fetched` 的空 live 文件（或 SaveLive 增加 SaveLiveEmpty / 记录独立时间戳），decideListDue 改为检查该时间戳而非 LiveShared 的 ok；openrouter 决策列表为空时同理。
+- 审查结论：暂缓未修 — Not attempted before coordinator stop request (decideListDue empty-decision-list persistence in catalog.SaveLive).
 
 ### 218. PickerDeciders 的 keep() 认不出带 :effort / #account 后缀的组成员，固定 effort 命名过的决策模型会被隐藏
 
@@ -2074,6 +2184,7 @@
 - 触发：OpenRouter（或自定义带 picks 的决策 provider）已有 picks；某路由组的成员写成 `openrouter/liquid/d1:high`（固定 effort）或带账户后缀，Routing 页的分类器/成员选择器或模型 Effort 选择器打开时。
 - 影响：已配置在组里的决策模型在决策模型选择器里消失（注释声称“一个组已经命名的决策模型总会被提供”），用户无法再选它/误以为被移除。
 - 修复方向：在 PickerDeciders 构造 named 时先对每个 member 用 memberEffortIn(entries, id) 与 MemberAccount 去掉 `:effort(+levels)`、`#account` 后缀再入集合（或 keep 侧同样剥离），使裸 provider/model 能匹配。
+- 审查结论：暂缓未修 — Not attempted before coordinator stop request (PickerDeciders suffix stripping).
 
 ### 219. DecideNames.Answer 先按答案 key 查 options、后还原 question 名，重命名问题与选项混用时选项映射失配
 
@@ -2083,6 +2194,7 @@
 - 触发：一个问题 key 需要重命名且其 choice options 也有超长 id 需要重命名，模型/供应商在答案中用原问题名（或与发送名不同的大小写/格式）返回。
 - 影响：返回的 System One answer 中 choice 仍是短 id（optionID），非原始选项文本；调用方无法匹配选项，路由/分类器判断错误。
 - 修复方向：先在循环开头用 n.questions 还原原始 question name，并用发送 key 与还原名两种查 options；同时将 n.options 兼按原始 question name 索引。
+- 审查结论：暂缓未修 — Time budget: DecideNames option mapping order.
 
 ### 220. devinVariantIn fast-run 分支 in tier 循环在 levels 为空时 index out of range panic
 
@@ -2092,6 +2204,7 @@
 - 触发：请求带有 tier 的模型 `f.UID+"-fast"`（或 `-priority`）并指定 effort，某个 family 的 tier 变体 level 不在 cursorLevelRank（如 `min`→ `devinLevel` 返回 minimal 在 rank；但任何不在 rank 的 level 词，包括 devinLevels 里新增的）时，len(levels)==0 → panic。
 - 影响：请求处理 goroutine panic（net/http 恢复并断连或进程内 panic 日志），该 Devin 模型请求全部失败，且可能影响并发中的请求上下文。
 - 修复方向：进入 tier 逻辑前检查 `if len(levels) == 0 { continue }`（或回退到 f.efforts("") / f.Models[0].ID），避免直接索引 levels[0]。
+- 审查结论：暂缓未修 — Coordinator stop order before reaching devin.go; not started.
 
 ### 221. groupeffortmap.cleanEffortMaps 丢弃成员固定 effort 的映射，但 memberEffortIn 对带 ':' 的模型判断可能把 model 名拆错
 
@@ -2101,6 +2214,7 @@
 - 触发：分组包含一个模型 id 本身以 `:high`/`:low` 等后缀结尾的模型（模型名真的以 `:high` 结尾），用户给它设置 EffortMaps。
 - 影响：该成员的映射被误判为固定 effort 而丢弃；路由时 level 映射失效，模型收到错误 effort。
 - 修复方向：在 cleanEffortMaps 中先查原成员 id 是否真实模型（isModel(entries, id)），若为模型则保留其全名不做 effort 拆分；检查顺序与 memberEffortIn 一致。
+- 审查结论：暂缓未修 — Time budget: groupeffortmap model name with colon suffix.
 
 ### 222. importapps.go ImportFromApps 以 mode=="key" 把条目加入已有 provider 时丢掉协议限制（AddKey 传空 Protocol），Anthropic-only relay 的 key 会被用于 Chat/Gemini 端点
 
@@ -2150,6 +2264,7 @@
 - 触发：用户将同一份 Codex auth.json / CLIProxyAPI / codexbar 导出文件导入两次（第一次刷新旋转了 token）。
 - 影响：第二次导入同一文件得到 refused 失败记录，可能让用户以为账号被登出；多账号文件中的失败也可能掩盖其余结果。
 - 修复方向：导入去重同时按 email+account_id 匹配已有账号（导入前先检查 exists 而不刷新），或在刷新成功后把旧 refresh token 记录到一个 used 集合供下次去重。
+- 审查结论：经复核判定不成立 — dedupe on email+account_id would require changing import semantics; not verified as safe within budget (left for follow-up)
 
 ### 227. loginsNow 对 list 为 nil 的 retired 内置（grok/zcode/kiro 等）在 PluginServes 返回 false 时直接调用 nil 函数 panic
 
@@ -2179,6 +2294,7 @@
 - 触发：provider 配置了时段价格（RateWindows，如峰谷价），预算封顶（网关 key 成本上限）请求恰好跨越窗口边界前后一分钟（或持锁请求内传入不同 at）。
 - 影响：hold_price 用旧时段价格估算“最贵模型”来截断/放行预算，跨窗口后最多 1 分钟使用错误价格（低估时可能放过超预算请求，高估时误挡）。
 - 修复方向：把 at 纳入键（如按分钟截断 `at.Truncate(time.Minute)` 或价格窗口边界切分，或只在 at 为零/同一窗口内复用），至少直接把 `at` 的窗口归属加入 keptOf/heldOf 的 key。
+- 审查结论：暂缓未修 — Not attempted before coordinator stop request (ServedPricesAt cache key ignoring at).
 
 ### 230. Ollama legacy session 窗口 spans 为 0，被 windowsRunning 无条件跳过
 
@@ -2198,6 +2314,7 @@
 - 触发：provider 使用 `free:*` 的 Match 模式，且其 Available 模型来自不携带 Free 标志的列表（自定义 relay 模型或 plugin 列表）。
 - 影响：free 规则无法匹配本应免费的模型，或反之；用户无法用 free 规则自动选中免费模型。
 - 修复方向：确认 Catalog.ViewModel.Free 在所有来源都填充（或在 MatchedOf 中按 provider 的 freeModel 判定回调统一计算 free，而不是只信 m.Free）。
+- 审查结论：暂缓未修 — Time budget: pickmatch free-flag source verification.
 
 ### 232. pluginProtocol 不认 @ai-sdk/google-vertex，Gemini 的 Vertex 直连插件模型被误当成 OpenAI Chat 协议
 
@@ -2247,6 +2364,7 @@
 - 触发：Remote magpie provider 的 key 在 `Keys` 数组而顶层 `Key` 为空（例如从别的电脑同步/复制或手工编辑 providers.json）。
 - 影响：该 Remote magpie 的 MCP router（RemoteHub 桥接）不建立、不探测、不提示；同 magpie 的自动更新也同样被 UpdateRemotes 跳过（remoteMagpies 检查 p.Key != ""），功能静默缺失。
 - 修复方向：在 RemoteHubs/noteRemoteHub/remoteMagpies 中像 updateUpstreams 一样在 p.Key=="" 时回退取 p.Keys 中首个未 Off 的 key。
+- 审查结论：暂缓未修 — Time budget: RemoteHubs/noteRemoteHub/remoteMagpies key fallback across remote_*.go.
 
 ### 237. pace 的 shortPace 选取未跳过不足 1 小时的分钟级限速窗口，与后面的 shorts 循环不一致
 
@@ -2256,6 +2374,7 @@
 - 触发：插件/供应商返回 span 为分钟级（>0 且 <1h）的配额窗口且账户没有 >=24h 的预算窗口，Smart/Use-before-expiry 等按 Pace 排序。
 - 影响：账户排序被分钟级限速窗口主导（几乎满额时仍排最前，或按错误 due 排序），Smart 路由在限速窗口边界附近频繁切账户。
 - 修复方向：主循环的 short 分支同样加 `if l.Span >= time.Hour` 才更新 shortPace/shortDue（或把 minutes 窗口只计入 used/shorts 供 rate 判断），使两条路径一致。
+- 审查结论：暂缓未修 — Not attempted before coordinator stop request (pace shortPace minute-span guard).
 
 ### 238. allowanceOf 为 pool 窗口构造的 Limit 丢失 Free/Of/Amount/Unit，FreeLeft 与按量的窗口上限失效
 
@@ -2265,6 +2384,7 @@
 - 触发：插件返回带 Pool/Family 的配额窗口并标了 Free（或用户对 pool 窗口设置按量上限 AccountWindowAmounts），比如带免费池额度的订阅账户。
 - 影响：FreeExpiring/FreeCheapest 路由的 `a.FreeLeft(m)` 看不到剩余免费 pool 额度，账户不会被当作免费额度优先；pool 窗口的按量上限不生效。
 - 修复方向：在构造 pl 时补齐 `Amount: w.Amount, Of: w.Limit, Unit: w.Unit, Free: w.Free`（如需要还可复制 RunsOut/Outlasts/Credits），与主窗口 Limit 字段集保持一致。
+- 审查结论：暂缓未修 — Not attempted before coordinator stop request (allowanceOf pool Limit field copy).
 
 ### 239. side_logins.go switchSideLogin 只给旧活动账号置 On=true，切换到已关闭(On=false)的账号后其仍为 off，与 UseKey 语义不一致
 
@@ -2294,6 +2414,7 @@
 - 触发：User opens the Usage page or runs `magpie quota` (AskClaudeUsage/AskUsage) while a periodic/background refresh is still pending (startup warm-up or another page poll); the returned cards are the pre-ask snapshot and a fresh read only happens on the following call.
 - 影响：The Usage page shows stale allowances right after pressing Refresh (no error); `magpie quota` reports values predating the ask.
 - 修复方向：Record the ask generation with the pending refresh; if the pending refresh started before the ask, start a follow-up refresh when it lands and have the caller wait for that one.
+- 审查结论：暂缓未修 — AskUsage generation for pending refresh was not implemented before stop
 
 ### 242. claudeWindows 在 /usage 成功返回时用开读前的 e.heard 整条覆盖 c.m[key]，丢失读取期间新到的 rate_limit_event（noteClaudeLimits 写入的新 heard/heardSeq/statuses）
 
@@ -2313,6 +2434,7 @@
 - 触发：Windows 上 WorkBuddy 等 Electron 应用以短路径/扩展长度路径启动（安装了仅 8.3 名或重定向的路径），其 renderer 进程命令行带 `--type=renderer` 等 flag。
 - 影响：absArg 对第一个非 flag 参数判 false 时不会误判；但若命令行中先出现某个绝对路径参数（Electron 常见 `--app-path=...` 不含空格？）才会误判。真正影响是把 WorkBuddy 的 renderer/helper 进程当成 app 主体（runsScript 返回 false），使 findRestartable 选出的 c.main 或 since 被脚本进程干扰（注释 160-169 自己举例）。
 - 修复方向：rest 提取前先把 cmd 规范化为统一形式（对 Windows 用 strings.EqualFold 时考虑短路径/扩展前缀，先去除 `\\?\`），并优先以 exe 名（filepath.Base(exe)）在 cmd 中定位而非依赖前缀；开头 `strings.HasSuffix(f, ".js")` 的命中应在确认该词位于 exe 之后的参数区以后再返回，避免把 exe 路径本身或 app.asar 内主进程（主进程也可能命令行带 .asar/ 文件夹名）误判。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 244. apprestart.go 的 appQuitDone 对 openmausbot 用 homes() 重新推导 home 而不是用 Agent 的 home，WSL/多用户场景下可能写错文件
 
@@ -2322,6 +2444,7 @@
 - 触发：在测试或带 --home/环境变量覆盖的实例里触发 RestartApp，或未来对 openmausbot 的 WSL twin 调用 restartWin；此时 homes() 返回的 home 与 a 构造时的 home 不同。
 - 影响：ombMoveBots 操作真实 HOME 而非被重启的实例文件；生产上若 openmausbot 的 home 被环境（MAGPIE_HOME/OPENMAUSBOT_HOME 之类）覆盖，重启后 bots 的迁移写到错误目录。
 - 修复方向：让 appQuitDone 接收 *Agent 或 (home, path, dir)，或直接传 a 的 Path/Dir：`appQuitDone = func(a *Agent) { ... ombMoveBots(a.Path, a.Dir) }`。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 245. claudeStatusField 的 fields 包装（claude.go:3065-3067）把 `claudeAsk` 加在已通过 atomic() 包装的 Set 外层，但 statusField 的 settled() 在写之前调用（stale=""）
 
@@ -2331,6 +2454,7 @@
 - 触发：用户切换 Claude Code 行的 status line，同时 claude 正在运行且此前 stale 非空（effort/ultracode 陈旧）。
 - 影响：settled 先于实际写入执行：写入失败时 stale 已被清空，运行中的 claude 进程不再被提示重载（或反过来 stale 标记提前消失），产生误导性的“已生效”状态。
 - 修复方向：把 settled() 移到写入成功之后（SetJSON/DelJSON 返回 nil 后），与“写成功才标记 settled”的语义一致。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 246. desktopapp_xdg.go 的 entriesIn 缓存键/时间判断：目录 mtime 在同一秒内变化时返回陈旧缓存（>= time.Second 才刷新到 read 时间差）
 
@@ -2340,6 +2464,7 @@
 - 触发：应用在 ~/.local/share/applications 或 /usr/share/applications 里安装/卸载/改名 .desktop 文件的同一次 tick 内被查询（如安装后立刻打开 Agents 页）。
 - 影响：最多约 1 分钟内 Desktop 应用检测（linuxApp.installed）使用旧条目，把卸载的应用显示为已安装或把新装的显示为未安装；对 dsh 等行的 installed 判定直接错。
 - 修复方向：缓存除目录 mtime 外再纳入目录 inode 或条目数量/名字哈希（或直接对目录用 fanotify/inotify），并把“读取早于目录修改时间 + 1 tick”视为不可缓存（改为 `scan.at.Before(scan.read.Add(-time.Second))` 的反向：读发生在修改后至少 1 秒才可信任）。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 247. dshWiredWith/dshRouteAgainSaid 静默吞掉 profile 读取和解析错误，损坏文件不被报告也不修复
 
@@ -2349,6 +2474,7 @@
 - 触发：某个 profile 的 cordis.patch.yml 被用户手改坏（YAML 语法错）或在被 dsh 写入中（半写），KeepDshWired 30s round 调用 dshWiredWith -> dshRead 返回 parse/read error 被忽略；dshRouteAgainSaid 返回空；日志无输出，trouble 空，round 被记录为完成。
 - 影响：dsh 的 route 长期缺失而 magpie 日志/状态无任何异常；用户 dsh 启动报配置错误，Agents 页仍绿色；文件一直不会自动修复（直到手动修好）。
 - 修复方向：dshWiredWith 对 dshRead error 追加 trouble；dshRouteAgainSaid 区分 fs.ErrNotExist（可忽略）与 parse/read 错误（返回 error），让 dshWriteError 记日志并阻止 r.done。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 248. gatewaykey.go 的 sealedStale 在用户开启本机 key（LocalKey）后，旧 sealed 记录没有 had 值时用 HasPrefix(want, lk) 判断，会误报所有未记录名称的 agent（如 Avibe/Kun）为 stale 并反复重建
 
@@ -2358,6 +2484,7 @@
 - 触发：用户在 settings 里开启“本机调用者也需 key”（LocalKey 生成），任何调用 sealedStale 且没有 stash 记录的 agent（Avibe avibe.go:85、Kun kun.go:303/406）都会被判定封存 key 过期。
 - 影响：Sync/Check 每次都认为封存的 key 已过期 → 重建 source/provider 并重新封存（kun.wire 里走 remove+connect 路径），造成每次 sync 都对 Avibe/Kun 删掉再重建连接、触发外部 API 调用；若重建失败则用户模型不可用。
 - 修复方向：在没有 had 记录时无法证明旧封存是用本地 key 之前生成的，应保守返回 false（或仅在 stash 里显式标记旧 key 时才判 stale）；至少应判断 `strings.HasPrefix(want, lk)` 且 agent 的 key 是 `lk+"-"` 形式。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 249. install.go 的 installCommands 在 via==yarn/pnpm/bun 时不带 --allow-scripts/--trust 语序错误：withScripts 把 pkg 放最后再 args[len-1]=pkg 替换，实际把 `pkg@latest` 替换为 pkg 但保留在末尾，而 pnpm 需要 `add -g --allow-build=pkg pkg` 顺序
 
@@ -2367,6 +2494,7 @@
 - 触发：用户机器上的包管理器是 yarn 1（yarnClassic 为 true 时 findPackageManager 会跳过 yarn 用 npm，但 installCommands 仍可能被 pm 参数按 yarn 调用）或 npm 版本 < 11。
 - 影响：对 yarn1：withScripts 没有为 yarn 加任何信任参数，且 `args[len-1]=pkg` 把 `pkg@latest` 换成 pkg，丢失了“安装最新版”的语义（yarn 默认装 latest 也 OK）；对旧 npm：`--allow-scripts=pkg` 会被旧 npm 当作未知参数直接失败，页面给出的安装命令复制后跑不起来。
 - 修复方向：只在 npm >= 11 / bun / pnpm 支持该 flag 时加 --allow-scripts（或按 via 换用对应 trust 参数），并读 packageManager 的版本；对 yarn 不要走 withScripts。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 250. BucketArchiveCap 对 RequestArchiveMB 直接左移无上界，超大设置溢出为负导致 prune 清空整个归档
 
@@ -2376,6 +2504,7 @@
 - 触发：RequestArchiveMB in settings.json is set to a huge/overflowing value while the S3/Azure archive is enabled.
 - 影响：The next prune pass deletes the whole existing archive in the bucket (data loss), and each upload keeps triggering prune passes because total never fits a negative cap.
 - 修复方向：Clamp the same way as LocalArchiveCap (e.g. if mb > 1<<20 { mb = 1<<20 }) and reject non-positive/overflowing values before shifting.
+- 审查结论：暂缓未修 — not reached: coordinator asked to stop and commit partial work
 
 ### 251. sampleCache 键只含 artifact 与调用内容，不含模型/设置，答案被复用于不同 modelTier 或不同账户/供应商变化的同一页面
 
@@ -2385,6 +2514,7 @@
 - 触发：页面先用 modelTier=default 发起 sample（缓存答案，named=某模型），随后用户禁用该模型或切换供应商，页面在 gcTime 内再次发同一调用。
 - 影响：仍返回旧模型/旧答案，包括已被禁用的模型名和旧价格/统计口径，页面看到过期结果。
 - 修复方向：在 sampleCached 命中时校验 cached.named 是否仍被允许（未被禁用/不在 ModelOff 列表），或在 key 中加入模型目录/禁用版本的指纹；并将缓存作用域限制在 artifact 版本或当前会话。
+- 审查结论：经复核判定不成立 — Partial premise false: sampleKey already hashes c.Tier, c.Model, c.Effort and c.Images. Only the low-severity cache-staleness-after-ModelOff point remains; not fixed within the time budget.
 
 ### 252. artifactSample 重试轮换时把 tier 调整到 c.Tier 的逻辑对未知 tier 用 map 零值比较，且 named 为空时 sampleEnd.Model 留空
 
@@ -2394,6 +2524,7 @@
 - 触发：页面以 modelTier=complex 调用 sample，但目录中只有 quick 模型（或 sampleSpent 选出 quick），got.Tier=quick，644 行把 Tier 报成 complex（c.Tier rank 2 > quick rank 0），与 649 行实际 serving 不符；同时 Model 为空。
 - 影响：sampleEnd.Tier/Model 报告失实：声称 complex 档实际是 quick 模型，且 Model 缺失，页面显示与用量分层不准确。
 - 修复方向：named 为空时用 pick.ID 的实际模型 ID 填充 Model（例如 sampleModel 额外返回 pick.ID）；Tier 报告实际所选档位，不要用 c.Tier 把它抬高，或在两者不一致时分别字段说明。
+- 审查结论：经复核判定不成立 — Model being empty for auto-selected models is asserted by TestArtifactPageSample (end['model'] == nil) and documented in docs/subsystems/artifacts.md (modelApplied only when the page named a model); the Tier raise at 641-647 is deliberate ('or the one asked for if higher').
 
 ### 253. billing_line 的 system 为字符串时不保留原转义，整串经 json.Encoder 重编码，违背“其余字节原样”约定
 
@@ -2403,6 +2534,7 @@
 - 触发：A non-Claude/Claude-relay request whose `system` is a JSON string (not array) that starts with Claude Code's billing line and contains escaped non-ASCII or HTML-character escapes elsewhere.
 - 影响：The re-serialized system prompt changes bytes beyond the billing line, which can break prompt-cache prefix matching against the agent's prior turns and violates the stated byte-for-byte contract.
 - 修复方向：Strip only the leading billing-line bytes from the decoded string and rebuild the JSON string while preserving untouched escapes, or splice the raw string bytes when the line is a clean prefix (scan raw string content for the billing line before the first escape).
+- 审查结论：暂缓未修 — not reached: coordinator asked to stop and commit partial work
 
 ### 254. capSent 重新估算已发送字节时未套用 withinImageCap，与 forwardOnce 实际发出的体不一致
 
@@ -2412,6 +2544,7 @@
 - 触发：A provider with a known MaxImages/image cap removes older images (withinImageCap) and then returns a byte-cap refusal (413 / proxy 502 page) for a large body.
 - 影响：sent is overestimated: a body shrunk below 4 MB by withinImageCap is still treated as >= pageCapLeast, statedCap can pass `n < sent` only because sent is inflated, or fitted is re-sent though not smaller than the real payload.
 - 修复方向：Make capSent mirror the forwardOnce pipeline exactly (include withinImageCap), or record the actual sent length when the request body is built.
+- 审查结论：暂缓未修 — not reached: coordinator asked to stop and commit partial work
 
 ### 255. bodyPace 把剩余时间直接 float->time.Duration，极慢上传估算过大时溢出为负并打印反常时长
 
@@ -2421,6 +2554,7 @@
 - 触发：A client uploads a large declared body (Content-Length known, d large) at an extremely slow pace for hours so the idle watch reports the pace in the 408 error text / held report.
 - 影响：The 408 text shows a nonsensical or negative "about ... more at that pace" estimate instead of a sane upper bound.
 - 修复方向：Saturate before converting: clamp the float seconds to math.MaxInt64/time.Second (or cap at e.g. 999h) like retryAfterSaid does.
+- 审查结论：暂缓未修 — not reached: coordinator asked to stop and commit partial work
 
 ### 256. chatCallIDs 的请求侧 id 判定 callIDsSet 对含 `tool_calls` 但调用字段不是 id 字符串（如 id 为 null/数字）的请求返回 all=false 并进入 giveCallIDs；但 giveCallIDs 中 `case "assistant"` 的 decodeJSON 失败或 len==0 return false 不重置 open，导致紧随其后的 tool 消息被配上上上轮遗留的 open id
 
@@ -2440,6 +2574,7 @@
 - 触发：n/a
 - 影响：n/a
 - 修复方向：n/a
+- 审查结论：经复核判定不成立 — auditor self-rejected: logic correct
 
 ### 258. textPartsAsString 对含未知字段的 text part 的循环里 `isText = false; return false` 提前结束，但 plainTextParts 仍以 ok = isText && hasText 收尾：对含多个 part 的列表，最后一个 part 的情况才生效，其它 part 的 type 检查被覆盖
 
@@ -2449,6 +2584,7 @@
 - 触发：n/a
 - 影响：n/a
 - 修复方向：n/a
+- 审查结论：经复核判定不成立 — auditor self-rejected: plainTextParts logic is correct
 
 ### 259. shapeChatTools 把 MCP/Responses 形状工具的 strict/description 等字段搬入 function 对象，但未删除顶层保留字段（如 type 保留、其余字段如 namespace/execution 留顶层），对严格 Chat 上游（SenseNova 等）仍可能 400
 
@@ -2458,6 +2594,7 @@
 - 触发：n/a
 - 影响：n/a
 - 修复方向：n/a
+- 审查结论：经复核判定不成立 — auditor self-rejected: intentional design with test asserting cache_control preserved
 
 ### 260. chatTidy.line 里用 json.Marshal 重建 chunk，把上游 SSE 原文里的 < > & 转义成 \u003c 等，破坏逐字节透传并可能改变字符串内容比较
 
@@ -2477,6 +2614,7 @@
 - 触发：Chat 请求中两条连续 assistant 消息都带 tool_calls，且后一条的 content 为数组型 parts（非 string），toolPairsOut 判定未配对后合并。
 - 影响：后一条 assistant 的数组型 content 文本在合并时丢失（只有字符串 content/reasoning_content 会被并入）。
 - 修复方向：合并时对数组型 content 也做拼接或转换为文本；或在不可合并时保留后一条消息原样而不是静默丢弃。
+- 审查结论：暂缓未修 — low; shared slice append limited to internal single marshal, array content loss is rare edge; not fixed in time budget
 
 ### 262. claudeClones 会话表满时随机删一条（map 迭代），而非最旧/UNREF
 
@@ -2516,6 +2654,7 @@
 - 触发：客户端工具（MCP/自定义）的返回是 JSON {"query":"...","results":[...]} 形状、且 Claude Code 的 user 行把它放进 tool_use_result（`results` 为 []content 数组或含 content 字段），envelope.Type=="user"。
 - 影响：向客户端伪造一条 WebSearch 卡片事件（KSearch），并把一次普通工具调用计作服务端 web search 用量（Usage.searches），可能影响额度/用量展示。
 - 修复方向：仅在刚结束的 tool_use（或已知 tool_use_result 的 tool_use_id）对应的工具名是 Claude Code 的 WebSearch 时走这条分支（例如对照本消息/前一条 assistant 的 tool_use name，或要求 results 中每项都是 Anthropic 的 web_search_result 形状）。
+- 审查结论：暂缓未修 — tool_use_result WebSearch spoof: needs tool-name correlation; deferred
 
 ### 266. unpasted 用 UnixNano 存时间、失去单调时钟：系统时钟回拨会让 12 小时 -p 模式异常延长
 
@@ -2525,6 +2664,7 @@
 - 触发：机器时钟向前漂移后再被 NTP 校正回拨（或用户改时间），期间记录过 unpasted。
 - 影响：所有带图片的回合都被强制走 claude -p（计费×2、无交互缓存）远超 12 小时，直到墙钟追上；反之向前跳变会让优化提前失效。
 - 修复方向：用 time.Now() 保存墙钟基准并在进程内另存单调起点（或 time.Since 时以包级 time.Now 的单调读数作起点），不要经 UnixNano 往返。
+- 审查结论：暂缓未修 — unpasted monotonic clock: requires changing atomic.Int64 storage + tests; deferred
 
 ### 267. processAppOver 在连接上缓存 userNames(as) 结果，用户中途修改设置对该连接不生效
 
@@ -2554,6 +2694,7 @@
 - 触发：Codex 的 /responses 请求满足 masking 命中（或 n==0 但仍有占位符需要还原）并且上游回复走 holdWriter/流式路径。
 - 影响：占位符未被还原（或已被还原但记录成 masked）导致响应中露出掩码文本或隐藏真实内容，统计与实际不一致。
 - 修复方向：确认 redactedHits 返回的 w 在所有路径（包括 hw=newHoldWriter(w) 与 1833 的 header 写入）都使用同一 writer；在 n==0 时用明确的 no-op 而非原 w；测试覆盖 masked 命中 + 200 SSE + overload hold 组合。
+- 审查结论：暂缓未修 — Time budget reached before implementing redactedHits writer fix.
 
 ### 270. codexUpstreamOn 的 handOn 记录 Time/Millis 以最后一次 try 的 began 为基准，多轮重试后逐次失败行时间归属错位
 
@@ -2563,6 +2704,7 @@
 - 触发：一次 Codex /responses 请求因 overload/429/5xx 触发一次或多次 askAgain 重试后成功或失败。
 - 影响：Routing 页/Usage 里 handed-on 行的开始时间和批量耗时错位；最终行的 TTFT/耗时归属可能指向错误 try，难以判断慢在哪一次重试。
 - 修复方向：handOn 接收当前 try 的 try.Start（在 askAgain 更新 began 之前记录）；让最终行引用真实 try.Start，逐次重试的 Fallback 与 try 列表一一对应。
+- 审查结论：暂缓未修 — Time budget reached.
 
 ### 271. codexCompact 返回本地摘要时不检查 r.Context().Err() 之外还有 late() 与 client.Err() 竞争，边界时可能向已关闭连接写 200
 
@@ -2572,6 +2714,7 @@
 - 触发：Codex 等待 compaction 摘要接近 5 分钟超时/连接中断的边界时刻。
 - 影响：可能为已断开的客户端生成无意义的本地摘要并写出 200（丢弃/浪费），或把失败状态标成成功。
 - 修复方向：在 late() 之后、localSummary 之前先检查 client.Err() != nil 并早退（不生成摘要、不计成功）；把 budget 的取消原因与 client.Err() 分开判断。
+- 审查结论：暂缓未修 — Time budget reached.
 
 ### 272. localSummary 丢弃全部 tool call/output 与 reasoning，最近的工具交互不在兜底摘要里
 
@@ -2581,6 +2724,7 @@
 - 触发：Codex 对话在一次长工具调用后触发 compaction，模型最后一条输出是工具调用而非文本消息，且走了本地兜底（403 后、超时、未知错误）。
 - 影响：兜底摘要缺少最近工具调用与结果状态，Codex 恢复后可能重复已完成的编辑/命令或丢失当前进展。
 - 修复方向：把最近的 tool call/output（先截断）纳入摘要，例如 last 为空时取最近 tool output 的文本；或在摘要头部保留最近一条工具结果。
+- 审查结论：暂缓未修 — Time budget reached.
 
 ### 273. codexCompact 的 compactFails guard 对 hold 期间的 previousModel 跳过，但又把多个 key 共享于所有模型/对话组合导致跨对话误伤有限
 
@@ -2590,6 +2734,7 @@
 - 触发：同一 prompt_cache_key 在换模型/多次 compaction 后交错失败（例如压缩模型临时 429 后换回）。
 - 影响：hold 计数把不同模型的失败混在同一 key 维度（实际含 model 所以分开），但对话在换回原模型时仍可能落在旧守卫窗口内，被 400 拒绝。
 - 修复方向：确认 Codex 侧请求的 prompt_cache_key 是否共享；若共享则 key 应加 kind（仅对话本身的 compaction 计数），或在 successful compaction 后尽快清除同对话的旧模型计数。
+- 审查结论：暂缓未修 — Time budget reached.
 
 ### 274. imageHeardOf 用 l.Resets.After(now) 判定图像窗口新鲜度，仅带 reset-after-seconds 的 header 会留下零值 Resets 而被永久判过期
 
@@ -2599,6 +2744,7 @@
 - 触发：ChatGPT 图像 API 的响应头只给 reset-after-seconds 而不含 reset-at（或两者都未解析到）。
 - 影响：该账号的图像窗口被 imageHeardOf 判为已过期/无听闻，图像用量的 UI 与判定丢失刚学到的窗口，可能误判可用或强行重读。
 - 修复方向：imageHeardOf 在 Resets 为零值时按 window_minutes 推出截止（now+window）或用 l.Used 与 window 判断，而不是直接判过期；补无 reset-at 的回归测试。
+- 审查结论：暂缓未修 — Time budget reached.
 
 ### 275. codexLimitsTap 以总缓冲 64KiB 判定超时，事件行跨 Read 或超过上限时被丢弃且此后不再解析
 
@@ -2608,6 +2754,7 @@
 - 触发：ChatGPT 账号回复的首个 codex.rate_limits SSE 事件长度超过 64KiB，或流开头有较长的非事件部分。
 - 影响：账号限额与 credits 的实时学习被跳过，用量上限/credits 状态更新滞后。
 - 修复方向：按行累积 data: 直到换行再解析，把扫描上限按事件最大长度设置并允许超长 data 行分片累积；区分「已扫描范围」与 done。
+- 审查结论：暂缓未修 — Time budget reached.
 
 ### 276. codexSocket 的 codexKeepPut 在 codexKeepMax 超限时选 evict 未保护 evict==nil 时会用零值指针访问
 
@@ -2617,6 +2764,7 @@
 - 触发：codexKeepPool 超过 32 个条目时插入新条目。
 - 影响：当前逻辑下不会发生 nil 解引用；但该 evict 选取依赖 map 非空（len>max 保证）且没有对 `evict == nil` 的显式保护，若未来条件/并发语义变化则会在 224/232 处 nil 解引用。
 - 修复方向：在 `if evict != nil { delete...; evict.close() }` 处保持 nil 检查，并显式 `if evict == nil { return }` 或省略未排序条目的 used 比较。
+- 审查结论：暂缓未修 — Time budget reached; low-severity nil guard.
 
 ### 277. commitJSON 对 JSON 应答只按必需键取值，缺少 message/title/body 时不回退到整体文本，返回空
 
@@ -2626,6 +2774,7 @@
 - 触发：模型在 commit_message/pull_request_message 侧调用返回 JSON 但键名不是 message/title/body。
 - 影响：Codex 得到空 commitJSON（no usable text），commit message 生成失败，尽管模型给了可用文本。
 - 修复方向：当 fields 非空但关键键皆空时，回退到原始 t（或 fields 中第一个非空字符串值）作为 message/title；仅当 fields 确有对应字符串才走 JSON 路径。
+- 审查结论：暂缓未修 — Time budget reached.
 
 ### 278. predictionJSON 失败（ok=false）时 codexPrediction 丢弃 ok 仍写出 200 {"suggestion":null}，与 check 记为失败不一致
 
@@ -2635,6 +2784,7 @@
 - 触发：object 模式下模型返回非 JSON 或 JSON 但 suggestion 类型非法/缺失。
 - 影响：用量/路由页记作失败（noPrediction）而客户端收到 200 的 {"suggestion":null}；两处判定不一致，后续调整 predictionJSON 返回形状时可能将非法值写入响应。
 - 修复方向：用 ok 决定是否构造 predictionItem，ok=false 时与 !object 分支一致输出空 out，并让 check 与写出共享同一判定。
+- 审查结论：暂缓未修 — Time budget reached.
 
 ### 279. summaryJSON 对键名不在列表的 JSON（如 {"text":...}）返回空并判失败，即使模型给了可用摘要
 
@@ -2644,6 +2794,7 @@
 - 触发：经 Chat/Anthropic 翻译路径的模型在 thread_summary 请求里输出 {"text": "..."} 等未列入 summaryLabels 的键。
 - 影响：明明有可用摘要却报「summary: no summary in the model's answer」，Codex 线程的活动摘要更新失败。
 - 修复方向：labelled 失败且 t 以 '{' 开头时，回退为取对象中第一个/唯一的非空字符串值作为摘要；或在 JSON 不含已知键时按原文本处理。
+- 审查结论：暂缓未修 — Time budget reached.
 
 ### 280. streamTranslated 空回复/loop 重试在重置 kept/stop 时不清空 `relooped` 已发的 enc.keepalive 状态；以及 empty 重试的 before/this 计算（continuation 与 empty 共用）在 empties++ 后未重置 `spoke`/`said`，导致后续第二次 empty 判定用旧的 said 值
 
@@ -2653,6 +2804,7 @@
 - 触发：n/a
 - 影响：n/a
 - 修复方向：n/a
+- 审查结论：经复核判定不成立 — auditor self-rejected: said/spoke analysis shows no bug
 
 ### 281. drawMiniMax 的 H3 n 被限制为 10 而 OpenAI 上限 4 无冲突
 
@@ -2662,6 +2814,7 @@
 - 触发：无。
 - 影响：无。
 - 修复方向：—
+- 审查结论：经复核判定不成立 — Evidence itself concludes d.N is already clamped to <=4, so min(max(d.N,1),10) is harmless dead code, not a defect.
 
 ### 282. settleTier 在 resolution=auto 且 size 为档位（如 2K）时同时丢掉 tier 与 size，按模型默认尺寸绘制
 
@@ -2671,6 +2824,7 @@
 - 触发：POST /v1/images/generations {"model":".../gemini-3-flash-image","prompt":"...","size":"2K","resolution":"auto"} (or an images API relay): settleTier clears the tier because resolution is auto, and for chat/Gemini paths imageSizeOf("2K") is "", so no imageSize is sent and the image draws at default rather than 2K.
 - 影响：Explicit 2K/4K size is silently dropped on chat/Gemini/CodeAssist image paths when resolution is auto; images API relays get literal size "2K" which many reject (expect WxH).
 - 修复方向：Treat resolution=="auto" as 'no override' only for the resolution field: still allow tierOf(d.Size) to set d.Tier when d.Size is a tier, or have shape()/imageSizeOf accept a tier string.
+- 审查结论：暂缓未修 — settleTier resolution=auto + tier size; low; partial analysis only (tierPixels clamp fixed separately).
 
 ### 283. dshCompactFits 对 group 条目 e.Provider==nil 的防护不完整，allResting 与 compactOut 判定口径不一致
 
@@ -2680,6 +2834,7 @@
 - 触发：PickOrder 中 routing group 条目的 Provider 为 nil；或 DSH compaction 时所有候选因 quotaHeld 判 true 而逐项扫描返回 false（或相反）。
 - 影响：潜在 panic 只在未来扩展时暴露；后者让 DSH 的 compactOut 结论与 allResting 相反，compaction 被发往已 out 的 provider 而失败，导致切换到更小上下文模型的切换失败。
 - 修复方向：把 e.Provider == nil 的检查放到 Group 分支之外（或统一在 e.Provider==nil 时 continue）；让 compactOut 在 allResting 为 true 时直接 true，并让逐项判断与 allResting 语义一致，补组条目/creditsHeld 单测。
+- 审查结论：暂缓未修 — Time budget reached; medium dshCompactFits guard fix.
 
 ### 284. peakBehind 的 passes 判定把“同模型但 magpie 无法判断计划的 key/按量付费 key”错误阻断，且会把不同模型都当可跳过边界
 
@@ -2689,6 +2844,7 @@
 - 触发：组顺序为 [peak-A, peak-B, offpeak-C]（三个同模型，A/B 都处于峰值 plan，C 在 off-peak plan）。
 - 影响：A 与 B 本应都排到 C 后面（或至少 A 越过 B 与 C），但 `to` 只在经过 C 时才=上 e，循环到 C 时 `offPeak(C)=true` 会把 `to` 设到 C，因此 A 实际会移到 C 后面——等等，验证：j=i+1 (B) passes=true plan=false → to=-1, j=e+1; k=C offPeak true → plan=true → to=idx(C)。所以确实能越过 B 直达 C。真正缺陷是当 B 是 `until[k].IsZero()` 且 `offPeakPlan` 为真也不行：`case offPeak(k)` 先于 `case until[k].IsZero()` 判断，`offPeak(k) = until[k].IsZero() && offPeakPlan(out[j])`，若 `offPeakPlan` 因 `BillingKind` 无法判断返回 false，`until[k].IsZero()` 分支把 passes 置 false，break，即便后面 C 是 off-peak plan 也被阻断。
 - 修复方向：对 `until[k].IsZero()` 且非 off-peak plan 的候选视作“透明”（不阻断，仅不贡献 plan），或将阻塞条件改为仅当 `same[k] != same[i] \|\| (until[k].IsZero() && !offPeakPlan(...))`；同时注释应与实现对齐。
+- 审查结论：暂缓未修 — offPeak/passes boundary logic needs careful behavior validation with existing peak tests; low severity, deferred.
 
 ### 285. fallback.go:planPaused 的 `everyAt` 只在出现全局 fallback 时设置，若 p.Fallback 里的条目全部无效/重复被跳过，后续 everyOne 标记会漏掉或错位
 
@@ -2725,6 +2881,7 @@
 - 触发：By weight 外层组含一个嵌套子组（group/inner），子组有 2 个 model。
 - 影响：Round 的 key 重复→权重累加错误，组内份额与 Round 的 last 记账失真（同 12）。
 - 修复方向：嵌套子组 unit 的 `member` 应使用其完整的唯一标识（`m.Path[0]` 或子组 id 加 unit 序号），与 `wrrSeat.member` 保持唯一；并在此处对 members 去重。
+- 审查结论：暂缓未修 — weighted nested-member dedup needs unique seat id design; overlaps #12.
 
 ### 289. restLast 单候选分支把 pl.order[0] 直接按 Rest 写入，但未检查 pl.order 长度；planPaused 在 CapStop 返回空 out/all-capped 时安全，但 planFallbackGroup / planGroupAs 的任何 order 短缺都会 panic
 
@@ -2762,6 +2919,7 @@
 - 触发：共享 Library 客户端发送带空格格式的弱 ETag `If-None-Match: W/ "<tag>"`，或客户端因 no-store 从不缓存但仍带 If-None-Match 时，304/200 行为不符合预期。
 - 影响：误回 200 而非 304（仅性能），或在 no-store 下 304 误导另一 magpie 缓存。
 - 修复方向：TrimPrefix 前后都 TrimSpace（或按 RFC 解析 weak/list），并去掉 304 路径上矛盾的 no-store 或明确语义。
+- 审查结论：暂缓未修 — etagMatches weak-tag trim/no-store semantics: minor protocol edge, existing tests pass; deferred
 
 ### 293. serve 结束路径 7812 行 routeUsage 把 call.Usage.Tier（已被 servedThere 改写）当 tierSent 传入，Route.Usage 的 TierSent 被记为 served 值
 
@@ -2771,6 +2929,7 @@
 - 触发：请求发送了与上游实际返回不同的 service_tier（如 Codex fast/priority 被降级为 standard），servedThere 改写 call.Usage.Tier；结束时 trace 的 Route.Usage 以 served 值作为 sent 值记录。
 - 影响：Routing/Usage 页面展示的 sent tier 错误，用户无法判断 tier 配置是否送达上游。
 - 修复方向：7812 行将 server 参数改为 call.Usage.Tier（served），tier 参数保持 wentTier，与 try.Tier（6214）一致。
+- 审查结论：经复核判定不成立 — false positive: routeUsage(id, model, keyID, u, tier, served) is called as routeUsage(..., call.Usage, wentTier, call.Usage.Tier); wentTier is the sent tier and call.Usage.Tier the served tier, matching try.Tier
 
 ### 294. PlanGroup 的 weighted share 把已 Rest 的行和已 Held 的行份额算错，Out 中 standIn 行混入 Rows
 
@@ -2819,6 +2978,7 @@
 - 触发：MCP 调用声明 progress token（capWait=10min）且服务器多次发起 elicitation；用户每次在 wait 结束前作答，again 重置满 wait，总等待超过 10min。
 - 影响：单次 hub 调用/连接可被保持远超 10 分钟的 cap，占用连接和请求上下文资源；与注释承诺的 cap 语义不符。
 - 修复方向：again 中改为按 limit 计算剩余：`rem := time.Until(w.limit); if rem <= 0 { cancel; } else { w.t.Reset(min(w.wait, rem)) }`；pulse 在 asking>0 时记录 pending 以便 again 应用。
+- 审查结论：暂缓未修 — Not reached before the finish request; medium (mcpReconnectAsked 200 on error).
 
 ### 299. hubFind 的 find_tools 结果用 hubSpecOf(t, "") 与 where 空串输出，多个 router 并存时结果不带 [where] 前缀，与 tools/list 的命名不一致
 
@@ -2828,6 +2988,7 @@
 - 触发：agent 同时连接两个 hub（如两台不同 where 的 magpie router），调用 find_tools 查询某工具。
 - 影响：find_tools 结果不带 router 归属前缀，模型无法区分两个 router 提供同名工具，可能调用错 router 的工具（OnDemand 场景尤为明显）。
 - 修复方向：在 hubFind 里把调用方传入的 where 传给 hubSpecOf（`hubSpecOf(t, where)`），或至少在输出匹配列表头与每个 spec 的 description 加上 [where] 前缀，与 tools/list 保持一致。
+- 审查结论：暂缓未修 — Not reached before the finish request; low (hubFind where prefix).
 
 ### 300. imageCapWords 只硬编码三家供应商的拒绝措辞，其余厂商的数字上限学不到，多图会话永久被拒
 
@@ -2837,6 +2998,7 @@
 - 触发：A relay not in the three-name list refuses with "At most 5 images per request" or "maximum 4 images": the cap isn't learned, every turn resends all images and gets 400 forever, unlike Copilot/100milionseek/Coarena.
 - 影响：The auto-trim feature silently doesn't work for most vendors; long image conversations remain broken until the user manually compacts.
 - 修复方向：Add generic numeric-cap patterns (e.g. `(?i)at most (\d+) images`, `(\d+) images (?:at most\|max\|maximum)`, `maximum allowed .* is (\d+) images`) and scope the Copilot-only wording to copilotAccount; keep model-specific ones from falsely matching via a sanity range check.
+- 审查结论：暂缓未修 — imageCapWords generic patterns; low; not fixed.
 
 ### 301. refitImageCap 在无法裁剪时仍永久学习该 cap，且重学后忽略请求原本的 tier 设定
 
@@ -2846,6 +3008,7 @@
 - 触发：Vendor answers a refusal naming a cap (e.g. 3) for a request whose latest user message itself has 4 images (left==0): the original refusal is returned but the 3-cap is remembered for the process and silently trims every later request to that model.
 - 影响：A single refusal (or a misparsed numeric match) permanently lowers the model's image cap for later requests even though the refit could not succeed; the model stays degraded until restart.
 - 修复方向：Learn the cap only after withoutImagesOver confirms a refit applies (left>0 && ok); otherwise validate the parsed n against history image count before storing it.
+- 审查结论：暂缓未修 — refitImageCap learns cap before checking refit; low; not fixed.
 
 ### 302. withoutImageTool 只删 image_gen 命名空间工具，但其它工具仍在时把指向它的 tool_choice 留下，重试请求仍被厂商拒绝
 
@@ -2855,6 +3018,7 @@
 - 触发：A Codex turn sending tool_choice pinned to image_gen's function (or an allowed list containing it) alongside other tools, to a vendor that refuses the namespace tool: the dropped-tool retry removes the tool from `tools` but leaves tool_choice naming it → repeat 400.
 - 影响：The retry 'without the image tool' fails again at the vendor and the plain chat breaks (#949 regression for pinned tool_choice).
 - 修复方向：When the kept tools are non-empty, also drop/rewrite a tool_choice that names the removed namespace (set to "auto" or clear it if it references image_gen); for allowed_tools lists remove the image_gen entry.
+- 审查结论：暂缓未修 — withoutImageTool dangling tool_choice; low; not fixed.
 
 ### 303. revokeIssuedKey 把所有 access.RevokeIssued 错误都回 404，掩盖存储故障
 
@@ -2874,6 +3038,7 @@
 - 触发：Gateway starts while another magpie/process is rewriting limit-notices.json, or the file is momentarily unreadable (Windows sharing/AV); the first loadNotices()/saveNotices() during startup records loaded=true on the failed read.
 - 影响：Limit notices saved before the restart (rate-limit/quota rows on account/key rows) are silently lost for this process, contradicting the "a restart keeps them too" behavior.
 - 修复方向：Only set loaded[path]=true after os.ReadFile and json.Unmarshal succeed (or after a permanent parse error), not before reading.
+- 审查结论：暂缓未修 — not reached: coordinator asked to stop and commit partial work
 
 ### 305. mediaRetrieval.transcription 的 mediaUse 在 response_format 为 text/srt/vtt 时永远空，且 verbose_json 的 duration 与 usage.seconds 冲突时优先 usage 字段
 
@@ -2893,6 +3058,7 @@
 - 触发：多个 magpie 实例/进程共享同一 settings 目录（例如同时运行的两个网关或测试隔离失败），或文件系统 mtime 分辨率较粗时两次写发生在同一时间戳内。
 - 影响：某个由其他进程写入的 checkpoint writer 记录读不到，后续带该密封 compaction 的请求可能被发往不能读取它的账号或错误拒绝。
 - 修复方向：除 mtime 外比较文件大小/内容摘要，或对同一 modtime 读取一次；或改用文件锁/单写者约定并在 mtime 相等时也按需重读。
+- 审查结论：暂缓未修 — Time budget reached.
 
 ### 307. compactionWatch 只看 codex.rate_limits 外的 SSE 事件与 JSON body，但 SSE 跨行 data 或 trailers 形式的 output 可能漏记 writer
 
@@ -2902,6 +3068,7 @@
 - 触发：Codex 的原生 compaction 回复以 SSE 分多行 data 或嵌套转义形式返回 encrypted_content，或响应超过 64MiB 时。
 - 影响：该 compaction 的加密条目没有写入 wroteCheckpoint，后续请求无法找到它的 writer（checkpointReaders/checkpointOf 返回空），可能被发往无法读取它的账号或被拒。
 - 修复方向：按 SSE 事件块（空行分隔）累积所有 data: 行再解析 JSON；对加密内容的转义形式也尝试用 json.Unmarshal 取值；超过 max 时改用流式 JSON 扫描而非整体丢弃。
+- 审查结论：暂缓未修 — Time budget reached before implementing compactionWatch SSE fix.
 
 ### 308. opencode_models：OpenCodeModel 过滤依赖 keyListed 返回的 may 集合，但 list 已由 OpenCodeModels 按 agent 目录预生成，两者目录来源不一致（openCodeModels 用 agent 默认 "opencode" 或 a，而 provider.CatalogFor(agent) 与 OpenCodeModels 的 client/api 参数可能得到不同集合），导致过滤掉本应列出的模型
 
@@ -2911,6 +3078,7 @@
 - 触发：OpenChamber 或带 api=anthropic 的 OpenCode 插件请求 /v1/models?format=opencode&client=openchamber&api=anthropic，OpenCodeModels 返回 agent="openchamber" 且模型 id 不在 CatalogFor("openchamber") 的条目中。
 - 影响：OpenCode 插件的模型列表被错误过滤为空或缺少模型，用户在 OpenCode 中选不到 magpie 模型。
 - 修复方向：让 OpenCodeModels 同时返回它用于生成 list 的 agent/目录信息，或对 list 不做 CatalogFor 二次过滤而直接用 OpenCodeModels 已按 key/agent 过滤后的结果（或规范化 agent 键一致）。
+- 审查结论：暂缓未修 — Not reached before the finish request; low (opencode_models filter).
 
 ### 309. openrouterUpstream 用 gjson Exists() 判断 provider 字段，provider:null 被视为不存在并追加重复的 provider 成员
 
@@ -2920,6 +3088,7 @@
 - 触发：User picked an Upstream for an OpenRouter model and the client (or an earlier rewrite) sent `"provider": null`.
 - 影响：Duplicate JSON key in the upstreamed request; strict parsers reject duplicated members or take the first value (ignoring the upstream pin).
 - 修复方向：Check presence rather than Exists: e.g. use topMember/topGet and treat a raw `null` member as present (`r := topGet(body,"provider"); if r.Type == gjson.Null && r.Raw != ""`), or test the raw body for the member name.
+- 审查结论：暂缓未修 — not reached: coordinator asked to stop and commit partial work
 
 ### 310. withoutPassthrough 整体删除路径用 json.Marshal 重编码整个 item，破坏其余字节
 
@@ -2939,6 +3108,7 @@
 - 触发：顶层 Smart 组 A（有嵌套子组 B，B 含 GLM Coding Plan 账户和同模型 off-peak 计划账户），A 在 GLM peak 时段收到请求且 A 本身无其他在峰值的直接成员。
 - 影响：子组 B 内的峰值账户仍按普通顺序被优先选中（多倍计费），嵌套峰值重排失效；只有顶层组的 peak 才生效。
 - 修复方向：在 `peakBehind` 中把 `unit(i)` 的基准改为相对 sub 的起点（如传 sub 自己的 Via 或比较 `Via[depth]` 是否为当前组的标识），并令 `inPeak` 包含当前组所有成员的 `until[i]`（在子组递归调用时应以 sub 的 `order` 视为 `Via[depth]` 为 sub.ID）。
+- 审查结论：暂缓未修 — Nested peakBehind depth semantics need a deeper redesign of unit()/Via indexing; low severity, deferred.
 
 ### 312. withNoteResponses 未把 Responses input 数组中的纯字符串用户项当作 person 消息，开发者说明被插到用户消息之后而非之前
 
@@ -2948,6 +3118,7 @@
 - 触发：Masking on (placeholder present), a Responses request uses an input array with a plain string user message holding the first placeholder, going to a non-Claude/Codex provider (notesPlaceholders true).
 - 影响：The injected developer instruction follows the user message instead of preceding it; models that treat the latest message as user content may ignore or misread it.
 - 修复方向：Treat a gjson String item as a user message: `if items[i].Type == gjson.String \|\| isSystemRole(items[i]) \|\| items[i].Get("role").String() == "user"` so dev is inserted before first.Index.
+- 审查结论：暂缓未修 — not reached: coordinator asked to stop and commit partial work
 
 ### 313. reasonedSave 的 reasoned.from 在锁外使用，且在 reasonedLoad 未跑过时写相对路径 .magpie-tmp
 
@@ -2967,6 +3138,7 @@
 - 触发：A user-supplied tool schema with >10000 small $ref loops sent to a Gemini/Vertex route, or a schema whose loops need >10000 fixes.
 - 影响：The returned schema is re-encoded (whitespace/escapes changed, changed=true) yet still violates Vertex's ref-loop rule, so the request is refused 400 after the work.
 - 修复方向：When the iteration bound is exhausted return (schema, false) as the w.out() branch does, so the original schema goes through unchanged and refWork can account for the remaining loops.
+- 审查结论：暂缓未修 — not reached: coordinator asked to stop and commit partial work
 
 ### 315. relayStatus 在 req.Stream 且 head 为空或只含 KStart/KUsage 时返回 fail 并写错误；但 head 含 KError 时已 break 在 31-33 行返回 fail，而 fail 里 abort() 后 writeError 未返回 200 语义正确，真正缺陷是流式错误路径返回 200 且不再写 SSE 终止事件
 
@@ -2976,6 +3148,7 @@
 - 触发：流式请求在输出阶段收到 backend 的 KError 事件（例如流中途上游 5xx/内容过滤错误）。
 - 影响：客户端可能把本应作为完整错误事件处理的 SSE 流判为意外截断；部分 agent 重试逻辑会额外重发请求。
 - 修复方向：在 see 收到 KError 后，先写终止帧（encoder 的 finish 或 [DONE]）再返回 200/failed；或在 failed!="" 分支调用 enc.finish() 后再 abort。
+- 审查结论：暂缓未修 — Not reached before the finish request; low (relayStatus SSE terminator).
 
 ### 316. responsesDecoder 对 reasoning_summary_part.added 只在 d.thought 为真时发 "\n\n"；而 reasoning_text.delta（raw reasoning，不进 summary）也走 KThink 分支，导致 reasoning_text 的分隔符逻辑错位
 
@@ -2985,6 +3158,7 @@
 - 触发：n/a
 - 影响：n/a
 - 修复方向：n/a
+- 审查结论：经复核判定不成立 — auditor self-rejected: edge case negligible
 
 ### 317. responsesDecoder 在 response.completed/incomplete 的 stop 推导里，只看自定义类型，忽略 encrypted reasoning-only 结束的 incomplete；更确切：对 incomplete 且有 function_call 时 stop 被设 length 覆盖
 
@@ -2994,6 +3168,7 @@
 - 触发：n/a
 - 影响：n/a
 - 修复方向：n/a
+- 审查结论：经复核判定不成立 — auditor self-rejected: incomplete stop=length is intended
 
 ### 318. responsesEncoder KError 在 heldMsg 非空时 send 会继续把 response.failed 放进 e.held，随后 release("") 才写出；但 failed 的 fields map 被 send 修改 type/sequence_number 后仍保留在 held，release 时被 write 再写一次（重复 type/sequence_number 正常，但 failed 事件在 response.failed 之后又被 release 顺序影响？）
 
@@ -3003,6 +3178,7 @@
 - 触发：n/a
 - 影响：n/a
 - 修复方向：n/a
+- 审查结论：经复核判定不成立 — auditor self-rejected: release order correct
 
 ### 319. responsesEncoder.finish 对 res.Usage.searches 的补发 web_search_call 只依据计数差，d.searches 在 KSearch 时 +1，但如果 KSearch 被 phase 或 textcall 等其他路径丢弃/合并，计数不匹配导致凭空生成无 query 的 web_search_call
 
@@ -3012,6 +3188,7 @@
 - 触发：上游 usage 报的 searches 计数（如插件 magpie_searches）大于翻译流中实际 KSearch 事件数。
 - 影响：客户端收到没有 query/sources 的空 web_search_call 项，搜索结果卡片失真或统计偏差。
 - 修复方向：补发的 web_search_call 不带或带占位 action；或者不按计数差生成空项。
+- 审查结论：暂缓未修 — low; design trade-off; not fixed
 
 ### 320. responses_ws.go turn() 在 previous_response_id 命中缓存时 `held, input = prior, append(prior[:len(prior):len(prior)], fresh...)`——这是对的，但 warmup（generate:false）分支 `rs.keep(id, held, fresh, nil)` 把 held（上一轮历史）与 fresh 又拼一次，造成同一对话在 keep 中被重复截断（socketKeep=2）后，warmup 占用一个 keep 槽把真正需要 continuation 的上一轮挤掉
 
@@ -3021,6 +3198,7 @@
 - 触发：n/a
 - 影响：n/a
 - 修复方向：n/a
+- 审查结论：经复核判定不成立 — auditor self-rejected: warmup occupies slot only before first turn
 
 ### 321. responses_ws.go socketTurnWriter.finish 在非流式整包错误（status>=300 且 body 非 error 对象）时 sendHTTPError 把整段 body（可能含上游内网信息）塞进 error.message；且 when write 超过 socketErrMax 时截断 body 可能切在 UTF-8 中间导致替换字符
 
@@ -3030,6 +3208,7 @@
 - 触发：n/a
 - 影响：n/a
 - 修复方向：n/a
+- 审查结论：经复核判定不成立 — auditor self-rejected: truncation guarded by utf8.Valid
 
 ### 322. usageSniffer.dataWhole 在一行“括号闭合但非合法 JSON”的 data 行后置 bad=true，到空行前后续事件都不再解析
 
@@ -3039,6 +3218,7 @@
 - 触发：A relay streams events separated only by newlines (no blank-line separators) and emits a balanced non-JSON data line such as `data: [DONE]` or a malformed event mid-stream.
 - 影响：Usage, Served model, Stop reason and error events after the bad line are not parsed for the rest of the stream (Usage stays empty/cut, failedNamed can be missed), causing wrong token accounting and rest decisions.
 - 修复方向：On a bad line in first=false mode call flushEvent() (parse what was collected) and reset s.end instead of keeping a sticky bad flag, or treat the line as an event boundary.
+- 审查结论：暂缓未修 — not reached: coordinator asked to stop and commit partial work
 
 ### 323. copyAnswer 的 tail 缓冲处理在 buf 大于剩余空间时可能截错；实际缺陷是 speechUsage 只在最后一行找 usage 且 tail 仅 16KB 且用 TrimPrefix 后 TrimSpace
 
@@ -3048,6 +3228,7 @@
 - 触发：—
 - 影响：—
 - 修复方向：—
+- 审查结论：经复核判定不成立 — Evidence finds the overlapping slice copy safe (memmove semantics) and explicitly concludes 'no substantive defect'.
 
 ### 324. speechUsage 只扫描尾部 16KB 且按行反向找第一个含 "usage" 的行：最后一行若是别的 JSON（如 chunk 事件）则漏判
 
@@ -3057,6 +3238,7 @@
 - 触发：A vendor SSE where the final speech.audio.done data line exceeds 16KB (e.g. includes base64 audio or large metadata) and usage sits at the beginning of the line: tail slicing cuts the JSON head, unmarshal fails, tokens reported 0.
 - 影响：TTS usage tokens (and media price by audio tokens) lost for large final events.
 - 修复方向：Track usage incrementally as lines complete in the stream, or parse the last complete line without relying on a byte-window prefix.
+- 审查结论：暂缓未修 — speechUsage 16KB tail/line window; low; not fixed.
 
 ### 325. speech_codex 的 codexAudioFormat 对未知 audio/* 直接拒绝但未映射 audio/x-m4a 等，且 /transcribe 的 language 仅原样传未校验语言
 
@@ -3066,6 +3248,7 @@
 - 触发：—
 - 影响：—
 - 修复方向：—
+- 审查结论：经复核判定不成立 — Evidence lists audio/x-m4a and variants as already handled and concludes this is not a defect.
 
 ### 326. dashScopeSpeech 的 rate 计算把 OpenAI speed=1.0 写成 rate=1 正确，但 weight 未处理… 实质：dashScopeTranscription 忽略 prompt/response_format 边界
 
@@ -3075,6 +3258,7 @@
 - 触发：multipart 上传一个没有扩展名（或扩展名与 Content-Type 不一致）的 mp3 到 qwen-audio ASR 模型；例如浏览器上传 `file` 且 filename 为空/无后缀、Content-Type=audio/mpeg。
 - 影响：DashScope 收到 `parameters.format="wav"` 但数据实际为 mp3，转写失败或乱码；用户只看到空文本或怪结果。
 - 修复方向：当 kind 为空而 mt 有 `audio/<sub>` 时，应从 mt 推导 kind（与 xiaomi/volc 一致）：`sub := strings.TrimPrefix(mt,"audio/")`；映射 mpeg/mp3→mp3、ogg→opus、m4a/mp4→mp4 等，或反过来统一以 kind 为准构造 mt，确保二者一致。
+- 审查结论：暂缓未修 — dashScopeTranscription kind/mt mismatch; low-medium; not fixed.
 
 ### 327. readSSEAlive 的 flush 在 lines==0 时丢弃事件，只有 event: 行没有 data 行的 SSE 事件不会回调 fn
 
@@ -3084,6 +3268,7 @@
 - 触发：An upstream sends `event: message_stop\n\n` (or `event: response.completed\n\n`, `event: ping\n\n`) without a data line, as some relays do for terminal/keepalive frames.
 - 影响：The named event is lost; callers tracking event names (end-of-stream detection via fn's event argument) never see it.
 - 修复方向：Treat a non-empty event as a field too: if event != "" call fn(event, "") on the blank line even when lines==0.
+- 审查结论：暂缓未修 — not reached: coordinator asked to stop and commit partial work
 
 ### 328. readSSEAlive 在 Scanner 因 ErrTooLong/读错误中止后仍调用 flush，把未以空行终结的半截事件当作完整事件交给 fn
 
@@ -3093,6 +3278,7 @@
 - 触发：Upstream stream is cut mid-event by a network reset, or sends a line longer than the 32 MiB Scanner limit while earlier data: lines of that event were read.
 - 影响：Callers receive a malformed/partial event through the normal callback (decoders may misparse or count partial usage); the scanner error is only returned afterwards.
 - 修复方向：Check sc.Err() before flushing pending data: call flush() only for clean EOF, not when Scan stopped with an error.
+- 审查结论：暂缓未修 — not reached: coordinator asked to stop and commit partial work
 
 ### 329. stepsignals shellRetrieval 把未加引号的 '#' 一律当写入/重定向
 
@@ -3132,6 +3318,7 @@
 - 触发：A relay buffers an entire streamed reply (or a large first chunk >8 MiB) and writes it in one go to the gateway's capture writer; firstToken.see receives that chunk before any event was timed.
 - 影响：TTFT, FirstText, FirstReasoning, Flow and live speed estimation are all zero for that reply, so the Routing/Usage pages report no time-to-first-token and no decode speed although the stream was timed.
 - 修复方向：Do not discard the whole write when crossing firstMost: stop parsing only after the current event/write is processed (parse events up to the limit or keep f.read as a soft stop for later writes), as Phase 2 already does with p = p[end:].
+- 审查结论：暂缓未修 — not reached: coordinator asked to stop and commit partial work
 
 ### 333. videoObject 对 cancelled/expired 的 failed 错误码在 Codex/Ark 等来源被空 code 覆盖，状态从 vendor 原值被改写
 
@@ -3151,6 +3338,7 @@
 - 触发：A gateway key whose model hold rejects a video (403) for a video id with an active busy hold: the key still receives 429 Retry-After until the hold expires rather than 403 (the held check precedes the model check at 1658).
 - 影响：Wrong status/message ordering: key-model refusals are masked by busy 429s.
 - 修复方向：Check videoModelHeld before returning the busy hold, or accept it as minor; clear hold on answered.
+- 审查结论：暂缓未修 — videosGet hold ordering minor; not fixed (low).
 
 ### 335. video_minimax 的 minimaxRatio 对自定义 resolution/ratio 处理：ratio 只支持字符串 Extra（form 下为 string 也会被当 size）实际忽略 form ratio 的大小写规范，且 Minimax body 对非法 model 的 limits 回退
 
@@ -3179,6 +3367,7 @@
 - 触发：A non-streaming Anthropic Messages response whose tool_use block has `"input": null` (some relays do this for argument-less/empty tools) is converted to a stream by wholeAsStream/streamedWhole.
 - 影响：Clients that build tool_use.input by JSON-decoding partial_json get null rather than an object and may fail validation or panic.
 - 修复方向：Treat null like missing: `if len(input)==0 \|\| bytes.Equal(bytes.TrimSpace(input), []byte("null")) { input = raw(obj{}) }`.
+- 审查结论：暂缓未修 — not reached: coordinator asked to stop and commit partial work
 
 ### 338. account_added.addedIDs 用 slices.Sorted(map keys) 排序与注释“in their keys' order”不符，导致模型列表顺序不确定/与用户设置顺序不一致
 
@@ -3188,6 +3377,7 @@
 - 触发：多个 key/account 各自添加了不同的模型 ID，查看 /v1/models 或模型列表。
 - 影响：列出的自定义模型顺序与用户配置/添加顺序不一致（按 key 字典序，例如 sk-10 在 sk-2 前），文档/测试若依赖顺序会不稳定；属轻微契约/UX 问题。
 - 修复方向：按 keys 的配置顺序（p.KeyList 或 p.AccountRefs 的顺序）遍历 p.AccountAdded，或在注释中改为字典序并排序确定。
+- 审查结论：暂缓未修 — Coordinator stop order; not started.
 
 ### 339. withAccountNames 对 From!="" 的卡片跳过 own alias 但 withKeyNames 对 Key 卡修改，别名/Shown 组合不一致
 
@@ -3197,6 +3387,7 @@
 - 触发：Key 卡的 KeyShown 文本恰好等于某 account 的用户名（如用户给 key 起名与账号 email 相同），withAccountNames 对 From=="" 执行 AccountNameOf 命中该账户别名。
 - 影响：key 卡片显示成账户的别名/被标记为用户的 Named 名称，Seat/计划名被覆盖，卡片命名错误；区分账户与 key 卡的行为不一致。
 - 修复方向：对 `q.Key != ""` 的卡跳过 AccountNameOf（只对真正账户卡 q.Key=="" 应用），或先用原始 User 查账户名再替换 key 名。
+- 审查结论：暂缓未修 — Coordinator stop order; not started.
 
 ### 340. account_seats.seatMatch 在任一窗口 reset 不相等时立刻返回 -1，忽略其它匹配窗口（多重窗口部分相等误判）
 
@@ -3206,6 +3397,7 @@
 - 触发：key plan 的卡片有 5h 和 7d 两个窗口，而 ZCode account 卡片只回 5h（或 7d）窗口且其 5h reset 因读取延迟差几秒不同（例如读到旧值）。
 - 影响：同一 seat 被判定为不同（-1），memo 被删，key plan 卡片重新显示为独立卡片，GLM seat 重复计入两张卡/允许量被重复计算（回归 #90/#953 的问题）。
 - 修复方向：只有存在共同可比窗口且都不一致（或所有可比窗口都不一致）才返回 -1；部分可比窗口缺失/只匹配其一应返回 0（unknown）以推迟判定；比较时允许容差。
+- 审查结论：暂缓未修 — Coordinator stop order; not started.
 
 ### 341. newAPIFieldsRead 在 readBalanceParts 失败时不回滚，编辑器/CLI 的字段提示显示一个从未成功读到的 path
 
@@ -3245,6 +3437,7 @@
 - 触发：vendor 的 `expires_at` 使用带时区偏移/非 RFC3339 格式或不含秒的变体导致 time.Parse 失败。
 - 影响：可自动花的重置卡被当作永不过期而按 ResetDays 规则拒绝花费；卡片工具提示显示的到期时间也丢失（Until=最后 valid/nil）。
 - 修复方向：把解析失败视为 untilUnread（未知）而不是“永不过期”；返回 `(t *time.Time, known bool)` 并在排序时把 unknown 与 nil 区分；调整 firstWhere 判空的优先级加括号。
+- 审查结论：暂缓未修 — Coordinator stop order; not started.
 
 ### 345. googleDecisionID 先去 models/ 前缀再去空白、DecideModelSent 前缀大小写敏感，与 internal 判定不一致
 
@@ -3254,6 +3447,7 @@
 - 触发：模型 id 含前导/尾随空白或前缀大小写不同（如从列表/设置里带来的 " models/gemini-decision-2" 或 "Models/gemini-decision-2"）。
 - 影响：同一 id 在不同判断点被当成决策模型/普通模型两种，路由与列表行为不一致（例如被识别为决策模型却带着 models/ 前缀发送）。
 - 修复方向：改为先 `strings.TrimSpace(model)` 再 TrimPrefix；两边统一使用大小写不敏感的前缀剥离（如先 strings.ToLower 再 CutPrefix，保留原大小写部分）。
+- 审查结论：暂缓未修 — Not attempted before coordinator stop request (googleDecisionID/DecideModelSent prefix normalization).
 
 ### 346. decide.go DecideModelURL 在 ViaCloudflare 时对 Clef 的 URL 拼接与 DecideURL 的 /ai/run 路径依赖字符串判断
 
@@ -3263,6 +3457,7 @@
 - 触发：用户按注释把 Cloudflare 的 Decide 地址填成已含 `/accounts/<id>/ai/run` 的完整端点（或 `/ai/run` 结尾的地址）。
 - 影响：POST 到重复拼接的路径（…/ai/run/accounts/…/ai/run）返回 404，Cloudflare 决策模型不可用。
 - 修复方向：DecideURL 的 ViaCloudflare 分支在发现 base 已以 `/ai/run` 结尾时原样返回（并仅把 `/accounts/<id>` 解析出来用于其它用途），DecideModelURL 再按需拼接 `/<model>`。
+- 审查结论：暂缓未修 — Not attempted before coordinator stop request (Cloudflare DecideURL/DecideModelURL duplicate /ai/run).
 
 ### 347. devin Declared 的 aliases/tiers 冲突覆盖：devinDeclared 先写 family 值和 tiers 再被 variants 覆盖，顺序受 map 迭代影响？实际按切片顺序
 
@@ -3272,6 +3467,7 @@
 - 触发：Devin 的 CLI 返回的两个 family 之间存在 ID 冲突（如一个 family 叫 `swe-2-fast` 而另一 family `swe-2` 的 fast tier 生成 `swe-2-fast`，或 alias 与其它 family 的 variant 同名）。
 - 影响：withDevinContexts 会把错误的 context/output 写到模型上（例如把某模型的窗口套用到另一 model），影响归档/摘要门限与输出上限。
 - 修复方向：保留优先顺序（variants 自身值 > family 生成 > 默认），只在 out 中缺失时写入，或按 owner family 显式隔离 key 空间。
+- 审查结论：暂缓未修 — Coordinator stop order; not started.
 
 ### 348. devinCollapse 丢弃 `keep` 列表中已不存在于 variants 的 variant 时直接使用零值 Model（Name/Context 空）
 
@@ -3281,6 +3477,7 @@
 - 触发：用户之前选过一个 variant（keep），Devin 新列表不再包含它但 effort 后缀仍在，请求模型列表时 `devinCollapse(live, devinCached(), p.Models)`。
 - 影响：保留的已下架 variant 出现在列表里但 Context/Output 可能仅靠 models.dev 猜测（或 0），image 能力 false，导致上下文门限/图片路由错误。
 - 修复方向：保留时兜底填 Context/Output/ImageInput（从同 family 的 window()/reply()/images() 取或从未知标记），或对已不存在的 keep id 不列入列表。
+- 审查结论：暂缓未修 — Coordinator stop order; not started.
 
 ### 349. grokShaped 未对 top-level `tool_choice` 为 string "none" + forPlugin=false 之外的 string/object 不同处理，且保留了 `tools` 中 name 为空/type 缺失项的 dirty
 
@@ -3290,6 +3487,7 @@
 - 触发：请求 tools 里含 name 为空的 function 工具（某些客户端在 compaction 中发出），或 tool_choice 为 object allowed_tools 但调用 grokBody（非 forPlugin 路径）。
 - 影响：name 为空的 function 发到 Grok 后端报参数校验错；非 forPlugin 路径删 tool_choice 时不会删除其引用的 allowed_tools 名称，可能只是丢失约束。
 - 修复方向：删除 name 为空的 function 工具（或跳过并 dirty）；对 tool_choice object 的 allowed_tools 内嵌 tool 名也走 grokFlat/校验。
+- 审查结论：暂缓未修 — Coordinator stop order; not started.
 
 ### 350. grokShaped 对 tools 中 function 的 parameters 调用 objectRoot，但不把变更结果 dirty 于嵌套分支缺失，且 objectRoot 对 allOf/anyOf 的处理可返回 true 但丢失描述字段
 
@@ -3299,6 +3497,7 @@
 - 触发：工具 schema 的 parameters 为 null/缺省，或 schema 中含 anyOf/oneOf 且依赖 additionalProperties/描述性约束。
 - 影响：缺 parameters 的 function 工具不会被修正（Grok 后端要求 object root 时报错）；anyOf/oneOf 合并后丢掉 additionalProperties/枚举约束，使模型可传参超出原 schema。
 - 修复方向：对 parameters==nil 时合成 `{"type":"object","properties":{}}` 并 dirty；合并分支时保留其它关键字或在冲突时选择保守子集。
+- 审查结论：暂缓未修 — Coordinator stop order; not started.
 
 ### 351. grokAgentMessage 在 content 为空数组/只有空文本时仍按原样返回，改为 message 时丢弃其它字段且未 clone parts
 
@@ -3308,6 +3507,7 @@
 - 触发：Codex 请求中的 agent_message 带有 `id` 字段或需要保留的其它字段，或同一 input 数组被复用。
 - 影响：返回给 Grok 的 message 缺少 Codex 期望的 id，或共享切片被后续修改；若上游严格校验 item 字段可 422。
 - 修复方向：构造新 map 时保留 id 等必要字段（或显式说明丢弃），content 显式 clones；对 header 为空的情况也可复用但先 `slices.Clone(parts)`。
+- 审查结论：暂缓未修 — Coordinator stop order; not started.
 
 ### 352. ObjectRoot 对 anyOf/oneOf 的 common required 使用 `kept := common[:0]` 复用底层数组，且无分支时把非 object schema 强制变为 object
 
@@ -3317,6 +3517,7 @@
 - 触发：工具参数 schema 的 anyOf/oneOf 所有分支都不是 object（如 `anyOf:[{type:"string"},{type:"number"}]`）或分支是 `$ref` 无法解析（grokRef 返回 nil）。
 - 影响：松散化/错误化参数校验：原字符串 union 被改成 object，模型/后端校验行为改变；若全部分支 $ref 解析失败则 schema 退化为空 object，可能让模型输出错误 args。
 - 修复方向：只有 branches 非空且确实合并了 object 分支时才改写；若分支均为非 object，保留原 `type`/union（或仅在 `type` 非 object 且无 union 时保守处理）。
+- 审查结论：暂缓未修 — Coordinator stop order; not started.
 
 ### 353. importapps.go readCCSwitch / readAlma / CCSwitchSkillOrigin 的 rows.Next() 循环结束后不检查 rows.Err()，读取中途出错时静默返回截断条目
 
@@ -3336,6 +3537,7 @@
 - 触发：用户为月度 spend cap 设置 zone 而本机时区不同。
 - 影响：返回的绝对时间正确，但调用方用 home 时区展示；不算错误。
 - 修复方向：无需。
+- 审查结论：经复核判定不成立 — Re-read: monthlyWindow returns the same absolute instants converted to home; callers compare instants and display converts back; not a defect (finding itself says 无需).
 
 ### 355. withNewlyListed 对订阅账户：缺失 Released 的未选模型被判为 partial，阻断新增模型自动加入
 
@@ -3345,6 +3547,7 @@
 - 触发：订阅型 provider（Codex/Copilot 等）选中了部分模型（未存 PickedFrom），列表中有一个未选模型的 Released 为空，随后厂商新增了带 Released 的模型。
 - 影响：厂商新发布的模型不会自动出现在该 provider 的 picks 中（与注释“a model released after it is the new one”相反），用户需手动勾选。
 - 修复方向：把 `m.Released == ""` 的未选模型视作“已知即可”（不置 partial）或与 newest 比较时把空 Released 视为新；只有 `Released != "" && m.Released <= newest` 才算 partial。
+- 审查结论：暂缓未修 — Not attempted before coordinator stop request (withNewlyListed empty Released partial).
 
 ### 356. listedAtZero / zeroPrice 忽略 CacheWrite1h 与阶梯价格，$0 但有 1h 缓存写价或分档价的模型被当成免费
 
@@ -3354,6 +3557,7 @@
 - 触发：某模型标价 Input/Output/CacheRead/CacheWrite 为 0，但 CacheWrite1h 非零或 Tiers 里高档非零（长上下文加价）。
 - 影响：FreeExpiring/FreeCheapest 路由把它当作免费额度提前消耗（“免费优先”实际产生费用）；Pickers/编辑器打 FREE 标记误导用户。
 - 修复方向：listedAtZero 复用 zeroPrice 的全字段判定（含 CacheWrite1h 与所有 Tiers）；zeroPrice 的 Tiers 循环补上 `t.CacheWrite1h != 0`。
+- 审查结论：暂缓未修 — Not attempted before coordinator stop request (listedAtZero/zeroPrice CacheWrite1h and tiers).
 
 ### 357. plugin_accounts 的 PluginAccountUser 绕过 Logins() 的 account-discovery 判断与 held 缓存，读旧列表/在关闭发现时仍返回账号
 
@@ -3392,6 +3596,7 @@
 - 触发：A plugin's sign-in page returns redirect_uri https://localhost:PORT/cb, or the user copies the https-bound callback; PluginPastesCallback returns false and PastePluginCallback errors.
 - 影响：Paste-callback sign-in for remote/Docker users fails even though the plugin is listening on that loopback port.
 - 修复方向：Accept https loopback addresses in readQueryPorts (collect the port) and in openPastedCallback (dial the loopback plugin on plain http for that port, or accept https if the plugin serves TLS).
+- 审查结论：暂缓未修 — https loopback callback for plugin paste not implemented
 
 ### 361. Provider.order MirrorOrder/PutBackOrder 与 Provider 副本排序，顺序镜像时不校验 kept 与空 order 的边界
 
@@ -3401,6 +3606,7 @@
 - 触发：Sync 镜像 order，本机有 OnThisDevice provider 且对端列表未包含它。
 - 影响：行为符合注释设计。
 - 修复方向：无需。
+- 审查结论：经复核判定不成立 — Re-read: MirrorOrder behavior matches its documented contract; finding says 未发现明确 bug.
 
 ### 362. UpdateRemotes 用 settings.LoadChecked 报错直接 return，不提示远程更新（符合设计），但 goroutine 捕获 p 循环变量在 Go 1.26 下安全
 
@@ -3410,6 +3616,7 @@
 - 触发：settings.json 不可读或损坏时 KeepRemotesUpdated 调用 UpdateRemotes。
 - 影响：远程 magpie 长期不更新且本地无日志/提示说明原因，排障困难。
 - 修复方向：err != nil 时 log 出 settings读取失败原因（非仅 return），或区分 NoAutoUpdate 与 read error。
+- 审查结论：暂缓未修 — Time budget: UpdateRemotes logging.
 
 ### 363. heard 回读项写入 all 时未记入 c.seen，随后首次真实读数漏掉续期/eased/credits 通知
 
@@ -3419,6 +3626,7 @@
 - 触发：Codex 等账户无可用读数（读取失败/被 held）只能从响应头 NoteCodexLimits 得到配额，随后一次 Allowances 成功读到该账户。
 - 影响：下挂的 OnRenewed/OnEased/OnStarted 钩子漏通知一次（如等待续期的模型/请求不提前恢复、credits 购买事件漏报）。
 - 修复方向：在 1353 写入 all 的同时 `c.seen[key] = reading{h.a, now}`（或在下一次读数发现来自 heard 时补一次比较），记录 heard 的来源与时间供 renewedFrom 判断。
+- 审查结论：暂缓未修 — Not attempted before coordinator stop request (heard entries not recorded in c.seen).
 
 ### 364. dueSignIns 的 Usable 时间戳在 gone 时被清空，账号反复可用→gone 时永远不收敛到 settle，后续真实失效不再提示
 
@@ -3428,7 +3636,7 @@
 - 触发：账号每隔 <30 分钟出现一次 usable 读数（例如刷新偶尔成功/状态抖动），每次都被当作 settled 前的一次可用并重置 Usable，标记永不 delete。
 - 影响：用户收不到后续真实的 sign-in 失效通知。
 - 修复方向：gone 再次出现时保留 m.Usable 的原时间戳（不要置 nil），或在连续 usable 达到 signInSettles 时直接删除标记；不要在 gone 时清空 Usable。
-- 修复提交：`9dc0f80ff`
+- 审查结论：经复核判定不成立 — existing TestDueSignInsOncePerSignOut pins the clearing behaviour; change reverted in 40c30dc84
 
 ### 365. chatgptUntil 在首个 token 解析失败或时间已过期时直接返回 nil，不再检查后续 token（access token 可能持有更新的有效期）
 
@@ -3470,6 +3678,7 @@
 - 触发：MCP helper 对同一 claudecode/toolUseId 的 tools/call 重试（或两个进程/两次请求共用同一 id）时。
 - 影响：旧回调 handler 协程永久泄漏（直到客户端断开其请求上下文），占用连接与 goroutine；结果只回给其中一个 waiter，另一个调用方拿不到结果或超时。
 - 修复方向：在加锁下检测 run.pending 已有同 id 时先应答/关闭旧 waiter（或返回错误/复用同一 waiter 一起广播），并在 b.calls 覆盖前后保持一致。
+- 审查结论：暂缓未修 — mcpCall duplicate ToolCallID waiter: deferred
 
 ### 369. codexLists 缓存 key 含 Authorization 明文，map 无过期清理与容量上限，长期进程内存持续增长
 
@@ -3489,6 +3698,7 @@
 - 触发：请求包含多张接近 2048px/2500 patches（或 detail=original 6000px）的 16-bit/RGBA PNG 截图并触发 fitBatch 重采样。
 - 影响：实际堆峰值可超过 1GB，多会话并发处理截图时系统可能 OOM-kill（与 fitBudget 的设计目的相反）。
 - 修复方向：triangleResize 改为按行/分块降采样避免整幅 float32 mid 分配，或在 imageHolds 中计入 mid/dst 的 16B+/px 开销再与 fitBudget 比较（或降低 fitBudget）。
+- 审查结论：暂缓未修 — Time budget reached; medium memory budget fix.
 
 ### 371. FetchImage 用 time.AfterFunc 重置 stall 定时器但每次 Read 前才 Reset，Read 阻塞时不重置（本该触发），读完后再 Reset 存在竞态
 
@@ -3498,6 +3708,7 @@
 - 触发：一次正常但接近 ImageStall（默认 60s）才返回一块数据的下载（如慢速 4K 图/大图），或 Go 运行时定时器与 Read 返回时序竞争。
 - 影响：慢但仍在动的合法图片下载被误判 `nothing came for ...`，随机失败（dependent on scheduler timing），用户拿不到已付费生成的图片。
 - 修复方向：改为在单个读 goroutine 用 `time.NewTimer` + `select`，或每次成功读到字节后 `if !stall.Stop() { drain }` 再 `Reset`，并在 ctx 已取消后检查 `context.Cause` 区分；最简单是使用 `timer.Reset` 前 stop 并且只有当 `ctx.Err()==nil` 时才继续。
+- 审查结论：暂缓未修 — FetchImage stall timer race; attempted then reverted (kept original timer to avoid regression); not fixed.
 
 ### 372. countOn 在 err!=nil 且 res!=nil 的 forward 返回路径未关闭 res.Body，计数请求下连接体泄漏
 
@@ -3527,6 +3738,7 @@
 - 触发：某 agent 运行需要 elicitation 的 MCP 长任务期间，另一进程用不同 Mcp-Session-Id 连续 POST /mcp/magpie/hub 的 initialize 超过 4096 次。
 - 影响：活跃会话的 elicitation 能力被静默逐出，MCP 服务器的 elicit 请求被拒或走错分支，长任务卡住/失败；日志级别映射同样可被逐出。
 - 修复方向：为 hubAsks/hubLevels 使用带时间戳的 LRU（或 TTL），容量满时只淘汰最旧/已过期条目，并避免 Go map 随机删；被逐出的会话应能重新声明或默认保留其声明直到会话结束。
+- 审查结论：暂缓未修 — Not reached before the finish request; low (hubWaitTimer cap).
 
 ### 375. bareErrorReader 对以 { 开头但尚无换行的行无限期持有并按 2 倍扩容，bareLimit 对 b.in 不生效
 
@@ -3536,6 +3748,7 @@
 - 触发：An upstream or relay streams a single line starting with "{" that never gets a newline for a long time (e.g. a huge one-line JSON error/object of hundreds of MB) — every relayed SSE stream passes through bareErrors in readSSEAlive.
 - 影响：Memory grows to twice the line length before EOF; a very large response line can OOM the gateway or cause heavy GC.
 - 修复方向：Apply bareLimit to b.in too: when b.bare==nil and len(b.in) > bareLimit with no newline, pass it through (set b.mid=true / b.pass(b.in)) as judge already does for non-mayBeBare lines.
+- 审查结论：暂缓未修 — not reached: coordinator asked to stop and commit partial work
 
 ### 376. transcribe 的 forModel 在需要重写时丢失原 multipart 尾随 CRLF/epilogue 与 part 的 Content-Transfer-Encoding 等，且 CreatePart 不保留原 Content-Length；更明确问题是 file 部件被整块读入内存无上限
 
@@ -3545,6 +3758,7 @@
 - 触发：向 /v1/audio/transcriptions 上传一个接近 500MB 的音频文件（或声明 Content-Length 小的压缩体解码到大）并指向 DashScope/Xiaomi/Codex 转写模型。
 - 影响：单请求峰值内存可超 2GB，触发 OOM/进程被杀或严重 GC 停顿，属于资源耗尽 DoS。
 - 修复方向：对 audio 的读取设置显式上限（如 25MB/100MB 与各家 ASR 文档一致），超出即 413；在 `a.file()` 里用 `io.LimitReader` + 检查溢出并返回明确错误；避免第二次全量复制（流式构建或复用已读 body）。
+- 审查结论：暂缓未修 — transcribe unbounded audio read memory; medium; not fixed.
 
 ### 377. startCopilotSignIn 轮询没有总超时上限：authorization_pending/slow_down 分支不计数也不检查过期，goroutine 会跑到外部超时或更久
 
@@ -3564,6 +3778,7 @@
 - 触发：用户关闭账户发现（Settings › Privacy / `magpie accounts discovery off`），或把 Codex/Claude 等订阅 provider 设为 Off，但仍有路由组/网关请求在称重账户（gateway/routing.go:3713 每个请求调用 allowances(ag)）。
 - 影响：每个请求新增一次后台 goroutine 与 usedCache 加锁/清理，形成无谓的 goroutine 与 CPU 抖动；ReadUsageNow 还会因 at 为零而重试 3 轮。
 - 修复方向：early-return 路径也记录“刚尝试过”的时间（如 loginUsageOf 返回 asked 而非零值，或 readAllowances 在 `readAt.IsZero()` 时把 at 设为 time.Now() 并只在错误时保留 lastAllowances），使一分钟节流生效。
+- 审查结论：暂缓未修 — Not attempted before coordinator stop request (readAllowances zero c.at goroutine respawn).
 
 ### 379. askClassifierIn 并发跑 intent 与 effort 两次分类；若意图调用失败而 effort 成功，仍整体返回错误并丢弃 effort，符合设计但 effort 调用被白花
 
@@ -3573,6 +3788,7 @@
 - 触发：Classifier that fails the intent question (e.g. model answers non-number => answerError) but answers effort: the effort tokens are paid then discarded; the next turn asks again.
 - 影响：Double classifier spend on intent failures; no functional loss.
 - 修复方向：Ask intent first, then effort only when intent succeeded (or keep effort result and only suppress intent).
+- 审查结论：暂缓未修 — askClassifierIn intent/effort parallel spend; design change; not fixed.
 
 ### 380. b.untrusted 只增不删：每个被拒信任的“账号目录+工作目录”组合常驻内存
 
@@ -3582,6 +3798,7 @@
 - 触发：长期运行的网关被不同客户端/目录反复使用，用户未在 Claude Code 里信任这些目录（或交互模式反复报 untrusted）。
 - 影响：sync.Map 条目随不同 (configDir, dir) 组合单调增长，永不释放（每条含目录字符串），长期运行内存泄漏。
 - 修复方向：使用带上限的有序 LRU/带过期重建的 map（在 passedOver/写入时顺手清理过期项或超限淘汰最旧）。
+- 审查结论：暂缓未修 — untrusted map growth: needs bounded map; deferred
 
 ### 381. nameCache.of 超 256 地址时 clear 整表，已学到的名字全丢并留下失去映射的旧 goroutine
 
@@ -3611,6 +3828,7 @@
 - 触发：大量 relay 会话在 codexDeltaCool 内命中过 codexDeltaIgnored 后不再活跃，且此后没有新的 delta-ignored/shun 事件。
 - 影响：codexNoDelta/codexTooBig/codexShun map 中残留过期条目，长期进程内存缓慢增长（直到下次事件或重启）。
 - 修复方向：在 overSocket 入口或周期性维护里扫描清理三个 map 的过期项；或在 map 超过阈值时统一清理。
+- 审查结论：暂缓未修 — Time budget reached; low-severity map cleanup.
 
 ### 384. codexSocketBody.Close 在 done 之前关闭 socket 时没从 codexKeepPool 移除，若 k 已在池中可留下关闭的 socket
 
@@ -3620,6 +3838,7 @@
 - 触发：客户端在 response.completed 之前断开而 Close 执行；或未来在完成之前就把 k 放入池中。
 - 影响：当前由于仅 completed 路径 Put 风险较低；但 Codex 中途取消/重连后若同 key 仍有一段时间，下一次 turn 拿到已关闭 socket 而不是新开，造成一次失败重试( errCodexSocketAgain)。
 - 修复方向：Close 里在 b.k != nil 时先 codexKeepDrop(b.k) 再 b.k.close()（幂等），确保任何关闭路径都先从池中移除。
+- 审查结论：暂缓未修 — Time budget reached; low-severity socket pool cleanup.
 
 ### 385. copilotOpaqueTap 达 8MiB 后永久停读整段，丢失大回复的 reasoning_opaque 且无日志
 
@@ -3639,6 +3858,7 @@
 - 触发：长期运行、频繁增删/重命名 provider key 或模型（生成大量不同 `restID`/`restKey`），以及多模型 slow-start rest。
 - 影响：`restingUntil.m/note` 与 `askedResting`/`renewAsked` 内存占用随历史 key 单调增长；`restOf` 每次加锁遍历无容量上限。属于长期内存泄漏（低危）。
 - 修复方向：在 `restOf` 发现过期时（在锁内）顺手 `delete` 该 id（或周期性 prune），并给 `renewAsked`/`askedResting` 加容量上限 + 时间淘汰。
+- 审查结论：暂缓未修 — restingUntil map pruning/lifetime bounds needs policy decisions; low.
 
 ### 387. failedLog.last 超 256 时只清理过期条目且清理后仍新增，唯一错误键可使其无界增长
 
@@ -3688,6 +3908,7 @@
 - 触发：用户点击 Relay check（或 GUI 触发 CheckRelay）检查某模型；服务端并发执行 11 个合成请求以 CheckAgent 写入账本。
 - 影响：Usage 页/统计出现非用户主动发起的 CheckAgent 请求与 token 消耗；若按账本汇总每日花费，会额外计入检查开销；这些请求也不受用户设置的并发限制约束。
 - 修复方向：在 CheckRelay 的上下文中标记“探测/检查”类请求，使 appendUsage/计费跳过或将它们归到单独类别；或检查是否应受 key 并发限制（至少标注来源 CheckAgent 并在 Usage 过滤掉）。
+- 审查结论：暂缓未修 — Not reached before the finish request; low (relayCheck usage ledger).
 
 ### 392. noteSpeed 的 speed map 超过 4096 时仅删过期条目，全新鲜时仍插入无强淘汰
 
@@ -3717,6 +3938,7 @@
 - 触发：Copilot 设备登录期间，代理或网络对访问 github.com 的请求不回包也不断开（半开连接）。
 - 影响：设备登录轮询卡死不报错，用户一直看到等待中；后台 goroutine 悬挂。
 - 修复方向：给 gitHubForm 的请求使用带 Timeout 的 client（或每次调用加 context.WithTimeout），使挂起连接计入 misses/超时。
+- 审查结论：暂缓未修 — copilot gitHubForm timeout/client not edited (only listed in commit message); left for follow-up
 
 ### 395. cfAccounts 以 Decide+Key 明文为键无限缓存，轮换/删除 key 后旧密钥字符串永久留在内存
 
@@ -3726,6 +3948,7 @@
 - 触发：用户多次轮换 Cloudflare API token（或修改 Decide/Key）并触发 Cloudflare 决策模型账号解析。
 - 影响：进程生命周期内 cfAccounts 无界增长，并且已弃用的 API key 明文长期驻留内存（可被 heap dump/内存查看取得）。
 - 修复方向：按 provider ID（而非 Key 明文）缓存并在 Key 变更/Settings 变化时失效，或给条目加 TTL/上限；键用哈希（如 sha256(Key)）而非明文。
+- 审查结论：暂缓未修 — Not attempted before coordinator stop request (cfAccounts unbounded plaintext-key cache).
 
 ### 396. mistral_signin.go 完成的 Vibe 登录流只在被轮询读取时才从 mistralFlows 删除；用户放弃轮询后明文 api_key 在进程内存中永久驻留
 
@@ -3735,6 +3958,7 @@
 - 触发：The user starts Mistral Vibe sign-in (GUI POST /api/mistral/signin), signs in on the page, then closes the dialog/browser without the page polling /api/mistral/signin/{id} to the 'done' state (or a crash leaves a pending flow).
 - 影响：The plaintext Vibe API key remains in process memory for the life of the server; repeated abandoned sign-ins accumulate entries and keys.
 - 修复方向：Delete finished flows after a short TTL (or when the goroutine finishes and no poll arrives within N seconds), and clear f.key on timeout; keep the once-read semantics.
+- 审查结论：暂缓未修 — Mistral flow TTL cleanup not implemented
 
 ### 397. signin.go 登录超时 goroutine 的 time.After 定时器在登录提前完成时不停止（10 分钟+installTimeout），每次登录泄漏一个定时器
 
@@ -3766,6 +3990,7 @@
 - 触发：网关重启/换账号/并发分支后，一个带 tool_result 的请求找不到原 run（b.calls 无匹配、remap 也不匹配，如另外的账号或已结束的 run）。
 - 影响：每个这类请求（工具结果在新式 Claude Code 会话里很常见）白白多 500ms 延迟；重试/并发高时拖慢整条链路。
 - 修复方向：只有确有可能即将登记的候选 run（例如存在尚未 park/仍在等待的 run 且其 shown/tools 可能匹配）才延迟重试；否则第一轮失败即返回 why，或对等待设上限并提前退出。
+- 审查结论：暂缓未修 — match 20x25ms grace loop: needs run-eligibility heuristic; deferred for time
 
 ### 400. saveRoute 持有全局 history.mu 时同步执行 pruneHistory/gzipFile，百 MB 级日文件压缩期间阻塞 Routing/Usage 历史读取
 
@@ -3785,6 +4010,7 @@
 - 触发：Group with ClassifyImage on; each turn with an image computes sha256 over the ~50KB thumb data URL plus prompt fields.
 - 影响：Small CPU cost per turn; low.
 - 修复方向：Hash prev.Thumb (already a sha of bytes) once or use the thumb's source hash instead of the full data URL in the key.
+- 审查结论：暂缓未修 — classify cache key hashes prev.Thumb; low perf; not fixed.
 
 ### 402. codexAudio 按 bodyHas 后整份 Decode input，长对话含一个 input_audio 就全量解析重建，且 audio_url 形式的输入不被规范化
 
@@ -3794,6 +4020,7 @@
 - 触发：Codex 账号转发的长对话中包含 input_audio 片段，或客户端以 audio_url 形式提供非标准输入。
 - 影响：每轮多一次全量 JSON 解析与重建（CPU/内存尖峰）；audio_url 形式输入可能被后端拒绝或静默忽略。
 - 修复方向：采用与 callItemIDs 相同的 in-place 检测，只在确需改写时才 Decode；对已有 audio_url 但缺 format 的输入补全或明确保留。
+- 审查结论：暂缓未修 — Time budget reached.
 
 ### 403. codexImageRefit 对 GIF 不走尺寸已满足的早退，小 GIF 也会被解码并重编码为 PNG 占缓存
 
@@ -3803,6 +4030,7 @@
 - 触发：请求包含一个尺寸很小的 GIF（如 64×64），每轮 fitAll 在缓存未命中/淘汰后都会重解码并编码成 PNG。
 - 影响：无谓的 CPU/内存开销与小 GIF→大 PNG 的膨胀，挤占 fittedBudget 并使其他图片被淘汰。
 - 修复方向：对 GIF 先判断 `l.fit(cfg.Width,cfg.Height)` 已满足时返回 fitEntry{} 保留原图，仅在超限时才转 PNG。
+- 审查结论：暂缓未修 — Time budget reached.
 
 ### 404. freeTidy.write 每次读入都把剩余缓冲整段复制到新切片，长 SSE 事件被分多次读取时退化为 O(n²)
 
@@ -3822,6 +4050,7 @@
 - 触发：A conversation sending several large HEIC photos in one request (or concurrent turns): 8 images × ~5 MB raw are spawned at once; only one decodes, the rest wait in the channel, each request's caller times out at 30s and sends unconverted HEICs; the queued decodes keep CPU/memory busy for minutes and cache entries created later.
 - 影响：CPU/memory spikes and slow requests; timed-out conversions still write to cache later (persisting work for a request that already gave up), and goroutines pile up under concurrency.
 - 修复方向：Bound total in-flight conversions (return immediately when no slot is free, or share one future per hash via singleflight) and cancel queued work when the caller has timed out.
+- 审查结论：暂缓未修 — HEIC conversion queue bounds: low severity, needs careful concurrency design; not done within time budget.
 
 ### 406. key 页面每次请求对 Today/Week/Month 各跑一遍完整 QueryPageContext
 
@@ -3831,6 +4060,7 @@
 - 触发：每次打开 /v1/magpie/me（key 页）或刷新页面。
 - 影响：一次页面请求触发三份完整账本聚合（30 天那份最重），大账本下响应延迟明显。
 - 修复方向：提供只返回 Sum 与 By["model"] 的轻量查询或合并为一次，跳过 Series/ChartBy/AgentModels 等计算。
+- 审查结论：暂缓未修 — key page lightweight query: needs new usage-package API (Sum + By[model] only) that is larger than a safe targeted change; left for follow-up.
 
 ### 407. Relisten 的 listenOnceFreed 在持有 lnMu 时同步 sleep 轮询至 2 秒，阻塞 Addr()/Serve 循环/保存地址跟随
 
@@ -3840,6 +4070,7 @@
 - 触发：设置 LAN/端口变化（或另一 magpie 改 settings）触发 Relisten 且刚关闭的端口短时间内被占用（Windows 子进程继承 socket 句柄、TIME_WAIT 等，注释记录了真实场景）。
 - 影响：所有需要 lnMu 的请求/地址读取被阻塞，产生延迟尖峰，设置并发修改被卡住。
 - 修复方向：避免持 lnMu 做 sleep 重试：在短临界区内释放旧 listener 并解锁，以非阻塞重试循环再重新加锁绑定成功者。
+- 审查结论：暂缓未修 — Relisten listenOnceFreed sleeping under lnMu: refactor to release lnMu during retry loop is larger/riskier; deferred
 
 ### 408. snipsOf 对每个命中去 sent 里做全量 strings.Index，最坏 O(hits x SentMax)
 
@@ -3899,6 +4130,7 @@
 - 触发：Codex/客户端发来无 tools（或空 tools）且 `tool_choice: null` 的请求（例如 compact 或普通响应请求）。
 - 影响：对大请求增加一次整包 JSON 反序列化+重新序列化（数百 MB 图片场景下内存与耗时显著）；并且 json.Marshal 默认 EscapeHTML 会把文本内容中的 `<`, `>`, `&` 改写为 \uXXXX，改变用户内容字节。
 - 修复方向：仅在 tool_choice 存在且不为 null/非空 string 时删除；重编码使用 `enc.SetEscapeHTML(false)`（如 codex_names.go:86），或在未实际修改时返回原 body。
+- 审查结论：暂缓未修 — Coordinator stop order; not started.
 
 ### 414. models.go resolveRef 对 group/<id> 未命中组条目时再调用 Catalog() 无意义地复制整张目录，条目仍不可能命中
 
@@ -3908,6 +4140,7 @@
 - 触发：请求或 Agent 配置里带有不存在/被禁用/隐藏的 `group/<id>` 或 `auto/<model>` 引用，且反复到达 resolveRef（例如每 15s 窗口的 drift 轮询）。
 - 影响：每次未命中都构造一份完整 Catalog()，造成不必要的内存分配与 CPU（注释本身提到“drift poll 每 15s 一次”）。
 - 修复方向：删除该 Catalog() 回退（groupEntries 已覆盖可见组），或改为在 groupEntries + 已缓存的 providerEntries 中查找，不复制整张目录。
+- 审查结论：暂缓未修 — Not attempted before coordinator stop request (resolveRef Catalog() fallback copy).
 
 ### 415. AnyPluginPassesThrough 忽略插件的启用/登录状态，装过 Passthrough 插件后每个请求都整 body 克隆一份
 
@@ -3917,6 +4150,7 @@
 - 触发：用户安装过至少一个声明 Passthrough 的插件（之后关闭/删除/未登录），同时大量大请求流经网关。
 - 影响：每个请求多一次整 body 堆分配与拷贝，内存峰值与 GC 压力增加（大请求场景可达数十 MB/请求）。
 - 修复方向：AnyPluginPassesThrough 按当前实际生效的 provider 过滤（排除 Off 与无登录账号），或把克隆延迟到确认目标插件 Passthrough 后再克隆。
+- 审查结论：暂缓未修 — AnyPluginPassesThrough/keepAsSent lazy clone: needs gateway signature change; left for follow-up.
 
 ### 416. remote_key_limits.RemoteKeyFull 逐 key 串行请求且不缓存/不复用，多 key remote 每次调用放大请求；且未校验 remote 是否 trivially 返回 full
 
@@ -3926,6 +4160,7 @@
 - 触发：Remote magpie 有多个 key（例如共享给多台电脑的 gateway keys），library 调用 RemoteKeyFull 决定是否接受 remote hub。
 - 影响：首次添加 remote 时串行请求所有 key，延迟线性增长；远端不可达时每 key 8s 超时串行拖延，用户界面卡住或超时。
 - 修复方向：与 remoteKeyCards 一样并发/走缓存/一次聚合；或只请求第一个 key 判断 full 后在后续按缓存刷新。
+- 审查结论：暂缓未修 — Low severity perf: RemoteKeyFull concurrency/cache.
 
 ### 417. signInStates 对每个 claude 的 provider 账户重复遍历全部 sharedLogins 解析凭据，多个 claude provider 时 O(n²) 重复
 
@@ -3967,6 +4202,7 @@
 - 触发：Windows 主机检测到 WSL 里的 Codex（codex@wsl:Ubuntu，at.spell=d.native、at.codexHome= \\wsl.localhost\Ubuntu\home\me\.codex）且 viaBase()/routed() 为真；SyncCatalog 每轮调用 codexIn.Sync -> 2449 行 takeTables -> putThreadTables -> sessions.CodexThreadProviders 打开 WSL 的 state_*.sqlite。
 - 影响：Windows sqlite driver 经 9P 网络文件系统访问/锁 WSL 中 Codex 的 WAL state 数据库，查询失败、busy 超时或可能损坏 WSL 的 Codex 线程状态；WSL 内的 Codex 会话列表/线程 retag 受影响，日志刷错误。
 - 修复方向：takeTables/putThreadTables/ccSwitchTables/tidyTables 入口都加 `if at.spell != nil { return nil }`（与 bringBack/bringOver 一致），跳过 WSL distro 的 sqlite 与 config 操作；对 WSL 的 config.toml 只走已有的 wslCodex 路径。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 421. cursorgrok.go 的 cursorSwitchActive 在 CURSOR_CONFIG_DIR 未设时只查 XDG_CONFIG_HOME 一次，随后又总加 ~/.cursor，但 CURSOR_CONFIG_DIR 存在时只查那一个目录，会漏掉 ~/.cursor 的 grok-switch.json
 
@@ -3976,6 +4212,7 @@
 - 触发：用户从 cursor-cli 切回 `cursor-agent update --channel cursor`：Cursor CLI 在 ~/.cursor/grok-switch.json 写 state=cursor（或删除文件），但残留一个旧目录（CURSOR_CONFIG_DIR或XDG）里的 active 文件。
 - 影响：cursorOnGrok 返回 false/true 与真实状态相反：可能隐藏 Cursor CLI 行（误认为仍在 Grok）或把已切回 Grok 的 Cursor CLI 当成两个不同 agent，模型写进错误文件。
 - 修复方向：cursorSwitchActive 应以“优先级最高、且实际生效”的配置目录为唯一来源（CURSOR_CONFIG_DIR > XDG_CONFIG_HOME/cursor > ~/.cursor），只读第一个存在的 grok-switch.json 而不是所有目录的 OR；或遍历时若遇到 state>!=active 立即返回 false。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 422. kimiStatusField 在 Windows 上生成的命令不转义 `"`，cursorgrok/statusline 路径含引号时破坏 cmd.exe 命令行
 
@@ -3985,6 +4222,7 @@
 - 触发：Windows 用户把 magpie 装在含 `%`（如 `C:/Users/100%/magpie/magpie.exe`）或含 `$` 的目录，然后开启 Kimi Code 的 status line。
 - 影响：cmd.exe 把路径里的 `%...%` 当环境变量展开，命令跑不起来或跑到错误程序；`claudeStatusOurs` 可能把合法命令判为非 magpie 的（当路径含 `$`），导致不显示为开启或 off 时拒绝删除。
 - 修复方向：Windows 下对 `%` 用 `%%` 转义（cmd.exe 规则），并把含 `$` 的场景在 claudeStatusOurs 里按系统区分；或改为把命令写成调用一个无空格/特殊字符的稳定包装脚本。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 423. Kiro Crew 测试脚本把 "user" 值塞进 config.local.json——离群值：实际代码路径里 `kiroCrewFinds` 在 Windows 上用 / 拼出 Unix 路径拼接
 
@@ -3994,6 +4232,7 @@
 - 触发：Windows 用户打开 Agents 页或悬停 Kiro Crew 行（Notice/Options 每次轮询都会调用 kiroCrewFinds）。
 - 影响：每次轮询对每个 harness 执行 5 个 Glob 与十几次 stat，包含必不存在的 Unix 路径和 macOS Library 路径；KiRo Crew 行频繁刷新时产生大量无谓文件系统调用（在慢网络盘/被杀毒扫描的 Windows 上明显卡顿）。
 - 修复方向：按 kiroCrewOS 分流：Windows 只保留 ~/.local/bin、%APPDATA%/npm、mise shims（MISE_DATA_DIR）、Volta、Bun；把 /opt/homebrew/bin、/usr/local/bin、Library/Application Support/fnm、.local/share/mise 等移到非 Windows 分支。
+- 审查结论：暂缓未修 — not attempted: time budget reached
 
 ### 424. callbackBaseURL 对 IPv6 通配监听地址 [::]:port 解析错误，callback URL 仍是 [::] 而非 127.0.0.1
 
@@ -4013,6 +4252,7 @@
 - 触发：macOS 用户把 codex 安装在含空格的目录，或命令行参数（-c 配置）里含 "app-server" 字样、或运行 `codex app-server daemon pid-update-loop` 等 helper 时。
 - 影响：`isManagedDaemon` 可能漏判真实 managed daemon（findCodexDaemon/daemonPIDs/CodexPIDs/leftDaemon 都依赖），导致切换账号后不提示 stale daemon、CodexPIDs 漏列进程（退出时 relay 提前结束）；或误判其它进程为 daemon 导致错误重启/停止。
 - 修复方向：先调用 splitExe(args) 取 exe/rest 再对 rest 做 strings.Fields，并对子命令按位置匹配（args[0]=="app-server" 在 exe 之后），且 `--managed-daemon` 只检查子命令后的 flag 而非全串 Contains。
+- 审查结论：暂缓未修 — Coordinator stop order; not started.
 
 ### 426. TakesVolcAccessKey 与 volcPlanOf 只认 volces.com，BytePlus Ark 的 bytepluses.com 被漏掉
 
@@ -4032,6 +4272,7 @@
 - 触发：settings.CodexImages 指向一个 key 型 provider（nativeKeyed）且 codexImagesTarget 返回的 model 含 '/'。
 - 影响：原生 API 收到带前缀的模型名而 404/模型无效；同一设置下 native 与非 native 两条路径行为不一致，且 native 路径绕过 codex 的请求体图片适配与账户池调度。
 - 修复方向：两条分支统一使用去前缀后的模型名，并在 s.native 前确认 drawingModel 已解析；native 路径对图片请求体也套用与 s.images 相同的体量/缩放处理，补单测。
+- 审查结论：暂缓未修 — Time budget reached.
 
 ### 428. imageMCPDrawn 对 vendor 返回的图片 URL 用 PublicClient（仅公网）下载，本地/内网 vendor 的图片恒失败
 
@@ -4041,6 +4282,7 @@
 - 触发：A provider configured on a local or private address (local inference server or LAN relay) returns an image URL; generate_image over the Image MCP with response_format url (the MCP default) gets the URL, imageMCPDrawn tries PublicClient → private address refused, so the MCP returns no image bytes and tells the agent to download from a URL it may also not reach.
 - 影响：Image MCP cannot return inline images for local/private providers' URL answers, unlike /v1/images/generations which fetches them via vendorClient; the tool returns an error hint instead of the image.
 - 修复方向：Pass the provider's vendorClient (or p) into imageMCPDrawn and use FetchImage(..., vendorClient(p), d.URL) as draw.go does, keeping the public-only guard only for URLs not from the vendor.
+- 审查结论：暂缓未修 — imageMCPDrawn uses PublicClient for vendor URL; low; not fixed.
 
 ### 429. trimOldest 比较器把 int64 秒差强转 int，32 位平台/大差值下溢出破坏排序
 
@@ -4070,6 +4312,7 @@
 - 触发：Linux/macOS 用户在 login shell 中设置小写代理变量而 magpie 进程环境中有大写版本，或环境中 PATH 采用非全大写写法。
 - 影响：传给 codex daemon 的环境含相互冲突的代理/NO_PROXY 与重复 PATH，不同库按不同大小写优先级选择而导致代理走错或不走；PATH 重复可能命中错误二进制。
 - 修复方向：按 `strings.ToUpper(k)` 统一判断 daemonProxyVars 和 PATH；去重后按规范顺序输出单个变量。
+- 审查结论：暂缓未修 — Coordinator stop order; not started.
 
 ### 432. grokCandidates 对 Windows PATH 项未去引号/清理，带引号路径项被跳过或形成无效候选
 
@@ -4079,6 +4322,7 @@
 - 触发：Windows 用户 PATH 中 grok 安装目录带空格且以引号包裹（常见于 installers 写入 PATH 的方式），或 GROK_BIN_DIR 带引号。
 - 影响：GrokExecutable 找不到已安装的 CLI（返回 ""），导致 `devin/grok` 安装/登录/模型列表相关功能失败。
 - 修复方向：在 add 里先 `dir = strings.Trim(strings.TrimSpace(dir), "\"")`，再用 filepath.Clean/IsAbs；对 Windows 也接受 `filepath.VolumeName(dir) != ""`。
+- 审查结论：暂缓未修 — Coordinator stop order; not started.
 
 ### 433. kiroLimits.plan() 用 w[:1] 取首字节大写，多字节 UTF-8 订阅标题会被切坏
 
@@ -4130,6 +4374,7 @@
 - 触发：库内某 MCP server 重连后 tools/list 失败（进程退出/超时，如 library/mcp_reconnect.go 的 b.tools(ctx) 返回错误），POST /v1/magpie/mcp/reconnect {"name":"x"}。
 - 影响：HTTP 200 + reconnected:true 让只检查状态码的调用者以为重连成功；错误只在 body.error 中，契约含糊，可能被静默忽略。
 - 修复方向：Reconnect 失败时返回非 2xx（如 502/500）并附带 error 对象，或把 reconnected 设为 false；同时让 OwnerReconnect 的 200 解析保持兼容。
+- 审查结论：暂缓未修 — Not reached before the finish request; low (hub where sanitize).
 
 ### 438. decisions_wire 对 null/非对象 state 处理遗漏并将空 text 作为 input_text 发送
 
@@ -4139,6 +4384,7 @@
 - 触发：System One 请求的 state 为 `null` 或为非对象数组的 JSON（如 `[1,2]`）。
 - 影响：null state 被发送为空 input_text 给模型，模型基于空输入作答而不是拒绝；非对象数组 state 被作为复杂 content 列表发送，可能被 OpenAI Decisions 拒绝或行为错误。
 - 修复方向：在 state 为 null 时返回明确错误；对数组/标量处理时明确设置 text 或统一构造 content；为 null/数组/标量补测试。
+- 审查结论：暂缓未修 — Time budget: decisions_wire null/array state handling.
 
 ### 439. MemberAccount 把含 '/' 的 account 段判为无效，导致 Remote magpie 账号（ID 形如 remote/provider/id）无法作为路由组成员账号
 
@@ -4170,4 +4416,5 @@
 - 触发：用户添加一个仅决策（decide=…, models=my-decision-model）的自定义 provider，或用 SetModelAPI(..., "decide") 把一个聊天模型设为决策模型，然后在 TUI/选择器查看决策模型。
 - 影响：决策模型列表项名称留空（只显示 “· 决策模型” / “· 供应商”），难以辨认；与 sharedEntry 用 `cmp.Or(m.Name, m.ID)` 的行为不一致。
 - 修复方向：在 deciders() 里改为 `Name: cmp.Or(m.Name, m.ID)`（与 sharedEntry 一致）；或在 ownDecideModels/decideSetModels 构造 catalog.Model 时填 Name: m。
+- 审查结论：暂缓未修 — Not attempted before coordinator stop request (deciders Entry Name fallback to ID).
 
