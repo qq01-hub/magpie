@@ -3479,7 +3479,7 @@
 - 触发：网关长期运行，Codex 的 ChatGPT OAuth token 多次刷新，或存在不同 client_version/raw query 的请求。
 - 影响：内存随登录/版本组合线性增长（每项最高 16 MiB + 明文 Bearer token 作 map key），长期进程内存泄漏并让凭证留在常驻内存。
 - 修复方向：key 改为账号 ID 或 token 哈希与 query 的组合；给 codexLists.at 增加 TTL（按 codexListFor 的倍数）与最大条目数，过期时删除 body；不要把 Authorization 原文存进 map key。
-- 修复提交：`7862fb974`
+- 修复提交：`7e5811077`
 
 ### 370. fitAll 的 fitBudget 只按像素估算，triangleResize 额外分配 float32 中间图与 RGBA 目标，实际峰值约为预算 2-3 倍
 
@@ -3648,7 +3648,7 @@
 - 触发：短时间内大量不同模型/错误文本失败（每分钟 >256 新 key），或攻击者构造不同 model 字段触发 refused/失败日志，每条都未过期且持续新增。
 - 影响：长跑网关内存持续增长；每条 ~300B+key 字符串。
 - 修复方向：清理后若仍 >=256，则强制淘汰最旧/容量满时整表清空或 LRU；为 map 设定硬上限。
-- 修复提交：`9da0c78d3`
+- 修复提交：`025134fa5`
 
 ### 388. remoteRefreshes 包级 map 无容量上限/过期清理，由请求参数 provider|user 直接作 key
 
